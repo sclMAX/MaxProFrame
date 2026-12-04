@@ -25,7 +25,6 @@
   <content>
     <workbench>
       <classname>MaxProFrame</classname>
-      <subdirectory>freecad/maxproframe</subdirectory>
     </workbench>
   </content>
 

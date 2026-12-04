@@ -24,7 +24,7 @@ from freecad.maxproframe import (  # noqa: F401  (importing registers the comman
     utilities,
 )
 from freecad.maxproframe.ff_tools import COMMANDS
-from freecad.maxproframe.InitGui import MaxProFrame
+from freecad.maxproframe.init_gui import MaxProFrame
 
 # The shortcuts the README lists; the commands left out are used seldom or reset data, and have none.
 SHORTCUTS = {

@@ -7,7 +7,7 @@ from unittest.mock import patch
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
 
-from freecad.maxproframe.InitGui import MaxProFrame
+from freecad.maxproframe.init_gui import MaxProFrame
 
 TOOLBARS = (
     "toolbox_drawing",

@@ -118,7 +118,7 @@ class TestExtendCutCommand(PanelFixture):
                 self.assertTrue(ExtendCutCommand().IsActive())
 
     def test_the_joint_commands_read_miter_extend_cut_notch_on_the_toolbar(self):
-        from freecad.maxproframe.InitGui import MaxProFrame
+        from freecad.maxproframe.init_gui import MaxProFrame
 
         tools = MaxProFrame.toolbox_maxproframe
         start = tools.index("MaxProFrame_EndMiter")

@@ -1383,6 +1383,26 @@ class TestPackageMetadataPolicy(unittest.TestCase):
         self.assertIn("<freecadmin>1.1.4</freecadmin>", content)
         self.assertNotIn("<freecadmin>0.21.0</freecadmin>", content)
 
+    def test_package_xml_workbench_declares_no_subdirectory(self):
+        # A <subdirectory> makes FreeCAD put freecad/maxproframe on sys.path, so profile.py
+        # would shadow the standard library profile module (FreeCAD/Addons#220).
+        root = ET.parse(REPO_ROOT / "package.xml").getroot()
+        ns = {"p": "https://wiki.freecad.org/Package_Metadata"}
+        workbenches = root.findall("p:content/p:workbench", ns)
+        self.assertEqual(len(workbenches), 1)
+        self.assertEqual(workbenches[0].findtext("p:classname", namespaces=ns), "MaxProFrame")
+        self.assertIsNone(workbenches[0].find("p:subdirectory", ns))
+
+    def test_workbench_uses_namespace_entrypoints(self):
+        # FreeCAD imports freecad.<name>.init and freecad.<name>.init_gui for namespace addons.
+        package_dir = REPO_ROOT / "freecad" / "maxproframe"
+        names = {path.name for path in package_dir.iterdir()}
+        self.assertIn("init.py", names)
+        self.assertIn("init_gui.py", names)
+        self.assertNotIn("Init.py", names)
+        self.assertNotIn("InitGui.py", names)
+        self.assertFalse((REPO_ROOT / "freecad" / "__init__.py").exists(), "freecad must stay a namespace package")
+
 
 class TestDocumentationPolicy(unittest.TestCase):
     """Documentation consistency checks for README.md and docs/ci.md (S1, S3)."""
@@ -1450,7 +1470,7 @@ class TestDocumentationPolicy(unittest.TestCase):
         self.assertIn("no hosted CI claim is made", content)
 
     def test_workbench_icon_uses_vector_svg_not_legacy_xpm(self):
-        init_gui = REPO_ROOT / "freecad" / "maxproframe" / "InitGui.py"
+        init_gui = REPO_ROOT / "freecad" / "maxproframe" / "init_gui.py"
         content = init_gui.read_text(encoding="utf-8")
         self.assertIn("metalwb.svg", content)
         self.assertNotIn("static char * metalwb_xpm[]", content)
@@ -1461,8 +1481,8 @@ class TestDocumentationPolicy(unittest.TestCase):
         self.assertIn('viewBox="0 0 64 64"', svg_content)
         self.assertNotIn("icone_atelier_metalwb.svg", svg_content)
 
-        # FreeCAD executes InitGui.py with separate globals and locals dictionaries.
-        # Verify that executing InitGui.py with distinct dicts resolves MaxProFrame.Icon to svg_path.
+        # FreeCAD imports init_gui as freecad.maxproframe.init_gui; MaxProFrame.Icon must resolve to svg_path.
+        import importlib
         import types
         from unittest import mock
 
@@ -1472,16 +1492,23 @@ class TestDocumentationPolicy(unittest.TestCase):
         fake_gui.Workbench = object
         fake_gui.addLanguagePath = lambda p: None
         fake_gui.updateLocale = lambda: None
-        registered = {}
-        fake_gui.addWorkbench = lambda wb: registered.setdefault(wb.__class__.__name__, wb)
+        registered = []
+        fake_gui.addWorkbench = lambda wb: registered.append(wb.__class__.__name__)
 
-        with mock.patch.dict(sys.modules, {"FreeCAD": fake_fc, "FreeCADGui": fake_gui}):
-            g_dict = {"__builtins__": __builtins__}
-            l_dict = {}
-            exec(compile(content, str(init_gui), "exec"), g_dict, l_dict)
+        saved_path = list(sys.path)
+        sys.path.insert(0, str(REPO_ROOT))
+        try:
+            with mock.patch.dict(sys.modules, {"FreeCAD": fake_fc, "FreeCADGui": fake_gui}):
+                for name in [m for m in sys.modules if m == "freecad" or m.startswith("freecad.")]:
+                    del sys.modules[name]
+                module = importlib.import_module("freecad.maxproframe.init_gui")
+                # Tests import the module FreeCAD already loaded; that must not register it again.
+                importlib.import_module("freecad.maxproframe.init_gui")
+        finally:
+            sys.path[:] = saved_path
 
-        self.assertIn("MaxProFrame", l_dict)
-        self.assertEqual(pathlib.Path(l_dict["MaxProFrame"].Icon).resolve(), svg_path.resolve())
+        self.assertEqual(registered, ["MaxProFrame"])
+        self.assertEqual(pathlib.Path(module.MaxProFrame.Icon).resolve(), svg_path.resolve())
 
     def test_readme_and_funding_include_banner_and_sponsors(self):
         banner_path = REPO_ROOT / "docs" / "images" / "maxproframe-banner.png"
