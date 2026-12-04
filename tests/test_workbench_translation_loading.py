@@ -147,7 +147,7 @@ class TestWorkbenchTranslationLoading(unittest.TestCase):
 
     def test_the_maxproframe_submenus_are_spanish(self):
         """The one MaxProFrame menu shows its submenus in Spanish when FreeCAD runs in Spanish."""
-        from freecad.maxproframe.InitGui import MaxProFrame
+        from freecad.maxproframe.init_gui import MaxProFrame
 
         Gui.addLanguagePath(TRANSLATIONSPATH)
         self.prefs.SetString("Language", "Spanish")

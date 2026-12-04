@@ -24,7 +24,7 @@ from test_unfolded_geometry import PLAIN
 from freecad.maxproframe import create_interlock_tool, interlock
 from freecad.maxproframe.create_interlock_tool import InterlockCommand
 from freecad.maxproframe.ff_tools import ICONPATH, get_param_group
-from freecad.maxproframe.InitGui import MaxProFrame
+from freecad.maxproframe.init_gui import MaxProFrame
 from freecad.maxproframe.interlock import interlock_settings, is_interlock, make_interlock
 from freecad.maxproframe.interlock_geometry import FingerSettings
 

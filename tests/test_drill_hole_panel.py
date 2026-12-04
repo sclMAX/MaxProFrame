@@ -267,7 +267,7 @@ class DrillHolePanelFixture(CutoutFixture, DrillHoleFixture):
 class TestDrillHoleCommand(DrillHolePanelFixture):
     def test_the_command_is_drill_hole_next_to_cutout_hole_and_active_with_a_document(self):
         # S7: named Drill Hole, next to Cutout / Hole, which keeps its name.
-        from freecad.maxproframe.InitGui import MaxProFrame
+        from freecad.maxproframe.init_gui import MaxProFrame
 
         tools = MaxProFrame.toolbox_maxproframe
         self.assertEqual(tools.index("MaxProFrame_DrillHole"), tools.index("MaxProFrame_AddExtrudeCutout") + 1)

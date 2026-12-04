@@ -119,7 +119,7 @@ class TestNotchCommand(NotchPanelFixture):
                 self.assertTrue(NotchCommand().IsActive())
 
     def test_the_command_replaces_trim_profile_on_the_toolbar(self):
-        from freecad.maxproframe.InitGui import MaxProFrame
+        from freecad.maxproframe.init_gui import MaxProFrame
 
         tools = MaxProFrame.toolbox_maxproframe
         self.assertNotIn("MaxProFrame_TrimProfiles", tools)

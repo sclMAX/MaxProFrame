@@ -25,7 +25,7 @@ from freecad.maxproframe import (  # noqa: F401  (importing registers the comman
     populate_ids_tool,
     utilities,
 )
-from freecad.maxproframe.InitGui import MaxProFrame
+from freecad.maxproframe.init_gui import MaxProFrame
 
 # command name -> (English menu text, Spanish menu text, Spanish tool tip fragment)
 EXPECTED = {

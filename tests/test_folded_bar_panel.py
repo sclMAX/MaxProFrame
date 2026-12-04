@@ -43,7 +43,7 @@ from freecad.maxproframe.create_end_miter_tool import GAP_DELAY_MS, make_end_mit
 from freecad.maxproframe.create_folded_bar_tool import FoldedBarCommand, UnfoldBarCommand
 from freecad.maxproframe.ff_tools import ICONPATH, get_param_group
 from freecad.maxproframe.folded_bar import make_folded_bar
-from freecad.maxproframe.InitGui import MaxProFrame
+from freecad.maxproframe.init_gui import MaxProFrame
 from freecad.maxproframe.populate_ids_tool import PopulateIDsCommand, PopulateIDsTaskPanel, QtGui, ResetIDsCommand
 from freecad.maxproframe.unfolded_geometry import CornerSettings
 
