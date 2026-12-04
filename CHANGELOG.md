@@ -1,5 +1,10 @@
 ## Changelog
 
+* v1.16.1 (2026-12-04)
+
+  **Fixes**
+  - **The workbench no longer hides Python modules of the same name**: FreeCAD now loads MaxProFrame as the `freecad.maxproframe` package, as the Addon Manager asks ([FreeCAD/Addons#220](https://github.com/FreeCAD/Addons/issues/220)). Before, FreeCAD put the folder of the package on Python's search path, so its `profile.py` hid Python's own `profile` module (used by `cProfile`) and its other modules could clash with modules of other addons. The workbench, its commands and its translations load as before.
+
 * v1.16.0 (2026-11-18)
 
   **Improvements**
