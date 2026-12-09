@@ -12,9 +12,9 @@
     "expected_python": [3, 11]
   },
   "weekly": {
-    "label": "FreeCAD weekly-2026.12.02",
-    "url": "https://github.com/FreeCAD/FreeCAD/releases/download/weekly-2026.12.02/FreeCAD_weekly-2026.12.02-Linux-x86_64.AppImage",
-    "sha256": "4b2c5e50e7921aa05e5c023031c053a5cf0cbc3566b69089117dce7eee175ece",
+    "label": "FreeCAD weekly-2026.12.09",
+    "url": "https://github.com/FreeCAD/FreeCAD/releases/download/weekly-2026.12.09/FreeCAD_weekly-2026.12.09-Linux-x86_64.AppImage",
+    "sha256": "9491a977ece230bffbcf73269598f3a43c40e7c823b07858d7bd661b7228f385",
     "timeout": 540,
     "blocking": false,
     "shards": 4,
