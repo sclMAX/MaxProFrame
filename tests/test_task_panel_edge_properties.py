@@ -166,7 +166,7 @@ class TestTaskPanelEdgeProperties(unittest.TestCase):
             group.parentWidget().objectName(),
         )
         placement = panel.form[0]
-        self.assertEqual(panel.advanced_button.text(), " " + translate("frameforge", "Settings"))
+        self.assertEqual(panel.advanced_button.text(), " " + translate("MaxProFrame", "Settings"))
         self.assertEqual(panel.form_proxy.groupBox_5.title(), "")
         self.assertTrue(panel.form_proxy.groupBox_5.isFlat())
         self.assertFalse(panel.advanced_button.isChecked())
@@ -606,7 +606,7 @@ class TestTaskPanelEdgeProperties(unittest.TestCase):
         self.assertEqual(panel.information_values["Height"].text(), "%g mm" % objects[0].ProfileHeight)
         panel.edge_list_widget.list_widget.item(1).setSelected(True)
         if objects[0].ProfileHeight != objects[1].ProfileHeight:
-            self.assertEqual(panel.information_values["Height"].text(), translate("frameforge", "Mixed values"))
+            self.assertEqual(panel.information_values["Height"].text(), translate("MaxProFrame", "Mixed values"))
         self.assertEqual(
             [(p.ProfileWidth, p.ProfileHeight, p.MakeFillet, p.Shape.exportBrepToString()) for p in objects], before
         )
@@ -1105,7 +1105,7 @@ class TestTaskPanelEdgeProperties(unittest.TestCase):
 
         def mixed_label():
             labels = [label for label in width.findChildren(QtWidgets.QLabel) if label.isVisible()]
-            return [label.text() for label in labels if label.text() == translate("frameforge", "Mixed values")]
+            return [label.text() for label in labels if label.text() == translate("MaxProFrame", "Mixed values")]
 
         self.assertEqual([], mixed_label())
         panel.edge_list_widget.list_widget.item(1).setSelected(True)

@@ -4,7 +4,7 @@
 
 FrameForge is dedicated for creating Frames and Beams, and apply operations (miter cuts, trim cuts) on these profiles.
 
-The commands are on the workbench toolbars and in one **MaxProFrame** menu, grouped in submenus (Spanish in italics): **Profiles and Cuts** (*Perfiles y cortes*), **Folded Miters** (*Ingletes plegados*), **Profiles Group**, **Output** (*Salida*: IDs, balloons, piece table, BOM) and **Utilities** (*Utilidades*). The Sketcher and Part commands of the **Drawing Primitives** and **Part Primitives** toolbars are only on those toolbars.
+The commands are on the workbench toolbars and in one **MaxProFrame** menu, grouped in submenus (Spanish in italics): **Profiles and Cuts** (*Perfiles y cortes*), **Folded Miters** (*Ingletes plegados*), **Profiles Group** (*Grupos de perfiles*), **Output** (*Salida*: IDs, balloons, piece table, BOM) and **Utilities** (*Utilidades*). Every toolbar name starts with MaxProFrame: **MaxProFrame Drawing Primitives**, **MaxProFrame**, **MaxProFrame Folded Miters**, **MaxProFrame Profiles Group**, **MaxProFrame Part Primitives**, **MaxProFrame Output** and **MaxProFrame Utilities**; FreeCAD shows them translated, but keeps your toolbar placement and customizations under the English names, so they survive a language change. Up to 1.16.1 the names were translated and partly unprefixed: placement or customizations of those toolbars made with an older release are reset once. The Sketcher and Part commands of the **MaxProFrame Drawing Primitives** and **MaxProFrame Part Primitives** toolbars are only on those toolbars.
 
 ## Create the skeleton
 
@@ -294,7 +294,7 @@ Now, you should have something like this:
 
 You have Profiles, and TrimmedProfiles object (with two differents icons) TrimmedProfiles have Profiles or other TrimmedProfile as child.
 
-There are three solutions to help organizing the project: (accessible from the frameforge toolbar)
+There are three solutions to help organizing the project: (accessible from the **MaxProFrame Profiles Group** toolbar and, for Fusion, the **MaxProFrame Part Primitives** toolbar)
 
 
 - Part Container
@@ -444,7 +444,7 @@ A trim, cutout or drill hole made from the piece after the pattern shows on ever
 
 A **folded corner** joins two tubes without cutting them apart: the tube is one bar, the laser cuts a V notch through the walls on the inside of the corner, and the wall on the outside of the corner stays whole and is bent. Folding the bar closes the V. MaxProFrame draws the folded bar with its real bend radius and unfolds it into one straight solid with every cut, which you export for a CNC tube laser. Each corner chooses how its inner wall is cut: a **Miter**, tilted, for a laser with a bevel head, or a **Stepped** joint made of straight cuts only, for any tube laser (see [Miter or stepped joint](#miter-or-stepped-joint)).
 
-The commands are on the **Folded Miters** toolbar and in the **MaxProFrame > Folded Miters** menu (Spanish *Ingletes plegados*): **Folded Bar** (*Barra plegada*) and **Unfold Bar** (*Desplegar barra*). **Interlock** (*Encastre*, see [Interlock](#interlock)) is on the **MaxProFrame** toolbar and in **MaxProFrame > Profiles and Cuts**, after **End Miter**, **Extend / Cut** and **Notch**, because it also works on straight tubes.
+The commands are on the **MaxProFrame Folded Miters** toolbar and in the **MaxProFrame > Folded Miters** menu (Spanish *Ingletes plegados*): **Folded Bar** (*Barra plegada*) and **Unfold Bar** (*Desplegar barra*). **Interlock** (*Encastre*, see [Interlock](#interlock)) is on the **MaxProFrame** toolbar and in **MaxProFrame > Profiles and Cuts**, after **End Miter**, **Extend / Cut** and **Notch**, because it also works on straight tubes.
 
 ### Draw the frame
 
@@ -724,7 +724,7 @@ This is the reference object, that you can send to manufacturer, make nice 2D Te
 
 Add an object to yout design:
 - Select the object in the Tree View
-- Click on the "Attached Link" command in FrameForge toolbar.
+- Click on the "Attached Link" command in the MaxProFrame Part Primitives toolbar.
 - It will open the AttachementEditor Task (the same as FreeCAD internal attachement)
 - You can then attach your Linked Part to what you want, via Vertexes and Edges of your base sketch.
 - Validate the Task
@@ -749,7 +749,7 @@ You can use Populate ID and Reset ID to fill them automatically, regarding your 
 
 Workflow:
 - Select Profiles, Links, or Part Container/Fusion/Group.
-- Click on "Populate IDs" command in FrameForge toolbar.
+- Click on "Populate IDs" command in the MaxProFrame Output toolbar (or **MaxProFrame > Output** in the menu).
 - The Populate ID Task opens, configure it the way you want:
     - Allow Duplicating IDs : Don't check for existing IDs inside the document
 
@@ -784,7 +784,7 @@ Balloons mark each piece of a TechDraw drawing with its ID, the same ID the BOM 
 Workflow:
 - Number the pieces with "Populate IDs": a piece without ID gets no balloon.
 - Create a TechDraw Page and insert a View with Profiles, Links, or Part containers of Profiles and Links. A view of a projection group or a standalone view both work.
-- Select the View and click on the "Create Balloons" Command (`M, O`) in the MaxProFrame toolbar. Or click the Command first: the status bar asks for a View; click one (any of its edges) on the page. A detail view gets no balloons: the status bar says so and waits for another View. Esc, clicking the Command again or selecting something outside TechDraw cancels.
+- Select the View and click on the "Create Balloons" Command (`M, O`) in the MaxProFrame Output toolbar. Or click the Command first: the status bar asks for a View; click one (any of its edges) on the page. A detail view gets no balloons: the status bar says so and waits for another View. Esc, clicking the Command again or selecting something outside TechDraw cancels.
 
 Each piece of the View gets a balloon with its ID, the arrow on the center of the piece and the bubble 20 mm away on the paper, at any view scale. Move the bubbles where you want them. Pieces that already have a balloon in that View are skipped, so after adding pieces, running it again marks only the new ones. To mark only some pieces, select them with the View, or before clicking the Command and then the View.
 

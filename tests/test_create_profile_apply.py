@@ -214,7 +214,7 @@ class TestCreateProfileApply(unittest.TestCase):
             self.assertNotIn(name, panel.form_proxy.members)
             self.assertIsNone(panel.form[0].findChild(QtCore.QObject, name), name)
         buttons = [button.text() for button in panel.form[0].findChildren(QtWidgets.QPushButton)]
-        self.assertNotIn(translate("frameforge", "Apply"), buttons)
+        self.assertNotIn(translate("MaxProFrame", "Apply"), buttons)
 
         Gui.Selection.clearSelection()
         Gui.Selection.addSelection(doc.Name, path.Name, "Edge1")

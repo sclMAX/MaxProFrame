@@ -129,7 +129,7 @@ class TestLibraryTranslationRuntime(unittest.TestCase):
         self.family(first, "Square Hollow")
         self.assert_spanish(first)
         self.assert_spanish(self.dialog())
-        self.assertEqual(translate("frameforge", "Create Profile"), "Crear perfil")
+        self.assertEqual(translate("MaxProFrame", "Create Profile"), "Crear perfil")
 
     def test_b_selected_spanish_wins_over_english_system(self):
         self.language("Spanish", "en_US")
@@ -146,7 +146,7 @@ class TestLibraryTranslationRuntime(unittest.TestCase):
         dlg.le_norm.setText("Changed")
         self.assertEqual(dlg.lbl_status.text(), "Unsaved changes.")
         dlg.close()
-        self.assertEqual(translate("frameforge", "Create Profile"), "Create Profile")
+        self.assertEqual(translate("MaxProFrame", "Create Profile"), "Create Profile")
         self.assertEqual(self.manager.get_library(self.name), self.baseline)
 
     def test_d_failed_discovery_can_retry(self):
@@ -166,7 +166,7 @@ class TestLibraryTranslationRuntime(unittest.TestCase):
                 self.addCleanup(child.close)
                 nested = NewLibraryDialog(child, user_dir=self.temp.name)
                 self.addCleanup(nested.close)
-                self.assertEqual(child.windowTitle(), translate("frameforge", "Add Family"))
+                self.assertEqual(child.windowTitle(), translate("MaxProFrame", "Add Family"))
                 nested.close()
                 child.close()
                 self.family(dlg, "Pipe")
@@ -184,7 +184,7 @@ class TestLibraryTranslationRuntime(unittest.TestCase):
                     "Radio exterior [mm]" if selected == "Spanish" else "Exterior Radius [mm]",
                 )
                 dlg.close()
-                self.assertEqual(translate("frameforge", "Create Profile"), title)
+                self.assertEqual(translate("MaxProFrame", "Create Profile"), title)
 
     def test_f_command_reuses_then_reopens_manager(self):
         self.language("Spanish", "en_US")

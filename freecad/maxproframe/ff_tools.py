@@ -13,7 +13,8 @@ TRANSLATIONSPATH = os.path.join(RESSOURCESPATH, "translations")
 
 
 translate = FreeCAD.Qt.translate
-# Marks command texts; FreeCAD translates them with the command name as context.
+# Marks texts FreeCAD translates itself: command texts (with the command name as context) and the toolbar and menu
+# names of the workbench (with Workbench).
 QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
 
 

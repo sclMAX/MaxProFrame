@@ -102,12 +102,12 @@ class TestWorkbenchTranslationLoading(unittest.TestCase):
                 Gui.updateLocale()
 
                 self.assertEqual(
-                    translate("frameforge", "Create Profile"),
+                    translate("MaxProFrame", "Create Profile"),
                     "Crear perfil",
                     f"Create Profile title not translated for language '{lang}'",
                 )
                 self.assertEqual(
-                    translate("frameforge", "Select Edges or set Length to create a profile"),
+                    translate("MaxProFrame", "Select Edges or set Length to create a profile"),
                     "Seleccione aristas o defina la longitud para crear un perfil",
                     f"Warning body not translated for language '{lang}'",
                 )
@@ -145,8 +145,8 @@ class TestWorkbenchTranslationLoading(unittest.TestCase):
                 )
                 self.assertEqual([o.Name for o in doc.Objects], baseline_objects)
 
-    def test_the_maxproframe_submenus_are_spanish(self):
-        """The one MaxProFrame menu shows its submenus in Spanish when FreeCAD runs in Spanish."""
+    def test_the_maxproframe_menus_and_toolbars_are_named_in_english_in_spanish(self):
+        """The names are identifiers FreeCAD translates for display (test_toolbar_translations): never translated."""
         from freecad.maxproframe.init_gui import MaxProFrame
 
         Gui.addLanguagePath(TRANSLATIONSPATH)
@@ -156,18 +156,30 @@ class TestWorkbenchTranslationLoading(unittest.TestCase):
 
         workbench = MaxProFrame()
         with (
-            patch.object(MaxProFrame, "appendToolbar", create=True),
+            patch.object(MaxProFrame, "appendToolbar", create=True) as append_toolbar,
             patch.object(MaxProFrame, "appendMenu", create=True) as append_menu,
         ):
             workbench.Initialize()
         self.assertEqual(
             [call.args[0] for call in append_menu.call_args_list],
             [
-                ["MaxProFrame", "Perfiles y cortes"],
-                ["MaxProFrame", "Ingletes plegados"],
-                ["MaxProFrame", "Grupos de perfiles"],
-                ["MaxProFrame", "Salida"],
-                ["MaxProFrame", "Utilidades"],
+                ["MaxProFrame", "Profiles and Cuts"],
+                ["MaxProFrame", "Folded Miters"],
+                ["MaxProFrame", "Profiles Group"],
+                ["MaxProFrame", "Output"],
+                ["MaxProFrame", "Utilities"],
+            ],
+        )
+        self.assertEqual(
+            [call.args[0] for call in append_toolbar.call_args_list],
+            [
+                "MaxProFrame Drawing Primitives",
+                "MaxProFrame",
+                "MaxProFrame Folded Miters",
+                "MaxProFrame Profiles Group",
+                "MaxProFrame Part Primitives",
+                "MaxProFrame Output",
+                "MaxProFrame Utilities",
             ],
         )
 
@@ -180,9 +192,9 @@ class TestWorkbenchTranslationLoading(unittest.TestCase):
         Gui.setLocale("English")
         Gui.updateLocale()
 
-        self.assertEqual(translate("frameforge", "Create Profile"), "Create Profile")
+        self.assertEqual(translate("MaxProFrame", "Create Profile"), "Create Profile")
         self.assertEqual(
-            translate("frameforge", "Select Edges or set Length to create a profile"),
+            translate("MaxProFrame", "Select Edges or set Length to create a profile"),
             "Select Edges or set Length to create a profile",
         )
 

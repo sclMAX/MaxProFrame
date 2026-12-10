@@ -190,8 +190,8 @@ class TestLibraryUsability(unittest.TestCase):
                         self.dialog.btn_del_size.click()
                     question.assert_called_once_with(
                         self.dialog,
-                        translate("frameforge", "Remove Size"),
-                        "<p>" + html.escape(translate("frameforge", "Remove size '%s'?") % code) + "</p>",
+                        translate("MaxProFrame", "Remove Size"),
+                        "<p>" + html.escape(translate("MaxProFrame", "Remove size '%s'?") % code) + "</p>",
                         QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
                         QtWidgets.QMessageBox.No,
                     )
@@ -222,7 +222,7 @@ class TestLibraryUsability(unittest.TestCase):
         with patch.object(QtWidgets.QMessageBox, "question", return_value=QtWidgets.QMessageBox.Yes) as question:
             self.dialog.btn_del_size.click()
         self.assertEqual(
-            question.call_args[0][2], "<p>" + html.escape(translate("frameforge", "Remove size '%s'?") % code) + "</p>"
+            question.call_args[0][2], "<p>" + html.escape(translate("MaxProFrame", "Remove size '%s'?") % code) + "</p>"
         )
         self.assertEqual(self.dialog.table_sizes.rowCount(), 0)
         self.assertTrue(self.dialog.is_dirty)
@@ -237,7 +237,7 @@ class TestLibraryUsability(unittest.TestCase):
         card.weight_edit.setText("3.25")
         self.assertEqual(card.weight_edit._display_lines(), ["3.25 kg/m"])
         self.assertNotIn(
-            translate("frameforge", "Weight (kg/m):"), [label.text() for label in card.findChildren(QtWidgets.QLabel)]
+            translate("MaxProFrame", "Weight (kg/m):"), [label.text() for label in card.findChildren(QtWidgets.QLabel)]
         )
         self.dialog._on_save_library()
         self.dialog.refresh_libraries(select_name="Catalog")
@@ -274,12 +274,12 @@ class TestLibraryUsability(unittest.TestCase):
         position = self.dialog.cards_view.grid_layout.getItemPosition(self.dialog.cards_view.grid_layout.indexOf(other))
         self.assertEqual(position[:2], (0, 0))
         self.assertEqual(other.row, 1)
-        self.assertEqual(self.dialog.lbl_profile_count.text(), translate("frameforge", "%s of %s profiles") % (1, 2))
+        self.assertEqual(self.dialog.lbl_profile_count.text(), translate("MaxProFrame", "%s of %s profiles") % (1, 2))
         self.dialog._on_save_library()
         self.dialog.le_search.clear()
         self.assertFalse(card.isHidden())
         self.assertIs(self.dialog.cards_view.card_by_code("PGC100"), card)
-        self.assertEqual(self.dialog.lbl_profile_count.text(), translate("frameforge", "%s of %s profiles") % (2, 2))
+        self.assertEqual(self.dialog.lbl_profile_count.text(), translate("MaxProFrame", "%s of %s profiles") % (2, 2))
         self.dialog.refresh_libraries(select_name="Catalog")
         self.family("Custom Profile")
         self.assertEqual(self.dialog.cards_view.card_by_code("PGC100").description_edit.text(), "Correa editada")
@@ -296,10 +296,12 @@ class TestLibraryUsability(unittest.TestCase):
         self.assertFalse(self.dialog.table_sizes.isRowHidden(0))
         self.dialog.le_search.setText("missing")
         self.assertTrue(self.dialog.table_sizes.isRowHidden(0))
-        self.assertEqual(self.dialog.lbl_profiles_empty.text(), translate("frameforge", "No matching profiles."))
-        self.assertEqual(self.dialog.lbl_profile_count.text(), translate("frameforge", "%s of %s profiles") % (0, 1))
+        self.assertEqual(self.dialog.lbl_profiles_empty.text(), translate("MaxProFrame", "No matching profiles."))
+        self.assertEqual(self.dialog.lbl_profile_count.text(), translate("MaxProFrame", "%s of %s profiles") % (0, 1))
         self.family("Pipe")
-        self.assertEqual(self.dialog.lbl_profiles_empty.text(), translate("frameforge", "This family has no profiles."))
+        self.assertEqual(
+            self.dialog.lbl_profiles_empty.text(), translate("MaxProFrame", "This family has no profiles.")
+        )
         self.assertFalse(self.dialog.is_dirty)
 
     def test_readonly_fields_search_and_all_remove_buttons(self):
@@ -312,7 +314,7 @@ class TestLibraryUsability(unittest.TestCase):
         stock_writer.save_user_library("Stock", data)
         self.dialog.refresh_libraries(select_name="Stock")
         self.family("Custom Profile")
-        self.assertIn(translate("frameforge", "Read-only"), self.dialog.lbl_lib_banner.text())
+        self.assertIn(translate("MaxProFrame", "Read-only"), self.dialog.lbl_lib_banner.text())
         card = self.dialog.cards_view.card_by_code("PGC100")
         for field in (card.code_edit, card.weight_edit, card.description_edit):
             self.assertTrue(field.isReadOnly())
@@ -361,7 +363,7 @@ class TestLibraryUsability(unittest.TestCase):
             translator = QtCore.QTranslator()
             self.assertTrue(translator.load(os.path.join(TRANSLATIONSPATH, f"maxproframe_{locale}.qm")))
             for source, expected in messages.items():
-                self.assertEqual(translator.translate("frameforge", source), expected)
+                self.assertEqual(translator.translate("MaxProFrame", source), expected)
 
     def test_clear_selection_disables_library_and_family_removal(self):
         self.family("Square Hollow")

@@ -128,7 +128,7 @@ class TestCProfileUI(unittest.TestCase):
         panel.form_proxy.combo_family.setCurrentText("Square Hollow")
         self.assertTrue(panel.form_proxy.sb_lip_length.isHidden())
         self.assertTrue(panel.form_proxy.label_lip_length.isHidden())
-        self.assertEqual(panel.form_proxy.label_8.text(), translate("frameforge", "Large Radius"))
+        self.assertEqual(panel.form_proxy.label_8.text(), translate("MaxProFrame", "Large Radius"))
         self.assertFalse(panel.form_proxy.sb_flange_thickness.isHidden())
         self.assertFalse(panel.form_proxy.sb_radius2.isHidden())
 
@@ -136,7 +136,7 @@ class TestCProfileUI(unittest.TestCase):
         panel.form_proxy.combo_family.setCurrentText("C")
         self.assertFalse(panel.form_proxy.sb_lip_length.isHidden())
         self.assertFalse(panel.form_proxy.label_lip_length.isHidden())
-        self.assertEqual(panel.form_proxy.label_8.text(), translate("frameforge", "Exterior radius"))
+        self.assertEqual(panel.form_proxy.label_8.text(), translate("MaxProFrame", "Exterior radius"))
         self.assertTrue(panel.form_proxy.sb_flange_thickness.isHidden())
         self.assertTrue(panel.form_proxy.sb_radius2.isHidden())
 
@@ -197,7 +197,7 @@ class TestCProfileUI(unittest.TestCase):
         # Check UI fields
         self.assertFalse(panel.form_proxy.sb_lip_length.isHidden())
         self.assertEqual(panel.form_proxy.sb_lip_length.value(), 15.0)
-        self.assertEqual(panel.form_proxy.label_8.text(), translate("frameforge", "Exterior radius"))
+        self.assertEqual(panel.form_proxy.label_8.text(), translate("MaxProFrame", "Exterior radius"))
 
         # Edit lip length and verify proceed calls set_properties with keyword
         panel.form_proxy.sb_lip_length.setValue(20.0)
@@ -232,7 +232,7 @@ class TestCProfileUI(unittest.TestCase):
         visible_fillet = {i for i in range(len(dialog.TABLE_COLUMNS)) if not dialog.table_sizes.isColumnHidden(i)}
         self.assertEqual(visible_fillet, {0, 1, 2, 3, 5, 7, 8})  # Size, H, W, Thickness, Radius1, Weight, Lip Length
         self.assertEqual(
-            dialog.table_sizes.horizontalHeaderItem(5).text(), translate("frameforge", "Exterior Radius [mm]")
+            dialog.table_sizes.horizontalHeaderItem(5).text(), translate("MaxProFrame", "Exterior Radius [mm]")
         )
 
         # Square Hollow visibility: Lip Length (8) must be hidden
@@ -278,8 +278,8 @@ class TestCProfileUI(unittest.TestCase):
                 translator = QtCore.QTranslator()
                 self.assertTrue(translator.load(os.path.join(TRANSLATIONSPATH, name)))
                 for source, expected in translations.items():
-                    self.assertEqual(translator.translate("frameforge", source), expected)
-                self.assertEqual(translator.translate("frameforge", "Thickness [mm]"), "Espesor [mm]")
+                    self.assertEqual(translator.translate("MaxProFrame", source), expected)
+                self.assertEqual(translator.translate("MaxProFrame", "Thickness [mm]"), "Espesor [mm]")
 
         self.app.installTranslator(translator)
         self.addCleanup(self.app.removeTranslator, translator)

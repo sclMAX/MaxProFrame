@@ -65,7 +65,7 @@ class TestFamilyComboDelegate(unittest.TestCase):
             self.assertEqual(option.text, "T:Custom Profile")
             seen.clear()
             combo.grab()
-            self.assertIn(("frameforge", "Custom Profile"), seen)
+            self.assertIn(("MaxProFrame", "Custom Profile"), seen)
         self.assertEqual(combo.currentText(), "Custom Profile")
         self.assertEqual(panel.form_proxy.combo_family.currentText(), "Custom Profile")
 
