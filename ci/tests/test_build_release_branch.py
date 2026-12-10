@@ -325,9 +325,19 @@ class RefusalTest(ReleaseBranchTestCase):
 
     def test_invalid_branch_name_is_refused(self):
         refs = self.all_refs()
-        for name in ("-x", "bad..name", "a b", "@{-1}"):
+        for name in ("-x", "bad..name", "a b"):
             with self.subTest(name):
                 self.assert_refused(self.tool(f"--branch={name}"), r"not a valid branch name")
+                self.assertEqual(self.all_refs(), refs)
+
+    def test_a_previous_branch_shorthand_is_refused(self):
+        # git check-ref-format --branch expands @{-1} to the branch checked out before: not a name as written.
+        self.git("checkout", "-q", "-b", "elsewhere")
+        self.git("checkout", "-q", "-")
+        refs = self.all_refs()
+        for args in ([], ["--dry-run"]):
+            with self.subTest(args=args):
+                self.assert_refused(self.tool("--branch=@{-1}", *args), r"not a valid branch name")
                 self.assertEqual(self.all_refs(), refs)
 
     def test_unreadable_package_version_is_refused(self):
