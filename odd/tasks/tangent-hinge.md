@@ -35,18 +35,22 @@ Hinge height h = the v where the notch and the relief start.
   starts at h + t: "The outer radius of the corner between {} and {} must be between {min:g} and {max:g} mm."
 - S7 Object and panel: the Folded Corner shows `TangentHinge` in group "Bend"; the Folded Bar panel shows it per corner
   (check box) with the same multi-select, Mixed, expression-less and remembered-value rules as the other bool corner
-  field (`Key`); the open corner row does not show it (it does not fold). Spanish translations, tutorial, README and
+  field (`Key`); it is disabled while the open corner is selected (it does not fold). Spanish translations, tutorial, README and
   CHANGELOG describe it.
 
 ## Tasks
-- T0 [S2] `CornerSettings.tangent_hinge` field (default False), so T1 and T2 share it. route=inline (parent)
+- T0 [S2] `CornerSettings.tangent_hinge` field (default False), so T1 and T2 share it. route=inline (parent);
+  commit=2a064de [x]
 - T1 [S1, S3-S6] unfolded_geometry + folded_geometry: hinge height from the profile, notch/relief/key/step checks at
   h, discs r + t - h - g, strip v <= h, radius limit h + t; tests with a rounded-edge tube (off unchanged, on: cut
-  planes on flat faces, folded sound solid, refusal). route=gentle-ai-worker
+  planes on flat faces, folded sound solid, refusal). route=gentle-ai-worker; commit=2a064de [x]
+  (test_unfolded_geometry 74 OK, test_folded_geometry 23 OK)
 - T2 [S2, S7] FoldedCorner `TangentHinge` + restore, folded_bar settings flow, Folded Bar panel check box, Spanish
-  translation entries; tests. route=gentle-ai-worker
+  translation entries; tests. route=gentle-ai-worker; commit=43ccdc2 [x]
 - T3 [S7] docs (tutorial, README, CHANGELOG), .qm regeneration, verify, full native run of the touched modules.
-  route=parent / gentle-ai-verify
+  route=parent / gentle-ai-verify; commit=(docs commit) [x] docs; native runs [x] (L7)
+- Slices: 2a064de (geometry, 377 lines) and 43ccdc2 (object/panel/i18n) are separate review slices; one PR, or two
+  chained PRs if the reviewer prefers (user's call at publishing).
 
 ## Log
 - L1 User (2026-12-10): "listo ahora, que opciones tenemos para manejar este caso?" (after reading the forum report,
@@ -62,5 +66,11 @@ Hinge height h = the v where the notch and the relief start.
 - L3 Decision: the user selected option "B · Bisagra en la tangente (recomendada)" in the options table (A: corner
   relief removing the arc, C: model the radial cut, D: only document, were not chosen).
 - L4 Decision: default behavior "Desactivado (como hoy)".
+- L6 T2 evidence: test_russian_translation requires every current text finished in maxproframe_ru.ts; the parent added
+  the 3 Russian entries ("Сгиб от касательной" + tooltip, to be confirmed by the Russian translator) and regenerated
+  maxproframe_ru.qm (871 finished). The panel disables (not hides) the check box for the open corner, like Key.
+- L7 Evidence: native FreeCAD 1.1.4, 32 modules matching fold/unfold/translation (test_unfolded_geometry 74,
+  test_folded_geometry 23, test_folded_bar 56, test_folded_bar_panel 116, test_russian_translation 7, ...): all exit 0,
+  0 failures, 0 errors (reports /tmp/gpF3TpqG/tmp.ju41lYg1XX). Full suite not run locally (hangs on GL test, CI).
 - L5 Design (parent): S6 limit chosen as h + t by analogy with S6 of folded-corners.md (inside radius >= t); S3 takes
   t + Rs_in too so the cut also lands on the flat inner face when the inner arc is not concentric.
