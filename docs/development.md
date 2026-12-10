@@ -15,3 +15,14 @@ PRE_COMMIT_HOME="$PWD/.git/pre-commit" VIRTUALENV_APP_DATA="$PWD/.git/virtualenv
 ```
 
 On each commit, pre-commit runs isort then Black on staged Python files using `pyproject.toml`. If either modifies files, the commit stops: review the changes, stage the intended result explicitly, and commit again. Unstaged changes are temporarily stashed by pre-commit and restored. The hook never stages changes for you. CI remains the independent formatting check.
+
+# Lint and security scan
+
+The CI format job also lints the runtime package with ruff (rules in `pyproject.toml`) and scans it with bandit at medium and high severity. Both are pinned in `ci/requirements-format.txt`, so the venv above already has them. Run them before pushing:
+
+```sh
+.git/format-tools/bin/ruff check freecad
+.git/format-tools/bin/bandit -ll -r freecad -x freecad/maxproframe/compile_translations.py
+```
+
+A finding fails the build. Mark an accepted bandit finding with `# nosec <test id>` on its line and a comment that says why it is safe.

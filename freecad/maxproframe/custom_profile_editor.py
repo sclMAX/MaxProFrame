@@ -5,11 +5,7 @@ import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
-
-try:
-    from PySide import QtCore, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtWidgets
+from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.ff_tools import translate
 
@@ -106,7 +102,7 @@ class CustomProfileEditor(QtWidgets.QDialog):
                         "Invalid weight '%s' for custom profile '%s'. Weight must be a positive finite number.",
                     )
                     % (value, code)
-                )
+                ) from None
 
     def start_geometry(self):
         if not self._valid_target():

@@ -5,7 +5,7 @@
 [![CI](https://github.com/sclMAX/MaxProFrame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sclMAX/MaxProFrame/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/sclMAX/MaxProFrame)](https://github.com/sclMAX/MaxProFrame/releases)
 [![FreeCAD](https://img.shields.io/badge/FreeCAD-%E2%89%A5%201.1.4-blue)](https://www.freecad.org)
-[![License: LGPL-3.0](https://img.shields.io/badge/license-LGPL--3.0-green)](LICENSE)
+[![License: LGPL-3.0](https://img.shields.io/badge/license-LGPL--3.0-green)](LICENSE-Code)
 
 **MaxProFrame** is a FreeCAD workbench for structural frames, weldments and profile work. Draw a skeleton with sketches or lines, place standard or custom profiles on its edges, miter and trim the joints, and get a cut list with real cutting angles.
 
@@ -145,4 +145,4 @@ MaxProFrame builds on **FrameForge**, originally written by Vivien Henry ([lukh/
 
 ## License
 
-MaxProFrame is licensed under the [GNU Lesser General Public License v3.0](LICENSE).
+MaxProFrame is licensed under the [GNU Lesser General Public License v3.0](LICENSE-Code); its icons, images and other resources under the same license ([LICENSE-Assets](LICENSE-Assets)).

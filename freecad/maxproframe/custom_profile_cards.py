@@ -19,13 +19,10 @@ import os
 import shutil
 import tempfile
 
-try:
-    from PySide import QtCore, QtGui, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtGui, QtWidgets
-
 import FreeCAD as App
+from PySide import QtCore, QtGui, QtWidgets
 
+from freecad.maxproframe import safe_xml
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
 from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.section_library import resolve_and_validate_asset_path
@@ -208,7 +205,6 @@ def _extract_custom_section_face_from_fcstd(fcstd_path, object_name=None):
     if not fcstd_path or not os.path.isfile(fcstd_path):
         return None
 
-    import xml.etree.ElementTree as ET
     import zipfile
 
     import Part
@@ -217,7 +213,7 @@ def _extract_custom_section_face_from_fcstd(fcstd_path, object_name=None):
         with zipfile.ZipFile(fcstd_path, "r") as archive:
             if "Document.xml" not in archive.namelist():
                 return None
-            tree = ET.fromstring(archive.read("Document.xml"))
+            tree = safe_xml.fromstring(archive.read("Document.xml"))
             brp_file = None
             for obj in tree.iter("Object"):
                 name = obj.get("name")

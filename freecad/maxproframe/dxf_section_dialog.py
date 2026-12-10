@@ -1,11 +1,7 @@
 """Small unit confirmation and modeless native-section review controls."""
 
 import FreeCAD as App
-
-try:
-    from PySide import QtCore, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtWidgets
+from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.ff_tools import translate
 

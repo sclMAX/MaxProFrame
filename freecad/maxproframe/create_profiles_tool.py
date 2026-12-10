@@ -60,7 +60,8 @@ def _bind_ui_children(form, path):
     # before any layout moves or FormProxy snapshots use those aliases.
     from xml.etree import ElementTree
 
-    tree = ElementTree.parse(path)
+    # The addon's own .ui resource, not user data.
+    tree = ElementTree.parse(path)  # nosec B314
     # Promoted FreeCAD widgets (Gui::DoubleSpinBox) resolve as the Qt class they extend.
     extends = {custom.findtext("class"): custom.findtext("extends") for custom in tree.iter("customwidget")}
     for element in tree.iter():
@@ -2518,7 +2519,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 if container:
                     self._placed_in_part = True
 
-                for i, edge in enumerate(edges):
+                for edge in edges:
                     key = (sketch_sel.Object, edge)
                     if key in seen_edges or key in getattr(self, "_excluded_edges", ()):
                         continue

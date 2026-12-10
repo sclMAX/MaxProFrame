@@ -231,7 +231,7 @@ def recalculate_custom_profile_weight(asset_full_path, object_name, target_densi
     except Exception as err:
         if isinstance(err, ValueError):
             raise
-        raise ValueError(f"Failed to recalculate weight for asset '{asset_full_path}': {err}")
+        raise ValueError(f"Failed to recalculate weight for asset '{asset_full_path}': {err}") from err
     finally:
         try:
             shutil.rmtree(temp_dir)
@@ -259,7 +259,7 @@ def purge_unreferenced_assets(library_root, staged_asset_paths, catalog_data):
                 continue
             sizes = fam_data.get("sizes", {})
             if isinstance(sizes, dict):
-                for size_name, size_props in sizes.items():
+                for _size_name, size_props in sizes.items():
                     if isinstance(size_props, dict):
                         asset_p = size_props.get("asset_path")
                         if asset_p and isinstance(asset_p, str):
@@ -285,7 +285,7 @@ def purge_unreferenced_assets(library_root, staged_asset_paths, catalog_data):
                 for fam_k, fam_v in catalog_data.items():
                     if fam_k.startswith("_") or not isinstance(fam_v, dict):
                         continue
-                    for s_k, s_v in fam_v.get("sizes", {}).items():
+                    for _s_k, s_v in fam_v.get("sizes", {}).items():
                         stored = s_v.get("asset_path") if isinstance(s_v, dict) else None
                         if isinstance(stored, str) and portable_asset_path(stored) == portable_asset_path(rel_path):
                             symlink_referenced = True
@@ -306,7 +306,7 @@ def purge_unreferenced_assets(library_root, staged_asset_paths, catalog_data):
                 os.remove(full_staged)
                 deleted.append(rel_path)
             except OSError as err:
-                raise OSError(f"Failed to remove unreferenced asset '{rel_path}': {err}")
+                raise OSError(f"Failed to remove unreferenced asset '{rel_path}': {err}") from err
 
     return deleted
 
@@ -557,7 +557,7 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
     asset_doc = None
     opened_by_importer = False
 
-    for dname, doc in list(App.listDocuments().items()):
+    for _dname, doc in list(App.listDocuments().items()):
         fname = getattr(doc, "FileName", "")
         if fname:
             try:

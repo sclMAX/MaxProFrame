@@ -15,13 +15,9 @@ class MaxProFrame(Gui.Workbench):
     MaxProFrame workbench for FreeCAD.
     """
 
-    import os as _os
-
-    from freecad.maxproframe.ff_tools import ICONPATH as _ICONPATH
-
     MenuText = "MaxProFrame"
     ToolTip = "Create Profiles, Miters, and Cuts from Sketches and Edges"
-    Icon = _os.path.join(_ICONPATH, "metalwb.svg")
+    Icon = os.path.join(ICONPATH, "metalwb.svg")
 
     toolbox_drawing = ["Sketcher_NewSketch", "MaxProFrame_ParametricLine"]
 
@@ -92,9 +88,6 @@ class MaxProFrame(Gui.Workbench):
             populate_ids_tool,
             utilities,
         )
-        from freecad.maxproframe.ff_tools import translate
-
-        App.Console.PrintMessage(translate("frameforge", "Switching to MaxProFrame") + "\n")
 
         # Every group keeps its toolbar; the menu bar gets one MaxProFrame menu with a submenu per group of its own
         # commands. The Sketcher, Part and PartDesign commands stay on their toolbars only.
@@ -112,22 +105,6 @@ class MaxProFrame(Gui.Workbench):
         self.appendMenu([menu, translate("frameforge", "Profiles Group")], self.toolbox_group)
         self.appendMenu([menu, translate("frameforge", "Output")], self.toolbox_output)
         self.appendMenu([menu, translate("frameforge", "Utilities")], self.toolbox_utilities)
-
-    def Activated(self):
-        """
-        code which should be computed when a user switch to this workbench
-        """
-        from freecad.maxproframe.ff_tools import translate
-
-        App.Console.PrintMessage(translate("frameforge", "Workbench MaxProFrame activated.") + "\n")
-
-    def Deactivated(self):
-        """
-        code which should be computed when this workbench is deactivated
-        """
-        from freecad.maxproframe.ff_tools import translate
-
-        App.Console.PrintMessage(translate("frameforge", "Workbench MaxProFrame de-activated.") + "\n")
 
 
 Gui.addWorkbench(MaxProFrame())

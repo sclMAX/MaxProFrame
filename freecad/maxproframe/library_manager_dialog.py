@@ -4,13 +4,9 @@ import math
 import os
 import unicodedata
 
-try:
-    from PySide import QtCore, QtGui, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtGui, QtWidgets
-
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe.dxf_section_dialog import DXFSectionReview, DXFUnitsDialog
 from freecad.maxproframe.dxf_section_import import import_dxf_section, inspect_dxf
@@ -1416,7 +1412,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                             "Invalid weight '%s' for custom profile '%s'. Weight must be a positive finite number.",
                         )
                         % (w_str, name)
-                    )
+                    ) from None
 
         self.current_lib_data[self.current_family]["norm"] = self.le_norm.text().strip()
         self.current_lib_data[self.current_family]["sizes"] = sizes
@@ -2118,7 +2114,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                         continue
                     sizes = fam_v.get("sizes", {})
                     if isinstance(sizes, dict):
-                        for s_k, s_v in sizes.items():
+                        for _s_k, s_v in sizes.items():
                             if isinstance(s_v, dict):
                                 ap = s_v.get("asset_path")
                                 if ap and isinstance(ap, str):
