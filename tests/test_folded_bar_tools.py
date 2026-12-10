@@ -53,6 +53,33 @@ def normal_of(obj, sub):
     return face.Surface.Axis
 
 
+def remove_observers(test):
+    """``observers.remove_all()`` for ``test``: its cleanup removes those the test installed and installs again those
+    removed here (by their factory, as their object type does), so the session goes on with the observers it had."""
+    # The registry's own entries: the factory and the selection flag are what installs each one again.
+    removed = list(observers._INSTALLED.items())
+    observers.remove_all()
+
+    def reinstall():
+        observers.remove_all()
+        for name, entry in removed:
+            observers.ensure(name, entry.factory, entry.selection)
+
+    test.addCleanup(reinstall)
+
+
+def close_documents(but=()):
+    """Close every document but those named ``but``: an earlier test may have left one open, and some tests close the
+    last open document."""
+    for name in list(App.listDocuments()):
+        if name not in but:
+            App.closeDocument(name)
+    if App.GuiUp:
+        from PySide import QtWidgets
+
+        QtWidgets.QApplication.processEvents()
+
+
 class FoldedBarToolsFixture(FoldedBarFixture):
     def make_legs(self):
         """The user's layout: the right, top and left tubes folded into one bar, the bottom one loose."""
@@ -436,7 +463,7 @@ class BarFollowsInTransactionTest(FoldedBarToolsFixture):
         # Made while no bar exists: nothing follows the pieces yet.
         miter = make_end_miter_profile(right, [bottom])
         self.doc.recompute()
-        observers.remove_all()
+        remove_observers(self)
 
         with self.spy_follow() as follow:
             bar = folded_bar.make_folded_bar([right, top, left], bend(**PLAIN))
@@ -462,6 +489,79 @@ class BarFollowsInTransactionTest(FoldedBarToolsFixture):
         miter = self.doc.getObject(name)
         self.assertIsNotNone(miter)
         self.assertEqual([unittest.mock.call(self.doc)], follow.call_args_list)
+        self.assertEqual([miter, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
+
+    def test_a_bar_given_a_tube_with_a_newer_piece_folds_it_at_the_next_recompute(self):
+        (bottom, right, top, left), bar = self.make_legs()
+        miter = make_end_miter_profile(right, [bottom])
+        self.doc.recompute()
+
+        # By hand or by a panel: the bar's own links name the tube, not its newest piece.
+        for prop in ("Segments", "BaseTubes"):
+            with self.subTest(prop=prop):
+                # The right tube taken out of the bar; its corner object stays.
+                folded_bar.set_segments(bar, [top, left])
+                self.doc.recompute()
+                self.assertEqual([top, left], list(bar.Segments))
+                self.assertOneSolid(bar)
+                self.assertFalse(self.follower().is_waiting(self.doc))
+
+                setattr(bar, prop, [right, top, left])
+
+                self.assertTrue(self.follower().is_waiting(self.doc))
+                with self.spy_follow() as follow:
+                    self.doc.recompute()
+                self.assertEqual([unittest.mock.call(self.doc)], follow.call_args_list)
+                self.assertEqual([miter, top, left], list(bar.Segments))
+                self.assertOneSolid(bar)
+                # What the follow and the recompute write on the bar marks nothing.
+                self.assertFalse(self.follower().is_waiting(self.doc))
+
+    def test_a_piece_copied_into_the_document_has_the_next_recompute_follow(self):
+        (bottom, right, top, left), bar = self.make_legs()
+        miter = make_end_miter_profile(right, [bottom])
+        self.doc.recompute()
+        self.assertEqual([miter, top, left], list(bar.Segments))
+        self.assertFalse(self.follower().is_waiting(self.doc))
+
+        # As Paste and Duplicate selection make it: restored into the document.
+        copy = self.doc.copyObject(miter, False)
+
+        self.assertTrue(self.follower().is_waiting(self.doc))
+        tips = folded_bar.bar_tips(bar)
+        self.assertNotEqual(tips, list(bar.Segments))
+        with self.spy_follow() as follow:
+            self.doc.recompute()
+        self.assertEqual([unittest.mock.call(self.doc)], follow.call_args_list)
+        self.assertEqual(tips, list(bar.Segments))
+        self.assertIsNotNone(self.doc.getObject(copy.Name))
+        self.assertOneSolid(bar)
+
+    def miter_then_recompute(self, tube, other):
+        """An End Miter made on ``tube`` in an Undo step of its own, folded by a recompute after that step."""
+        self.doc.UndoMode = 1
+        self.doc.openTransaction("Miter")
+        miter = make_end_miter_profile(tube, [other])
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return miter
+
+    def test_a_redo_bringing_a_piece_back_has_the_bar_follow_it_again(self):
+        (bottom, right, top, left), bar = self.make_legs()
+        miter = self.miter_then_recompute(right, bottom)
+        name = miter.Name
+        self.assertEqual([miter, top, left], list(bar.Segments))
+        self.doc.undo()
+        self.doc.recompute()
+        self.assertEqual([right, top, left], list(bar.Segments))
+
+        self.doc.redo()
+
+        self.assertTrue(self.follower().is_waiting(self.doc))
+        self.doc.recompute()
+        miter = self.doc.getObject(name)
+        self.assertIsNotNone(miter)
         self.assertEqual([miter, top, left], list(bar.Segments))
         self.assertOneSolid(bar)
 

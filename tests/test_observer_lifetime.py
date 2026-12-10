@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 import FreeCAD as App
-from test_folded_bar_tools import FoldedBarToolsFixture
+from test_folded_bar_tools import FoldedBarToolsFixture, close_documents, remove_observers
 
 from freecad.maxproframe import folded_bar, trimmed_profile
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
@@ -98,9 +98,10 @@ class RegistryTest(unittest.TestCase):
     """The registry on its own: idempotent, replaced by another factory, emptied by the last document closed."""
 
     def setUp(self):
-        self.assertEqual([], list(App.listDocuments()), "a document left open by an earlier test")
-        observers().remove_all()
-        self.addCleanup(observers().remove_all)
+        # Closing the last document is what these tests do: none an earlier test left open may stay.
+        close_documents()
+        self.assertEqual([], list(App.listDocuments()))
+        remove_observers(self)
 
     def new_document(self, name):
         doc = App.newDocument(name)
@@ -173,13 +174,37 @@ class RegistryTest(unittest.TestCase):
         self.assertIs(tree, observers().installed()[interlock_highlight.TREE_SELECTION_OBSERVER_KEY])
         self.assertEqual([tree], [call.args[0] for call in selected.call_args_list if call.args[0] is tree])
 
+    def test_without_the_gui_the_teardown_leaves_itself_to_the_next_install(self):
+        doc = self.new_document("ObserverRegistry")
+        probe = observers().ensure(PROBE, Probe)
+
+        # FreeCAD is calling the teardown: it removes every other observer at once, not itself.
+        (add, remove) = spy_document_observers()
+        with patch.object(App, "GuiUp", False), add, remove as removed_spy:
+            App.closeDocument(doc.Name)
+
+        self.assertEqual({}, observers().installed())
+        self.assertEqual([probe], [call.args[0] for call in removed_spy.call_args_list])
+        doc = self.new_document("ObserverRegistry")
+        doc.addObject("App::FeaturePython", "Created")
+        self.assertEqual(0, probe.created)
+
+        # The next install, outside FreeCAD's call, replaces the teardown left.
+        (add, remove) = spy_document_observers()
+        with add as added_spy, remove as removed_spy:
+            again = observers().ensure(PROBE, Probe)
+        self.assertEqual(1, len(added(removed_spy, observers().Teardown)))
+        self.assertEqual(1, len(added(added_spy, observers().Teardown)))
+        doc.addObject("App::FeaturePython", "Created")
+        self.assertEqual(1, again.created)
+
 
 class ObjectObserversTest(FoldedBarToolsFixture):
     """The observers of a Folded Bar and of a trim, installed by the objects that need them."""
 
     def setUp(self):
         super().setUp()
-        observers().remove_all()
+        remove_observers(self)
 
     def test_a_folded_bar_installs_one_new_piece_observer(self):
         (add, remove) = spy_document_observers()
@@ -203,8 +228,9 @@ class ObjectObserversTest(FoldedBarToolsFixture):
         (installed,) = added(added_spy, trimmed_profile.TrimPlacementObserver)
         self.assertIs(installed, observers().installed()[trimmed_profile.TRIM_PLACEMENT_OBSERVER_KEY])
         self.assertIn((self.doc.Name, miter.Name), trimmed_profile._TRIM_MOVES)
-        if list(App.listDocuments()) != [self.doc.Name]:
-            self.fail(f"documents left open by an earlier test: {sorted(App.listDocuments())}")
+        # Its document is to be the last one closed.
+        close_documents(but=(self.doc.Name,))
+        self.assertEqual([self.doc.Name], list(App.listDocuments()))
 
         name = self.doc.Name
         App.closeDocument(name)
@@ -224,7 +250,7 @@ class ObjectObserversTest(FoldedBarToolsFixture):
         path = os.path.join(folder, f"{self.doc.Name}.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
-        observers().remove_all()
+        observers().remove_all()  # the cleanup of setUp installs them again
 
         (add, remove) = spy_document_observers()
         with add as added_spy, remove:

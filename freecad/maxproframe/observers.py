@@ -4,8 +4,9 @@ FreeCAD keeps an observer for the life of the process: importing a module adds n
 odd/tasks/addons-220-review.md, S2). The object type that needs one installs it when it is made or opened
 (``ensure``), once, under its name; the same name with another factory (the module run again by ``importlib.reload``)
 replaces it, so one only is ever active. Closing the last open document is what removes them: with the GUI, from its
-event loop once FreeCAD has finished closing it, unless a document is open again by then; without it, at once.
-``remove_all`` removes them at once (the tests use it).
+event loop once FreeCAD has finished closing it, unless a document is open again by then; without it, at once, all but
+the teardown observer, which FreeCAD is calling then (``Teardown``). ``remove_all`` removes them all at once (the tests
+use it).
 
 Typical use, in the proxy that needs the observer::
 
@@ -58,10 +59,14 @@ def ensure(name, factory, selection=False):
 
 def remove_all():
     """Remove every observer installed, and the one waiting for the last document to close."""
-    for name in list(_INSTALLED):
-        _remove(name)
+    _remove_installed()
     while _TEARDOWN:
         _quietly(App.removeDocumentObserver, _TEARDOWN.pop())
+
+
+def _remove_installed():
+    for name in list(_INSTALLED):
+        _remove(name)
 
 
 def _remove(name):
@@ -99,6 +104,10 @@ class Teardown:
     """Removes every observer installed when the last open document closes.
 
     With the GUI it waits for the event loop: FreeCAD is still telling the observers that the document closes.
+    Without it there is no event loop to wait for: it removes the others at once, which FreeCAD has already called
+    (it is added after them), but not itself: removing an observer frees it, and FreeCAD is running its method. It
+    stays, with nothing to remove, until the next ``ensure`` replaces it or ``remove_all`` removes it, both outside
+    FreeCAD's call.
     """
 
     def slotDeletedDocument(self, doc):
@@ -109,7 +118,7 @@ class Teardown:
 
             QtCore.QTimer.singleShot(0, _remove_all_without_documents)
         else:
-            remove_all()
+            _remove_installed()
 
 
 # The properties of a trim, cutout or drill hole naming the piece it is made from: the links ``newest_piece`` walks.
@@ -125,15 +134,22 @@ class PieceFollower:
     """A document observer that has ``follow(doc)`` link the newest pieces of ``doc``, only when that may be needed.
 
     A document is marked (``wait``) when one of these happens in it: a Folded Bar or a pattern is made or opened, a
-    ``PIECE_LINKS`` property changes, an object is removed, an Undo or Redo runs, or a piece is shown or hidden other
-    than by a recompute (``newest_piece`` goes by what is shown). Before the next recompute of a marked document that
-    ``concerns`` the follower, ``follow(doc)`` runs and the mark goes; one that fails stays marked for the next
-    recompute. No other recompute runs it. A command that makes a piece and recomputes in its own Undo step has the
-    relink in that step, so one Undo takes back both.
+    ``PIECE_LINKS`` property changes, one of the ``OWN_LINKS`` of an object that follows its pieces is set other than
+    by the follow or a recompute (by hand, by a panel), an object is removed, an object is restored into it (opened,
+    pasted, duplicated: ``Document.importObjects``, ``copyObject``), an Undo or Redo runs, or a piece is shown or
+    hidden other than by a recompute (``newest_piece`` goes by what is shown). Before the next recompute of a marked
+    document that ``concerns`` the follower, ``follow(doc)`` runs and the mark goes; one that fails stays marked for
+    the next recompute. No other recompute runs it. A command that makes a piece and recomputes in its own Undo step
+    has the relink in that step, so one Undo takes back both.
     """
+
+    # The properties of an object that follows its pieces (``is_follower``) naming the pieces it starts from.
+    OWN_LINKS = ()
 
     def __init__(self):
         self._waiting = set()
+        # While ``follow`` runs: what it writes marks nothing, or each follow would ask for the next one.
+        self._following = False
 
     def follow(self, doc):
         raise NotImplementedError
@@ -142,6 +158,10 @@ class PieceFollower:
         """Whether ``doc`` holds an object that follows its pieces."""
         raise NotImplementedError
 
+    def is_follower(self, obj):
+        """Whether ``obj`` is an object that follows its pieces: its ``OWN_LINKS`` mark its document."""
+        return False
+
     def wait(self, doc):
         """Mark ``doc``: follow its pieces before its next recompute."""
         self._waiting.add(doc.Name)
@@ -149,11 +169,21 @@ class PieceFollower:
     def is_waiting(self, doc):
         return doc.Name in self._waiting
 
+    def slotCreatedObject(self, obj):
+        # Restored into the document: its properties are set while it restores, when no change marks it.
+        doc = getattr(obj, "Document", None)
+        if doc is not None and getattr(doc, "Restoring", False):
+            self.wait(doc)
+
     def slotChangedObject(self, obj, prop):
         if prop in PIECE_LINKS:
             self._wait_unless_restoring(obj)
         elif prop == "Visibility" and is_piece_on_another(obj):
             # Not the pieces a recompute hides: a Folded Bar hides those it folds.
+            if not getattr(getattr(obj, "Document", None), "Recomputing", False):
+                self._wait_unless_restoring(obj)
+        elif prop in self.OWN_LINKS and not self._following and self.is_follower(obj):
+            # Not what a recompute writes: the object follows its pieces there itself.
             if not getattr(getattr(obj, "Document", None), "Recomputing", False):
                 self._wait_unless_restoring(obj)
 
@@ -167,7 +197,7 @@ class PieceFollower:
         self.wait(doc)
 
     def _wait_unless_restoring(self, obj):
-        # An opened document is marked once its objects are restored (``wait``): they are as saved.
+        # A restored object marks its document once (``slotCreatedObject``), not each property it restores.
         doc = getattr(obj, "Document", None)
         if doc is not None and not getattr(doc, "Restoring", False):
             self.wait(doc)
@@ -178,6 +208,7 @@ class PieceFollower:
         self._waiting.discard(doc.Name)
         if not self.concerns(doc):
             return
+        self._following = True
         try:
             self.follow(doc)
         except Exception:
@@ -185,6 +216,8 @@ class PieceFollower:
             # before: a follow that keeps failing must not go unseen.
             self.wait(doc)
             raise
+        finally:
+            self._following = False
 
     def slotDeletedDocument(self, doc):
         self._waiting.discard(doc.Name)

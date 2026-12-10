@@ -663,11 +663,17 @@ class NewPieceObserver(observers.PieceFollower):
     """Has every Folded Bar fold the newest piece of each of its tubes at the recompute after one is made (S4;
     ``PieceFollower``)."""
 
+    # A bar given a tube (or a piece) names it, not the newest piece made on it.
+    OWN_LINKS = ("Segments", "BaseTubes")
+
     def follow(self, doc):
         follow_new_pieces(doc)
 
     def concerns(self, doc):
         return any(is_foldedbar(obj) for obj in doc.Objects)
+
+    def is_follower(self, obj):
+        return is_foldedbar(obj)
 
 
 # The key ``observers`` installs ``NewPieceObserver`` under.

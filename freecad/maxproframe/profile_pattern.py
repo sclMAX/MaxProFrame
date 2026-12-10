@@ -796,6 +796,9 @@ class NewestPieceObserver(observers.PieceFollower):
     """Has every pattern follow the newest piece of its chain (``PieceFollower``), and show it after an Undo or Redo
     that relinked its copies."""
 
+    # A pattern given another piece names it, not the newest piece made on it.
+    OWN_LINKS = ("Piece",)
+
     def __init__(self):
         super().__init__()
         self._relinked = {}
@@ -805,6 +808,9 @@ class NewestPieceObserver(observers.PieceFollower):
 
     def concerns(self, doc):
         return any(is_profile_pattern(obj) for obj in doc.Objects)
+
+    def is_follower(self, obj):
+        return is_profile_pattern(obj)
 
     def slotChangedObject(self, obj, prop):
         if prop == "LinkedObject" and getattr(obj.Document, "Transacting", False):
