@@ -23,14 +23,16 @@ def elf_hash(val_bytes):
 
 def build_qm_bytes(entries):
     """
-    Builds binary QM file content from list of (context, source, translation).
+    Builds binary QM file content from list of (context, source, translation) or (context, source, translation,
+    comment); the comment is the disambiguation of a source with more than one meaning.
     """
     magic = bytes([0x3C, 0xB8, 0x64, 0x18, 0xCA, 0xEF, 0x9C, 0x95, 0xCD, 0x21, 0x1C, 0xBF, 0x60, 0xA1, 0xBD, 0xDD])
 
     messages = bytearray()
     hash_pairs = []
 
-    for ctx, src, trans in entries:
+    for ctx, src, trans, *rest in entries:
+        comment = rest[0] if rest else ""
         if not trans:
             continue
         offset = len(messages)
@@ -48,6 +50,13 @@ def build_qm_bytes(entries):
         messages.extend(struct.pack(">I", len(ctx_bytes)))
         messages.extend(ctx_bytes)
 
+        if comment:
+            # Tag_Comment = 0x08: a lookup must give this disambiguation to get this message.
+            comment_bytes = comment.encode("utf-8")
+            messages.append(0x08)
+            messages.extend(struct.pack(">I", len(comment_bytes)))
+            messages.extend(comment_bytes)
+
         # Tag_Translation = 0x03
         messages.append(0x03)
         messages.extend(struct.pack(">I", len(trans_bytes)))
@@ -56,7 +65,8 @@ def build_qm_bytes(entries):
         # Tag_End = 0x01
         messages.append(0x01)
 
-        h = elf_hash(src_bytes)
+        # As QTranslator looks it up: the hash of the source followed by the disambiguation.
+        h = elf_hash(src_bytes + (comment.encode("utf-8") if comment else b""))
         hash_pairs.append((h, offset))
 
     hash_pairs.sort(key=lambda x: x[0])
@@ -99,7 +109,7 @@ def compile_ts(ts_path, qm_path=None):
                 trans_text = trans_elem.text or ""
                 # As Qt's lrelease: unfinished messages and those gone from the sources are left out.
                 if src_text and trans_text and trans_elem.get("type") not in ("unfinished", "vanished", "obsolete"):
-                    entries.append((ctx_name, src_text, trans_text))
+                    entries.append((ctx_name, src_text, trans_text, msg_elem.findtext("comment") or ""))
 
     qm_data = build_qm_bytes(entries)
     os.makedirs(os.path.dirname(os.path.abspath(qm_path)), exist_ok=True)
