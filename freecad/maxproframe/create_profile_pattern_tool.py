@@ -197,17 +197,17 @@ class ProfilePatternTaskPanel:
     def _build_form(self):
         obj = self.edited
         form = QtGui.QWidget()
-        form.setWindowTitle(translate("frameforge", "Profile Pattern"))
+        form.setWindowTitle(translate("MaxProFrame", "Profile Pattern"))
         layout = QtGui.QVBoxLayout(form)
 
-        form.groupBox_picks = QtGui.QGroupBox(translate("frameforge", "Piece and direction"))
+        form.groupBox_picks = QtGui.QGroupBox(translate("MaxProFrame", "Piece and direction"))
         picks = QtGui.QGridLayout(form.groupBox_picks)
         picks.setColumnStretch(1, 1)
         rows = (
-            ("piece", translate("frameforge", "Piece"), PIECE),
-            ("edge", translate("frameforge", "Direction"), EDGE),
-            ("face1", translate("frameforge", "Face 1"), FACES),
-            ("face2", translate("frameforge", "Face 2"), None),
+            ("piece", translate("MaxProFrame", "Piece"), PIECE),
+            ("edge", translate("MaxProFrame", "Direction"), EDGE),
+            ("face1", translate("MaxProFrame", "Face 1"), FACES),
+            ("face2", translate("MaxProFrame", "Face 2"), None),
         )
         for row, (name, title, kind) in enumerate(rows):
             setattr(form, f"{name}_title", QtGui.QLabel(title))
@@ -216,7 +216,7 @@ class ProfilePatternTaskPanel:
             picks.addWidget(getattr(form, f"{name}_label"), row, 1)
             if kind is None:
                 continue
-            button = QtGui.QPushButton(translate("frameforge", "Change"))
+            button = QtGui.QPushButton(translate("MaxProFrame", "Change"))
             button.setCheckable(True)
             button.toggled.connect(lambda checked, kind=kind: self._toggled(kind, checked))
             setattr(form, f"button_{kind}", button)
@@ -227,13 +227,13 @@ class ProfilePatternTaskPanel:
         picks.addWidget(form.hint_label, len(rows), 0, 1, 3)
         layout.addWidget(form.groupBox_picks)
 
-        form.groupBox_pattern = QtGui.QGroupBox(translate("frameforge", "Pattern"))
+        form.groupBox_pattern = QtGui.QGroupBox(translate("MaxProFrame", "Pattern"))
         fields = QtGui.QFormLayout(form.groupBox_pattern)
         form.combo_mode = QtGui.QComboBox()
         for mode in MODES:
-            form.combo_mode.addItem(translate("frameforge", MODE_LABELS[mode]), mode)
+            form.combo_mode.addItem(translate("MaxProFrame", MODE_LABELS[mode]), mode)
         form.combo_mode.setCurrentIndex(MODES.index(obj.Mode) if obj is not None else 0)
-        fields.addRow(translate("frameforge", "Mode"), form.combo_mode)
+        fields.addRow(translate("MaxProFrame", "Mode"), form.combo_mode)
         form.mode_label = QtGui.QLabel()
         form.mode_label.setWordWrap(True)
         form.mode_label.setStyleSheet("color: #c06000;")
@@ -241,22 +241,22 @@ class ProfilePatternTaskPanel:
         form.label_count = QtGui.QLabel()
         form.spin_count = count_field(1, MAX_COUNT, obj.Count if obj is not None else 1)
         fields.addRow(form.label_count, form.spin_count)
-        form.label_pitch = QtGui.QLabel(translate("frameforge", "Pitch (center to center)"))
+        form.label_pitch = QtGui.QLabel(translate("MaxProFrame", "Pitch (center to center)"))
         form.spin_pitch = length_field(0.0, MAX_PITCH, obj.Pitch.Value if obj is not None else DEFAULT_PITCH)
         fields.addRow(form.label_pitch, form.spin_pitch)
-        form.label_sense = QtGui.QLabel(translate("frameforge", "Sense"))
+        form.label_sense = QtGui.QLabel(translate("MaxProFrame", "Sense"))
         form.combo_sense = QtGui.QComboBox()
         for sense in SENSES:
-            form.combo_sense.addItem(translate("frameforge", SENSE_LABELS[sense]), sense)
+            form.combo_sense.addItem(translate("MaxProFrame", SENSE_LABELS[sense]), sense)
         form.combo_sense.setCurrentIndex(SENSES.index(obj.Sense) if obj is not None else 0)
         fields.addRow(form.label_sense, form.combo_sense)
         form.result_label = QtGui.QLabel()
         fields.addRow(form.result_label)
         layout.addWidget(form.groupBox_pattern)
 
-        form.groupBox_preview = QtGui.QGroupBox(translate("frameforge", "Preview"))
+        form.groupBox_preview = QtGui.QGroupBox(translate("MaxProFrame", "Preview"))
         preview = QtGui.QVBoxLayout(form.groupBox_preview)
-        form.cb_auto_update = QtGui.QCheckBox(translate("frameforge", "Update automatically"))
+        form.cb_auto_update = QtGui.QCheckBox(translate("MaxProFrame", "Update automatically"))
         form.cb_auto_update.setChecked(get_param_group().GetBool(self.auto_preview_param, self.auto_preview_default))
         form.status_label = QtGui.QLabel()
         preview.addWidget(form.cb_auto_update)
@@ -301,9 +301,9 @@ class ProfilePatternTaskPanel:
             self._set_armed(None)
             self._show_hint()
         form.label_count.setText(
-            translate("frameforge", "Copies")
+            translate("MaxProFrame", "Copies")
             if count_and_pitch
-            else translate("frameforge", "Pieces (the original included)")
+            else translate("MaxProFrame", "Pieces (the original included)")
         )
         problem = self._between_faces_problem()
         form.mode_label.setText(problem or "")
@@ -313,7 +313,7 @@ class ProfilePatternTaskPanel:
             item.setEnabled(not problem or not count_and_pitch)
         text = ""
         if not count_and_pitch and self.obj is not None and _in_document(self.obj) and not self._error:
-            text = translate("frameforge", "Gap: {}. Pitch: {}.").format(
+            text = translate("MaxProFrame", "Gap: {}. Pitch: {}.").format(
                 length_text(self.obj.Gap.Value), length_text(self.obj.Spacing.Value)
             )
         form.result_label.setText(text)
@@ -343,7 +343,7 @@ class ProfilePatternTaskPanel:
     def _name(item):
         """(object label, sub-element) of a reference row."""
         if item is None:
-            return translate("frameforge", "None"), ""
+            return translate("MaxProFrame", "None"), ""
         obj, sub = item
         # A mapped name (";g1;SKT.Edge1") reads as its plain element name.
         sub = (sub or "").rsplit(".", 1)[-1]
@@ -357,16 +357,16 @@ class ProfilePatternTaskPanel:
         if self._armed == PIECE:
             return self._piece_hint()
         if self._armed == EDGE:
-            return translate("frameforge", "Click a straight edge, of the frame for instance, for the direction.")
+            return translate("MaxProFrame", "Click a straight edge, of the frame for instance, for the direction.")
         if self._armed == FACES:
             return self._faces_hint()
         if self.piece is None or self.edge is None:
             return translate(
-                "frameforge",
+                "MaxProFrame",
                 "Click a straight edge, of the frame for instance, for the direction. For Between faces, click the "
                 "two planar faces the pieces go between.",
             )
-        return translate("frameforge", "Press Change to pick another piece, direction or faces.")
+        return translate("MaxProFrame", "Press Change to pick another piece, direction or faces.")
 
     # Change buttons.
 
@@ -392,11 +392,11 @@ class ProfilePatternTaskPanel:
     def _show_messages(self):
         self.form.message_label.setText("\n".join(self._messages + ([self._error] if self._error else [])))
         if self._previewed != self._wanted():
-            status = translate("frameforge", "Pending changes")
+            status = translate("MaxProFrame", "Pending changes")
         elif self.obj is not None and _in_document(self.obj):
-            status = translate("frameforge", "Preview updated")
+            status = translate("MaxProFrame", "Preview updated")
         else:
-            status = translate("frameforge", "No preview")
+            status = translate("MaxProFrame", "No preview")
         self.form.status_label.setText(status)
 
     # Picks.
@@ -418,21 +418,21 @@ class ProfilePatternTaskPanel:
     @staticmethod
     def _piece_hint():
         return translate(
-            "frameforge",
+            "MaxProFrame",
             "Select the piece to repeat: click a profile, a trimmed profile, a cutout, a drill hole or a folded bar.",
         )
 
     @staticmethod
     def _edge_hint():
-        return translate("frameforge", "Click a straight edge for the direction of the copies.")
+        return translate("MaxProFrame", "Click a straight edge for the direction of the copies.")
 
     @staticmethod
     def _faces_hint():
-        return translate("frameforge", "Click the two planar faces the pieces go between.")
+        return translate("MaxProFrame", "Click the two planar faces the pieces go between.")
 
     @staticmethod
     def _faces_on_piece():
-        return translate("frameforge", "The faces must not be on the piece: it moves between them.")
+        return translate("MaxProFrame", "The faces must not be on the piece: it moves between them.")
 
     def _faces_on(self, piece):
         """Whether a face of Between faces is on ``piece`` or on what it is built on."""
@@ -445,25 +445,25 @@ class ProfilePatternTaskPanel:
         if self.piece is None or self._armed == PIECE:
             return self._pick_piece(obj)
         if is_pattern_link(obj):
-            return False, [translate("frameforge", "Click the frame, not a copy of the pattern.")]
+            return False, [translate("MaxProFrame", "Click the frame, not a copy of the pattern.")]
         kind = {"edge": EDGE, "face": FACES}.get(element_kind(obj, sub))
         if kind is None or self._armed not in (None, kind):
             if self._armed is not None:
                 return False, [self._hint()]
             return False, [
-                translate("frameforge", "Click a straight edge for the direction, or a planar face for Between faces.")
+                translate("MaxProFrame", "Click a straight edge for the direction, or a planar face for Between faces.")
             ]
         if kind == FACES and obj in list(_trim_chain(self.piece)):
             return False, [self._faces_on_piece()]
         if kind == EDGE:
             if self._armed is None and self.edge is not None:
-                return False, [translate("frameforge", "Press Change next to Direction to pick another edge.")]
+                return False, [translate("MaxProFrame", "Press Change next to Direction to pick another edge.")]
             self.edge = (obj, sub)
             self._set_armed(None)
             return True, []
         if self._armed is None:
             if len(self.faces) >= 2:
-                return False, [translate("frameforge", "Press Change next to the faces to pick two other faces.")]
+                return False, [translate("MaxProFrame", "Press Change next to the faces to pick two other faces.")]
             self.faces = self.faces + [(obj, sub)]
             return True, []
         self._new_faces.append((obj, sub))
@@ -475,7 +475,7 @@ class ProfilePatternTaskPanel:
 
     def _pick_piece(self, obj):
         if is_pattern_link(obj):
-            return False, [translate("frameforge", "Click the piece itself, not a copy of a pattern.")]
+            return False, [translate("MaxProFrame", "Click the piece itself, not a copy of a pattern.")]
         if not is_piece(obj):
             return False, [self._piece_hint()]
         # The faces only count in Between faces: in Count and pitch they are hidden and unused.
@@ -490,7 +490,7 @@ class ProfilePatternTaskPanel:
             self._remember_offsets()
         messages = [] if self.edge is not None else [self._edge_hint()]
         if self._placed_before(previous):
-            messages.append(translate("frameforge", "The former piece stays where Between faces placed it."))
+            messages.append(translate("MaxProFrame", "The former piece stays where Between faces placed it."))
         return True, messages
 
     def _placed_before(self, piece):

@@ -119,9 +119,9 @@ def _picked_point(obj, sub):
 def trimmed_body_problem(fp, obj):
     """Why ``obj`` cannot be the body trimmed by ``fp`` (None while creating), or None when it can."""
     if not (is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj)):
-        return translate("frameforge", "{} is not a profile").format(obj.Label)
+        return translate("MaxProFrame", "{} is not a profile").format(obj.Label)
     if fp is not None and fp in _trim_chain(obj):
-        return translate("frameforge", "{} cannot trim itself").format(obj.Label)
+        return translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)
     return None
 
 
@@ -215,7 +215,7 @@ def fold_problem(body, target):
             continue
         for pair in _folded_pairs(bar):
             if {getattr(p, "Name", None) for p in pair} == {profile.Name, other.Name}:
-                return translate("frameforge", "{} cannot be cut at its folded corner with {}.").format(
+                return translate("MaxProFrame", "{} cannot be cut at its folded corner with {}.").format(
                     profile.Label, other.Label
                 )
     return None
@@ -254,7 +254,7 @@ def parallel_problem(body, target):
     if axis is None or not isinstance(face, Part.Face):
         return None
     if abs(face_normal(face).dot(axis)) < TOLERANCE:
-        return translate("frameforge", "{} runs parallel to the target: it cannot reach it").format(body.Label)
+        return translate("MaxProFrame", "{} runs parallel to the target: it cannot reach it").format(body.Label)
     return None
 
 
@@ -322,14 +322,14 @@ class ExtendCutTaskPanel:
     def texts(self):
         """The translated texts of the panel, by role."""
         return {
-            "title": translate("frameforge", "Extend / Cut"),
-            "edit_title": translate("frameforge", "Edit Extend / Cut"),
-            "hint": translate("frameforge", "Click the profiles to extend or cut. Ctrl+click drops one."),
-            "edit_hint": translate("frameforge", "Click a face to change the target."),
-            "no_target": translate("frameforge", "Click a face, or select a profile in the tree."),
-            "pick_target": translate("frameforge", "Click the new target face, or select a profile in the tree."),
-            "missing_target": translate("frameforge", "Select the target face or profile."),
-            "missing_profiles": translate("frameforge", "Select the profiles to extend or cut."),
+            "title": translate("MaxProFrame", "Extend / Cut"),
+            "edit_title": translate("MaxProFrame", "Edit Extend / Cut"),
+            "hint": translate("MaxProFrame", "Click the profiles to extend or cut. Ctrl+click drops one."),
+            "edit_hint": translate("MaxProFrame", "Click a face to change the target."),
+            "no_target": translate("MaxProFrame", "Click a face, or select a profile in the tree."),
+            "pick_target": translate("MaxProFrame", "Click the new target face, or select a profile in the tree."),
+            "missing_target": translate("MaxProFrame", "Select the target face or profile."),
+            "missing_profiles": translate("MaxProFrame", "Select the profiles to extend or cut."),
         }
 
     def __init__(self, selection=(), edited=None):
@@ -425,19 +425,19 @@ class ExtendCutTaskPanel:
         form = self.form
         for setter, text in (
             (form.setWindowTitle, self.texts()["title"]),
-            (form.groupBox_target.setTitle, translate("frameforge", "Target")),
-            (form.groupBox_profiles.setTitle, translate("frameforge", "Profiles")),
+            (form.groupBox_target.setTitle, translate("MaxProFrame", "Target")),
+            (form.groupBox_profiles.setTitle, translate("MaxProFrame", "Profiles")),
             (form.hint_label.setText, self.texts()["hint"]),
-            (form.change_target_button.setText, translate("frameforge", "Change target")),
-            (form.remove_button.setText, translate("frameforge", "Remove")),
-            (form.flip_button.setText, translate("frameforge", "Flip side")),
-            (form.gap_label.setText, translate("frameforge", "Gap")),
+            (form.change_target_button.setText, translate("MaxProFrame", "Change target")),
+            (form.remove_button.setText, translate("MaxProFrame", "Remove")),
+            (form.flip_button.setText, translate("MaxProFrame", "Flip side")),
+            (form.gap_label.setText, translate("MaxProFrame", "Gap")),
             (
                 form.colors_label.setText,
-                translate("frameforge", "Target in orange, profiles in blue, discarded pieces in red."),
+                translate("MaxProFrame", "Target in orange, profiles in blue, discarded pieces in red."),
             ),
-            (form.groupBox_preview.setTitle, translate("frameforge", "Preview")),
-            (form.cb_auto_update.setText, translate("frameforge", "Update automatically")),
+            (form.groupBox_preview.setTitle, translate("MaxProFrame", "Preview")),
+            (form.cb_auto_update.setText, translate("MaxProFrame", "Update automatically")),
         ):
             setter(text)
 
@@ -447,12 +447,12 @@ class ExtendCutTaskPanel:
         if faces:
             # A click inside a closed sketch picks its inner face: the guide sketch is never a target.
             if obj.isDerivedFrom("Sketcher::SketchObject"):
-                return (), translate("frameforge", "{}: a sketch cannot be the target").format(obj.Label)
+                return (), translate("MaxProFrame", "{}: a sketch cannot be the target").format(obj.Label)
             face = obj.getSubObject(faces[0])
             if not isinstance(face, Part.Face):
-                return (), translate("frameforge", "{}: {} is not a face").format(obj.Label, faces[0])
+                return (), translate("MaxProFrame", "{}: {} is not a face").format(obj.Label, faces[0])
             if not is_flat_face(face):
-                return (), translate("frameforge", "{}: {} is not a planar face").format(obj.Label, faces[0])
+                return (), translate("MaxProFrame", "{}: {} is not a planar face").format(obj.Label, faces[0])
             return tuple(faces[:1]), None
         return (), trimmed_body_problem(None, obj)
 
@@ -498,7 +498,7 @@ class ExtendCutTaskPanel:
         if problem is not None:
             return [problem]
         if any(_related(obj, profile) for profile in self.profiles):
-            return [translate("frameforge", "{} cannot trim itself").format(obj.Label)]
+            return [translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)]
         for profile in self.profiles:
             problem = fold_problem(profile, obj)
             if problem is not None:
@@ -521,9 +521,9 @@ class ExtendCutTaskPanel:
     def _add_profile(self, obj):
         """List ``obj`` as a profile to extend or cut; return the problems."""
         if _base_profile(obj) is None:
-            return [translate("frameforge", "{} is not a profile").format(obj.Label)]
+            return [translate("MaxProFrame", "{} is not a profile").format(obj.Label)]
         if self.target is not None and _related(obj, self.target[0]):
-            return [translate("frameforge", "{} cannot trim itself").format(obj.Label)]
+            return [translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)]
         problem = fold_problem(obj, self.target[0]) if self.target is not None else None
         if problem is not None:
             return [problem]
@@ -539,7 +539,7 @@ class ExtendCutTaskPanel:
     @staticmethod
     def _already_cut_message(body):
         profile = _base_profile(body) or body
-        return translate("frameforge", "{} is already cut against this target").format(profile.Label)
+        return translate("MaxProFrame", "{} is already cut against this target").format(profile.Label)
 
     def remove_selected(self):
         if self._gate.wait(self.remove_selected):
@@ -584,7 +584,7 @@ class ExtendCutTaskPanel:
             if not choosable:
                 messages.append(
                     translate(
-                        "frameforge", "{}: the target does not cross the profile, there is no side to choose."
+                        "MaxProFrame", "{}: the target does not cross the profile, there is no side to choose."
                     ).format(profile.Label)
                 )
             elif (not kept_start) == auto_start:
@@ -634,7 +634,7 @@ class ExtendCutTaskPanel:
         for obj in self.profiles:
             text = f"{obj.Label} ({obj.Name})"
             if obj.Name in self.keep_ends:
-                text = translate("frameforge", "{}, side flipped").format(text)
+                text = translate("MaxProFrame", "{}, side flipped").format(text)
             self.form.profiles_list.addItem(text)
         self._update_flip_button()
         self._messages = list(messages)
@@ -663,11 +663,11 @@ class ExtendCutTaskPanel:
 
     def _show_status(self):
         if self._previewed != self._wanted():
-            text = translate("frameforge", "Pending changes")
+            text = translate("MaxProFrame", "Pending changes")
         elif self._previews or self.edited is not None:
-            text = translate("frameforge", "Preview updated")
+            text = translate("MaxProFrame", "Preview updated")
         else:
-            text = translate("frameforge", "No preview")
+            text = translate("MaxProFrame", "No preview")
         self.form.status_label.setText(text)
         self._enable_apply()
 
@@ -863,7 +863,7 @@ class ExtendCutTaskPanel:
                 piece = _cut_off_piece(obj)
             except Exception as error:
                 App.Console.PrintWarning(
-                    translate("frameforge", "{}: the discarded piece cannot be shown: {}\n").format(obj.Label, error)
+                    translate("MaxProFrame", "{}: the discarded piece cannot be shown: {}\n").format(obj.Label, error)
                 )
                 continue
             if not piece.isNull() and piece.Volume > DISCARDED_MIN_VOLUME:
@@ -1169,10 +1169,10 @@ class ExtendCutTaskPanel:
         if button is None:
             return
         invalidate_wrapper_on_destroy(button)
-        button.setText(translate("frameforge", "Apply and continue"))
+        button.setText(translate("MaxProFrame", "Apply and continue"))
         button.setToolTip(
             translate(
-                "frameforge",
+                "MaxProFrame",
                 "Create these cuts in their own Undo step and keep the panel open with the same profiles: click "
                 "the target of their other end.",
             )

@@ -37,14 +37,14 @@ class NotchTaskPanel(ExtendCutTaskPanel):
 
     def texts(self):
         return {
-            "title": translate("frameforge", "Notch"),
-            "edit_title": translate("frameforge", "Edit Notch"),
-            "hint": translate("frameforge", "Click the profiles to notch. Ctrl+click drops one."),
-            "edit_hint": translate("frameforge", "Click a profile to change the target."),
-            "no_target": translate("frameforge", "Click the target profile, or select it in the tree."),
-            "pick_target": translate("frameforge", "Click the new target profile, or select it in the tree."),
-            "missing_target": translate("frameforge", "Select the target profile."),
-            "missing_profiles": translate("frameforge", "Select the profiles to notch."),
+            "title": translate("MaxProFrame", "Notch"),
+            "edit_title": translate("MaxProFrame", "Edit Notch"),
+            "hint": translate("MaxProFrame", "Click the profiles to notch. Ctrl+click drops one."),
+            "edit_hint": translate("MaxProFrame", "Click a profile to change the target."),
+            "no_target": translate("MaxProFrame", "Click the target profile, or select it in the tree."),
+            "pick_target": translate("MaxProFrame", "Click the new target profile, or select it in the tree."),
+            "missing_target": translate("MaxProFrame", "Select the target profile."),
+            "missing_profiles": translate("MaxProFrame", "Select the profiles to notch."),
         }
 
     def _target_faces(self, obj, subs):
