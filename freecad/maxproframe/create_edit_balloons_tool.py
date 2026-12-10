@@ -338,6 +338,7 @@ class CreateBalloonsCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "create-balloons.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_CreateBalloons", "Create Balloons"),
             "Accel": "M, O",
             "ToolTip": QT_TRANSLATE_NOOP(
@@ -376,6 +377,7 @@ class RefreshBalloonsCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "refresh-balloons.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_RefreshBalloons", "Refresh Balloons"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_RefreshBalloons",

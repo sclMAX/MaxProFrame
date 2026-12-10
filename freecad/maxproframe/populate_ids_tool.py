@@ -271,6 +271,7 @@ class PopulateIDsCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "populate-ids.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_PopulateIDs", "Populate IDs"),
             "Accel": "M, U",
             "ToolTip": QT_TRANSLATE_NOOP(
@@ -307,6 +308,7 @@ class ResetIDsCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "reset-ids.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_ResetIDs", "Reset IDs"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_ResetIDs",

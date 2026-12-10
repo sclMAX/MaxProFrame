@@ -1286,6 +1286,7 @@ class ExtendCutCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "corner-end-trim.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_ExtendCut", "Extend / Cut"),
             "Accel": "M, E",
             "ToolTip": QT_TRANSLATE_NOOP(

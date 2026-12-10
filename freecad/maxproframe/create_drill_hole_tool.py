@@ -1604,6 +1604,7 @@ class DrillHoleCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "drill-hole.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_DrillHole", "Drill Hole"),
             "Accel": "M, D",
             "ToolTip": QT_TRANSLATE_NOOP(

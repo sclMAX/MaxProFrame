@@ -182,6 +182,7 @@ class CreateBOMCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "bom.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_CreateBOM", "Create BOM"),
             "Accel": "M, B",
             "ToolTip": QT_TRANSLATE_NOOP(
