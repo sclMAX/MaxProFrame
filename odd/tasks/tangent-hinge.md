@@ -72,5 +72,11 @@ Hinge height h = the v where the notch and the relief start.
 - L7 Evidence: native FreeCAD 1.1.4, 32 modules matching fold/unfold/translation (test_unfolded_geometry 74,
   test_folded_geometry 23, test_folded_bar 56, test_folded_bar_panel 116, test_russian_translation 7, ...): all exit 0,
   0 failures, 0 errors (reports /tmp/gpF3TpqG/tmp.ju41lYg1XX). Full suite not run locally (hangs on GL test, CI).
+- L8 Verify (gentle-ai-verify, Risk: item 3): S1-S7 met; differential base d59f47c vs feature with the option off,
+  8 cases (sharp/rounded, key, clearance, Stepped, flipped, open corner): identical volumes, lengths, faces, boolean
+  diff 0. Its two regression tests added in ceb0c1c.
+- L9 Native review review-93542dc686286fef (lenses risk, reliability; escalated item 3): approved, acknowledged.
+  Advisories: R3-001 (fixture cannot tell the hinge terms apart) fixed in 96a403f; R3-002 (tangent hinge with
+  Interlock fingers not tested) left as a follow-up.
 - L5 Design (parent): S6 limit chosen as h + t by analogy with S6 of folded-corners.md (inside radius >= t); S3 takes
   t + Rs_in too so the cut also lands on the flat inner face when the inner arc is not concentric.
