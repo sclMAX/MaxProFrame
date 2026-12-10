@@ -29,6 +29,7 @@ from dataclasses import replace
 import FreeCAD as App
 import Part
 
+from freecad.maxproframe import observers
 from freecad.maxproframe._utils import is_foldedbar, piece_stack
 from freecad.maxproframe.ff_tools import ICONPATH, get_param_group, place_in_container_of, translate
 from freecad.maxproframe.folded_chain import ChainError, build_chain
@@ -36,7 +37,6 @@ from freecad.maxproframe.folded_corner import corner_key, corner_settings, make_
 from freecad.maxproframe.folded_geometry import fold_bar
 from freecad.maxproframe.interlock import interlock_key, interlock_settings, on_folded_corner
 from freecad.maxproframe.profile_pattern import (
-    PieceFollower,
     container_placement,
     global_element,
     global_shape,
@@ -515,7 +515,8 @@ def _sound(bar, shape):
 
 class FoldedBar:
     def __init__(self, obj):
-        ensure_observer()
+        # It folds the newest piece of each tube from its first recompute: a tube may have newer pieces already.
+        ensure_observer().wait(obj.Document)
         self.add_properties(obj)
         obj.Proxy = self
 
@@ -658,23 +659,24 @@ class FoldedBar:
         return None
 
 
-class NewPieceObserver(PieceFollower):
+class NewPieceObserver(observers.PieceFollower):
     """Has every Folded Bar fold the newest piece of each of its tubes at the recompute after one is made (S4;
     ``PieceFollower``)."""
 
     def follow(self, doc):
         follow_new_pieces(doc)
 
+    def concerns(self, doc):
+        return any(is_foldedbar(obj) for obj in doc.Objects)
 
-# The name ``observers`` installs ``NewPieceObserver`` under.
-NEW_PIECE_OBSERVER = "folded_bar.NewPieceObserver"
+
+# The key ``observers`` installs ``NewPieceObserver`` under.
+NEW_PIECE_OBSERVER_KEY = "folded_bar.NewPieceObserver"
 
 
 def ensure_observer():
     """The ``NewPieceObserver``, installed on first use of a Folded Bar."""
-    from freecad.maxproframe import observers
-
-    return observers.ensure(NEW_PIECE_OBSERVER, NewPieceObserver)
+    return observers.ensure(NEW_PIECE_OBSERVER_KEY, NewPieceObserver)
 
 
 def _at_its_place(shape):

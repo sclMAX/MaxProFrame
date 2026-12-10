@@ -21,9 +21,11 @@ import Part
 from test_folded_bar import FoldedBarFixture
 from test_unfolded_geometry import PLAIN, STEEL, bend
 
-from freecad.maxproframe import folded_bar
+from freecad.maxproframe import folded_bar, observers
+from freecad.maxproframe._utils import piece_stack
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, make_extruded_cutout
+from freecad.maxproframe.drill_hole import _builds_on
 from freecad.maxproframe.folded_chain import build_chain
 from freecad.maxproframe.folded_geometry import fold
 from freecad.maxproframe.profile_pattern import container_placement, placed
@@ -411,6 +413,160 @@ class BarFollowsInTransactionTest(FoldedBarToolsFixture):
         self.assertEqual([unittest.mock.call(self.doc)], follow.call_args_list)
         self.assertEqual([miter, top, left], list(bar.Segments))
         self.assertOneSolid(bar)
+
+    def spy_follow(self, **options):
+        return unittest.mock.patch.object(
+            folded_bar, "follow_new_pieces", wraps=folded_bar.follow_new_pieces, **options
+        )
+
+    def follower(self):
+        return observers.installed()[folded_bar.NEW_PIECE_OBSERVER_KEY]
+
+    def two_miters(self):
+        """(bottom, right, top, left, bar, first, second): two End Miters made in turn on the right tube."""
+        (bottom, right, top, left), bar = self.make_legs()
+        first = make_end_miter_profile(right, [bottom])
+        self.doc.recompute()
+        second = make_end_miter_profile(right, [bottom])
+        self.doc.recompute()
+        return bottom, right, top, left, bar, first, second
+
+    def test_a_bar_made_on_a_tube_with_a_newer_piece_follows_it_at_its_first_recompute(self):
+        bottom, right, top, left = self.frame()
+        # Made while no bar exists: nothing follows the pieces yet.
+        miter = make_end_miter_profile(right, [bottom])
+        self.doc.recompute()
+        observers.remove_all()
+
+        with self.spy_follow() as follow:
+            bar = folded_bar.make_folded_bar([right, top, left], bend(**PLAIN))
+
+        self.assertEqual([unittest.mock.call(self.doc)], follow.call_args_list)
+        self.assertEqual([miter, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
+
+    def test_an_undo_bringing_a_piece_back_has_the_bar_follow_it_again(self):
+        (bottom, right, top, left), bar = self.make_legs()
+        miter = self.make_in_step(lambda: make_end_miter_profile(right, [bottom]))
+        name = miter.Name
+        self.doc.openTransaction("Delete")
+        self.doc.removeObject(name)
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        self.assertEqual([right, top, left], list(bar.Segments))
+
+        with self.spy_follow() as follow:
+            self.doc.undo()
+            self.doc.recompute()
+
+        miter = self.doc.getObject(name)
+        self.assertIsNotNone(miter)
+        self.assertEqual([unittest.mock.call(self.doc)], follow.call_args_list)
+        self.assertEqual([miter, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
+
+    def test_a_follow_that_fails_is_tried_again_at_the_next_recompute(self):
+        (bottom, right, top, left), bar = self.make_legs()
+        miter = make_end_miter_profile(right, [bottom])
+
+        with self.spy_follow(side_effect=[RuntimeError("follow failed"), unittest.mock.DEFAULT]) as follow:
+            self.doc.recompute()
+            self.doc.recompute()
+
+        self.assertEqual([unittest.mock.call(self.doc)] * 2, follow.call_args_list)
+        self.assertEqual([miter, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
+
+    def test_a_piece_shown_outside_a_recompute_is_folded(self):
+        _, _, top, left, bar, first, second = self.two_miters()
+        self.assertEqual([second, top, left], list(bar.Segments))
+        # The recompute hid the piece the bar folds: that marks nothing.
+        self.assertFalse(self.follower().is_waiting(self.doc))
+
+        first.Visibility = True
+
+        self.assertTrue(self.follower().is_waiting(self.doc))
+        self.doc.recompute()
+        self.assertEqual([first, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
+
+    def test_a_piece_removed_has_the_next_recompute_follow(self):
+        (bottom, right, top, left), bar = self.make_legs()
+        miter = make_end_miter_profile(right, [bottom])
+        self.doc.recompute()
+        self.assertFalse(self.follower().is_waiting(self.doc))
+
+        self.doc.removeObject(miter.Name)
+
+        self.assertTrue(self.follower().is_waiting(self.doc))
+        with self.spy_follow() as follow:
+            self.doc.recompute()
+        self.assertEqual([unittest.mock.call(self.doc)], follow.call_args_list)
+        self.assertEqual([right, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
+
+    def test_closing_another_document_keeps_the_bar_following(self):
+        (bottom, right, top, left), bar = self.make_legs()
+        other = App.newDocument("FoldedBarOther")
+        App.closeDocument(other.Name)
+        if App.GuiUp:
+            from PySide import QtWidgets
+
+            QtWidgets.QApplication.processEvents()
+
+        miter = make_end_miter_profile(right, [bottom])
+        self.doc.recompute()
+
+        self.assertIn(folded_bar.NEW_PIECE_OBSERVER_KEY, observers.installed())
+        self.assertEqual([miter, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
+
+    def test_a_document_without_bars_is_not_followed(self):
+        self.make_legs()
+        other = self.other_document()
+        # A piece made on the box: its link marks the document.
+        piece = other.addObject("Part::FeaturePython", "Trim")
+        piece.addProperty("App::PropertyLink", "TrimmedBody")
+        piece.TrimmedBody = other.getObject("Box")
+
+        with self.spy_follow() as follow, unittest.mock.patch.object(folded_bar, "set_segments") as written:
+            other.recompute()
+
+        follow.assert_not_called()
+        written.assert_not_called()
+        self.assertFalse(self.follower().is_waiting(other))
+
+    def test_every_link_newest_piece_walks_marks_the_document(self):
+        (bottom, right, _, _), _ = self.make_legs()
+        miter = make_end_miter_profile(right, [bottom])
+        self.doc.recompute()
+        point = App.Vector(325, 100, 0)
+        face = face_at(miter, point)
+        sketch = make_cutout_sketch(miter, face)
+        local = sketch.Placement.inverse().multVec(point)
+        sketch.addGeometry(Part.Circle(App.Vector(local.x, local.y, 0), App.Vector(0, 0, 1), 5.0))
+        cutout = make_extruded_cutout(sketch, (miter, [face]))
+        self.doc.recompute()
+
+        for piece, base in ((miter, right), (cutout, miter)):
+            with self.subTest(piece=piece.Label):
+                seen = Reads(piece)
+                self.assertTrue(_builds_on(seen, base))
+                self.assertEqual([seen, base], list(piece_stack(seen))[:2])
+                walked = {name for name in seen.names if name in piece.PropertiesList}
+                self.assertTrue(walked)
+                self.assertLessEqual(walked, set(observers.PIECE_LINKS))
+
+
+class Reads:
+    """``obj`` that records the attributes read on it (``names``)."""
+
+    def __init__(self, obj):
+        self.__dict__.update(obj=obj, names=[])
+
+    def __getattr__(self, name):
+        self.names.append(name)
+        return getattr(self.obj, name)
 
 
 if __name__ == "__main__":

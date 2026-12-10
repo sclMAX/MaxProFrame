@@ -14,9 +14,10 @@ The overlay is a Coin annotation added to the scene graph, as the Extend / Cut a
 and the view objects untouched (S3, S5).
 
 The Interlock panel draws it for the Interlock it makes or edits (S2). ``TreeSelection``, one selection and document
-observer installed once, by the first Interlock shown or panel opened (``ensure_tree_selection``), draws it while exactly one Interlock is selected and no Interlock panel is shown, removes it as
-soon as that is no longer so, and draws it again after a recompute, so a property changed in the property editor (Flip,
-Count, a face) shows without selecting it again (S3, L5). It draws from the event loop, never inside FreeCAD's observer
+observer installed once, by the first Interlock shown or panel opened (``ensure_tree_selection``), draws it while
+exactly one Interlock is selected and no Interlock panel is shown, removes it as soon as that is no longer so, and draws
+it again after a recompute, so a property changed in the property editor (Flip, Count, a face) shows without selecting
+it again (S3, L5). It draws from the event loop, never inside FreeCAD's observer
 dispatch, and waits while a document recomputes (odd/tasks/panel-recompute-deadlock.md, S3).
 """
 
@@ -288,8 +289,8 @@ class TreeSelection:
 
 # Observes nothing until installed (``ensure_tree_selection``).
 TREE_SELECTION = TreeSelection()
-# The name ``observers`` installs ``TREE_SELECTION`` under.
-TREE_SELECTION_OBSERVER = "interlock_highlight.TreeSelection"
+# The key ``observers`` installs ``TREE_SELECTION`` under.
+TREE_SELECTION_OBSERVER_KEY = "interlock_highlight.TreeSelection"
 
 
 def _tree_selection():
@@ -301,4 +302,4 @@ def ensure_tree_selection():
     (``interlock.ViewProviderInterlock``) or an Interlock panel opened."""
     from freecad.maxproframe import observers
 
-    return observers.ensure(TREE_SELECTION_OBSERVER, _tree_selection, selection=True)
+    return observers.ensure(TREE_SELECTION_OBSERVER_KEY, _tree_selection, selection=True)

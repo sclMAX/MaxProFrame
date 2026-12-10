@@ -151,15 +151,15 @@ class TrimPlacementObserver:
                 del kept[key]
 
 
-# The name ``observers`` installs ``TrimPlacementObserver`` under.
-TRIM_PLACEMENT_OBSERVER = "trimmed_profile.TrimPlacementObserver"
+# The key ``observers`` installs ``TrimPlacementObserver`` under.
+TRIM_PLACEMENT_OBSERVER_KEY = "trimmed_profile.TrimPlacementObserver"
 
 
 def ensure_observer():
     """The ``TrimPlacementObserver``, installed on first use of a trim."""
     from freecad.maxproframe import observers
 
-    return observers.ensure(TRIM_PLACEMENT_OBSERVER, TrimPlacementObserver)
+    return observers.ensure(TRIM_PLACEMENT_OBSERVER_KEY, TrimPlacementObserver)
 
 
 def is_flat_face(face):

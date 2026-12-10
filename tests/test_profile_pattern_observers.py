@@ -9,7 +9,7 @@ import os
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import FreeCAD as App
 from test_profile_pattern import PatternFixture, face_named
@@ -42,7 +42,7 @@ class PatternObserverTest(PatternFixture):
             self.pattern(count=1, pitch=200.0)
 
         (installed,) = added(spy, profile_pattern.NewestPieceObserver)
-        self.assertIs(installed, observers().installed()[profile_pattern.NEWEST_PIECE_OBSERVER])
+        self.assertIs(installed, observers().installed()[profile_pattern.NEWEST_PIECE_OBSERVER_KEY])
 
         folder = tempfile.mkdtemp(prefix="mpf_pattern_observer_")
         self.addCleanup(shutil.rmtree, folder, True)
@@ -55,7 +55,18 @@ class PatternObserverTest(PatternFixture):
             self.doc = App.openDocument(path)
 
         (installed,) = added(spy, profile_pattern.NewestPieceObserver)
-        self.assertIs(installed, observers().installed()[profile_pattern.NEWEST_PIECE_OBSERVER])
+        self.assertIs(installed, observers().installed()[profile_pattern.NEWEST_PIECE_OBSERVER_KEY])
+
+    def test_a_pattern_of_a_piece_with_a_newer_one_follows_it_at_its_first_recompute(self):
+        # Made while no pattern exists: nothing follows the pieces yet.
+        hole = self.drill(self.slat)
+        observers().remove_all()
+
+        with patch.object(profile_pattern, "follow_newest_pieces", wraps=profile_pattern.follow_newest_pieces) as spy:
+            obj = self.pattern(count=2, pitch=100.0)
+
+        self.assertEqual([call(self.doc)], spy.call_args_list)
+        self.assert_copies_are(obj, hole)
 
     def test_a_hole_made_on_the_piece_relinks_the_copies_in_its_undo_step(self):
         obj = self.pattern(count=2, pitch=100.0)

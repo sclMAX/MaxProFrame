@@ -45,6 +45,14 @@ def added(spy, kind):
     return [call.args[0] for call in spy.call_args_list if isinstance(call.args[0], kind)]
 
 
+def events():
+    """Run what waits in the event loop of the GUI (the teardown of the observers waits there)."""
+    if App.GuiUp:
+        from PySide import QtWidgets
+
+        QtWidgets.QApplication.processEvents()
+
+
 def spy_document_observers():
     return (
         patch.object(App, "addDocumentObserver", wraps=App.addDocumentObserver),
@@ -126,10 +134,27 @@ class RegistryTest(unittest.TestCase):
         self.assertIs(probe, observers().installed()[PROBE])
 
         App.closeDocument(doc.Name)
+        events()
         self.assertEqual({}, observers().installed())
         doc = self.new_document("ObserverRegistry")
         doc.addObject("App::FeaturePython", "Created")
         self.assertEqual(0, probe.created)
+
+    @unittest.skipUnless(App.GuiUp, "the GUI removes the observers from its event loop")
+    def test_the_observers_stay_when_a_document_opens_before_the_teardown_runs(self):
+        doc = self.new_document("ObserverRegistry")
+        probe = observers().ensure(PROBE, Probe)
+
+        # FreeCAD is still closing the document while the observers would be removed: removed later, from the event
+        # loop, unless a document is open again by then.
+        App.closeDocument(doc.Name)
+        self.assertIs(probe, observers().installed()[PROBE])
+        doc = self.new_document("ObserverRegistry")
+        events()
+
+        self.assertIs(probe, observers().installed()[PROBE])
+        doc.addObject("App::FeaturePython", "Created")
+        self.assertEqual(1, probe.created)
 
     @unittest.skipUnless(App.GuiUp, "the tree selection is a GUI observer")
     def test_an_interlock_shown_installs_the_tree_selection_once(self):
@@ -139,13 +164,13 @@ class RegistryTest(unittest.TestCase):
         from freecad.maxproframe.interlock import ViewProviderInterlock
 
         doc = self.new_document("ObserverRegistry")
-        self.assertNotIn(interlock_highlight.TREE_SELECTION_OBSERVER, observers().installed())
+        self.assertNotIn(interlock_highlight.TREE_SELECTION_OBSERVER_KEY, observers().installed())
         with patch.object(Gui.Selection, "addObserver", wraps=Gui.Selection.addObserver) as selected:
             for name in ("Interlock", "Interlock001"):
                 ViewProviderInterlock(doc.addObject("App::FeaturePython", name).ViewObject)
 
         tree = interlock_highlight.TREE_SELECTION
-        self.assertIs(tree, observers().installed()[interlock_highlight.TREE_SELECTION_OBSERVER])
+        self.assertIs(tree, observers().installed()[interlock_highlight.TREE_SELECTION_OBSERVER_KEY])
         self.assertEqual([tree], [call.args[0] for call in selected.call_args_list if call.args[0] is tree])
 
 
@@ -163,8 +188,8 @@ class ObjectObserversTest(FoldedBarToolsFixture):
             self.make_legs()
 
         (installed,) = added(added_spy, folded_bar.NewPieceObserver)
-        self.assertIs(installed, observers().installed()[folded_bar.NEW_PIECE_OBSERVER])
-        self.assertNotIn(trimmed_profile.TRIM_PLACEMENT_OBSERVER, observers().installed())
+        self.assertIs(installed, observers().installed()[folded_bar.NEW_PIECE_OBSERVER_KEY])
+        self.assertNotIn(trimmed_profile.TRIM_PLACEMENT_OBSERVER_KEY, observers().installed())
 
     def test_a_trim_installs_one_placement_observer_and_the_last_document_closed_clears_its_memory(self):
         (bottom, right, _, _), _ = self.make_legs()
@@ -176,18 +201,20 @@ class ObjectObserversTest(FoldedBarToolsFixture):
             self.doc.recompute()
 
         (installed,) = added(added_spy, trimmed_profile.TrimPlacementObserver)
-        self.assertIs(installed, observers().installed()[trimmed_profile.TRIM_PLACEMENT_OBSERVER])
+        self.assertIs(installed, observers().installed()[trimmed_profile.TRIM_PLACEMENT_OBSERVER_KEY])
         self.assertIn((self.doc.Name, miter.Name), trimmed_profile._TRIM_MOVES)
         if list(App.listDocuments()) != [self.doc.Name]:
             self.fail(f"documents left open by an earlier test: {sorted(App.listDocuments())}")
 
         name = self.doc.Name
         App.closeDocument(name)
+        events()
+        installed = observers().installed()
         self.doc = App.newDocument(name)
 
         # Each observer saw the document close before it was removed.
         self.assertEqual([], [key for key in trimmed_profile._TRIM_MOVES if key[0] == name])
-        self.assertEqual({}, observers().installed())
+        self.assertEqual({}, installed)
 
     def test_a_reopened_bar_installs_its_observer(self):
         _, bar = self.make_legs()
@@ -206,18 +233,18 @@ class ObjectObserversTest(FoldedBarToolsFixture):
 
         self.assertIsNotNone(self.doc.getObject(bar_name))
         (installed,) = added(added_spy, folded_bar.NewPieceObserver)
-        self.assertIs(installed, observers().installed()[folded_bar.NEW_PIECE_OBSERVER])
+        self.assertIs(installed, observers().installed()[folded_bar.NEW_PIECE_OBSERVER_KEY])
 
     def test_a_bar_of_a_module_run_again_replaces_the_observer(self):
         self.make_legs()
-        before = observers().installed()[folded_bar.NEW_PIECE_OBSERVER]
+        before = observers().installed()[folded_bar.NEW_PIECE_OBSERVER_KEY]
         copy = load_copy("folded_bar")
 
         (add, remove) = spy_document_observers()
         with add as added_spy, remove as removed_spy:
             copy.FoldedBar(self.doc.addObject("Part::FeaturePython", "FoldedBar"))
 
-        after = observers().installed()[copy.NEW_PIECE_OBSERVER]
+        after = observers().installed()[copy.NEW_PIECE_OBSERVER_KEY]
         self.assertIsInstance(after, copy.NewPieceObserver)
         self.assertEqual([after], added(added_spy, copy.NewPieceObserver))
         self.assertEqual([before], added(removed_spy, folded_bar.NewPieceObserver))
