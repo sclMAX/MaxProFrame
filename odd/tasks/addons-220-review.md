@@ -38,7 +38,7 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
 - T1 [S1,S3,S8,S9,S12 F821/E722] Delete dead getShape/getSubShape; Document.xml guard (defusedxml optional, reject
   DOCTYPE/ENTITY); init_gui prints/imports; PySide2 fallbacks; FreeCADGui NameError; bare except. route=inline; RED NameError x2 + missing safe_xml, GREEN test_untrusted_xml 4,
   test_view_provider_edit 2, custom_profile_cards 9, windows_asset_path_probes 6, extend_cut_panel 46, library_help 9 [x]
-- T2 [S12] Remaining ruff findings (B904, B007, B023, B020, B018) + ruff and `bandit -ll` in CI. route=gentle-ai-worker (main worktree, after T3) [ ]
+- T2 [S12] Remaining ruff findings (B904, B007, B023, B020, B018) + ruff and `bandit -ll` in CI. route=gentle-ai-worker (main worktree, after T3); af78ed1, see L10 [x]
 - T3 [S5,S6] Packaging: drop setup.py, MANIFEST.in, poetry.lock, [tool.poetry], CMakeLists.txt (+2 tests);
   requires-python >=3.11; package.xml readme raw url, author, pythonmin, internal depends; LICENSE-Code +
   LICENSE-Assets. route=gentle-ai-worker (main worktree); see L8 [x]
@@ -82,3 +82,8 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   test, refusal tests, ci/tests/test_runtime_package_scope.py written by parent). ci/tests 232 OK. Native review
   (resilience, reliability) approved, lineage review-9cfcce7981adf16e; kept by decision: --dry-run also refuses
   without a git identity (it predicts the real run). T3 61db740 assessed medium, not due (under_budget, pending slice).
+- L10 2026-12-10 T2 af78ed1 (worker): 32 ruff findings fixed behavior-neutral; ruff config (B905 ignored: zip strict=
+  would change runtime behavior); ruff + bandit -ll steps in the CI format job. Parent re-ran: `ruff check freecad` All
+  checks passed; bandit -ll no issues; ci/tests OK; worker native focused: 14 modules green. Native review of
+  dc0eef4..af78ed1 (T1 follow-ups + T3 + T2; risk, readability, reliability) approved, lineage
+  review-0285c7540d74a3c4. Advisory kept: Unit Price except stays broad like the bare except it replaced (comment).

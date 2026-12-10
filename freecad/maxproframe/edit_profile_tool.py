@@ -116,7 +116,7 @@ class EditProfileTaskPanel(BaseProfileTaskPanel):
         self.form_proxy.sb_weight.setValue(self.profile.LinearWeight)
         try:
             self.form_proxy.sb_unitprice.setValue(self.profile.UnitPrice)
-        except Exception:
+        except Exception:  # As broad as the bare except it replaces: an old profile must still open its panel.
             App.Console.PrintMessage(f"MaxProFrame: can't find Unit Price for {self.profile.Label}\n")
         self.form_proxy.cb_make_fillet.setChecked(self.profile.MakeFillet)
         if hasattr(self.profile, "AnchorX"):
