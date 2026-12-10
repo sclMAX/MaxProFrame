@@ -99,3 +99,7 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   user-scope approval, 21 caller modules green; test_folded_bar_panel times out on base too under load. Native review
   (risk, resilience, reliability) approved, lineage review-eb3d77404cb014cb. R3-001 checked: only ff_tools.py names the
   path, no .ui prefPath. R3-002 (compat test not hermetic) sent to the T7 worker. Independent verifier running.
+- L15 2026-12-10 T6 verifier (mxi0oexr): all checks met on 02ebff9 (isolated user.cfg; every type + nested groups,
+  no overwrite, legacy untouched, once per session, failure warns and retries next session). Advisories: mixed-type
+  duplicate key kept as dead data; retry after a failed migration can restore a key deleted that session (none read
+  today). Its 3 suggested regression tests sent to the T7 worker.
