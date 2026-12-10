@@ -14,13 +14,21 @@
   <version>1.17.0</version>
   <date>2026-12-10</date>
   <maintainer email="maxi.indumatics@gmail.com">sclMAX</maintainer>
-  <license file="LICENSE">LGPL-3.0-only</license>
+  <author email="maxi.indumatics@gmail.com">sclMAX</author>
+  <license file="LICENSE-Code">LGPL-3.0-only</license>
+  <license file="LICENSE-Assets">LGPL-3.0-only</license>
   <url type="repository" branch="release">https://github.com/sclMAX/MaxProFrame</url>
   <url type="bugtracker">https://github.com/sclMAX/MaxProFrame/issues</url>
-  <url type="readme">https://github.com/sclMAX/MaxProFrame/blob/release/README.md</url>
+  <url type="readme">https://raw.githubusercontent.com/sclMAX/MaxProFrame/release/README.md</url>
   <icon>freecad/maxproframe/resources/icons/metalwb.svg</icon>
 
   <freecadmin>1.1.4</freecadmin>
+  <pythonmin>3.11</pythonmin>
+
+  <depend type="internal">Sketcher</depend>
+  <depend type="internal">Part</depend>
+  <depend type="internal">PartDesign</depend>
+  <depend type="internal">TechDraw</depend>
 
   <content>
     <workbench>

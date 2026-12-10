@@ -41,7 +41,7 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
 - T2 [S12] Remaining ruff findings (B904, B007, B023, B020, B018) + ruff and `bandit -ll` in CI. route=gentle-ai-worker (main worktree, after T3) [ ]
 - T3 [S5,S6] Packaging: drop setup.py, MANIFEST.in, poetry.lock, [tool.poetry], CMakeLists.txt (+2 tests);
   requires-python >=3.11; package.xml readme raw url, author, pythonmin, internal depends; LICENSE-Code +
-  LICENSE-Assets. route=gentle-ai-worker (main worktree) [ ]
+  LICENSE-Assets. route=gentle-ai-worker (main worktree); see L8 [x]
 - T4 [S4] Release-branch build tool (local, no push, no workflow: ci-policy S6), compile_translations.py to tools/,
   README links that work on the pruned branch, docs. Risk item 5. route=gentle-ai-worker (worktree) [ ]
 - T5 [S7] Untranslated prefixed toolbar/menu identifiers; one translation context; .ts/.qm updated. route=inline,
@@ -67,3 +67,13 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
 - L6 2026-12-10 T1 dc0eef4 + a66e2f1. Native review (risk, reliability) approved, lineage review-4d79f88fa8b76987;
   advisory UTF-16/32 bypass of the byte-regex guard fixed in a66e2f1 (expat declaration handlers), RED observed
   (ValueError not raised for utf-16). Context backstop reached: T2/T3/T6/T7 delegated.
+- L7 2026-12-10 T4 2f4fdf1 on fix/addons-220-release-branch (worker; workers cannot commit, parent commits).
+  ci/tests 226 OK; native test_compile_translations 4 OK. Native review (risk, readability, reliability) approved,
+  lineage review-8daed818164a9159; advisory to fold in: listing printed before refusals, diverged-branch and other
+  refusal tests missing, flaky index-bytes snapshot, full sha in tag hint, nosec note on package.xml parse.
+  Slice boundary: this branch alone is 607 authored lines (past ~400) -> its own PR when publishing.
+- L8 2026-12-10 T4 verifier (mxhzvkpb): all 6 checks pass (pruned tree loads as an addon from Mod/, parent 4373bca
+  fast-forward, refusals keep refs, no workflow). T3 worker edits + parent `git rm` of setup.py, MANIFEST.in,
+  poetry.lock, CMakeLists.txt, LICENSE; README license links -> LICENSE-Code/LICENSE-Assets. ci/tests OK (RED 11 fails
+  before), native cutout/drill resources + version_property OK, wheel builds with 42 icons + 5 .qm, FreeCAD
+  App.Metadata reads pythonmin 3.11, 4 depends, 2 licenses, author, raw readme url.

@@ -6,23 +6,19 @@ authors = [
     {name = "sclMAX", email = "maxi.indumatics@gmail.com"}
 ]
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
 ]
 
-[tool.poetry]
-packages = [
-    { include = "freecad" },
-    { include = "freecad.maxproframe" },
-]
-
-[tool.poetry.group.dev.dependencies]
-black = "*"
-isort = "*"
-
 [build-system]
-requires = ["setuptools>=42", "wheel"]
+requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["freecad.maxproframe"]
+
+[tool.setuptools.package-data]
+"freecad.maxproframe" = ["resources/**/*"]
 
 [tool.black]
 line-length = 120 # Default is usually 88, setting it higher initially.
