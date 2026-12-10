@@ -20,6 +20,7 @@ from test_folded_chain import RECTANGLE, ChainFixture
 
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.folded_chain import build_chain
+from freecad.maxproframe.folded_geometry import fold_bar
 from freecad.maxproframe.profile_pattern import placed
 from freecad.maxproframe.trimmed_profile import TrimmedProfile
 from freecad.maxproframe.unfolded_geometry import (
@@ -1680,6 +1681,30 @@ class TangentHingeUnfoldTest(UnfoldFixture):
         )
         check_settings(chain, replace(TANGENT, outer_radius=5.9, tangent_hinge=False))
         self.solid(unfold(chain, replace(TANGENT, outer_radius=HINGE + T)))
+
+    def test_off_unfolds_and_folds_the_rounded_tube_as_before_the_option(self):
+        # S2: values measured before the option existed (d59f47c): outer radius 8, K 0.4, key on, clearance 0.5.
+        chain = self.rounded_rectangle()
+        bar = unfold(chain, replace(STEEL, outer_radius=8.0, key=True, clearance=0.5))
+        self.assertAlmostEqual(371980.777237, bar.shape.Volume, delta=1e-3)
+        self.assertAlmostEqual(1134.044245067, bar.length, places=6)
+        self.assertEqual(108, len(bar.shape.Faces))
+        self.assertAlmostEqual(369668.791859, fold_bar(chain, bar).Volume, delta=1e-3)
+
+    def test_on_keeps_the_outer_rounded_edge_through_the_bend_zone(self):
+        # S4: points just inside the outer arc of the rounded edges (centered at v = RS_OUT, |w| = depth / 2 - RS_OUT),
+        # at v between t and h, stay through the whole bend zone: no cut crosses the rounded edge.
+        bar = unfold(self.rounded_rectangle(), replace(TANGENT, clearance=0.5))
+        radius = RS_OUT - 0.05
+        for corner in bar.corners:
+            ba = corner.bend_allowance
+            for u in (0.0, ba / 4, ba / 2, 3 * ba / 4, ba):
+                for side in (1, -1):
+                    for angle in (60, 80):
+                        a = math.radians(angle)
+                        v = RS_OUT - radius * math.cos(a)
+                        w = side * (DEPTH / 2 - RS_OUT + radius * math.sin(a))
+                        self.assertTrue(self.filled(bar, corner, u, v, w), (u, v, w))
 
 
 if __name__ == "__main__":
