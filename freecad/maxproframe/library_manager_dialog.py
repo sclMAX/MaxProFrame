@@ -4,13 +4,9 @@ import math
 import os
 import unicodedata
 
-try:
-    from PySide import QtCore, QtGui, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtGui, QtWidgets
-
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe.dxf_section_dialog import DXFSectionReview, DXFUnitsDialog
 from freecad.maxproframe.dxf_section_import import import_dxf_section, inspect_dxf

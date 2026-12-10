@@ -36,7 +36,8 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
 
 ## Tasks
 - T1 [S1,S3,S8,S9,S12 F821/E722] Delete dead getShape/getSubShape; Document.xml guard (defusedxml optional, reject
-  DOCTYPE/ENTITY); init_gui prints/imports; PySide2 fallbacks; FreeCADGui NameError; bare except. route=inline [ ]
+  DOCTYPE/ENTITY); init_gui prints/imports; PySide2 fallbacks; FreeCADGui NameError; bare except. route=inline; RED NameError x2 + missing safe_xml, GREEN test_untrusted_xml 4,
+  test_view_provider_edit 2, custom_profile_cards 9, windows_asset_path_probes 6, extend_cut_panel 46, library_help 9 [x]
 - T2 [S12] Remaining ruff findings (B904, B007, B023, B020, B018) + ruff and `bandit -ll` in CI. route=inline [ ]
 - T3 [S5,S6] Packaging: drop setup.py, MANIFEST.in, poetry.lock, [tool.poetry], CMakeLists.txt (+2 tests);
   requires-python >=3.11; package.xml readme raw url, author, pythonmin, internal depends; LICENSE-Code +

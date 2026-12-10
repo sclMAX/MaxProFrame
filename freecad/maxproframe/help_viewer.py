@@ -2,10 +2,7 @@
 
 import os
 
-try:
-    from PySide import QtCore, QtGui, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtGui, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe.ff_tools import RESSOURCESPATH, translate
 

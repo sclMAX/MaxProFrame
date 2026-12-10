@@ -5,11 +5,7 @@ import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
-
-try:
-    from PySide import QtCore, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtWidgets
+from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.ff_tools import translate
 

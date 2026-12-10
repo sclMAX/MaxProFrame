@@ -611,7 +611,7 @@ class ViewProviderExtrudedCutout:
         return True
 
     def edit(self):
-        FreeCADGui.ActiveDocument.setEdit(self.Object, 0)
+        Gui.ActiveDocument.setEdit(self.Object, 0)
 
     def setupContextMenu(self, vobj, menu):
         """Edit sketch: open the sketch of the cutout in the Sketcher."""
