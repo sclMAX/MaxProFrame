@@ -137,7 +137,9 @@ def write_tree(entries):
 
 
 def build(source, branch, dry_run):
-    if git("check-ref-format", "--branch", branch, check=False).returncode != 0:
+    checked = git("check-ref-format", "--branch", branch, check=False)
+    # --branch also expands shorthands such as @{-1}: the name must be a branch name as written.
+    if checked.returncode != 0 or checked.stdout.strip() != branch:
         raise ReleaseError(f"{branch!r} is not a valid branch name")
     commit = resolve(f"{source}^{{commit}}")
     if commit is None:

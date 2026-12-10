@@ -325,7 +325,7 @@ class RefusalTest(ReleaseBranchTestCase):
 
     def test_invalid_branch_name_is_refused(self):
         refs = self.all_refs()
-        for name in ("-x", "bad..name", "a b"):
+        for name in ("-x", "bad..name", "a b", "@{-1}"):
             with self.subTest(name):
                 self.assert_refused(self.tool(f"--branch={name}"), r"not a valid branch name")
                 self.assertEqual(self.all_refs(), refs)
@@ -369,6 +369,16 @@ def heading_anchors(markdown):
     return anchors
 
 
+def tracked(root, path):
+    """Whether git tracks ``path`` (a file, or a folder holding tracked files) in the repository at ``root``."""
+    result = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "--error-unmatch", "--", str(path.relative_to(root))],
+        capture_output=True,
+        check=False,
+    )
+    return result.returncode == 0
+
+
 def broken_main_branch_links(text, root):
     """(checked, broken): links to the main branch of this repository, and those whose file or heading is missing.
 
@@ -384,6 +394,9 @@ def broken_main_branch_links(text, root):
         anchor = match.group(2)
         if not path.exists():
             broken.append(f"{target}: no {path.relative_to(root)}")
+        elif not tracked(root, path):
+            # An untracked or ignored file exists here but not on GitHub's main branch.
+            broken.append(f"{target}: {path.relative_to(root)} is not tracked")
         elif anchor and path.suffix == ".md" and anchor not in heading_anchors(path.read_text(encoding="utf-8")):
             broken.append(f"{target}: no heading #{anchor}")
     return checked, broken
@@ -422,10 +435,14 @@ class ReadmeLinksTest(unittest.TestCase):
             (root / "docs/guide.md").write_text(
                 "# Guide\n## Folded miters\n```sh\n# not a heading\n```\n## Folded miters\n", encoding="utf-8"
             )
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            subprocess.run(["git", "-C", str(root), "add", "docs"], check=True)
+            (root / "docs/images/untracked.png").write_bytes(b"")
             text = "\n".join(
                 [
                     f"![ok]({raw}/docs/images/a.png)",
                     f'<img src="{raw}/docs/images/missing.png">',
+                    f"![untracked]({raw}/docs/images/untracked.png)",
                     f"[ok]({base}/blob/main/docs/guide.md#folded-miters)",
                     f"[ok]({base}/blob/main/docs/guide.md#folded-miters-1)",
                     f"[ok]({base}/tree/main/docs/images)",
@@ -437,11 +454,12 @@ class ReadmeLinksTest(unittest.TestCase):
                 ]
             )
             checked, broken = broken_main_branch_links(text, root)
-        self.assertEqual(len(checked), 7)
+        self.assertEqual(len(checked), 8)
         self.assertEqual(
             broken,
             [
                 f"{raw}/docs/images/missing.png: no docs/images/missing.png",
+                f"{raw}/docs/images/untracked.png: docs/images/untracked.png is not tracked",
                 f"{base}/blob/main/docs/gone.md: no docs/gone.md",
                 f"{base}/blob/main/docs/guide.md#not-a-heading: no heading #not-a-heading",
             ],
