@@ -14,9 +14,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.parse
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOL = REPO_ROOT / "tools" / "build_release_branch.py"
+
+# README links to the development files (docs, images) that the release branch drops: they must point at main.
+MAIN_BRANCH_URL = re.compile(
+    r"^(?i:https://(?:raw\.githubusercontent\.com/sclMAX/MaxProFrame/main"
+    r"|github\.com/sclMAX/MaxProFrame/(?:blob|tree|raw)/main))/([^?#]+)(?:\?[^#]*)?(?:#(.*))?$"
+)
 
 PACKAGE_XML = """<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
@@ -338,24 +345,107 @@ class RefusalTest(ReleaseBranchTestCase):
                 self.assertEqual(self.all_refs(), refs)
 
 
-TOOL_MODULE = load_tool()
+README_LINK = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)|(?:src|href)=\"([^\"]+)\"")
+
+
+def readme_links(text):
+    return [match.group(1) or match.group(2) for match in README_LINK.finditer(text)]
+
+
+def heading_anchors(markdown):
+    """The anchors GitHub gives the headings of a Markdown file (code fences are not headings)."""
+    anchors, seen, fenced = set(), {}, False
+    for line in markdown.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+            continue
+        heading = re.match(r"^#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if fenced or not heading:
+            continue
+        slug = re.sub(r"[^\w\- ]", "", heading.group(1).strip().lower()).replace(" ", "-")
+        count = seen.get(slug, 0)
+        seen[slug] = count + 1
+        anchors.add(slug if count == 0 else f"{slug}-{count}")
+    return anchors
+
+
+def broken_main_branch_links(text, root):
+    """(checked, broken): links to the main branch of this repository, and those whose file or heading is missing.
+
+    Other hosts, repositories and branches are not checked.
+    """
+    checked, broken = [], []
+    for target in readme_links(text):
+        match = MAIN_BRANCH_URL.match(target)
+        if not match:
+            continue
+        checked.append(target)
+        path = root / urllib.parse.unquote(match.group(1)).strip("/")
+        anchor = match.group(2)
+        if not path.exists():
+            broken.append(f"{target}: no {path.relative_to(root)}")
+        elif anchor and path.suffix == ".md" and anchor not in heading_anchors(path.read_text(encoding="utf-8")):
+            broken.append(f"{target}: no heading #{anchor}")
+    return checked, broken
 
 
 class ReadmeLinksTest(unittest.TestCase):
-    LINK = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)|(?:src|href)=\"([^\"]+)\"")
+    @classmethod
+    def setUpClass(cls):
+        cls.tool_module = load_tool()
+        cls.readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
 
     def test_readme_links_resolve_on_the_release_branch(self):
         """README.md is the Addon Manager page of the release branch, where docs/ and the images do not exist."""
-        text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-        relative = []
-        for match in self.LINK.finditer(text):
-            target = match.group(1) or match.group(2)
-            if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
-                continue
-            relative.append(target)
+        relative = [
+            target
+            for target in readme_links(self.readme)
+            if not re.match(r"^[a-z][a-z0-9+.-]*:", target) and not target.startswith("#")
+        ]
         self.assertTrue(relative, "README.md keeps its relative links to the kept files")
-        outside = [target for target in relative if not TOOL_MODULE.is_release_path(target.split("#", 1)[0])]
+        outside = [target for target in relative if not self.tool_module.is_release_path(target.split("#", 1)[0])]
         self.assertEqual(outside, [], "relative README links to files missing from the release branch")
+
+    def test_readme_main_branch_urls_point_to_existing_files(self):
+        """The docs and images the release branch drops are linked on main: each linked file and heading exists."""
+        checked, broken = broken_main_branch_links(self.readme, REPO_ROOT)
+        self.assertTrue(checked, "README.md links its docs and images on the main branch")
+        self.assertEqual(broken, [], "README links to main-branch files or headings that do not exist")
+
+    def test_broken_main_branch_urls_are_reported(self):
+        base = "https://github.com/sclMAX/MaxProFrame"
+        raw = "https://raw.githubusercontent.com/sclMAX/MaxProFrame/main"
+        with tempfile.TemporaryDirectory(prefix="mpf-readme-") as tmp:
+            root = pathlib.Path(tmp)
+            (root / "docs/images").mkdir(parents=True)
+            (root / "docs/images/a.png").write_bytes(b"")
+            (root / "docs/guide.md").write_text(
+                "# Guide\n## Folded miters\n```sh\n# not a heading\n```\n## Folded miters\n", encoding="utf-8"
+            )
+            text = "\n".join(
+                [
+                    f"![ok]({raw}/docs/images/a.png)",
+                    f'<img src="{raw}/docs/images/missing.png">',
+                    f"[ok]({base}/blob/main/docs/guide.md#folded-miters)",
+                    f"[ok]({base}/blob/main/docs/guide.md#folded-miters-1)",
+                    f"[ok]({base}/tree/main/docs/images)",
+                    f"[gone]({base}/blob/main/docs/gone.md)",
+                    f"[anchor]({base}/blob/main/docs/guide.md#not-a-heading)",
+                    f"[other branch]({base}/blob/dev/docs/gone.md)",
+                    "[other repo](https://github.com/lukh/frameforge/blob/main/docs/gone.md)",
+                    f"[site]({base}/releases)",
+                ]
+            )
+            checked, broken = broken_main_branch_links(text, root)
+        self.assertEqual(len(checked), 7)
+        self.assertEqual(
+            broken,
+            [
+                f"{raw}/docs/images/missing.png: no docs/images/missing.png",
+                f"{base}/blob/main/docs/gone.md: no docs/gone.md",
+                f"{base}/blob/main/docs/guide.md#not-a-heading: no heading #not-a-heading",
+            ],
+        )
 
 
 if __name__ == "__main__":

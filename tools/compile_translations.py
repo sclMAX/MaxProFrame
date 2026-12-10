@@ -6,6 +6,7 @@ A development tool, not part of the addon: run `python3 tools/compile_translatio
 
 import os
 import struct
+import sys
 import xml.etree.ElementTree as ET
 
 
@@ -144,10 +145,21 @@ def compile_all_translations(translations_dir):
     return compiled
 
 
-if __name__ == "__main__":
-    import sys
-
+def default_translations_dir():
+    """The addon's catalog folder, freecad/maxproframe/resources/translations of the repository holding tools/."""
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    trans_dir = os.path.join(repo_root, "freecad", "maxproframe", "resources", "translations")
+    return os.path.join(repo_root, "freecad", "maxproframe", "resources", "translations")
+
+
+def main():
+    trans_dir = default_translations_dir()
+    if not os.path.isdir(trans_dir) or not any(name.endswith(".ts") for name in os.listdir(trans_dir)):
+        print(f"No .ts translation catalog in {trans_dir}: nothing compiled.", file=sys.stderr)
+        return 1
     out = compile_all_translations(trans_dir)
     print(f"Compiled {len(out)} translation file(s): {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
