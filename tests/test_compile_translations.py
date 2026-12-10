@@ -1,11 +1,20 @@
 """Unit tests for compile_translations scoping and alias generation."""
 
+import importlib.util
 import os
 import shutil
 import tempfile
 import unittest
 
-from freecad.maxproframe.compile_translations import compile_all_translations, compile_ts
+# A build tool, not part of the addon: it lives in tools/, outside the runtime package (Addons#220 M4).
+TOOL_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "compile_translations.py"
+)
+_spec = importlib.util.spec_from_file_location("compile_translations", TOOL_PATH)
+compile_translations = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(compile_translations)
+compile_all_translations = compile_translations.compile_all_translations
+compile_ts = compile_translations.compile_ts
 
 try:
     from PySide import QtCore

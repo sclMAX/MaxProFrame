@@ -64,10 +64,10 @@ jobs:
         run: |
           ruff check freecad
 
-      # Medium and high severity. compile_translations.py is a build tool, not runtime code: it moves to tools/.
+      # Medium and high severity; build tools live in tools/, outside the scanned package.
       - name: Scan the runtime package with bandit
         run: |
-          bandit -ll -r freecad -x freecad/maxproframe/compile_translations.py
+          bandit -ll -r freecad
 
       - name: Upload format failure reports
         if: failure()

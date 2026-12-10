@@ -51,6 +51,9 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
 - T7 [S11] CmdType on the 21 commands (AlterDoc / ForEdit). route=gentle-ai-worker (worktree ../MaxProFrame-prefs) [ ]
 - T8 [S2] Observer lifetime: no import-time install, owner-tied removal, Folded Bar folding not a cross-document
   side effect of recompute. Risk item 4. route=gentle-ai-worker (worktree) [ ]
+- T10 [S4] Review advisory follow-ups of the merge (L11, L12): R2-001 tool module load visible, R2-002/R3-001 scope
+  regex documented + compile_translations reference check, R3-002 README main URLs map to existing files, R3-003
+  subprocess test of `python3 tools/compile_translations.py`. route=gentle-ai-worker (main worktree) [ ]
 - T9 [S13] CHANGELOG, full suite, PRs, reply draft for Addons#220 (publishing is the user's call). route=inline [ ]
 
 ## Log
@@ -87,3 +90,7 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   checks passed; bandit -ll no issues; ci/tests OK; worker native focused: 14 modules green. Native review of
   dc0eef4..af78ed1 (T1 follow-ups + T3 + T2; risk, readability, reliability) approved, lineage
   review-0285c7540d74a3c4. Advisory kept: Unit Price except stays broad like the bare except it replaced (comment).
+- L11 2026-12-10 Merge bae7ef5 (T4 into the feature branch, bandit exclusion dropped) reviewed af78ed1..bae7ef5
+  (readability, reliability): approved, lineage review-19e5365a4c06a4b0. Advisory follow-ups for T9: test that the
+  README main-branch URLs map to existing files; subprocess test for `python3 tools/compile_translations.py`.
+- L12 2026-12-10 user: "agrega todas" (add all five advisory findings of review-19e5365a4c06a4b0) -> T10.
