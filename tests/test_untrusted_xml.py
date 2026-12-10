@@ -51,9 +51,43 @@ class SafeXmlTest(unittest.TestCase):
 
     def test_entity_declarations_are_refused_without_defusedxml(self):
         with WithoutDefusedXml():
-            for data in (ENTITY_BOMB, EXTERNAL_ENTITY, ENTITY_BOMB.decode(), b"<!doctype x><x/>"):
+            for data in (ENTITY_BOMB, EXTERNAL_ENTITY, ENTITY_BOMB.decode(), b"<!DOCTYPE x><x/>"):
                 with self.assertRaises(ValueError):
                     safe_xml.fromstring(data)
+
+    def test_entity_declarations_are_refused_in_any_encoding(self):
+        """A UTF-16 or UTF-32 document hides its declarations from a byte search, not from the parser."""
+        with WithoutDefusedXml():
+            for encoding in ("utf-16", "utf-16-be", "utf-32"):
+                for document in (ENTITY_BOMB, EXTERNAL_ENTITY):
+                    text = document.decode().replace('version="1.0"', f'version="1.0" encoding="{encoding}"')
+                    data = text.encode(encoding)
+                    if encoding == "utf-16-be":
+                        data = b"\xfe\xff" + data
+                    with self.subTest(encoding=encoding), self.assertRaises(ValueError):
+                        safe_xml.fromstring(data)
+            plain = PLAIN.decode().replace("encoding='utf-8'", "encoding='utf-16'").encode("utf-16")
+            self.assertEqual(safe_xml.fromstring(plain).tag, "Document")
+
+    def test_defusedxml_is_used_when_installed(self):
+        """With defusedxml importable, it parses and is told to forbid DTDs."""
+        calls = []
+
+        def defused_fromstring(data, forbid_dtd=False):
+            calls.append(forbid_dtd)
+            if b"<!DOCTYPE" in data:
+                raise ValueError("DTD forbidden")
+            return "parsed"
+
+        package = type(sys)("defusedxml")
+        module = type(sys)("defusedxml.ElementTree")
+        module.fromstring = defused_fromstring
+        package.ElementTree = module
+        with patch.dict(sys.modules, {"defusedxml": package, "defusedxml.ElementTree": module}):
+            self.assertEqual(safe_xml.fromstring(PLAIN), "parsed")
+            with self.assertRaises(ValueError):
+                safe_xml.fromstring(ENTITY_BOMB)
+        self.assertEqual(calls, [True, True])
 
     def test_entity_declarations_are_refused_with_defusedxml(self):
         try:
