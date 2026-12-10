@@ -253,6 +253,7 @@ class TestToolbarTranslations(unittest.TestCase):
         self.assertEqual(submenu_titles(), SUBMENUS)
 
     def test_toolbar_titles_stay_english_in_english(self):
+        Gui.activateWorkbench("MaxProFrame")  # whatever an earlier test left active
         use_language(self, "English", "en_US")
         self.assertEqual(toolbar_titles(), {name: name for name in TOOLBARS})
         self.assertEqual(submenu_titles(), {name: name for name in SUBMENUS})
@@ -277,23 +278,34 @@ class TestSharedWorkbenchNames(unittest.TestCase):
 
         from freecad.maxproframe.ff_tools import TRANSLATIONSPATH
 
+        if "FemWorkbench" not in Gui.listWorkbenches():
+            self.skipTest("this FreeCAD has no FEM workbench")
         previous = Gui.activeWorkbench().name() if Gui.activeWorkbench() else None
         Gui.activateWorkbench("FemWorkbench")  # loads FemGui, whose resources hold its catalogs
         if previous:
             self.addCleanup(Gui.activateWorkbench, previous)
-        catalog = ET.parse(os.path.join(TRANSLATIONSPATH, "maxproframe_ru.ts")).getroot()  # nosec B314
-        names = [
-            message.findtext("source")
-            for context in catalog.iter("context")
-            if context.findtext("name") == "Workbench"
-            for message in context.iter("message")
-        ]
+        names = sorted(
+            {
+                message.findtext("source")
+                for catalog in ("maxproframe_es.ts", "maxproframe_ru.ts")
+                for context in ET.parse(os.path.join(TRANSLATIONSPATH, catalog)).getroot().iter("context")  # nosec B314
+                if context.findtext("name") == "Workbench"
+                for message in context.iter("message")
+            }
+        )
+        self.assertIn("Utilities", names)
+        checked = []
         for language in ("ru", "es-ES"):
             ours, fem = QtCore.QTranslator(), QtCore.QTranslator()
             self.assertTrue(ours.load(os.path.join(TRANSLATIONSPATH, f"maxproframe_{language}.qm")))
-            self.assertTrue(fem.load(f":/translations/Fem_{language}.qm"))
+            if not fem.load(f":/translations/Fem_{language}.qm"):
+                self.skipTest(f"FEM ships no {language} catalog under this resource name")
             for name in names:
                 theirs = fem.translate("Workbench", name)
                 if theirs:
+                    checked.append((language, name))
                     with self.subTest(language=language, name=name):
                         self.assertEqual(ours.translate("Workbench", name), theirs)
+        # FEM names a toolbar Utilities in both languages: the test compares at least those.
+        self.assertIn(("ru", "Utilities"), checked)
+        self.assertIn(("es-ES", "Utilities"), checked)

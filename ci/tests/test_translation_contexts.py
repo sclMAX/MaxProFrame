@@ -59,7 +59,20 @@ def catalog(name):
     return messages
 
 
+def unchecked_calls(path):
+    """translate()/QT_TRANSLATE_NOOP() calls the checks below cannot read: a context that is not a literal, or a
+    disambiguation passed by keyword. ``obj.translate(vector)`` (geometry) is not a translation call."""
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id not in MARKERS:
+            continue
+        if not node.args or literal(node.args[0]) is None or node.keywords:
+            yield f"{path.relative_to(PACKAGE)}:{node.lineno}"
+
+
 class TranslationContextTest(unittest.TestCase):
+    def test_every_translation_call_has_a_literal_context(self):
+        self.assertEqual([place for path in sorted(PACKAGE.rglob("*.py")) for place in unchecked_calls(path)], [])
+
     def test_no_module_translates_under_the_frameforge_contexts(self):
         legacy = sorted(
             place for (context, _, _), places in code_texts().items() if context in LEGACY_CONTEXTS for place in places
