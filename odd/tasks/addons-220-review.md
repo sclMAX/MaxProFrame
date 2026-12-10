@@ -38,16 +38,16 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
 - T1 [S1,S3,S8,S9,S12 F821/E722] Delete dead getShape/getSubShape; Document.xml guard (defusedxml optional, reject
   DOCTYPE/ENTITY); init_gui prints/imports; PySide2 fallbacks; FreeCADGui NameError; bare except. route=inline; RED NameError x2 + missing safe_xml, GREEN test_untrusted_xml 4,
   test_view_provider_edit 2, custom_profile_cards 9, windows_asset_path_probes 6, extend_cut_panel 46, library_help 9 [x]
-- T2 [S12] Remaining ruff findings (B904, B007, B023, B020, B018) + ruff and `bandit -ll` in CI. route=inline [ ]
+- T2 [S12] Remaining ruff findings (B904, B007, B023, B020, B018) + ruff and `bandit -ll` in CI. route=gentle-ai-worker (main worktree, after T3) [ ]
 - T3 [S5,S6] Packaging: drop setup.py, MANIFEST.in, poetry.lock, [tool.poetry], CMakeLists.txt (+2 tests);
   requires-python >=3.11; package.xml readme raw url, author, pythonmin, internal depends; LICENSE-Code +
-  LICENSE-Assets. route=inline [ ]
+  LICENSE-Assets. route=gentle-ai-worker (main worktree) [ ]
 - T4 [S4] Release-branch build tool (local, no push, no workflow: ci-policy S6), compile_translations.py to tools/,
   README links that work on the pruned branch, docs. Risk item 5. route=gentle-ai-worker (worktree) [ ]
 - T5 [S7] Untranslated prefixed toolbar/menu identifiers; one translation context; .ts/.qm updated. route=inline,
   after T1-T4 and T8 are merged (touches most modules) [ ]
-- T6 [S10] Preferences path Mod/MaxProFrame with one-time migration. Risk item 1. route=inline [ ]
-- T7 [S11] CmdType on the 21 commands (AlterDoc / ForEdit). route=inline [ ]
+- T6 [S10] Preferences path Mod/MaxProFrame with one-time migration. Risk item 1. route=gentle-ai-worker (worktree ../MaxProFrame-prefs) [ ]
+- T7 [S11] CmdType on the 21 commands (AlterDoc / ForEdit). route=gentle-ai-worker (worktree ../MaxProFrame-prefs) [ ]
 - T8 [S2] Observer lifetime: no import-time install, owner-tied removal, Folded Bar folding not a cross-document
   side effect of recompute. Risk item 4. route=gentle-ai-worker (worktree) [ ]
 - T9 [S13] CHANGELOG, full suite, PRs, reply draft for Addons#220 (publishing is the user's call). route=inline [ ]
@@ -64,3 +64,6 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   Observers: documents restore proxies without Initialize(), so only interlock_highlight (GUI) can move there.
   ruff F821,E722,B,S307: 39 (B904 17, B007 12, E722 3, S307 2, F821 2, B023/B020/B018 1). bandit -ll: 5 Medium.
   docs/video: gif 2.1 MB, mp4 2.2 MB. Suite: 185 native test files.
+- L6 2026-12-10 T1 dc0eef4 + a66e2f1. Native review (risk, reliability) approved, lineage review-4d79f88fa8b76987;
+  advisory UTF-16/32 bypass of the byte-regex guard fixed in a66e2f1 (expat declaration handlers), RED observed
+  (ValueError not raised for utf-16). Context backstop reached: T2/T3/T6/T7 delegated.
