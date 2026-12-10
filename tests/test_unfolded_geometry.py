@@ -20,6 +20,7 @@ from test_folded_chain import RECTANGLE, ChainFixture
 
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.folded_chain import build_chain
+from freecad.maxproframe.profile_pattern import placed
 from freecad.maxproframe.trimmed_profile import TrimmedProfile
 from freecad.maxproframe.unfolded_geometry import (
     CornerSettings,
@@ -46,6 +47,13 @@ STEPPED = dict(joint="Stepped", step_depth=S)
 # A closed rhombus of 300 and 200 mm sides (corners of 60 and 120 degrees): bottom, right, top, left.
 _RHOMBUS_C = tuple(p + q for p, q in zip((300, 0, 0), polar(200, 60)))
 _RHOMBUS_D = (_RHOMBUS_C[0] - 300, _RHOMBUS_C[1], 0)
+# The tube with rounded section edges (odd/tasks/tangent-hinge.md, S3): outer corner radius 4, inner one 2, so with
+# the tangent hinge on the notch and the relief start at h = max(t, 4, t + 2) = 4; its corners bend with an outer
+# radius of 8 (r = 6, at least h + t, S6).
+RS_OUT, RS_IN = 4.0, 2.0
+HINGE = 4.0
+ROUNDED_R = 6.0
+TANGENT = CornerSettings(outer_radius=ROUNDED_R + T, tangent_hinge=True)
 RHOMBUS = (
     ((0, 0, 0), (300, 0, 0)),
     ((300, 0, 0), _RHOMBUS_C),
@@ -220,6 +228,16 @@ class UnfoldFixture(ChainFixture):
     def rectangle(self):
         bottom, right, top, left = self.frame()
         return build_chain([bottom, right, top, left])
+
+    def rounded_rectangle(self, fillet=True):
+        """The rectangle of tubes with rounded section edges (``RS_OUT``, ``RS_IN``), drawn only with ``fillet``."""
+        profiles = self.frame()
+        for profile in profiles:
+            profile.RadiusLarge = RS_OUT
+            profile.RadiusSmall = RS_IN
+            profile.MakeFillet = fillet
+        self.doc.recompute()
+        return build_chain(profiles)
 
     def solid(self, bar):
         self.assertEqual(1, len(bar.shape.Solids))
@@ -1537,6 +1555,131 @@ class SteppedOpenCornerUnfoldTest(UnfoldFixture):
             bend(**PLAIN),
             open_corner=bend(**STEPPED),
         )
+
+
+class TangentHingeUnfoldTest(UnfoldFixture):
+    """The tangent hinge (odd/tasks/tangent-hinge.md, T1: S1 S3-S6) on the tube with rounded section edges."""
+
+    def below_hinge(self, bar, corner, start, end, top=HINGE):
+        """Volume of the bar from u = ``start`` to ``end`` of ``corner`` below v = ``top``."""
+        region = Part.makeBox(end - start, top + 1.0, DEPTH + 2.0, App.Vector(start, -1.0, -DEPTH / 2 - 1.0))
+        return bar.shape.common(placed(region, corner.frame)).Volume
+
+    def assertNothingCutBelow(self, bar, corner, top=HINGE):
+        """Around ``corner`` the bar below v = ``top`` holds its whole tube section, as 1 mm far before it does."""
+        ba = corner.bend_allowance
+        section = self.below_hinge(bar, corner, -50.0, -49.0, top)
+        self.assertAlmostEqual(section * (ba + 100.0), self.below_hinge(bar, corner, -50.0, ba + 50.0, top), delta=1e-3)
+
+    def test_off_cuts_the_rounded_edges_below_the_hinge_as_today(self):
+        # S1, S2: off (the default) the notch and the relief start at v = t, through the rounded section edges.
+        chain = self.rounded_rectangle()
+        bar = unfold(chain, replace(TANGENT, tangent_hinge=False))
+
+        self.solid(bar)
+        default = unfold(chain, CornerSettings(outer_radius=ROUNDED_R + T))
+        self.assertAlmostEqual(default.shape.Volume, bar.shape.Volume, delta=TOLERANCE)
+        for corner in bar.corners:
+            self.assertAlmostEqual(T, corner.hinge_height, places=9)
+            ba = corner.bend_allowance
+            section = self.below_hinge(bar, corner, -50.0, -49.0)
+            self.assertLess(self.below_hinge(bar, corner, -50.0, ba + 50.0), section * (ba + 100.0) - 1.0)
+            for w in (SIDE_WALL, -SIDE_WALL):
+                self.assertFalse(self.filled(bar, corner, ba / 2, (T + HINGE) / 2, w), w)
+
+    def test_hinge_height_comes_from_the_rounded_edges_of_the_profile(self):
+        # S3: h = max(t, Rs_out, t + Rs_in) = 4.
+        bar = unfold(self.rounded_rectangle(), TANGENT)
+
+        self.solid(bar)
+        self.assertEqual([HINGE] * 3, [corner.hinge_height for corner in bar.corners])
+
+    def test_side_wall_band_below_the_hinge_stays_through_the_bend_zone(self):
+        # S4: the side wall band v in [t, h] stays over the whole bend zone u in [0, BA]; the relief cuts just above h
+        # between its discs. With the key (the default) nothing of the notch, the key or the relief reaches below h.
+        bar = unfold(self.rounded_rectangle(), TANGENT)
+
+        self.solid(bar)
+        for corner in bar.corners:
+            ba = corner.bend_allowance
+            self.assertNothingCutBelow(bar, corner)
+            for w in (SIDE_WALL, -SIDE_WALL):
+                for u in (0.0, ba / 4, ba / 2, 3 * ba / 4, ba):
+                    for v in (T + 0.1, (T + HINGE) / 2, HINGE - 0.1):
+                        self.assertTrue(self.filled(bar, corner, u, v, w), (u, v, w))
+                self.assertFalse(self.filled(bar, corner, ba / 2, HINGE + 0.3, w), w)
+
+    def test_notch_starts_at_the_hinge(self):
+        # S4: the V notch (its apex, 2.6 here, is below h) starts at v = h: between its flanks it cuts from h on.
+        bar = unfold(self.rounded_rectangle(), replace(TANGENT, key=False))
+
+        h = math.radians(45)
+        for corner in bar.corners:
+            ba = corner.bend_allowance
+            # The flanks at v = h + 5, above the relief (v <= r + t).
+            v = HINGE + 5.0
+            before, after = -(v - ROUNDED_R - T) * math.tan(h), ba + (v - ROUNDED_R - T) * math.tan(h)
+            for w in (SIDE_WALL, -SIDE_WALL):
+                self.assertFalse(self.filled(bar, corner, (before + after) / 2, v, w))
+                self.assertTrue(self.filled(bar, corner, before - 0.2, v, w))
+                self.assertTrue(self.filled(bar, corner, after + 0.2, v, w))
+                self.assertFalse(self.filled(bar, corner, ba / 2, HINGE + 0.1, w))
+                self.assertTrue(self.filled(bar, corner, ba / 2, HINGE - 0.1, w))
+
+    def test_relief_discs_keep_r_plus_t_minus_h_less_the_clearance(self):
+        # S4: the discs the relief keeps have radius r + t - h - g around each bend axis point; from there to v = h the
+        # relief cuts, below h the band stays. Along a ray 30 degrees off the bent wall, clear of the V.
+        chain = self.rounded_rectangle()
+        a = math.radians(30)
+        for g in (0.0, 0.5):
+            bar = unfold(chain, replace(TANGENT, clearance=g))
+            self.solid(bar)
+            kept = ROUNDED_R + T - HINGE - g
+            for corner in bar.corners:
+                sides = (
+                    ((0.0, ROUNDED_R + T), (math.sin(a), -math.cos(a))),
+                    ((corner.bend_allowance, ROUNDED_R + T), (-math.sin(a), -math.cos(a))),
+                )
+                # (r + t - h) / cos(30 degrees) = 4.62 reaches v = h.
+                for (u0, v0), (du, dv) in sides:
+                    for distance, filled in ((kept - 0.3, True), (kept + 0.2, False), (4.3, False), (4.9, True)):
+                        u, v = u0 + du * distance, v0 + dv * distance
+                        for w in (SIDE_WALL, -SIDE_WALL):
+                            self.assertEqual(filled, self.filled(bar, corner, u, v, w), (g, u, v, w, distance))
+
+    def test_key_and_stepped_joint_unfold_with_the_hinge(self):
+        # S4: the key stays above h (its lower limit) and the stepped band checks use h.
+        chain = self.rounded_rectangle()
+        for options in ({}, dict(clearance=0.5), dict(joint="Stepped"), dict(joint="Stepped", step_flip=True)):
+            with self.subTest(options=options):
+                bar = unfold(chain, replace(TANGENT, **options))
+                self.solid(bar)
+                for corner in bar.corners:
+                    self.assertNothingCutBelow(bar, corner)
+
+    def test_tube_without_rounded_edges_unfolds_as_with_the_option_off(self):
+        # S3: a sharp tube (no radii, or radii without MakeFillet) gives h = t: the same shapes as off.
+        for chain in (self.rectangle(), self.rounded_rectangle(fillet=False)):
+            on, off = unfold(chain, bend(tangent_hinge=True)), unfold(chain, STEEL)
+            self.solid(on)
+            self.assertEqual([T] * 3, [corner.hinge_height for corner in on.corners])
+            self.assertAlmostEqual(off.shape.Volume, on.shape.Volume, delta=TOLERANCE)
+            self.assertAlmostEqual(0.0, on.shape.cut(off.shape).Volume, delta=TOLERANCE)
+            self.assertAlmostEqual(0.0, off.shape.cut(on.shape).Volume, delta=TOLERANCE)
+
+    def test_outer_radius_below_h_plus_t_is_refused(self):
+        # S6: on, the outer radius is at least h + t = 6 (the band keeps an inside radius of at least t); off it stays
+        # 2t = 4.
+        chain = self.rounded_rectangle()
+        message = "The outer radius of the corner between Profile and Profile001 must be between 6 and 161.8 mm."
+        self.assertRefused(message, chain, replace(TANGENT, outer_radius=5.9))
+        self.assertRefused(
+            "The outer radius of the corner between Profile001 and Profile002 must be between 6 and 161.8 mm.",
+            chain,
+            [TANGENT, replace(TANGENT, outer_radius=5.9), TANGENT],
+        )
+        check_settings(chain, replace(TANGENT, outer_radius=5.9, tangent_hinge=False))
+        self.solid(unfold(chain, replace(TANGENT, outer_radius=HINGE + T)))
 
 
 if __name__ == "__main__":

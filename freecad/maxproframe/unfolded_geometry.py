@@ -9,7 +9,10 @@ a V notch whose flanks meet when the corner folds, with an interlocking key (a h
 at its middle or slid along it to the nearest place where it fits, standing out of one flank as the tab, its socket cut
 into the other) and a curved relief next to the bent wall, always cut, whose radius is the inside radius of the corner
 (so the disc it keeps is concentric with the bend axis); the clearance moves the flanks, the key and the relief arcs
-apart. Each corner has its own settings (``CornerSettings``).
+apart. Each corner has its own settings (``CornerSettings``). With the tangent hinge the notch and the relief start
+at the hinge height h where the rounded section edges of the tube end (``hinge_height``) instead of the inside of the
+bent wall, so the side wall band below h stays through the bend zone and bends with it; the discs the relief keeps
+shrink by h - t (odd/tasks/tangent-hinge.md, S3-S6).
 With the ``Stepped`` joint the V stops at the inner wall band (v from d - s to d, s the step depth): there the segment
 before (A, the segment after with ``step_flip``) keeps its band up to one cross-section, so it covers the whole overlap
 of both bands when folded, and the other segment (B) keeps its band from one cross-section past that overlap; B's side
@@ -83,6 +86,8 @@ class CornerSettings:
     ``interlock``: None, or the settings of an interlock kind of ``interlock_geometry.KINDS`` at the corner: with
     ``FingerSettings`` the inner wall band is split into fingers, whatever the joint (its depth, clearance and flip
     replace the step settings there); below the band the joint stays.
+    ``tangent_hinge``: start the notch and the relief where the tube's rounded section edges end, so they bend with
+    the outer wall (odd/tasks/tangent-hinge.md); False keeps them at the wall thickness.
     """
 
     outer_radius: float
@@ -94,6 +99,7 @@ class CornerSettings:
     step_depth: float = 0.0
     step_flip: bool = False
     interlock: object = None
+    tangent_hinge: bool = False
 
 
 def automatic_k_factor(inside_radius, thickness):
@@ -118,6 +124,17 @@ def automatic_step_depth(thickness, corner_radius):
 def _corner_radius(profile):
     """The outer corner radius of the tube section of ``profile`` (its ``RadiusLarge``; 0 without one)."""
     return float(getattr(profile, "RadiusLarge", 0.0) or 0.0)
+
+
+def hinge_height(profile, thickness, tangent):
+    """The v where the notch and the relief of a corner start (odd/tasks/tangent-hinge.md, S3): the wall
+    ``thickness``; with the ``tangent`` hinge, max(t, Rs_out, t + Rs_in), where the rounded section edges of the tube
+    of ``profile`` end (its ``RadiusLarge`` and ``RadiusSmall``, only when it draws them: ``MakeFillet``)."""
+    thickness = float(thickness)
+    if not tangent or not getattr(profile, "MakeFillet", False):
+        return thickness
+    inner = float(getattr(profile, "RadiusSmall", 0.0) or 0.0)
+    return max(thickness, _corner_radius(profile), thickness + inner)
 
 
 def _clip_right(points, limit):
@@ -199,6 +216,8 @@ class UnfoldedCorner:
     ``finger_split`` is None without fingers; with them it is (v, ((w0, w1, u), ...)): from v on, in each finger level
     w0 to w1 (the outermost ones on past the tube), the segment after owns the bar from u on, as ``step_split`` for
     the segment that covers that level.
+    ``hinge_height`` is the v where the notch and the relief start (``hinge_height``, odd/tasks/tangent-hinge.md): the
+    bend strip (u in [0, BA], v up to it) folds around the bend axis; 0 is the wall thickness.
     """
 
     bend_angle: float
@@ -208,6 +227,7 @@ class UnfoldedCorner:
     frame: App.Placement
     step_split: tuple = None
     finger_split: tuple = None
+    hinge_height: float = 0.0
 
 
 @dataclass
@@ -330,6 +350,13 @@ class _Bend:
     # The size of the tube along w, and the fingers of the band (None without them).
     span: float = 0.0
     fingers: object = None
+    # Where the notch and the relief start (``hinge_height``; 0: the wall thickness).
+    hinge: float = 0.0
+
+    @property
+    def hinge_height(self):
+        """h: the v where the notch and the relief start (odd/tasks/tangent-hinge.md, S3), at least the wall."""
+        return max(self.thickness, self.hinge)
 
     @property
     def half(self):
@@ -373,15 +400,16 @@ class _Bend:
         return (self.radius + self.thickness) * math.tan(self.half)
 
     def check_radius(self):
-        """The outer radius (r + t), checked as such (S6): at least twice the wall thickness (the inside radius at
-        least the wall thickness); at most the largest inside radius whose inside of the bend (radius r around the
+        """The outer radius (r + t), checked as such (S6): at least the hinge height plus the wall thickness (2t
+        without the tangent hinge: the inside radius, of the hinged band too, at least the wall thickness,
+        tangent-hinge.md S6); at most the largest inside radius whose inside of the bend (radius r around the
         bend axis) still passes outside the inner corner, less two wall thicknesses (S15, L40), plus the wall. The
         inner corner is on the flank at v = depth, (r + t - depth) / cos(theta / 2) from the bend axis point: that
         equals r at (depth - t) / (1 - cos(theta / 2)). It depends on the angle of the corner; the key takes no room
         from it (whether the key fits on the miter line is ``check_key``'s job)."""
         t = self.thickness
         outer = self.radius + t
-        minimum = 2 * t
+        minimum = self.hinge_height + t
         # The largest inside radius ((depth - t) / (1 - cos(theta / 2)) - 2t) plus the wall.
         largest = (self.depth - t) / (1 - math.cos(self.half)) - t
         maximum = round(math.floor(largest / RADIUS_STEP + SIZE_TOLERANCE) * RADIUS_STEP, 6)
@@ -410,28 +438,33 @@ class _Bend:
         return -rise - back, self.allowance + rise + back
 
     def _apex(self):
-        """Height v where both flanks (moved back half the clearance each) meet: the bottom of the V when above t."""
+        """Height v where both flanks (moved back half the clearance each) meet: the bottom of the V when above the
+        hinge height h."""
         h, t, r, g = self.half, self.thickness, self.radius, self.clearance
         return r + t - (self.allowance + g / math.cos(h)) / (2 * math.tan(h))
 
     def notch(self, top):
-        """The V between both flanks, from the inside of the bent wall (v = t) up to ``top``."""
-        t = self.thickness
+        """The V between both flanks, from the hinge height h (the inside of the bent wall, v = t, without the tangent
+        hinge) up to ``top``."""
+        bottom = self.hinge_height
         apex = self._apex()
         top_before, top_after = self._flank_heights(top)
-        if apex > t:
+        if apex > bottom:
             u_apex = self._flank_heights(apex)[0]
             return _polygon([(u_apex, apex), (top_after, top), (top_before, top)])
-        bottom_before, bottom_after = self._flank_heights(t)
-        return _polygon([(bottom_before, t), (bottom_after, t), (top_after, top), (top_before, top)])
+        bottom_before, bottom_after = self._flank_heights(bottom)
+        return _polygon([(bottom_before, bottom), (bottom_after, bottom), (top_after, top), (top_before, top)])
 
     def relief_region(self):
         """The rectangle next to the bent wall, as high as the inside radius, and the discs it keeps, each one
         centered on the bend axis point of its segment: folded, the disc kept is concentric with the bend axis. The
-        clearance moves their arcs back by all of it: folded, they face the bent wall, which has no cut face there."""
-        t, ba, r = self.thickness, self.allowance, self.radius
-        rectangle = _polygon([(0, t), (ba, t), (ba, t + r), (0, t + r)])
-        kept = r - self.clearance
+        clearance moves their arcs back by all of it: folded, they face the bent wall, which has no cut face there.
+        The rectangle starts at the hinge height h and the discs have radius r + t - h less the clearance: folded,
+        they keep it to the inside of the band below h that bends with the wall (r - g without the tangent hinge)."""
+        t, ba, r, h = self.thickness, self.allowance, self.radius, self.hinge_height
+        rectangle = _polygon([(0, h), (ba, h), (ba, t + r), (0, t + r)])
+        # r - (h - t): exactly r without the tangent hinge.
+        kept = r - (h - t) - self.clearance
         if kept <= SIZE_TOLERANCE:
             return (rectangle,)
         return rectangle, _disc((0, t + r), kept), _disc((ba, t + r), kept)
@@ -457,9 +490,9 @@ class _Bend:
         their bend axis points inward: the edge of the flank of the segment before (moved back half the clearance),
         from where it leaves the relief (the gap around the disc the relief keeps) to the inner corner of the bar
         (v = depth)."""
-        h, t = self.half, self.thickness
+        h = self.half
         base = self._flank_point(0.0)[1]
-        start = (max(self._apex(), t) - base) / math.cos(h)
+        start = (max(self._apex(), self.hinge_height) - base) / math.cos(h)
         end = (self._flank_top - base) / math.cos(h)
         if end > start:
             origin = App.Vector(*self._flank_point(0.0), 0)
@@ -520,7 +553,7 @@ class _Bend:
             flips = (False, True) if self.fingers is not None else (self.step_flip,)
             trims = [face for flip in flips for face in self._step_regions(flip)[1:]]
             above = all(tab.common(face).Area <= AREA_TOLERANCE for face in trims)
-        below = all(box.YMin >= self.thickness - SIZE_TOLERANCE for box in boxes)
+        below = all(box.YMin >= self.hinge_height - SIZE_TOLERANCE for box in boxes)
         if below:
             notch, behind = self._behind_flank
             below = tab.cut(notch).cut(behind).Area <= AREA_TOLERANCE
@@ -711,16 +744,17 @@ class _Bend:
 
     def _relief_top(self):
         """The highest v the relief cuts: t + r while its kept discs leave the top of its rectangle, lower where they
-        overlap (a bend wider than the tube can have its bend axis past the inner wall); t when they keep it all."""
+        overlap (a bend wider than the tube can have its bend axis past the inner wall); the hinge height h when they
+        keep it all."""
         cut = self._relief_cut
         if cut.isNull() or cut.Area <= SIZE_TOLERANCE:
-            return self.thickness
+            return self.hinge_height
         return cut.BoundBox.YMax
 
     def check_step_fit(self):
         """Whether the stepped band fits at the angle of the corner (L8): A's band stays on its side of B's flank on
         the unfolded bar (the folded bar splits the segments there), and the trim of B's side walls stays above the
-        bent wall and the bottom of the V."""
+        bent wall (the hinged band, up to h) and the bottom of the V."""
         if not self.banded:
             return
         g, h, c = self.band_clearance, self.half, self.radius + self.thickness
@@ -728,7 +762,7 @@ class _Bend:
         b_flank = self.allowance + (self.depth - self.step_depth - c) * math.tan(h)
         trim = self._step_points()[1]
         lowest = min((v for _, v in trim), default=math.inf)
-        if x_a - g / 2 > b_flank + SIZE_TOLERANCE or lowest < max(self.thickness, self._apex()) - SIZE_TOLERANCE:
+        if x_a - g / 2 > b_flank + SIZE_TOLERANCE or lowest < max(self.hinge_height, self._apex()) - SIZE_TOLERANCE:
             raise _step_misfit(self.names)
 
     def _cut_faces(self):
@@ -1042,6 +1076,8 @@ def _bends(chain, corners):
             # The tube along the bend axis: its other size than the depth across the bent wall.
             span=segment.width + segment.height - corner.depth,
             fingers=fingers,
+            # tangent-hinge.md S3: from the tube of the segment before (all the tubes of a chain are alike).
+            hinge=hinge_height(segment.profile, thickness, bool(chosen.tangent_hinge)),
         )
         bend.check_radius()
         if bend.k_factor == 0:
@@ -1254,6 +1290,8 @@ def unfold(chain, corners, open_corner=None):
     across the bent wall by default) can be turned off. The relief is always cut, its radius the inside radius of
     each corner: the disc it keeps is then concentric with the bend axis (any other radius leaves a void or a
     collision at the folded corner). The K-factor is the one of DIN 6935 unless given (``automatic_k_factor``).
+    With ``tangent_hinge`` the notch, the relief, the key and the band checks start at the hinge height of the tube
+    (``hinge_height``) instead of the wall thickness, and the outer radius is at least that height plus the wall.
     A ``Stepped`` corner stops the V at its inner wall band and cuts the band with tube cross-sections (L8): the
     segment before (the one after with ``step_flip``) keeps its band over the whole overlap of both bands folded, the
     other one keeps its band from past that overlap and loses its side walls where the first band folds onto them;
@@ -1322,6 +1360,7 @@ def unfold(chain, corners, open_corner=None):
             frame=App.Placement(frame.Base + shift, frame.Rotation),
             step_split=bend.step_split(),
             finger_split=bend.finger_split(),
+            hinge_height=bend.hinge_height,
         )
         for bend, (start, frame) in zip(bends, corners)
     ]
