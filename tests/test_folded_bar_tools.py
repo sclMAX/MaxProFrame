@@ -14,6 +14,7 @@ import os
 import shutil
 import tempfile
 import unittest
+import unittest.mock
 
 import FreeCAD as App
 import Part
@@ -316,6 +317,100 @@ class BarReopenTest(FoldedBarToolsFixture):
 
                 self.assertEqual([right, top, left], list(bar.Segments))
                 self.assertNotIn("Touched", bar.State)
+
+
+class BarFollowsInTransactionTest(FoldedBarToolsFixture):
+    """Addons#220 M2 (odd/tasks/addons-220-review.md, S2): a piece made on a tube is folded into the bar by the
+    recompute the command making it runs in its own Undo step, so one Undo takes back both; a recompute of a document
+    with nothing new on its pieces, or of another document, leaves the bars alone."""
+
+    def make_in_step(self, make):
+        """``make()`` and a recompute in an Undo step of their own, as a command does; returns what it made."""
+        self.doc.UndoMode = 1
+        steps = self.doc.UndoCount
+        self.doc.openTransaction("Piece")
+        made = make()
+        self.doc.recompute()
+        self.doc.commitTransaction()
+        self.assertEqual(steps + 1, self.doc.UndoCount)
+        return made
+
+    def assertOneUndoTakesBoth(self, piece, bar, tubes, volume):
+        name = piece.Name
+
+        self.doc.undo()
+
+        # Before any recompute: the relink was in the step.
+        self.assertIsNone(self.doc.getObject(name))
+        self.assertEqual(tubes, list(bar.Segments))
+        self.doc.recompute()
+        self.assertEqual(tubes, list(bar.Segments))
+        self.assertOneSolid(bar)
+        self.assertAlmostEqual(volume, bar.Shape.Volume, delta=1e-3)
+
+    def test_a_miter_made_on_a_tube_is_folded_in_by_its_own_undo_step(self):
+        (bottom, right, top, left), bar = self.make_legs()
+        volume = bar.Shape.Volume
+
+        miter = self.make_in_step(lambda: make_end_miter_profile(right, [bottom]))
+
+        self.assertEqual([miter, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
+        self.assertAlmostEqual(-25.0, bar.Shape.BoundBox.YMin, delta=ON_FACE)
+        self.assertOneUndoTakesBoth(miter, bar, [right, top, left], volume)
+        self.assertAlmostEqual(0.0, bar.Shape.BoundBox.YMin, delta=ON_FACE)
+
+    def test_a_cutout_made_on_a_tube_is_folded_in_by_its_own_undo_step(self):
+        (_, right, top, left), bar = self.make_legs()
+        volume = bar.Shape.Volume
+        point = App.Vector(325, 100, 0)
+        face = face_at(right, point)
+
+        def cut():
+            sketch = make_cutout_sketch(right, face)
+            local = sketch.Placement.inverse().multVec(point)
+            sketch.addGeometry(Part.Circle(App.Vector(local.x, local.y, 0), App.Vector(0, 0, 1), 5.0))
+            return make_extruded_cutout(sketch, (right, [face]))
+
+        cutout = self.make_in_step(cut)
+
+        self.assertEqual([cutout, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
+        self.assertLess(bar.Shape.Volume, volume - 1.0)
+        self.assertOneUndoTakesBoth(cutout, bar, [right, top, left], volume)
+
+    def other_document(self):
+        other = App.newDocument("FoldedBarOther")
+        self.addCleanup(App.closeDocument, other.Name)
+        other.addObject("Part::Box", "Box")
+        return other
+
+    def test_a_recompute_with_nothing_new_on_the_pieces_does_not_follow_them(self):
+        (bottom, _, _, _), bar = self.make_legs()
+        other = self.other_document()
+
+        with unittest.mock.patch.object(folded_bar, "follow_new_pieces", wraps=folded_bar.follow_new_pieces) as follow:
+            other.recompute()
+            bottom.touch()
+            self.doc.recompute()
+
+        follow.assert_not_called()
+        self.assertOneSolid(bar)
+
+    def test_a_piece_made_is_followed_once_by_the_next_recompute_of_its_own_document(self):
+        (bottom, right, top, left), bar = self.make_legs()
+        other = self.other_document()
+
+        with unittest.mock.patch.object(folded_bar, "follow_new_pieces", wraps=folded_bar.follow_new_pieces) as follow:
+            miter = make_end_miter_profile(right, [bottom])
+            other.recompute()
+            self.assertEqual([], follow.call_args_list)
+            self.doc.recompute()
+            self.doc.recompute()
+
+        self.assertEqual([unittest.mock.call(self.doc)], follow.call_args_list)
+        self.assertEqual([miter, top, left], list(bar.Segments))
+        self.assertOneSolid(bar)
 
 
 if __name__ == "__main__":

@@ -326,6 +326,10 @@ class ViewProviderInterlock:
 
     def attach(self, vobj):
         self.Object = vobj.Object
+        # Selected alone in the tree, it is drawn over the 3D view (odd/tasks/interlock-highlight.md, S3).
+        from freecad.maxproframe.interlock_highlight import ensure_tree_selection
+
+        ensure_tree_selection()
 
     def getIcon(self):
         return os.path.join(ICONPATH, "Interlock.svg")

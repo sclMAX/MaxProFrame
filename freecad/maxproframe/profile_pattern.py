@@ -459,6 +459,7 @@ class ProfilePattern:
     """Keeps one App::Link per copy of the piece, placed by the mode, and their ID the piece's."""
 
     def __init__(self, obj):
+        ensure_observer()
         obj.addProperty("App::PropertyLink", "Piece", "Pattern", "The piece the copies repeat")
         obj.addProperty(
             "App::PropertyLinkSubGlobal", "Edge", "Pattern", "Straight edge the copies follow (its sense, Inverted)"
@@ -509,8 +510,10 @@ class ProfilePattern:
     def onDocumentRestored(self, obj):
         """Remember the elements the links name as saved: a new size that makes FreeCAD lose them finds them again.
 
-        A pattern saved hidden with its copies shown (files from before it listed its copies) is shown.
+        A pattern saved hidden with its copies shown (files from before it listed its copies) is shown. Its copies
+        follow the newest piece before the first recompute.
         """
+        ensure_observer().wait(obj.Document)
         remember_elements(obj)
         show_if_copies_shown(obj)
 
@@ -732,7 +735,8 @@ def follow_newest_pieces(doc):
     """Link the copies of every pattern of ``doc`` to the newest piece of its chain; touch the patterns relinked.
 
     A trim, cutout or drill hole made from the piece later links the piece, not the pattern, and one removed leaves
-    the copies linking nothing: before the recompute, so it computes them before the patterns that place them.
+    the copies linking nothing: relinked before the recompute (``NewestPieceObserver``), it computes them before the
+    patterns that place them.
     """
     for obj in doc.Objects:
         if not is_profile_pattern(obj) or obj.Piece is None:
@@ -777,19 +781,86 @@ def show_when_showable(pieces, tries=SHOW_TRIES):
         QtCore.QTimer.singleShot(SHOW_RETRY_MS, lambda: show_when_showable(hidden, tries - 1))
 
 
-class NewestPieceObserver:
-    """Has every pattern follow the newest piece of its chain at each recompute of a document, and show it after an
-    Undo or Redo that relinked its copies."""
+# The properties of a trim, cutout or drill hole naming the piece it is made from (``newest_piece``).
+PIECE_LINKS = ("TrimmedBody", "baseObject")
+
+
+def _is_piece_on_another(obj):
+    return any(prop in getattr(obj, "PropertiesList", ()) for prop in PIECE_LINKS)
+
+
+class PieceFollower:
+    """A document observer having ``follow(doc)`` link the newest pieces of ``doc`` before a recompute of ``doc`` that
+    may need it, not before every recompute of every document (FreeCAD/Addons#220, M2).
+
+    A recompute may need it once, since the last one, a trim, cutout or drill hole linked the piece it is made from
+    (made, rebased, put back by Undo or Redo), an object was removed, a piece was shown or hidden (``newest_piece``
+    goes by what is shown) or the document was opened (``wait``). A command making a piece recomputes in its own Undo
+    step: the relink is in that step, one Undo takes back both. A document with none of those recomputes without it.
+    """
 
     def __init__(self):
-        self._relinked = {}
+        self._waiting = set()
+
+    def follow(self, doc):
+        raise NotImplementedError
+
+    def wait(self, doc):
+        """Follow the pieces of ``doc`` before its next recompute."""
+        self._waiting.add(doc.Name)
+
+    def slotChangedObject(self, obj, prop):
+        if prop in PIECE_LINKS:
+            self._wait_unless_restoring(obj)
+        elif prop == "Visibility" and _is_piece_on_another(obj):
+            # Not the pieces a recompute hides: a Folded Bar hides those it folds.
+            if not getattr(getattr(obj, "Document", None), "Recomputing", False):
+                self._wait_unless_restoring(obj)
+
+    def slotDeletedObject(self, obj):
+        self._wait_unless_restoring(obj)
+
+    def _wait_unless_restoring(self, obj):
+        # A document opened waits once its objects are restored (``wait``): they are as saved.
+        doc = getattr(obj, "Document", None)
+        if doc is not None and not getattr(doc, "Restoring", False):
+            self.wait(doc)
 
     def slotBeforeRecomputeDocument(self, doc):
+        if doc.Name in self._waiting:
+            self._waiting.discard(doc.Name)
+            self.follow(doc)
+
+    def slotDeletedDocument(self, doc):
+        self._waiting.discard(doc.Name)
+
+
+# The name ``observers`` installs ``NewestPieceObserver`` under.
+NEWEST_PIECE_OBSERVER = "profile_pattern.NewestPieceObserver"
+
+
+def ensure_observer():
+    """The ``NewestPieceObserver``, installed on first use of a pattern."""
+    from freecad.maxproframe import observers
+
+    return observers.ensure(NEWEST_PIECE_OBSERVER, NewestPieceObserver)
+
+
+class NewestPieceObserver(PieceFollower):
+    """Has every pattern follow the newest piece of its chain (``PieceFollower``), and show it after an Undo or Redo
+    that relinked its copies."""
+
+    def __init__(self):
+        super().__init__()
+        self._relinked = {}
+
+    def follow(self, doc):
         follow_newest_pieces(doc)
 
     def slotChangedObject(self, obj, prop):
         if prop == "LinkedObject" and getattr(obj.Document, "Transacting", False):
             self._relinked.setdefault(obj.Document.Name, set()).add(obj.Name)
+        super().slotChangedObject(obj, prop)
 
     def slotUndoDocument(self, doc):
         remember_all_elements(doc)
@@ -803,16 +874,13 @@ class NewestPieceObserver:
         doc = getattr(obj, "Document", None)
         if doc is not None:
             _KEPT_ELEMENTS.pop((doc.Name, obj.Name), None)
+        super().slotDeletedObject(obj)
 
     def slotDeletedDocument(self, doc):
         self._relinked.pop(doc.Name, None)
         for key in [key for key in _KEPT_ELEMENTS if key[0] == doc.Name]:
             del _KEPT_ELEMENTS[key]
-
-
-if "_NEWEST_PIECE_OBSERVER" not in globals():
-    _NEWEST_PIECE_OBSERVER = NewestPieceObserver()
-    App.addDocumentObserver(_NEWEST_PIECE_OBSERVER)
+        super().slotDeletedDocument(doc)
 
 
 DISPLAY_MODE = "Default"

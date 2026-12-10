@@ -151,9 +151,15 @@ class TrimPlacementObserver:
                 del kept[key]
 
 
-if "_TRIM_PLACEMENT_OBSERVER" not in globals():
-    _TRIM_PLACEMENT_OBSERVER = TrimPlacementObserver()
-    App.addDocumentObserver(_TRIM_PLACEMENT_OBSERVER)
+# The name ``observers`` installs ``TrimPlacementObserver`` under.
+TRIM_PLACEMENT_OBSERVER = "trimmed_profile.TrimPlacementObserver"
+
+
+def ensure_observer():
+    """The ``TrimPlacementObserver``, installed on first use of a trim."""
+    from freecad.maxproframe import observers
+
+    return observers.ensure(TRIM_PLACEMENT_OBSERVER, TrimPlacementObserver)
 
 
 def is_flat_face(face):
@@ -264,6 +270,7 @@ def _between(ends, origin, normal):
 
 class TrimmedProfile:
     def __init__(self, obj):
+        ensure_observer()
         obj.addProperty(
             "App::PropertyString",
             "MaxProFrameVersion",
@@ -394,6 +401,7 @@ class TrimmedProfile:
         An Extend / Cut remembers the face of its target it ends on as saved: a change of the sketch that
         makes FreeCAD lose its name finds it again.
         """
+        ensure_observer()
         restore_length(fp)
         restore_custom_profile_link(fp)
         # Opening never fails on it: the next recompute reports what is wrong with the target.

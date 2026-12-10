@@ -9,9 +9,9 @@ IDs, as long as its developed length. The Unfolded Bar is its straight solid fro
 (STEP, IGES, BREP) for a tube laser. See odd/tasks/folded-miter.md, "T5 design".
 
 The click-to-add tools work on a bar through its tubes (odd/tasks/folded-bar-tools.md, T1): ``segment_at`` names the
-tube under a click on the bar and that tube's own face, a piece made later on a tube is folded into the bar before
-every recompute of its document (``follow_new_pieces``), and ``release_piece`` gives a piece back to the piece under
-it before a tool removes it.
+tube under a click on the bar and that tube's own face, a piece made later on a tube is folded into the bar at the next
+recompute of its document (``follow_new_pieces``, ``NewPieceObserver``), and ``release_piece`` gives a piece back to
+the piece under it before a tool removes it.
 
 The bar keeps the tube each segment is made from (``BaseTubes``, odd/tasks/pending-followups.md S4c): a segment whose
 piece is removed without release (undone after a recompute outside its transaction, deleted from a script) falls back
@@ -36,6 +36,7 @@ from freecad.maxproframe.folded_corner import corner_key, corner_settings, make_
 from freecad.maxproframe.folded_geometry import fold_bar
 from freecad.maxproframe.interlock import interlock_key, interlock_settings, on_folded_corner
 from freecad.maxproframe.profile_pattern import (
+    PieceFollower,
     container_placement,
     global_element,
     global_shape,
@@ -244,7 +245,7 @@ def folding_bar(piece, other_than=None):
 def follow_new_pieces(doc):
     """Have every Folded Bar of ``doc`` fold the newest piece of each of its tubes; relinked bars recompute next.
 
-    A trim, cutout or drill hole made on a tube of a bar later links the tube, not the bar: run before every
+    A trim, cutout or drill hole made on a tube of a bar later links the tube, not the bar: run before the next
     recompute of the document (``NewPieceObserver``), the bar then recomputes after the new piece in that same
     recompute, folds it and hides it. A segment whose piece was removed folds its tube again, or the piece left on it
     (``bar_tubes``); one whose tube was removed is dropped.
@@ -514,6 +515,7 @@ def _sound(bar, shape):
 
 class FoldedBar:
     def __init__(self, obj):
+        ensure_observer()
         self.add_properties(obj)
         obj.Proxy = self
 
@@ -558,8 +560,10 @@ class FoldedBar:
         """A bar saved by an older MaxProFrame gets the properties it lacks, with their defaults.
 
         One saved before ``BaseTubes`` gets the tube of each of its segments (S4c): it folds the same, untouched. Its
-        ``Segments`` become read-only, as a new bar's: tubes are added and removed in the Folded Bar panel.
+        ``Segments`` become read-only, as a new bar's: tubes are added and removed in the Folded Bar panel. It folds
+        the newest piece of each tube before the first recompute (``NewPieceObserver``).
         """
+        ensure_observer().wait(obj.Document)
         self.add_properties(obj)
         if "ReadOnly" not in obj.getEditorMode("Segments"):
             obj.setEditorMode("Segments", 1)
@@ -654,16 +658,23 @@ class FoldedBar:
         return None
 
 
-class NewPieceObserver:
-    """Has every Folded Bar fold the newest piece of each of its tubes at each recompute of a document (S4)."""
+class NewPieceObserver(PieceFollower):
+    """Has every Folded Bar fold the newest piece of each of its tubes at the recompute after one is made (S4;
+    ``PieceFollower``)."""
 
-    def slotBeforeRecomputeDocument(self, doc):
+    def follow(self, doc):
         follow_new_pieces(doc)
 
 
-if "_NEW_PIECE_OBSERVER" not in globals():
-    _NEW_PIECE_OBSERVER = NewPieceObserver()
-    App.addDocumentObserver(_NEW_PIECE_OBSERVER)
+# The name ``observers`` installs ``NewPieceObserver`` under.
+NEW_PIECE_OBSERVER = "folded_bar.NewPieceObserver"
+
+
+def ensure_observer():
+    """The ``NewPieceObserver``, installed on first use of a Folded Bar."""
+    from freecad.maxproframe import observers
+
+    return observers.ensure(NEW_PIECE_OBSERVER, NewPieceObserver)
 
 
 def _at_its_place(shape):
