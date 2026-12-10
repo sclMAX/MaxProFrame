@@ -180,12 +180,11 @@ class PieceFollower:
             return
         try:
             self.follow(doc)
-        except Exception as error:
+        except Exception:
+            # Marked again, so the next recompute retries; raised, so FreeCAD reports it in the Report view as
+            # before: a follow that keeps failing must not go unseen.
             self.wait(doc)
-            # A log line, not a message: nothing the user can act on.
-            App.Console.PrintLog(
-                f"MaxProFrame: the pieces of {doc.Label} are followed at the next recompute instead: {error}\n"
-            )
+            raise
 
     def slotDeletedDocument(self, doc):
         self._waiting.discard(doc.Name)
