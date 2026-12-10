@@ -9,6 +9,7 @@ segments stay where they were drawn. A stepped open corner folds with both ends 
 
 import math
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
 
 import FreeCAD as App
@@ -16,10 +17,13 @@ import Part
 from test_end_miter_geometry import polar
 from test_unfolded_geometry import (
     DEPTH,
+    HINGE,
     PLAIN,
     RHOMBUS,
+    ROUNDED_R,
     STEEL,
     STEPPED,
+    TANGENT,
     K,
     R,
     S,
@@ -37,7 +41,8 @@ from test_unfolded_geometry import (
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.folded_chain import build_chain
 from freecad.maxproframe.folded_geometry import fold, fold_bar
-from freecad.maxproframe.unfolded_geometry import unfold
+from freecad.maxproframe.profile_pattern import placed
+from freecad.maxproframe.unfolded_geometry import sound_solid, unfold
 
 E = DEPTH / 2
 # w of the middle of a side wall (the walls across the bend axis).
@@ -622,6 +627,64 @@ class SteppedOpenCornerFoldTest(FoldFixture):
             for options in ({}, dict(clearance=1.0, step_flip=True)):
                 with self.subTest(open_at_60=open_at_60, options=options):
                     self.assertFoldsWithoutOverlap(chain, bend(**STEPPED, **options))
+
+
+class TangentHingeFoldTest(FoldFixture):
+    """The tangent hinge folded (odd/tasks/tangent-hinge.md, T1: S5) on the tube with rounded section edges."""
+
+    def strip(self, unfolded, corner):
+        """The bar of ``unfolded`` in the bend zone of ``corner`` up to the hinge (u in [0, BA], v <= h)."""
+        region = Part.makeBox(corner.bend_allowance, HINGE + 1.0, DEPTH + 2.0, App.Vector(0, -1.0, -E - 1.0))
+        return unfolded.shape.common(placed(region, corner.frame))
+
+    def test_hinged_band_folds_into_one_sound_solid_without_overlap(self):
+        # S5: the strip up to h (bent wall, rounded edges and side wall band) revolves around the bend axis; nothing
+        # overlaps it, so the volume is the unfolded one plus what each strip gains revolved (Pappus: its section times
+        # the bend angle times the distance of its centroid to the bend axis, instead of BA long).
+        chain = self.rounded_rectangle()
+        unfolded = unfold(chain, replace(TANGENT, key=False))
+
+        # What fold(chain, replace(TANGENT, key=False)) computes.
+        shape = self.solid(fold_bar(chain, unfolded))
+
+        self.assertIs(shape, sound_solid(shape))
+        added = 0.0
+        for corner in unfolded.corners:
+            strip = self.strip(unfolded, corner)
+            moment = sum((solid.CenterOfMass * solid.Volume for solid in strip.Solids), App.Vector())
+            centroid = corner.frame.inverse().multVec(moment * (1 / strip.Volume))
+            area = strip.Volume / corner.bend_allowance
+            added += math.radians(corner.bend_angle) * (ROUNDED_R + T - centroid.y) * area - strip.Volume
+        shared = self.common(chain.segments[0].tip.Shape, chain.segments[-1].tip.Shape)
+        self.assertAlmostEqual(unfolded.shape.Volume + added - shared, shape.Volume, delta=VOLUME_TOLERANCE)
+        for corner in chain.corners:
+            self.assertRoundCorner(shape, corner, r=ROUNDED_R, walls=(0.0,))
+
+    def test_hinged_band_bends_around_the_axis_and_keeps_the_gap_to_the_discs(self):
+        # S4, S5: folded, the side wall band lies r + t - h to r from the bend axis (off, the relief takes it); the
+        # discs the relief keeps (radius r + t - h - g) stay the whole clearance short of it.
+        chain = self.rounded_rectangle()
+        tight = self.solid(fold(chain, replace(TANGENT, key=False)))
+        loose = self.solid(fold(chain, replace(TANGENT, clearance=1.0, key=False)))
+        off = self.solid(fold(chain, replace(TANGENT, clearance=1.0, key=False, tangent_hinge=False)))
+
+        inner = ROUNDED_R + T - HINGE
+        for corner in chain.corners:
+            center = self.center(corner, ROUNDED_R)
+            turn = corner.bend_angle / 8
+            # Between the bent wall and the flank of the segment before and of the segment after.
+            for angle in (turn, corner.bend_angle - turn):
+                outward = App.Rotation(corner.axis, angle).multVec(corner.outer_normal)
+                for distance, kept in (
+                    (inner - 1.5, (True, True, True)),
+                    (inner - 0.5, (True, False, True)),
+                    (inner + 0.5, (True, True, True)),
+                    (ROUNDED_R - 0.5, (True, True, False)),
+                ):
+                    for w in (SIDE_WALL, -SIDE_WALL):
+                        point = center + outward * distance + corner.axis * w
+                        found = tuple(self.inside(shape, point) for shape in (tight, loose, off))
+                        self.assertEqual(kept, found, (angle, distance, w))
 
 
 if __name__ == "__main__":

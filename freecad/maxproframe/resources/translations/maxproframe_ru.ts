@@ -3103,6 +3103,14 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Поменять местами трубы ступенчатого соединения: ступень перекрывает другая труба</translation>
     </message>
     <message>
+        <source>Hinge at tangent</source>
+        <translation>Сгиб от касательной</translation>
+    </message>
+    <message>
+        <source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source>
+        <translation>Начинать вырез там, где заканчиваются скруглённые рёбра трубы: они сгибаются вместе со стенкой, поэтому каждый рез выреза проходит только по плоским граням</translation>
+    </message>
+    <message>
         <source>{} · stepped</source>
         <translation>{} · ступенчатое</translation>
     </message>
@@ -3550,6 +3558,10 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>Swap the tubes of a Stepped joint: the other one covers the step</source>
         <translation>Поменять местами трубы ступенчатого соединения: ступень перекрывает другая труба</translation>
+    </message>
+    <message>
+        <source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source>
+        <translation>Начинать вырез там, где заканчиваются скруглённые рёбра трубы: они сгибаются вместе со стенкой, поэтому каждый рез выреза проходит только по плоским граням</translation>
     </message>
     <message>
         <source>Profile of one of the two tubes the interlock joins</source>

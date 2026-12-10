@@ -3,7 +3,9 @@
 The folded bar is rebuilt from the unfolded bar (``unfolded_geometry.unfold``), so both always hold the same cuts.
 At each folded corner the bend strip (the outer wall in the bend zone) is replaced by its section at the start of the
 bend revolved by the bend angle around the bend center, r + t inside the outer face: the outer corners are round and
-the outside of the frame keeps its size. The rest of the bar is split at the notch flanks into its segments, and each
+the outside of the frame keeps its size; with the tangent hinge the strip reaches up to the hinge height h, so the
+rounded section edges and the side wall band below h bend with the outer wall (odd/tasks/tangent-hinge.md, S5). The
+rest of the bar is split at the notch flanks into its segments, and each
 one goes back where its profile was drawn, so its cuts (miters, cutouts, holes) stay there and the key tab of a
 segment fills the socket of the next one. At a stepped corner the inner wall band is split inside the gap the band
 leaves between both segments instead, so the band that covers the overlap goes with its own segment, flipped or not;
@@ -30,16 +32,22 @@ def _in_frame(corner, face, reach):
     return placed(_prism(face, reach), corner.frame)
 
 
+def _hinge(corner, thickness):
+    """The top of the bend strip of ``corner``: its hinge height h (``UnfoldedCorner.hinge_height``), at least the
+    wall ``thickness`` (the inside of the bent wall, v = t, without the tangent hinge)."""
+    return max(thickness, corner.hinge_height)
+
+
 def _strip(corner, thickness, reach):
-    """The bend strip of ``corner``: u in [0, BA] up to the inside of the bent wall (v <= t)."""
-    ba = corner.bend_allowance
-    return _in_frame(corner, _polygon([(0, -reach), (ba, -reach), (ba, thickness), (0, thickness)]), reach)
+    """The bend strip of ``corner``: u in [0, BA] up to the hinge height (v <= h)."""
+    ba, top = corner.bend_allowance, _hinge(corner, thickness)
+    return _in_frame(corner, _polygon([(0, -reach), (ba, -reach), (ba, top), (0, top)]), reach)
 
 
 def _strip_section(bar, corner, thickness, reach):
-    """Section of the bar at the start of the bend of ``corner`` (u = 0), through its strip (v <= t), on the bar."""
-    m = SECTION_MARGIN
-    near = bar.common(_in_frame(corner, _polygon([(-m, -reach), (m, -reach), (m, thickness), (-m, thickness)]), reach))
+    """Section of the bar at the start of the bend of ``corner`` (u = 0), through its strip (v <= h), on the bar."""
+    m, top = SECTION_MARGIN, _hinge(corner, thickness)
+    near = bar.common(_in_frame(corner, _polygon([(-m, -reach), (m, -reach), (m, top), (-m, top)]), reach))
     return Part.makeFace(near.slice(X_AXIS, corner.start), "Part::FaceMakerBullseye")
 
 

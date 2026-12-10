@@ -70,9 +70,15 @@ CORNER_PROPERTIES = {
     "Joint": "App::PropertyEnumeration",
     "StepDepth": "App::PropertyLength",
     "StepFlip": "App::PropertyBool",
+    "TangentHinge": "App::PropertyBool",
 }
 # odd/tasks/stepped-corners.md S1, S6: the joint properties of a corner, added on restore to a corner saved before.
 JOINT_PROPERTIES = ("Joint", "StepDepth", "StepFlip")
+# odd/tasks/tangent-hinge.md S2, S7: the tooltip of a corner's TangentHinge.
+TANGENT_HINGE_TOOLTIP = (
+    "Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses "
+    "flat faces only"
+)
 
 
 def open_box():
@@ -640,6 +646,61 @@ class SteppedCornerObjectTest(FoldedBarFixture):
                 self.assertOneSolid(bar)
 
 
+class TangentHingeObjectTest(FoldedBarFixture):
+    """odd/tasks/tangent-hinge.md, T2 (S2, S7): every Folded Corner carries TangentHinge (off by default) in its Bend
+    group, mapped to ``CornerSettings.tangent_hinge`` both ways."""
+
+    def test_new_corners_have_the_tangent_hinge_off_in_the_bend_group(self):
+        from freecad.maxproframe.folded_corner import corner_settings
+
+        profiles, bar = self.make_bar(**PLAIN)
+
+        for corner in bar.Corners:
+            with self.subTest(corner=corner.Label):
+                self.assertEqual("App::PropertyBool", corner.getTypeIdOfProperty("TangentHinge"))
+                self.assertFalse(corner.TangentHinge)
+                self.assertEqual("Bend", corner.getGroupOfProperty("TangentHinge"))
+                self.assertEqual("Bend", corner.getGroupOfProperty("OuterRadius"))
+                self.assertEqual(TANGENT_HINGE_TOOLTIP, corner.getDocumentationOfProperty("TangentHinge"))
+                self.assertFalse(corner_settings(corner).tangent_hinge)
+                self.assertEqual(bend(**PLAIN), corner_settings(corner))
+
+    def test_corner_settings_and_set_corner_settings_carry_the_tangent_hinge(self):
+        from freecad.maxproframe.folded_corner import corner_settings, set_corner_settings
+
+        profiles, bar = self.make_bar(**PLAIN)
+        corner = self.folded_corners(bar)[0]
+
+        corner.TangentHinge = True
+        self.assertEqual(bend(tangent_hinge=True, **PLAIN), corner_settings(corner))
+        set_corner_settings(corner, bend(**PLAIN))
+        self.assertFalse(corner.TangentHinge)
+        self.assertEqual(bend(**PLAIN), corner_settings(corner))
+        set_corner_settings(corner, bend(tangent_hinge=True, **PLAIN))
+        self.assertTrue(corner.TangentHinge)
+        self.assertEqual(bend(tangent_hinge=True, **PLAIN), corner_settings(corner))
+
+    def test_a_bar_made_with_hinged_corners_gives_them_to_its_corner_objects(self):
+        from freecad.maxproframe.folded_bar import bar_settings, update_corners
+        from freecad.maxproframe.folded_corner import corner_settings
+
+        profiles = self.frame()
+        settings = [bend(tangent_hinge=True, **PLAIN), bend(**PLAIN), bend(**PLAIN)]
+
+        bar = make_folded_bar(profiles, settings)
+
+        # The open corner takes the first corner's settings.
+        self.assertEqual([True, False, False, True], [corner.TangentHinge for corner in bar.Corners])
+        self.assertEqual(settings + settings[:1], [corner_settings(corner) for corner in bar.Corners])
+        chain = bar_chain(bar)
+        self.assertEqual(settings, bar_settings(bar, chain))
+        # Updating the corners of the bar keeps its objects and gives them the new value.
+        names = [corner.Name for corner in bar.Corners]
+        update_corners(bar, chain, [bend(**PLAIN), bend(tangent_hinge=True, **PLAIN), bend(**PLAIN)])
+        self.assertEqual(names, [corner.Name for corner in bar.Corners])
+        self.assertEqual([False, True, False, False], [corner.TangentHinge for corner in bar.Corners])
+
+
 class SegmentsRefreshTest(FoldedBarFixture):
     def drill_right(self, right):
         """A 10 mm hole in the top wall of ``right``, 100 mm along it (as in test_unfolded_geometry)."""
@@ -986,6 +1047,35 @@ class RestoreTest(FoldedBarFixture):
                 self.assertEqual(CORNER_PROPERTIES, {n: corner.getTypeIdOfProperty(n) for n in CORNER_PROPERTIES})
                 self.assertEqual(("Miter", 0.0, False), joint_values(corner))
                 self.assertEqual(["Miter", "Stepped"], corner.getEnumerationsOfProperty("Joint"))
+        bar.touch()
+        self.doc.recompute()
+        self.assertOneSolid(bar)
+        self.assertAlmostEqual(volume, bar.Shape.Volume, delta=VOLUME_TOLERANCE)
+        self.assertAlmostEqual(length, bar.DevelopedLength.Value, places=9)
+
+    def test_corners_saved_before_the_tangent_hinge_get_it_off_on_restore_and_fold_the_same(self):
+        # odd/tasks/tangent-hinge.md S2: a corner saved without TangentHinge gets it off when the document opens, and
+        # the bar recomputes to the same shape.
+        profiles, bar = self.make_bar(**PLAIN)
+        volume, length = bar.Shape.Volume, bar.DevelopedLength.Value
+        for corner in bar.Corners:
+            corner.removeProperty("TangentHinge")
+            self.assertNotIn("TangentHinge", corner.PropertiesList)
+        folder = tempfile.mkdtemp(prefix="mpf_folded_bar_")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, f"{self.doc.Name}.FCStd")
+        name = bar.Name
+        self.doc.saveAs(path)
+        App.closeDocument(self.doc.Name)
+
+        self.doc = App.openDocument(path)
+
+        bar = self.doc.getObject(name)
+        for corner in bar.Corners:
+            with self.subTest(corner=corner.Label):
+                self.assertEqual(CORNER_PROPERTIES, {n: corner.getTypeIdOfProperty(n) for n in CORNER_PROPERTIES})
+                self.assertFalse(corner.TangentHinge)
+                self.assertEqual("Bend", corner.getGroupOfProperty("TangentHinge"))
         bar.touch()
         self.doc.recompute()
         self.assertOneSolid(bar)

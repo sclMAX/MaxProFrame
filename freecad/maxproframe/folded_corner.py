@@ -3,12 +3,13 @@
 A Folded Corner is where two tubes of a bar meet, named by the two profiles they are made from (``PieceA`` and
 ``PieceB``, ``folded_chain.base_profile``): a trim, cutout or drill hole made on one of them later keeps the corner.
 It holds how that corner bends (``unfolded_geometry.CornerSettings``): its outer radius, the clearance of its notch,
-its key and the key diameter (0: the default one), its K-factor (0: automatic, DIN 6935), and its joint: ``Miter`` or
+its key and the key diameter (0: the default one), its K-factor (0: automatic, DIN 6935), its tangent hinge (the notch
+starting where the rounded edges of the tube end, odd/tasks/tangent-hinge.md, S2) and its joint: ``Miter`` or
 ``Stepped``, with the step depth (0: automatic) and the step flip (odd/tasks/stepped-corners.md, S1, S5, S6). ``Open``
 marks the corner where a closed frame stays open: the bar starts and ends there, it does not fold; its joint, clearance
 and step settings are the ones of the bar's ends there. It has no shape; its bar links it, so changing it recomputes
 the bar. A corner saved before a property existed gets it, with its default, when its document opens (``Joint``:
-``Miter``, so it folds as before).
+``Miter``, so it folds as before; ``TangentHinge``: off).
 """
 
 import os
@@ -27,6 +28,7 @@ SETTINGS_PROPERTIES = {
     "Joint": "joint",
     "StepDepth": "step_depth",
     "StepFlip": "step_flip",
+    "TangentHinge": "tangent_hinge",
 }
 
 
@@ -66,6 +68,7 @@ def corner_settings(obj):
         joint=str(obj.Joint),
         step_depth=float(obj.StepDepth.Value),
         step_flip=bool(obj.StepFlip),
+        tangent_hinge=bool(obj.TangentHinge),
     )
 
 
@@ -121,6 +124,15 @@ class FoldedCorner:
                 "Where the neutral axis sits in the wall: 0 < K <= 1; 0: automatic, from DIN 6935",
             ),
             0.0,
+        )  # fmt: skip
+        _add(
+            obj, "App::PropertyBool", "TangentHinge", "Bend",
+            translate(
+                "App::Property",
+                "Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut "
+                "crosses flat faces only",
+            ),
+            False,
         )  # fmt: skip
         _add(
             obj, "App::PropertyLength", "Clearance", "Notch",
