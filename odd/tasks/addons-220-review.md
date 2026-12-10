@@ -110,3 +110,12 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   OK, native command_types 3, preferences_migration 10, compat_regression 9, native_strings 2, library_manager_dialog
   16, create_profile_confirm_gui 8. Assess bae7ef5..915e80d: medium, not due (under_budget, pending slice).
   test_folded_bar_panel times out at 120 s on base and branch under machine load: full suite in T9 decides.
+- L17 2026-12-10 T8 e5de79a on fix/addons-220-observers (worker timed out in the full suite at 1188 ok/0 fail, then a
+  120 s watchdog under another session's load; resumed: interlock_panel 14 OK, cutout_flow 19 OK; 32 related modules
+  OK). Design: observers.ensure on first use/restore, last-document teardown, PieceFollower gates follow_* to
+  documents whose pieces changed. In-transaction relink for scripts dropped: it needs changing an existing test whose
+  assertion pins the out-of-transaction relink (test_folded_bar_base_tubes pending()); GUI tools recompute inside
+  their transaction, so one Undo reverts both. Native review (4 lenses) approved, lineage review-228401be348a7390, with
+  reliability/resilience warnings to fix before merge: bar/pattern not armed on creation (R3-001), undo/redo/create not
+  arming (R4-001), waiting mark dropped when follow raises (R4-002), untested visibility/deletion/undo paths (R3-002),
+  self-removal inside slotDeletedDocument (R1-001), readability R2-001..003.
