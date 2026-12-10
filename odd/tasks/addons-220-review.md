@@ -167,3 +167,9 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   OK, ruff clean, native observer_lifetime 11, folded_bar_tools 29, profile_pattern_observers 9, toolbar_translations
   7, interlock_highlight 20. fix/addons-220-review is frozen as an archive (its whole-branch review exceeds the budget
   and every new commit re-triggered it); this document now lives on the PR chain.
+- L28 2026-12-10 User: PR5 "Partirlo en commits revisables". PR5 rebuilt from ccaf0fc as catalogs (46e0163, review
+  approved review-09c5b447f5d1bb09), toolbar ids + tests/docs (cc406e1, approved review-92f7459a2d48bc70), command
+  tools rename, remaining modules rename, CHANGELOG, and test fixups 364de79 (FEM check skips without FEM and must
+  compare Utilities; English titles activate the workbench; non-literal translate contexts fail, RED shown);
+  cc406e1..tip assessed medium, not due. PRs #203-#206 opened (1-4); PR5 pushed next. Native suite 4 shards green
+  (L26). Publishing done per the user's choice; merge, release and the Addons#220 reply stay the user's.
