@@ -26,13 +26,13 @@ SYMMETRIC = "Symmetric"
 SENSES = (EDGE_SENSE, INVERTED, SYMMETRIC)
 # Labels of the modes and senses, translated where they are shown.
 MODE_LABELS = {
-    COUNT_AND_PITCH: QT_TRANSLATE_NOOP("frameforge", "Count and pitch"),
-    BETWEEN_FACES: QT_TRANSLATE_NOOP("frameforge", "Between faces"),
+    COUNT_AND_PITCH: QT_TRANSLATE_NOOP("MaxProFrame", "Count and pitch"),
+    BETWEEN_FACES: QT_TRANSLATE_NOOP("MaxProFrame", "Between faces"),
 }
 SENSE_LABELS = {
-    EDGE_SENSE: QT_TRANSLATE_NOOP("frameforge", "Edge sense"),
-    INVERTED: QT_TRANSLATE_NOOP("frameforge", "Inverted"),
-    SYMMETRIC: QT_TRANSLATE_NOOP("frameforge", "Symmetric (count on each side)"),
+    EDGE_SENSE: QT_TRANSLATE_NOOP("MaxProFrame", "Edge sense"),
+    INVERTED: QT_TRANSLATE_NOOP("MaxProFrame", "Inverted"),
+    SYMMETRIC: QT_TRANSLATE_NOOP("MaxProFrame", "Symmetric (count on each side)"),
 }
 DEFAULT_PITCH = 100.0
 MAX_COUNT = 10000
@@ -111,7 +111,7 @@ def edge_direction(obj, sub):
     """Global unit vector of the straight edge ``sub`` of ``obj``, from its first vertex to its last."""
     edge = global_element(obj, sub)
     if not is_straight_edge(edge):
-        raise ValueError(translate("frameforge", "Profile Pattern: the direction must be a straight edge."))
+        raise ValueError(translate("MaxProFrame", "Profile Pattern: the direction must be a straight edge."))
     return (edge.Vertexes[-1].Point - edge.Vertexes[0].Point).normalize()
 
 
@@ -126,7 +126,7 @@ def face_position(obj, sub, direction):
     """Where the planar face ``sub`` of ``obj`` is along ``direction``: the projection of its center."""
     face = global_element(obj, sub)
     if not is_planar_face(face):
-        raise ValueError(translate("frameforge", "Profile Pattern: the limits must be planar faces."))
+        raise ValueError(translate("MaxProFrame", "Profile Pattern: the limits must be planar faces."))
     return face.CenterOfMass.dot(direction)
 
 
@@ -260,9 +260,9 @@ def _parallel(element, vector):
 
 def _lost_error(holder, name, kind):
     if kind == EDGE:
-        message = translate("frameforge", "Profile Pattern: {} has no straight edge where its edge {} was.")
+        message = translate("MaxProFrame", "Profile Pattern: {} has no straight edge where its edge {} was.")
     else:
-        message = translate("frameforge", "Profile Pattern: {} has no planar face where its face {} was.")
+        message = translate("MaxProFrame", "Profile Pattern: {} has no planar face where its face {} was.")
     return ValueError(message.format(holder.Label, name))
 
 
@@ -344,21 +344,21 @@ def between_faces_problem(piece, direction):
         or getattr(profile, "MapMode", "Deactivated") == "Deactivated"
     ):
         return translate(
-            "frameforge",
+            "MaxProFrame",
             "Between faces moves the piece by the offsets of its profile, and {} has no path edge to offset from. "
             "Use Count and pitch.",
         ).format(piece.Label)
     axis, along_x, along_y = offset_axes(profile)
     if abs(axis.dot(direction)) > ACROSS_TOLERANCE:
         return translate(
-            "frameforge",
+            "MaxProFrame",
             "Between faces moves the piece by the offsets of its profile, across the piece: click an edge across "
             "it, not along it, or use Count and pitch.",
         )
     for prop, axis in (("OffsetX", along_x), ("OffsetY", along_y)):
         if abs(axis.dot(direction)) > ACROSS_TOLERANCE and _has_expression(profile, prop):
             return translate(
-                "frameforge",
+                "MaxProFrame",
                 "Between faces moves the piece by the offsets of its profile, and an expression sets {} of {}.",
             ).format(prop, profile.Label)
     return None
@@ -393,9 +393,9 @@ def between_faces_moves(low, high, first, second, count):
     gap = (abs(second - first) - count * width) / (count + 1)
     if gap < -MOVE_TOLERANCE:
         raise ValueError(
-            translate("frameforge", "Profile Pattern: {} pieces of {} mm do not fit between the faces ({} mm).").format(
-                count, round(width, 2), round(abs(second - first), 2)
-            )
+            translate(
+                "MaxProFrame", "Profile Pattern: {} pieces of {} mm do not fit between the faces ({} mm)."
+            ).format(count, round(width, 2), round(abs(second - first), 2))
         )
     # Where the side of the piece that faces the first face goes, slot by slot.
     near = low if sense > 0 else high
@@ -585,7 +585,7 @@ class ProfilePattern:
         piece = obj.Piece
         edge = link_sub(obj.Edge)
         if piece is None or edge is None:
-            raise ValueError(translate("frameforge", "Profile Pattern: a piece and a direction edge are needed."))
+            raise ValueError(translate("MaxProFrame", "Profile Pattern: a piece and a direction edge are needed."))
         direction = self._direction(obj, edge)
         # The copies show the newest piece: Between faces measures it, and moves it by the offsets of its profile.
         piece = newest_piece(piece)
@@ -640,7 +640,7 @@ class ProfilePattern:
             raise ValueError(problem)
         faces = self._faces(obj)
         if len(faces) != 2:
-            raise ValueError(translate("frameforge", "Profile Pattern: Between faces needs two planar faces."))
+            raise ValueError(translate("MaxProFrame", "Profile Pattern: Between faces needs two planar faces."))
         low, high = extent_along(global_shape(piece), direction)
         first, second = (face_position(face_obj, sub, direction) for face_obj, sub in faces)
         moves, gap = between_faces_moves(low, high, first, second, obj.Count)

@@ -152,7 +152,7 @@ class EditProfileTaskPanel(BaseProfileTaskPanel):
 
         self._update_material_info()
         self.form[0].label_2.setText(
-            translate("frameforge", "Profile" if canonical_family == "Custom Profile" else "Size")
+            translate("MaxProFrame", "Profile" if canonical_family == "Custom Profile" else "Size")
         )
         self.update_image()
         for name, prop in self._bound_fields:

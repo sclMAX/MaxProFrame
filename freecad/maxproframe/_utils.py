@@ -393,7 +393,7 @@ def restore_custom_profile_link(obj, read_only=True):
             obj.purgeTouched()
     except Exception:
         FreeCAD.Console.PrintWarning(
-            translate("frameforge", "{}: its CustomProfile link could not be turned into a global one.\n").format(
+            translate("MaxProFrame", "{}: its CustomProfile link could not be turned into a global one.\n").format(
                 getattr(obj, "Label", "")
             )
         )

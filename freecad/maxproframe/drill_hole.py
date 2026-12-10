@@ -87,7 +87,7 @@ def _plane_axes(normal, axis, vertex, center, center_along=False, center_across=
     """
     along = axis - normal * axis.dot(normal)
     if along.Length < TOLERANCE:
-        raise FrameForgeException(translate("frameforge", "Drill Hole: the face is square to the profile axis."))
+        raise FrameForgeException(translate("MaxProFrame", "Drill Hole: the face is square to the profile axis."))
     along.normalize()
     across = normal.cross(along)
     # A profile is attached at the end of its path and extruded back to its start: its path runs against
@@ -125,7 +125,7 @@ def _add_reference_anchor(obj, shift=None):
         "App::PropertyVector",
         "ReferenceAnchor",
         "DrillHole",
-        translate("frameforge", "Where the anchor put the section when the reference was taken, local to the profile"),
+        translate("MaxProFrame", "Where the anchor put the section when the reference was taken, local to the profile"),
     )
     obj.setEditorMode("ReferenceAnchor", ["ReadOnly", "Hidden"])
     if shift is not None:
@@ -140,7 +140,7 @@ def _add_reference_side(obj, side):
         "App::PropertyFloat",
         "ReferenceSide",
         "DrillHole",
-        translate("frameforge", "End of the face along the profile the reference vertex was on: 1, -1 or 0"),
+        translate("MaxProFrame", "End of the face along the profile the reference vertex was on: 1, -1 or 0"),
     )
     obj.setEditorMode("ReferenceSide", ["ReadOnly", "Hidden"])
     obj.ReferenceSide = side
@@ -171,8 +171,8 @@ def _follow_along(face, point, axis, side):
 def _add_center_properties(obj):
     """Add CenterAlong and CenterAcross, off, when ``obj`` has not got them."""
     for name, tip in (
-        ("CenterAlong", translate("frameforge", "Measure the offset along from the middle of the face length")),
-        ("CenterAcross", translate("frameforge", "Measure the offset across from the middle of the face width")),
+        ("CenterAlong", translate("MaxProFrame", "Measure the offset along from the middle of the face length")),
+        ("CenterAcross", translate("MaxProFrame", "Measure the offset across from the middle of the face width")),
     ):
         if not hasattr(obj, name):
             obj.addProperty("App::PropertyBool", name, "DrillHole", tip)
@@ -182,23 +182,23 @@ def _add_center_properties(obj):
 def _pattern_tips():
     """{property: tooltip} of the pattern properties, in the order they are added."""
     return {
-        "AlongBackwardCount": translate("frameforge", "Number of holes backward of the point, along the profile"),
+        "AlongBackwardCount": translate("MaxProFrame", "Number of holes backward of the point, along the profile"),
         "AlongBackwardPitch": translate(
-            "frameforge", "Distance between the holes backward of the point, along the profile"
+            "MaxProFrame", "Distance between the holes backward of the point, along the profile"
         ),
-        "AlongForwardCount": translate("frameforge", "Number of holes forward of the point, along the profile"),
+        "AlongForwardCount": translate("MaxProFrame", "Number of holes forward of the point, along the profile"),
         "AlongForwardPitch": translate(
-            "frameforge", "Distance between the holes forward of the point, along the profile"
+            "MaxProFrame", "Distance between the holes forward of the point, along the profile"
         ),
-        "AcrossBackwardCount": translate("frameforge", "Number of holes backward of the point, across the profile"),
+        "AcrossBackwardCount": translate("MaxProFrame", "Number of holes backward of the point, across the profile"),
         "AcrossBackwardPitch": translate(
-            "frameforge", "Distance between the holes backward of the point, across the profile"
+            "MaxProFrame", "Distance between the holes backward of the point, across the profile"
         ),
-        "AcrossForwardCount": translate("frameforge", "Number of holes forward of the point, across the profile"),
+        "AcrossForwardCount": translate("MaxProFrame", "Number of holes forward of the point, across the profile"),
         "AcrossForwardPitch": translate(
-            "frameforge", "Distance between the holes forward of the point, across the profile"
+            "MaxProFrame", "Distance between the holes forward of the point, across the profile"
         ),
-        "HoleAtPoint": translate("frameforge", "Drill a hole at the point the offsets give"),
+        "HoleAtPoint": translate("MaxProFrame", "Drill a hole at the point the offsets give"),
     }
 
 
@@ -288,13 +288,13 @@ def pattern_positions(at_point, sides):
     if not along:
         raise FrameForgeException(
             translate(
-                "frameforge", "Drill Hole: no hole to drill. Check Hole at the point or set a count in the pattern."
+                "MaxProFrame", "Drill Hole: no hole to drill. Check Hole at the point or set a count in the pattern."
             )
         )
     total = len(along) * len(across)
     if total > MAX_HOLES:
         raise FrameForgeException(
-            translate("frameforge", "Drill Hole: the pattern makes {} holes, at most {}.").format(total, MAX_HOLES)
+            translate("MaxProFrame", "Drill Hole: the pattern makes {} holes, at most {}.").format(total, MAX_HOLES)
         )
     return [(a, b) for b in across for a in along]
 
@@ -376,14 +376,14 @@ class DrillHole(ExtrudedCutout):
             "App::PropertyString",
             "ReferenceVertex",
             "DrillHole",
-            translate("frameforge", "Vertex of the face the hole is placed from"),
+            translate("MaxProFrame", "Vertex of the face the hole is placed from"),
         ).ReferenceVertex = vertex
         obj.addProperty(
             "App::PropertyDistance",
             "OffsetAlong",
             "DrillHole",
             translate(
-                "frameforge",
+                "MaxProFrame",
                 "Distance from the picked point to the pattern origin (the hole at the point), along the profile",
             ),
         )
@@ -392,12 +392,12 @@ class DrillHole(ExtrudedCutout):
             "OffsetAcross",
             "DrillHole",
             translate(
-                "frameforge",
+                "MaxProFrame",
                 "Distance from the picked point to the pattern origin (the hole at the point), across the profile",
             ),
         )
         obj.addProperty(
-            "App::PropertyLength", "Diameter", "DrillHole", translate("frameforge", "Hole diameter")
+            "App::PropertyLength", "Diameter", "DrillHole", translate("MaxProFrame", "Hole diameter")
         ).Diameter = DEFAULT_DIAMETER
         _add_pattern_properties(obj)
         # Snapshot of the reference, local to the profile, taken from the face and vertex named ReferenceName.
@@ -405,17 +405,17 @@ class DrillHole(ExtrudedCutout):
             (
                 "ReferencePoint",
                 "App::PropertyVector",
-                translate("frameforge", "Reference vertex position, local to the profile"),
+                translate("MaxProFrame", "Reference vertex position, local to the profile"),
             ),
             (
                 "ReferenceNormal",
                 "App::PropertyVector",
-                translate("frameforge", "Reference face normal, local to the profile"),
+                translate("MaxProFrame", "Reference face normal, local to the profile"),
             ),
             (
                 "ReferenceName",
                 "App::PropertyString",
-                translate("frameforge", "Face and vertex the reference was taken from"),
+                translate("MaxProFrame", "Face and vertex the reference was taken from"),
             ),
         ):
             obj.addProperty(kind, name, "DrillHole", tip)
@@ -425,7 +425,7 @@ class DrillHole(ExtrudedCutout):
             "App::PropertyString",
             "ReferenceWarning",
             "DrillHole",
-            translate("frameforge", "Set when the reference vertex is gone and the hole kept its place"),
+            translate("MaxProFrame", "Set when the reference vertex is gone and the hole kept its place"),
         )
         obj.setEditorMode("ReferenceWarning", 1)
         _add_center_properties(obj)
@@ -508,7 +508,7 @@ class DrillHole(ExtrudedCutout):
             face = shape.getElement(face_name)
             if not isinstance(face.Surface, Part.Plane):
                 raise FrameForgeException(
-                    translate("frameforge", "Drill Hole: {} of {} is not planar.").format(
+                    translate("MaxProFrame", "Drill Hole: {} of {} is not planar.").format(
                         face_name, selected_object.Label
                     )
                 )
@@ -531,7 +531,7 @@ class DrillHole(ExtrudedCutout):
             _add_reference_side(fp, _side(point, face, axis))
             vertex = _follow_along(face, point, axis, fp.ReferenceSide)
         if vertex is None or face is None:
-            self._warn(fp, translate("frameforge", "The reference vertex changed: check the hole."))
+            self._warn(fp, translate("MaxProFrame", "The reference vertex changed: check the hole."))
         else:
             self._warn(fp, "")
         center = face.CenterOfMass if face is not None else shape.BoundBox.Center
@@ -564,7 +564,7 @@ class DrillHole(ExtrudedCutout):
     def execute(self, fp):
         """Drill the holes when the object is recomputed."""
         if fp.baseObject is None or not fp.baseObject[1]:
-            raise FrameForgeException(translate("frameforge", "Drill Hole: no face to drill."))
+            raise FrameForgeException(translate("MaxProFrame", "Drill Hole: no face to drill."))
         for child in get_childrens_from_extrudedcutout(fp.baseObject[0]):
             if getattr(child, "ViewObject", None) is not None:
                 child.ViewObject.Visibility = False
