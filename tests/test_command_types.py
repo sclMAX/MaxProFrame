@@ -91,7 +91,9 @@ class TestCommandsInsideATaskDialog(unittest.TestCase):
     def enabled(self, name):
         # What a toolbar button shows: FreeCAD tests the command's own IsActive and its CmdType. The main window
         # does it from a timer; its slot runs that test now.
-        QtCore.QMetaObject.invokeMethod(Gui.getMainWindow(), "_updateActions")
+        # The slot is private to FreeCAD: if it is ever renamed the call fails, and the test must say so instead of
+        # reading a stale state.
+        self.assertTrue(QtCore.QMetaObject.invokeMethod(Gui.getMainWindow(), "_updateActions"), "_updateActions")
         actions = Gui.Command.get(name).getAction()
         self.assertTrue(actions, name)
         return actions[0].isEnabled()

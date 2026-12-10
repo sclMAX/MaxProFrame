@@ -47,7 +47,9 @@ def _migrate_legacy_preferences():
     """Copy the settings stored under the legacy path into the new group, once.
 
     Values already set under the new path win; the legacy group is left in place. A failure only
-    warns, so preferences keep working, and the copy is retried in the next session.
+    warns, so preferences keep working, and the copy is retried in the next session: a key deleted from the new
+    group in that session then comes back from the legacy group. A legacy key whose name is set under the new path
+    with another type is copied next to it; each reader keeps reading its own type.
     """
     try:
         group = FreeCAD.ParamGet(PREFERENCES_PATH)
