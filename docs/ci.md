@@ -10,14 +10,20 @@ This document describes MaxProFrame's continuous integration (CI) architecture, 
 python3 ci/changed_files.py
 ```
 
-### 2. Format checks (Black & isort)
+### 2. Format checks (Black & isort), lint (ruff) and security scan (bandit)
 ```bash
-# Install exact pinned versions (Black 25.1.0, isort 6.0.1)
+# Install exact pinned versions (Black 25.1.0, isort 6.0.1, ruff 0.17.7, bandit 1.9.4)
 python3 -m pip install -r ci/requirements-format.txt
 
 # Run incremental check on planned changes
 python3 ci/check_format.py --changes /path/to/changes.json --reports /path/to/reports
+
+# Lint and scan the whole runtime package (rules in pyproject.toml; medium and high severity)
+ruff check freecad
+bandit -ll -r freecad   # plus any -x exclusion the workflow step lists
 ```
+
+The same job (`Code Formatting (Black & isort)`) runs all four tools; ruff and bandit check all of `freecad/`, not only changed files. The `format` job in `.github/workflows/ci.yml` holds the exact commands, including any build tool left out of the scan. See [development.md](development.md#lint-and-security-scan) for accepted findings.
 
 ### 3. Native FreeCAD tests
 ```bash
@@ -59,7 +65,7 @@ not evidence that the full suite passes; CI continues to run full discovery.
 | Spec | Area | Accepted Policy Rule |
 |------|------|----------------------|
 | **S1** | Compatibility | Minimum supported: **FreeCAD 1.1.4**. Pinned matrix targets: **stable FreeCAD 1.1.4** (Python 3.11) and **weekly FreeCAD weekly-2026.12.02** (reports Version 27.1.0, Python 3.13), plus **windows FreeCAD 1.1.4** (portable archive, Python 3.11). Never `latest`. Versions validated strictly per-target. The weekly and Windows jobs are informative only; stable is blocking. |
-| **S2** | Formatting | **Black + isort**, 120-column limit, pinned tool versions. Enforced strictly on **new or modified Python files** (no retroactive repository reformatting). |
+| **S2** | Formatting | **Black + isort**, 120-column limit, pinned tool versions. Enforced strictly on **new or modified Python files** (no retroactive repository reformatting). The same job lints the whole runtime package `freecad/` with **ruff** (rules `F821`, `E722`, `B`, `S307` in `pyproject.toml`) and scans it with **bandit** (`-ll`, medium and high severity); any finding fails it. |
 | **S3** | Tests | Full test suite executed on changes to code, tests, runtime resources, or execution configs. Native tests are skipped for purely documentation changes. |
 | **S4** | Failure | Formatting and native test targets run in **independent matrix jobs** (`fail-fast: false`), each target split into parallel shards. Any test failure, error, or timeout fails CI immediately without automatic retries. |
 | **S5** | Triggers | Active on Pull Requests targeting `main`, pushes to `main`, and manual execution via `workflow_dispatch`. Standard Ubuntu runner; the Windows target runs on `windows-latest`, never on pull requests. |
