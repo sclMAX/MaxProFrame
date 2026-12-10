@@ -36,7 +36,14 @@ SOURCE_FILES = {
     "docs/d.md": "doc\n",
     "ci/c.py": "C = 1\n",
 }
-RELEASE_FILES = ["CHANGELOG.md", "LICENSE-Assets", "LICENSE-Code", "README.md", "freecad/x.py", "package.xml"]
+EXPECTED_RELEASE_TREE = ["CHANGELOG.md", "LICENSE-Assets", "LICENSE-Code", "README.md", "freecad/x.py", "package.xml"]
+
+
+def load_tool():
+    spec = importlib.util.spec_from_file_location("build_release_branch", TOOL)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def isolated_git_env():
@@ -117,6 +124,7 @@ class ReleaseBranchTestCase(unittest.TestCase):
     def assert_refused(self, result, message_pattern):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertRegex(result.stderr, message_pattern)
+        self.assertNotIn("freecad/x.py", result.stdout, "a refused run must not read like a built release")
 
 
 class BuildTest(ReleaseBranchTestCase):
@@ -126,10 +134,10 @@ class BuildTest(ReleaseBranchTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         release = self.ref()
         self.assertIsNotNone(release)
-        self.assertEqual(self.tree_files(release), RELEASE_FILES)
+        self.assertEqual(self.tree_files(release), EXPECTED_RELEASE_TREE)
         self.assertEqual(self.parents(release), [], "a new release branch has no parent")
         self.assertEqual(self.git("log", "-1", "--format=%s", release), f"release: MaxProFrame 9.8.7 from {head[:7]}")
-        for path in RELEASE_FILES:
+        for path in EXPECTED_RELEASE_TREE:
             with self.subTest(path):
                 self.assertEqual(self.git("rev-parse", f"{release}:{path}"), self.git("rev-parse", f"{head}:{path}"))
 
@@ -153,7 +161,7 @@ class BuildTest(ReleaseBranchTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         second = self.ref()
         self.assertEqual(self.parents(second), [first])
-        self.assertEqual(self.tree_files(second), sorted(RELEASE_FILES + ["freecad/y.py"]))
+        self.assertEqual(self.tree_files(second), sorted(EXPECTED_RELEASE_TREE + ["freecad/y.py"]))
         self.assertIn(head[:7], self.git("log", "-1", "--format=%s", second))
 
     def test_working_tree_index_and_head_are_untouched(self):
@@ -163,12 +171,13 @@ class BuildTest(ReleaseBranchTestCase):
         self.write("scratch.txt", "untracked\n")
 
         def snapshot():
-            index = (self.repo / ".git" / "index").read_bytes()
+            # Logical index content: git status may refresh the stat data of the index file itself.
             return (
                 self.git("symbolic-ref", "HEAD"),
                 self.git("rev-parse", "HEAD"),
+                self.git("ls-files", "-s"),
+                self.git("diff", "--cached", "--name-status"),
                 self.git("status", "--porcelain=v1", "--untracked-files=all"),
-                hashlib.sha256(index).hexdigest(),
                 {path: (self.repo / path).read_bytes() for path in ("freecad/x.py", "README.md", "scratch.txt")},
             )
 
@@ -185,8 +194,19 @@ class BuildTest(ReleaseBranchTestCase):
         result = self.tool()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("git push origin release", result.stdout)
-        self.assertRegex(result.stdout, r"git tag v9\.8\.7 [0-9a-f]{7,}")
+        self.assertIn(f"git tag v9.8.7 {self.git('rev-parse', 'HEAD')} ", result.stdout)
         self.assertIn("git push origin v9.8.7", result.stdout)
+
+    def test_missing_git_identity_is_explained(self):
+        for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+            del self.env[key]
+        # No guessing from the host name: git needs user.name and user.email.
+        self.git("config", "user.useConfigOnly", "true")
+        refs = self.all_refs()
+        result = self.tool()
+        self.assert_refused(result, r"user\.name and user\.email")
+        self.assertNotIn("Please tell me", result.stderr)
+        self.assertEqual(self.all_refs(), refs)
 
     def test_a_configured_remote_receives_nothing(self):
         bare = pathlib.Path(self._tmp.name) / "origin.git"
@@ -203,8 +223,9 @@ class DryRunTest(ReleaseBranchTestCase):
         objects = self.git("count-objects", "-v")
         result = self.tool("--dry-run")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Dry run", result.stdout.splitlines()[0], "the list is labelled as a candidate, not a release")
         listed = [line.strip() for line in result.stdout.splitlines()]
-        for path in RELEASE_FILES:
+        for path in EXPECTED_RELEASE_TREE:
             self.assertIn(path, listed)
         for path in ("tests/t.py", "docs/d.md", "ci/c.py"):
             self.assertNotIn(path, listed)
@@ -259,7 +280,7 @@ class RefusalTest(ReleaseBranchTestCase):
         self.assert_refused(result, r"checked out")
         self.assertEqual(self.ref(), release)
 
-    def test_local_branch_behind_the_remote_one_is_refused(self):
+    def test_missing_local_branch_with_a_remote_one_is_refused(self):
         """Without the published tip as parent, the release would not be a fast-forward for the users."""
         self.assertEqual(self.tool().returncode, 0)
         published = self.ref()
@@ -267,17 +288,57 @@ class RefusalTest(ReleaseBranchTestCase):
         self.git("update-ref", "-d", "refs/heads/release")
         self.write("freecad/x.py", "X = 5\n")
         self.commit_on_main()
-        result = self.tool()
-        self.assert_refused(result, r"origin/release")
+        refs = self.all_refs()
+        for args in ((), ("--dry-run",)):
+            with self.subTest(args=args):
+                self.assert_refused(self.tool(*args), r"origin/release")
+                self.assertEqual(self.all_refs(), refs)
         self.assertIsNone(self.ref())
 
+    def test_local_branch_behind_or_diverged_from_the_remote_one_is_refused(self):
+        self.assertEqual(self.tool().returncode, 0)
+        first = self.ref()
+        self.write("freecad/x.py", "X = 6\n")
+        self.commit_on_main()
+        self.assertEqual(self.tool().returncode, 0)
+        second = self.ref()
+        self.write("freecad/x.py", "X = 7\n")
+        self.commit_on_main()
+        cases = {
+            "behind": (first, second),
+            "diverged": (second, self.git("commit-tree", "-p", first, "-m", "elsewhere", f"{first}^{{tree}}")),
+        }
+        for name, (local, published) in cases.items():
+            with self.subTest(name):
+                self.git("update-ref", "refs/heads/release", local)
+                self.git("update-ref", "refs/remotes/origin/release", published)
+                refs = self.all_refs()
+                self.assert_refused(self.tool(), r"does not contain origin/release")
+                self.assertEqual(self.all_refs(), refs)
 
-def kept_path(path):
-    """Whether a repository path exists on the release branch, as decided by the tool."""
-    spec = importlib.util.spec_from_file_location("build_release_branch", TOOL)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.is_release_path(path)
+    def test_invalid_branch_name_is_refused(self):
+        refs = self.all_refs()
+        for name in ("-x", "bad..name", "a b"):
+            with self.subTest(name):
+                self.assert_refused(self.tool(f"--branch={name}"), r"not a valid branch name")
+                self.assertEqual(self.all_refs(), refs)
+
+    def test_unreadable_package_version_is_refused(self):
+        cases = {
+            "malformed": ("<package><version>1.0</package>", r"package\.xml cannot be read"),
+            "no version": (PACKAGE_XML.replace("  <version>9.8.7</version>\n", ""), r"package\.xml has no <version>"),
+            "empty version": (PACKAGE_XML.replace("9.8.7", " "), r"package\.xml has no <version>"),
+        }
+        for name, (content, message) in cases.items():
+            with self.subTest(name):
+                self.write("package.xml", content)
+                self.commit_on_main(name)
+                refs = self.all_refs()
+                self.assert_refused(self.tool(), message)
+                self.assertEqual(self.all_refs(), refs)
+
+
+TOOL_MODULE = load_tool()
 
 
 class ReadmeLinksTest(unittest.TestCase):
@@ -293,7 +354,7 @@ class ReadmeLinksTest(unittest.TestCase):
                 continue
             relative.append(target)
         self.assertTrue(relative, "README.md keeps its relative links to the kept files")
-        outside = [target for target in relative if not kept_path(target.split("#", 1)[0])]
+        outside = [target for target in relative if not TOOL_MODULE.is_release_path(target.split("#", 1)[0])]
         self.assertEqual(outside, [], "relative README links to files missing from the release branch")
 
 

@@ -75,7 +75,8 @@ def release_entries(commit, source):
 def package_version(commit):
     text = git("show", f"{commit}:package.xml").stdout
     try:
-        root = ET.fromstring(text)
+        # Trusted input: the project's own package.xml from a commit of this repository, not a user file.
+        root = ET.fromstring(text)  # nosec B314
     except ET.ParseError as exc:
         raise ReleaseError(f"package.xml cannot be read: {exc}") from exc
     for tag in (f"{PACKAGE_NAMESPACE}version", "version"):
@@ -115,6 +116,16 @@ def target_tip(branch):
     return tip
 
 
+def check_identity():
+    """commit-tree needs an author and a committer; say so plainly instead of git's raw prompt."""
+    for variable in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+        if git("var", variable, check=False).returncode != 0:
+            raise ReleaseError(
+                "git does not know who makes the release commit: set user.name and user.email "
+                '(git config user.name "Your Name" && git config user.email you@example.com)'
+            )
+
+
 def write_tree(entries):
     """Write the tree of entries through a temporary index, never the user's one."""
     with tempfile.TemporaryDirectory(prefix="mpf-release-index-") as scratch:
@@ -133,16 +144,18 @@ def build(source, branch, dry_run):
         raise ReleaseError(f"{source} is not a commit of this repository")
     entries = release_entries(commit, source)
     version = package_version(commit)
-
-    print(f"Release {branch} from {source} ({commit[:7]}), MaxProFrame {version}: {len(entries)} files")
-    for _mode, _kind, _obj, path in entries:
-        print(f"  {path}")
-
     tip = target_tip(branch)
     if tip is not None and tree_entries(tip) == entries:
         raise ReleaseError(f"nothing to release: {branch} ({tip[:7]}) already holds these files")
+    check_identity()
+
+    # Only now, with every refusal checked, the files are listed.
     if dry_run:
-        print(f"Dry run: {branch} is not changed.")
+        print(
+            f"Dry run: {branch} would get these {len(entries)} files from {source} ({commit[:7]}), "
+            f"MaxProFrame {version}; nothing is changed."
+        )
+        print_files(entries)
         return 0
 
     tree = write_tree(entries)
@@ -154,12 +167,21 @@ def build(source, branch, dry_run):
         "update-ref", "-m", f"build_release_branch: {version} from {commit[:7]}", f"refs/heads/{branch}", new, tip or ""
     )
 
-    print(f"Created {new[:7]} on {branch} (parent {tip[:7] if tip else 'none'}). Nothing was pushed.")
+    print(
+        f"Created {new[:7]} on {branch} (parent {tip[:7] if tip else 'none'}): MaxProFrame {version} from "
+        f"{source} ({commit[:7]}), {len(entries)} files. Nothing was pushed."
+    )
+    print_files(entries)
     print("Review it, then publish it by hand:")
     print(f"  git log --stat -1 {branch}")
     print(f"  git push {REMOTE} {branch}")
-    print(f"  git tag v{version} {commit[:7]} && git push {REMOTE} v{version}")
+    print(f"  git tag v{version} {commit} && git push {REMOTE} v{version}")
     return 0
+
+
+def print_files(entries):
+    for _mode, _kind, _obj, path in entries:
+        print(f"  {path}")
 
 
 def main(argv=None):
