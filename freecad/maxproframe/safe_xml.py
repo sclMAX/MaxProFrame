@@ -27,14 +27,21 @@ def _refuse_declarations(data):
 
 
 def fromstring(data):
-    """The root element of ``data`` (bytes or str). ValueError when it declares a DTD or entities."""
+    """The root element of ``data`` (bytes or str).
+
+    ValueError when it declares a DTD or entities, or is not well-formed XML, with or without defusedxml.
+    """
     try:
         from defusedxml.ElementTree import fromstring as defused_fromstring
     except ImportError:
         defused_fromstring = None
     if defused_fromstring is not None:
-        # defusedxml raises its DefusedXmlException, a ValueError, on DTDs and entities.
-        return defused_fromstring(data, forbid_dtd=True)
+        # defusedxml raises its DefusedXmlException, a ValueError, on DTDs and entities; a malformed document
+        # raises ParseError, turned into the same ValueError as without defusedxml.
+        try:
+            return defused_fromstring(data, forbid_dtd=True)
+        except ElementTree.ParseError as error:
+            raise ValueError(f"XML not read: {error}") from error
     _refuse_declarations(data)
     # Declarations refused just above: no DTD, no entities.
     return ElementTree.fromstring(data)  # nosec B314
