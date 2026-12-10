@@ -242,8 +242,28 @@ class ObjectObserversTest(FoldedBarToolsFixture):
         self.assertEqual([], [key for key in trimmed_profile._TRIM_MOVES if key[0] == name])
         self.assertEqual({}, installed)
 
+    def test_a_selection_observer_that_cannot_be_added_leaves_no_document_observer(self):
+        import FreeCADGui as Gui
+
+        class Probe:
+            pass
+
+        (add, remove) = spy_document_observers()
+        with (
+            add as added_spy,
+            remove as removed_spy,
+            patch.object(Gui.Selection, "addObserver", side_effect=RuntimeError("no selection")),
+        ):
+            with self.assertRaises(RuntimeError):
+                observers().ensure("probe-selection", Probe, selection=True)
+        (probe,) = added(added_spy, Probe)
+        self.assertEqual([probe], [call.args[0] for call in removed_spy.call_args_list])
+        self.assertNotIn("probe-selection", observers().installed())
+
     def test_a_reopened_bar_installs_its_observer(self):
-        _, bar = self.make_legs()
+        (bottom, right, _, _), bar = self.make_legs()
+        make_end_miter_profile(right, [bottom])
+        self.doc.recompute()
         bar_name = bar.Name
         folder = tempfile.mkdtemp(prefix="mpf_observer_lifetime_")
         self.addCleanup(shutil.rmtree, folder, True)
@@ -260,6 +280,9 @@ class ObjectObserversTest(FoldedBarToolsFixture):
         self.assertIsNotNone(self.doc.getObject(bar_name))
         (installed,) = added(added_spy, folded_bar.NewPieceObserver)
         self.assertIs(installed, observers().installed()[folded_bar.NEW_PIECE_OBSERVER_KEY])
+        # The trims of the file come back with their placement observer too.
+        (trims,) = added(added_spy, trimmed_profile.TrimPlacementObserver)
+        self.assertIs(trims, observers().installed()[trimmed_profile.TRIM_PLACEMENT_OBSERVER_KEY])
 
     def test_a_bar_of_a_module_run_again_replaces_the_observer(self):
         self.make_legs()

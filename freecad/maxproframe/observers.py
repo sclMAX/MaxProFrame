@@ -51,7 +51,12 @@ def ensure(name, factory, selection=False):
     if selection:
         import FreeCADGui as Gui
 
-        Gui.Selection.addObserver(observer)
+        try:
+            Gui.Selection.addObserver(observer)
+        except Exception:
+            # Not left attached unrecorded: nothing could remove it later.
+            App.removeDocumentObserver(observer)
+            raise
     _INSTALLED[name] = Installed(factory, observer, selection)
     _teardown_last()
     return observer
