@@ -28,6 +28,7 @@ from freecad.maxproframe.unfolded_geometry import (
     UnfoldError,
     automatic_k_factor,
     check_settings,
+    hinge_height,
     unfold,
 )
 
@@ -1571,6 +1572,19 @@ class TangentHingeUnfoldTest(UnfoldFixture):
         ba = corner.bend_allowance
         section = self.below_hinge(bar, corner, -50.0, -49.0, top)
         self.assertAlmostEqual(section * (ba + 100.0), self.below_hinge(bar, corner, -50.0, ba + 50.0, top), delta=1e-3)
+
+    def test_hinge_height_takes_the_largest_of_the_wall_and_both_rounded_edges(self):
+        # S3: h = max(t, Rs_out, t + Rs_in) with the option on and MakeFillet; t otherwise.
+        for large, small, fillet, tangent, expected in (
+            (5.0, 1.0, True, True, 5.0),
+            (3.0, 2.0, True, True, 4.0),
+            (1.0, 0.0, True, True, 2.0),
+            (5.0, 1.0, False, True, 2.0),
+            (5.0, 1.0, True, False, 2.0),
+        ):
+            profile = SimpleNamespace(RadiusLarge=large, RadiusSmall=small, MakeFillet=fillet)
+            with self.subTest(large=large, small=small, fillet=fillet, tangent=tangent):
+                self.assertEqual(expected, hinge_height(profile, T, tangent))
 
     def test_off_cuts_the_rounded_edges_below_the_hinge_as_today(self):
         # S1, S2: off (the default) the notch and the relief start at v = t, through the rounded section edges.
