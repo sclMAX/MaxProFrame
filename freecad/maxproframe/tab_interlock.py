@@ -549,11 +549,11 @@ class ViewProviderSlotPiece(ViewProviderInterlockPiece):
 def _matching(old, sub, new):
     """The name of the element of ``new`` where the element ``sub`` of ``old`` is; ``sub`` when there is none."""
     name = (sub or "").removeprefix(MISSING_ELEMENT_PREFIX)
-    for prefix, elements in (("Face", "Faces"), ("Edge", "Edges"), ("Vertex", "Vertexes")):
-        if name.startswith(prefix):
-            break
-    else:
+    lists = {"Face": "Faces", "Edge": "Edges", "Vertex": "Vertexes"}
+    prefix = next((kind for kind in lists if name.startswith(kind)), None)
+    if prefix is None:
         return sub
+    elements = lists[prefix]
     element = _element(getattr(old.Shape, elements), name, prefix)
     if element is None:
         return sub

@@ -276,7 +276,7 @@ def _sound(shape):
             return False
         for edge in shape.Edges:
             if not edge.Degenerated:
-                edge.Curve
+                _ = edge.Curve  # raises when the edge has no curve
     except Exception:
         return False
     return True

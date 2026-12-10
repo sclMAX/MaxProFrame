@@ -36,4 +36,5 @@ def fromstring(data):
         # defusedxml raises its DefusedXmlException, a ValueError, on DTDs and entities.
         return defused_fromstring(data, forbid_dtd=True)
     _refuse_declarations(data)
-    return ElementTree.fromstring(data)
+    # Declarations refused just above: no DTD, no entities.
+    return ElementTree.fromstring(data)  # nosec B314

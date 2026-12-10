@@ -196,7 +196,7 @@ def group_profiles(profiles_data):
 
     profiles_data_grouped = []
 
-    for k, group in groupby(profiles_data_sorted, key=key_func):
+    for _k, group in groupby(profiles_data_sorted, key=key_func):
         group = list(group)
         g = group[0]
         d = {}

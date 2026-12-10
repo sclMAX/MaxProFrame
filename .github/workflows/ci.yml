@@ -59,6 +59,16 @@ jobs:
         run: |
           python3 ci/check_format.py --changes "${{ runner.temp }}/changes.json" --reports "${{ runner.temp }}/format-reports"
 
+      # Rules and line length in pyproject.toml.
+      - name: Lint the runtime package with ruff
+        run: |
+          ruff check freecad
+
+      # Medium and high severity. compile_translations.py is a build tool, not runtime code: it moves to tools/.
+      - name: Scan the runtime package with bandit
+        run: |
+          bandit -ll -r freecad -x freecad/maxproframe/compile_translations.py
+
       - name: Upload format failure reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

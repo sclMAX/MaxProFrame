@@ -199,8 +199,8 @@ def _material_along(shape, points, direction):
         if len(ends) != 2:
             continue
 
-        def off_line(point):
-            offset = ends[0] - point
+        def off_line(point, start=ends[0]):
+            offset = start - point
             return (offset - direction * offset.dot(direction)).Length
 
         index = min(range(len(points)), key=lambda i: off_line(points[i]))

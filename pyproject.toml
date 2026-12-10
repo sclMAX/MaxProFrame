@@ -24,6 +24,16 @@ include = ["freecad.maxproframe"]
 line-length = 120 # Default is usually 88, setting it higher initially.
 target-version = ['py311'] # Apparently this is what freecad supports.
 
+[tool.ruff]
+line-length = 120 # Same as Black.
+target-version = "py311"
+
+[tool.ruff.lint]
+# Undefined names, bare except, flake8-bugbear and eval: the findings of the Addons#220 review.
+select = ["F821", "E722", "B", "S307"]
+# zip(strict=True) would turn a length mismatch into an error at run time: not a lint-only change.
+ignore = ["B905"]
+
 [tool.isort]
 profile = "black"
 multi_line_output = 3

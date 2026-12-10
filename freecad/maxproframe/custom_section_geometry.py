@@ -28,7 +28,9 @@ def build_custom_section_face(source):
         if shape.Area <= 0.0:
             raise ValueError("Custom profile face has zero or negative area")
         if len(shape.Faces) != 1:
-            raise ValueError("Custom profile must contain exactly one connected material region, got multiple disconnected regions")
+            raise ValueError(
+                "Custom profile must contain exactly one connected material region, got multiple disconnected regions"
+            )
         return shape
 
     # Restrict source topology to Wire and Sketch multi-wire Compound
@@ -67,15 +69,15 @@ def build_custom_section_face(source):
     except ValueError as e:
         err_msg = str(e).lower()
         if "coplanar" in err_msg:
-            raise ValueError("Custom profile contours are not coplanar")
+            raise ValueError("Custom profile contours are not coplanar") from e
         if "not closed" in err_msg:
-            raise ValueError("Custom profile contains open contours; all contours must be closed")
-        raise ValueError(f"Custom profile face creation failed: {e}")
+            raise ValueError("Custom profile contains open contours; all contours must be closed") from e
+        raise ValueError(f"Custom profile face creation failed: {e}") from e
     except Exception as e:
         err_msg = str(e).lower()
         if "coplanar" in err_msg:
-            raise ValueError("Custom profile contours are not coplanar")
-        raise ValueError(f"Custom profile face creation failed: {e}")
+            raise ValueError("Custom profile contours are not coplanar") from e
+        raise ValueError(f"Custom profile face creation failed: {e}") from e
 
     # Check connected region and face validity
     faces = getattr(face, "Faces", [])
@@ -84,12 +86,16 @@ def build_custom_section_face(source):
     if len(faces) > 1:
         if len(wires) == 1:
             raise ValueError("Custom profile contours must not self-intersect")
-        raise ValueError("Custom profile must contain exactly one connected material region, got multiple disconnected regions")
+        raise ValueError(
+            "Custom profile must contain exactly one connected material region, got multiple disconnected regions"
+        )
 
     single_face = faces[0]
     # Ensure all wire content was consumed into this single face without stray omissions
     if len(single_face.Wires) != len(wires):
-        raise ValueError("Custom profile must contain exactly one connected material region, got multiple disconnected regions")
+        raise ValueError(
+            "Custom profile must contain exactly one connected material region, got multiple disconnected regions"
+        )
 
     if not single_face.isValid():
         raise ValueError("Custom profile face is invalid")

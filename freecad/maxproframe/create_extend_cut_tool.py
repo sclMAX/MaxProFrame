@@ -406,7 +406,7 @@ class ExtendCutTaskPanel:
             for obj, subs, problem in self._picks(*selection[0], None, True):
                 messages += [problem] if problem else self._set_target(obj, subs)
             for picked, picked_subs in selection[1:]:
-                for obj, subs, problem in self._picks(picked, picked_subs, None, False):
+                for obj, _subs, problem in self._picks(picked, picked_subs, None, False):
                     messages += [problem] if problem else self._add_profile(obj)
         self._show(messages)
         self.form.sb_gap.valueChanged.connect(self._changed)
@@ -1029,8 +1029,8 @@ class ExtendCutTaskPanel:
         targeting = self.edited is not None or self.target is None or self._picking_target()
         # A click on a Folded Bar stands for its tube under the clicked point, the whole bar for its free-end tubes.
         messages = []
-        for source, subs, problem in self._picks(source, (sub,), other, targeting):
-            messages += self._take_pick(source, subs, problem)
+        for picked, subs, problem in self._picks(source, (sub,), other, targeting):
+            messages += self._take_pick(picked, subs, problem)
         self._show(messages)
         self._changed()
 

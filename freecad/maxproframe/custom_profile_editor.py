@@ -102,7 +102,7 @@ class CustomProfileEditor(QtWidgets.QDialog):
                         "Invalid weight '%s' for custom profile '%s'. Weight must be a positive finite number.",
                     )
                     % (value, code)
-                )
+                ) from None
 
     def start_geometry(self):
         if not self._valid_target():

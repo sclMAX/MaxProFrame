@@ -43,7 +43,8 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   requires-python >=3.11; package.xml readme raw url, author, pythonmin, internal depends; LICENSE-Code +
   LICENSE-Assets. route=gentle-ai-worker (main worktree); see L8 [x]
 - T4 [S4] Release-branch build tool (local, no push, no workflow: ci-policy S6), compile_translations.py to tools/,
-  README links that work on the pruned branch, docs. Risk item 5. route=gentle-ai-worker (worktree) [ ]
+  README links that work on the pruned branch, docs. Risk item 5. route=gentle-ai-worker (worktree); 2f4fdf1 + a35cb6b on
+  fix/addons-220-release-branch, see L7-L9 [x]
 - T5 [S7] Untranslated prefixed toolbar/menu identifiers; one translation context; .ts/.qm updated. route=inline,
   after T1-T4 and T8 are merged (touches most modules) [ ]
 - T6 [S10] Preferences path Mod/MaxProFrame with one-time migration. Risk item 1. route=gentle-ai-worker (worktree ../MaxProFrame-prefs) [ ]
@@ -77,3 +78,7 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   poetry.lock, CMakeLists.txt, LICENSE; README license links -> LICENSE-Code/LICENSE-Assets. ci/tests OK (RED 11 fails
   before), native cutout/drill resources + version_property OK, wheel builds with 42 icons + 5 .qm, FreeCAD
   App.Metadata reads pythonmin 3.11, 4 depends, 2 licenses, author, raw readme url.
+- L9 2026-12-10 T4 follow-ups a35cb6b (list after refusals, identity pre-check, full-sha tag hint, logical index
+  test, refusal tests, ci/tests/test_runtime_package_scope.py written by parent). ci/tests 232 OK. Native review
+  (resilience, reliability) approved, lineage review-9cfcce7981adf16e; kept by decision: --dry-run also refuses
+  without a git identity (it predicts the real run). T3 61db740 assessed medium, not due (under_budget, pending slice).
