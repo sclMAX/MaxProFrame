@@ -58,7 +58,7 @@ class SafeXmlTest(unittest.TestCase):
     def test_entity_declarations_are_refused_in_any_encoding(self):
         """A UTF-16 or UTF-32 document hides its declarations from a byte search, not from the parser."""
         with WithoutDefusedXml():
-            for encoding in ("utf-16", "utf-16-be", "utf-32"):
+            for encoding in ("utf-16", "utf-16-be", "utf-16-le", "utf-32"):
                 for document in (ENTITY_BOMB, EXTERNAL_ENTITY):
                     text = document.decode().replace('version="1.0"', f'version="1.0" encoding="{encoding}"')
                     data = text.encode(encoding)
