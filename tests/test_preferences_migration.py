@@ -104,6 +104,51 @@ class TestLegacyPreferencesMigration(unittest.TestCase):
         self.assertEqual(group.GetFloat("Kerf"), 1.75)
         self.assertFalse(group.GetGroup("Library").GetGroup("Recent").GetBool("Pinned", True))
 
+    def test_a_key_set_with_another_type_under_the_new_path_is_kept(self):
+        self.legacy().SetString("Count", "three")
+        self.new().SetInt("Count", 5)
+
+        group = ff_tools.get_param_group()
+
+        self.assertEqual(group.GetInt("Count"), 5)
+        # A parameter is its type and name: the string is another one, copied beside the integer.
+        self.assertEqual(group.GetString("Count"), "three")
+
+    def test_a_partial_copy_is_completed_in_the_next_session_only(self):
+        self.fill_legacy()
+        with (
+            patch.dict(ff_tools._PARAMETER_TYPES, {"Float": "SetFloatBroken"}),
+            patch.object(App.Console, "PrintWarning") as warn,
+        ):
+            group = ff_tools.get_param_group()
+            self.assertEqual(warn.call_count, 1)
+            self.assertEqual(group.GetString("Material"), "Steel")
+            self.assertEqual(group.GetFloat("Kerf", -1.0), -1.0)
+            self.assertFalse(group.GetBool(MARKER, False))
+
+            # No retry in the same session.
+            ff_tools.get_param_group()
+            self.assertEqual(warn.call_count, 1)
+            self.assertEqual(group.GetFloat("Kerf", -1.0), -1.0)
+
+        with patch.object(ff_tools, "_legacy_preferences_checked", False):
+            group = ff_tools.get_param_group()
+
+        self.assertEqual(group.GetFloat("Kerf"), 1.75)
+        self.assertEqual(group.GetString("Material"), "Steel")
+        self.assertEqual(group.GetGroup("Library").GetGroup("Recent").GetString("Path"), "/tmp/lib")
+        self.assertTrue(group.GetBool(MARKER, False))
+
+    def test_many_calls_check_the_legacy_path_once(self):
+        self.fill_legacy()
+        with patch.object(
+            ff_tools, "_migrate_legacy_preferences", wraps=ff_tools._migrate_legacy_preferences
+        ) as migrate:
+            groups = [ff_tools.get_param_group() for _ in range(20)]
+
+        self.assertEqual(migrate.call_count, 1)
+        self.assertTrue(all(group.GetString("Material") == "Steel" for group in groups))
+
     def test_migration_runs_once(self):
         legacy = self.fill_legacy()
         ff_tools.get_param_group()

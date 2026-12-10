@@ -14,6 +14,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 import freecad.maxproframe as maxproframe
+from freecad.maxproframe import ff_tools
 from freecad.maxproframe.ff_tools import PREFERENCES_PATH
 
 LEGACY_GROUP = "User parameter:BaseApp/Preferences/Frameforge"
@@ -82,6 +83,10 @@ class TestNoFrameForgePreferenceFallback(unittest.TestCase):
         self.key = "CompatProbe_" + uuid.uuid4().hex
         self.legacy = App.ParamGet(LEGACY_GROUP)
         self.addCleanup(self._remove_probe_keys)
+        # The legacy-path migration is covered by test_preferences_migration; keep the real groups untouched.
+        migrated = patch.object(ff_tools, "_legacy_preferences_checked", True)
+        migrated.start()
+        self.addCleanup(migrated.stop)
 
     def _remove_probe_keys(self):
         for group in (self.legacy, App.ParamGet(PREFERENCES_PATH)):
