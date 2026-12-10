@@ -1,6 +1,6 @@
 ## Changelog
 
-* Unreleased
+* v1.17.0 (2026-12-10)
 
   **Improvements**
   - **Hinge at tangent on Folded Corners**: a new per-corner option, off by default, starts the notch and the relief where the rounded edges of the tube end instead of at the inside face of the bent wall. On thin-walled tube, whose corner radius is larger than the wall thickness, the cut ran through the rounded edge next to the bent wall: a tube laser tilts its head there and the seam did not close cleanly after bending. With the option on, the rounded edges bend with the wall and every cut of the notch crosses flat faces only; the outer radius of that corner is then at least the hinge height plus the wall thickness. Corners saved before keep it off and fold as before. Suggested on the [FreeCAD forum](https://forum.freecad.org/viewtopic.php?p=917026#p917026).
