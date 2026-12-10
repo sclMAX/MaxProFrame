@@ -1,5 +1,7 @@
 """
 Utility script to compile Qt XML translation (.ts) files into binary (.qm) files.
+
+A development tool, not part of the addon: run `python3 tools/compile_translations.py` from the repository.
 """
 
 import os
@@ -145,7 +147,7 @@ def compile_all_translations(translations_dir):
 if __name__ == "__main__":
     import sys
 
-    base_dir = os.path.dirname(__file__)
-    trans_dir = os.path.join(base_dir, "resources", "translations")
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    trans_dir = os.path.join(repo_root, "freecad", "maxproframe", "resources", "translations")
     out = compile_all_translations(trans_dir)
     print(f"Compiled {len(out)} translation file(s): {out}")

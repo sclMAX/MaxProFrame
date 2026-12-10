@@ -22,7 +22,28 @@ The CI format job also lints the runtime package with ruff (rules in `pyproject.
 
 ```sh
 .git/format-tools/bin/ruff check freecad
-.git/format-tools/bin/bandit -ll -r freecad -x freecad/maxproframe/compile_translations.py
+.git/format-tools/bin/bandit -ll -r freecad
 ```
 
 A finding fails the build. Mark an accepted bandit finding with `# nosec <test id>` on its line and a comment that says why it is safe.
+
+# Releasing
+
+The FreeCAD Addon Manager installs the `release` branch. It holds only the addon: `package.xml`, `freecad/`, `README.md`, `CHANGELOG.md` and the `LICENSE*` files. Tests, CI, tools, documentation and design files stay on `main`, so the README links to them and to its images on `main`.
+
+`tools/build_release_branch.py` builds the next release commit from a source commit, on top of the current `release` tip, so users get a fast-forward update. It works in a temporary index and does not change your working tree, index or checked-out branch. It never pushes. From the repository root, with `main` up to date and the version and changelog already bumped:
+
+```sh
+git fetch origin
+git branch -f release origin/release     # only if your local release branch is missing or behind
+python3 tools/build_release_branch.py --source origin/main --dry-run   # list the files, change nothing
+python3 tools/build_release_branch.py --source origin/main
+```
+
+It refuses, without changing anything, when the source has no `package.xml` or `freecad/` or no readable `<version>`, when `release` already holds the same files, when `release` is checked out in a worktree, when the local `release` does not contain `origin/release`, or when git has no `user.name` and `user.email` for the commit. The file list is printed only once those checks pass. On success it prints the commands to publish by hand: review the commit, then push the branch and tag the source commit.
+
+```sh
+git log --stat -1 release
+git push origin release
+git tag v<version> <source commit> && git push origin v<version>
+```
