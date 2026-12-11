@@ -260,8 +260,8 @@ class EndMiterTaskPanel:
         self._gap_timer.setInterval(GAP_DELAY_MS)
         self._gap_timer.timeout.connect(self._update_preview)
         if edited is not None:
-            self.form.setWindowTitle(translate("frameforge", "Edit Miter"))
-            self.form.hint_label.setText(translate("frameforge", "Profile and boundaries of this miter."))
+            self.form.setWindowTitle(translate("MaxProFrame", "Edit Miter"))
+            self.form.hint_label.setText(translate("MaxProFrame", "Profile and boundaries of this miter."))
             self.form.remove_button.hide()
             self.form.groupBox_preview.hide()
             self.form.cb_extend.setChecked(getattr(edited, "MiterExtend", False))
@@ -283,15 +283,15 @@ class EndMiterTaskPanel:
         """Designer strings are not in the catalog: set their translations here."""
         form = self.form
         for setter, text in (
-            (form.setWindowTitle, translate("frameforge", "Miter Ends")),
-            (form.groupBox_members.setTitle, translate("frameforge", "Profiles")),
-            (form.hint_label.setText, translate("frameforge", "Click the profiles to miter (two or more).")),
-            (form.remove_button.setText, translate("frameforge", "Remove")),
-            (form.groupBox_options.setTitle, translate("frameforge", "Miter")),
-            (form.cb_extend.setText, translate("frameforge", "Extend profiles up to the miter")),
-            (form.gap_label.setText, translate("frameforge", "Gap")),
-            (form.groupBox_preview.setTitle, translate("frameforge", "Preview")),
-            (form.cb_auto_update.setText, translate("frameforge", "Update automatically")),
+            (form.setWindowTitle, translate("MaxProFrame", "Miter Ends")),
+            (form.groupBox_members.setTitle, translate("MaxProFrame", "Profiles")),
+            (form.hint_label.setText, translate("MaxProFrame", "Click the profiles to miter (two or more).")),
+            (form.remove_button.setText, translate("MaxProFrame", "Remove")),
+            (form.groupBox_options.setTitle, translate("MaxProFrame", "Miter")),
+            (form.cb_extend.setText, translate("MaxProFrame", "Extend profiles up to the miter")),
+            (form.gap_label.setText, translate("MaxProFrame", "Gap")),
+            (form.groupBox_preview.setTitle, translate("MaxProFrame", "Preview")),
+            (form.cb_auto_update.setText, translate("MaxProFrame", "Update automatically")),
         ):
             setter(text)
 
@@ -352,7 +352,7 @@ class EndMiterTaskPanel:
 
         if self.edited is not None:
             names = ", ".join(obj.Label for obj in miters_to_edit(self.edited))
-            self._lines = [translate("frameforge", "Extend and Gap apply to {}.").format(names)]
+            self._lines = [translate("MaxProFrame", "Extend and Gap apply to {}.").format(names)]
             self._show_messages()
             return
 
@@ -369,17 +369,17 @@ class EndMiterTaskPanel:
 
         lines = []
         if len(self.members) < 2:
-            lines.append(translate("frameforge", "Select two or more profiles to miter."))
+            lines.append(translate("MaxProFrame", "Select two or more profiles to miter."))
         elif len(joints) == 1:
-            lines.append(translate("frameforge", "1 joint will be created."))
+            lines.append(translate("MaxProFrame", "1 joint will be created."))
         else:
-            lines.append(translate("frameforge", "{} joints will be created.").format(len(joints)))
+            lines.append(translate("MaxProFrame", "{} joints will be created.").format(len(joints)))
         for point in skipped:
             x, y, z = (round(value, 1) + 0.0 for value in point.point)
             names = ", ".join(usable[index].Label for index in point.members)
             lines.append(
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "Skipped ({:.1f}, {:.1f}, {:.1f}): three or more profiles meet here and are not mitered ({}).",
                 ).format(x, y, z, names)
             )
@@ -529,11 +529,11 @@ class EndMiterTaskPanel:
 
     def _show_status(self):
         if self._previewed != self._wanted():
-            text = translate("frameforge", "Pending changes")
+            text = translate("MaxProFrame", "Pending changes")
         elif self._previews:
-            text = translate("frameforge", "Preview updated")
+            text = translate("MaxProFrame", "Preview updated")
         else:
-            text = translate("frameforge", "No preview")
+            text = translate("MaxProFrame", "No preview")
         self.form.status_label.setText(text)
 
     def markers(self):
@@ -746,6 +746,7 @@ class CreateEndMiterCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "corner-end-miter.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_EndMiter", "Create Miter Ends"),
             "Accel": "M, M",
             "ToolTip": QT_TRANSLATE_NOOP(

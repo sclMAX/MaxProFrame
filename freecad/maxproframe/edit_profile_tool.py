@@ -116,7 +116,7 @@ class EditProfileTaskPanel(BaseProfileTaskPanel):
         self.form_proxy.sb_weight.setValue(self.profile.LinearWeight)
         try:
             self.form_proxy.sb_unitprice.setValue(self.profile.UnitPrice)
-        except:
+        except Exception:  # As broad as the bare except it replaces: an old profile must still open its panel.
             App.Console.PrintMessage(f"MaxProFrame: can't find Unit Price for {self.profile.Label}\n")
         self.form_proxy.cb_make_fillet.setChecked(self.profile.MakeFillet)
         if hasattr(self.profile, "AnchorX"):
@@ -152,7 +152,7 @@ class EditProfileTaskPanel(BaseProfileTaskPanel):
 
         self._update_material_info()
         self.form[0].label_2.setText(
-            translate("frameforge", "Profile" if canonical_family == "Custom Profile" else "Size")
+            translate("MaxProFrame", "Profile" if canonical_family == "Custom Profile" else "Size")
         )
         self.update_image()
         for name, prop in self._bound_fields:

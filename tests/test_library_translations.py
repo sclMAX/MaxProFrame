@@ -14,7 +14,7 @@ def library_sources():
     """Include literal translations and the dialog's indirect UI labels."""
     # These standard keys are translated indirectly by the family display helper.
     sources = {
-        ("frameforge", name)
+        ("MaxProFrame", name)
         for name in (
             "T-Slot",
             "T-Slot 3-Slots",
@@ -39,14 +39,14 @@ def library_sources():
                     if isinstance(context, ast.Constant) and isinstance(source, ast.Constant):
                         sources.add((context.value, source.value))
                 if isinstance(node.func, ast.Attribute) and node.func.attr == "_compact_button":
-                    sources.add(("frameforge", ast.literal_eval(node.args[1])))
+                    sources.add(("MaxProFrame", ast.literal_eval(node.args[1])))
                 for keyword in node.keywords:
                     if keyword.arg == "title" and isinstance(keyword.value, ast.Constant):
-                        sources.add(("frameforge", keyword.value.value))
+                        sources.add(("MaxProFrame", keyword.value.value))
             if isinstance(node, ast.Assign) and any(
                 isinstance(target, ast.Name) and target.id == "TABLE_COLUMNS" for target in node.targets
             ):
-                sources.update(("frameforge", label) for _, label in ast.literal_eval(node.value))
+                sources.update(("MaxProFrame", label) for _, label in ast.literal_eval(node.value))
     return sources
 
 
@@ -67,8 +67,8 @@ class TestLibraryTranslationCatalogs(unittest.TestCase):
         self.assertEqual(sorted(library_sources() - entries.keys()), [])
         for key in library_sources():
             self.assertEqual(re.findall(r"%[sd]", key[1]), re.findall(r"%[sd]", entries[key]), key)
-        self.assertEqual(entries[("frameforge", "Code:")], "Código:")
-        self.assertEqual(entries[("frameforge", "Weight:")], "Peso:")
+        self.assertEqual(entries[("MaxProFrame", "Code:")], "Código:")
+        self.assertEqual(entries[("MaxProFrame", "Weight:")], "Peso:")
 
     def test_existing_spanish_labels_are_preserved_and_spanish_ships_once(self):
         # Only the canonical catalog: the FrameForge-era copies (frameforge_, FrameForge_, MaxProFrame_) are gone.
@@ -97,7 +97,7 @@ class TestLibraryTranslationCatalogs(unittest.TestCase):
             "Apply changes and update preview": "Aplicar cambios y actualizar previsualización",
             "Select Edges or set Length to create a profile": "Seleccione aristas o defina la longitud para crear un perfil",
         }.items():
-            self.assertEqual(canonical[("frameforge", source)], expected)
+            self.assertEqual(canonical[("MaxProFrame", source)], expected)
 
     def test_shipped_qt_catalogs_resolve_spanish_and_preserve_fallback(self):
         try:
@@ -110,11 +110,11 @@ class TestLibraryTranslationCatalogs(unittest.TestCase):
                 translator = QtCore.QTranslator()
                 self.assertTrue(translator.load(str(TRANSLATIONS / f"maxproframe_{locale}.qm")))
                 for context, source in library_sources() | {
-                    ("frameforge", "Create Profile"),
-                    ("frameforge", "Select Edges or set Length to create a profile"),
+                    ("MaxProFrame", "Create Profile"),
+                    ("MaxProFrame", "Select Edges or set Length to create a profile"),
                 }:
                     self.assertEqual(translator.translate(context, source), entries[(context, source)])
-                self.assertFalse(translator.translate("frameforge", "Untranslated sentinel"))
+                self.assertFalse(translator.translate("MaxProFrame", "Untranslated sentinel"))
                 self.assertFalse(translator.translate("unrelated-context", "Save Changes"))
 
 

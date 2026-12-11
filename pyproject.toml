@@ -1,32 +1,38 @@
 [project]
 name = "maxproframe"
-version = "1.16.1"
+version = "1.17.1"
 description = "MaxProFrame is dedicated to creating Frames, Profiles and Beams, and applying operations (miter cuts, trim cuts, custom sketch profiles, portable libraries) in FreeCAD."
 authors = [
     {name = "sclMAX", email = "maxi.indumatics@gmail.com"}
 ]
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
 ]
 
-[tool.poetry]
-packages = [
-    { include = "freecad" },
-    { include = "freecad.maxproframe" },
-]
-
-[tool.poetry.group.dev.dependencies]
-black = "*"
-isort = "*"
-
 [build-system]
-requires = ["setuptools>=42", "wheel"]
+requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["freecad.maxproframe"]
+
+[tool.setuptools.package-data]
+"freecad.maxproframe" = ["resources/**/*"]
 
 [tool.black]
 line-length = 120 # Default is usually 88, setting it higher initially.
 target-version = ['py311'] # Apparently this is what freecad supports.
+
+[tool.ruff]
+line-length = 120 # Same as Black.
+target-version = "py311"
+
+[tool.ruff.lint]
+# Undefined names, bare except, flake8-bugbear and eval: the findings of the Addons#220 review.
+select = ["F821", "E722", "B", "S307"]
+# zip(strict=True) would turn a length mismatch into an error at run time: not a lint-only change.
+ignore = ["B905"]
 
 [tool.isort]
 profile = "black"

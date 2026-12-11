@@ -262,7 +262,7 @@ class LibraryManager:
                 try:
                     d_val = float(meta_dens)
                 except (TypeError, ValueError) as err:
-                    raise ValueError(f"Manifest density must be a valid number: {err}")
+                    raise ValueError(f"Manifest density must be a valid number: {err}") from err
                 if not math.isfinite(d_val) or d_val <= 0:
                     raise ValueError(f"Manifest density must be a finite positive number, got {meta_dens}.")
 
@@ -276,7 +276,7 @@ class LibraryManager:
             try:
                 d_val = float(density)
             except (TypeError, ValueError) as err:
-                raise ValueError(f"Density must be a valid number: {err}")
+                raise ValueError(f"Density must be a valid number: {err}") from err
             if not math.isfinite(d_val) or d_val <= 0:
                 raise ValueError(f"Density must be a finite positive number, got {density}.")
 
@@ -297,7 +297,7 @@ class LibraryManager:
         try:
             data = json.loads(content)
         except json.JSONDecodeError as err:
-            raise ValueError(f"Corrupt registry JSON at '{self.registry_path}': {err}")
+            raise ValueError(f"Corrupt registry JSON at '{self.registry_path}': {err}") from err
 
         if isinstance(data, dict):
             raw_folders = data.get("folders")
@@ -624,7 +624,7 @@ class LibraryManager:
 
         # Pass 1: exact display-name match (user first, then stock, matching list_libraries precedence)
         candidates = []
-        for is_user, directory in [(True, self.user_dir), (False, self.stock_dir)]:
+        for _is_user, directory in [(True, self.user_dir), (False, self.stock_dir)]:
             if os.path.exists(directory):
                 for filename in os.listdir(directory):
                     if filename.endswith(".json"):
@@ -762,9 +762,9 @@ class LibraryManager:
             with open(manifest_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
         except json.JSONDecodeError as err:
-            raise ValueError(f"Invalid JSON in manifest '{manifest_path}': {err}")
+            raise ValueError(f"Invalid JSON in manifest '{manifest_path}': {err}") from err
         except Exception as err:
-            raise ValueError(f"Cannot read manifest '{manifest_path}': {err}")
+            raise ValueError(f"Cannot read manifest '{manifest_path}': {err}") from err
 
         # Validate entire catalog data shape, families, and metadata
         self._validate_folder_catalog_data(data, require_name=True)
@@ -1154,7 +1154,7 @@ class LibraryManager:
                 with open(src_manifest_path, "r", encoding="utf-8") as f:
                     source_data = json.load(f)
             except Exception as err:
-                raise ValueError(f"Cannot read source manifest '{src_manifest_path}': {err}")
+                raise ValueError(f"Cannot read source manifest '{src_manifest_path}': {err}") from err
 
             cloned_data = copy.deepcopy(source_data)
             # Copies and the new manifest use '/', also from manifests saved by 1.0.0 on Windows.
@@ -1197,7 +1197,7 @@ class LibraryManager:
                 sizes = fam_data.get("sizes", {})
                 if not isinstance(sizes, dict):
                     continue
-                for size_key, size_props in sizes.items():
+                for _size_key, size_props in sizes.items():
                     if not isinstance(size_props, dict):
                         continue
                     asset_rel = size_props.get("asset_path")

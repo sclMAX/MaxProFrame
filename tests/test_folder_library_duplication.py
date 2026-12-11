@@ -737,7 +737,7 @@ class TestFolderLibraryDuplication(unittest.TestCase):
 
             # Assert button is enabled and tooltip is updated (temporary guard removed)
             self.assertTrue(dialog.btn_dup_lib.isEnabled(), "btn_dup_lib must be enabled for folder libraries.")
-            self.assertEqual(dialog.btn_dup_lib.toolTip(), translate("frameforge", "Duplicate Library"))
+            self.assertEqual(dialog.btn_dup_lib.toolTip(), translate("MaxProFrame", "Duplicate Library"))
 
             dest_folder = os.path.join(self.test_root, "UIDuplicateDest")
             os.makedirs(dest_folder, exist_ok=True)

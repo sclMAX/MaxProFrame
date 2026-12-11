@@ -17,9 +17,9 @@ class AlignmentWidget(QtWidgets.QWidget):
         self.setFocusPolicy(QtCore.Qt.StrongFocus)
         self.setMinimumSize(160, 160)
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
-        self.setAccessibleName(translate("frameforge", "Section alignment"))
+        self.setAccessibleName(translate("MaxProFrame", "Section alignment"))
         self.setToolTip(
-            translate("frameforge", "Click a section bounding-box anchor to align profile (or use arrow keys).")
+            translate("MaxProFrame", "Click a section bounding-box anchor to align profile (or use arrow keys).")
         )
         self._path = QtGui.QPainterPath()
         self._bounds = QtCore.QRectF()
@@ -208,7 +208,7 @@ class AlignmentWidget(QtWidgets.QWidget):
         ink = self.ink_color()
         if self._bounds.isEmpty():
             painter.setPen(ink)
-            painter.drawText(self.rect(), QtCore.Qt.AlignCenter, translate("frameforge", "No Preview"))
+            painter.drawText(self.rect(), QtCore.Qt.AlignCenter, translate("MaxProFrame", "No Preview"))
         else:
             painter.setPen(QtCore.Qt.NoPen)
             painter.setBrush(ink)

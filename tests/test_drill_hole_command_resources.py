@@ -18,8 +18,9 @@ class TestDrillHoleCommandResources(unittest.TestCase):
         pixmap = self.resources["Pixmap"]
         self.assertEqual(os.path.basename(pixmap), "drill-hole.svg")
         self.assertTrue(os.path.isfile(pixmap))
-        with open(os.path.join(ROOT, "CMakeLists.txt"), encoding="utf-8") as handle:
-            self.assertIn(ICON, handle.read().split())
+        # The package ships the resources folder as is: the icon must be in it.
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, ICON)))
+        self.assertTrue(os.path.samefile(pixmap, os.path.join(ROOT, ICON)))
 
     def test_the_tree_shows_drill_holes_with_the_command_icon(self):
         icon = ViewProviderDrillHole.__new__(ViewProviderDrillHole).getIcon()

@@ -63,6 +63,8 @@ JOINT_PARAMS = (
     ("Float", "Folded Corner Step Depth"),
     ("Bool", "Folded Corner Step Flip"),
 )
+# odd/tasks/tangent-hinge.md S7: the tangent hinge last set, for the next corner.
+HINGE_PARAMS = (("Bool", "Folded Corner Tangent Hinge"),)
 # stepped-corners S5: 50 mm deep tube, 2 mm walls, at 90 degrees the step depth goes from the wall thickness to
 # below half the depth.
 STEP_RANGE = "The step depth of the corner between Profile and Profile001 must be between 2 and 24.9 mm."
@@ -236,9 +238,9 @@ class FoldedPanelFixture(FoldedBarFixture):
         use_language(self, "English", "en_US")
         keep_auto_preview(self, AUTO_PREVIEW)
         # Every test starts from the first-ever values of a corner.
-        keep_params(self, CORNER_PARAMS + JOINT_PARAMS)
+        keep_params(self, CORNER_PARAMS + JOINT_PARAMS + HINGE_PARAMS)
         param = get_param_group(writable=True)
-        for kind, name in CORNER_PARAMS + JOINT_PARAMS:
+        for kind, name in CORNER_PARAMS + JOINT_PARAMS + HINGE_PARAMS:
             getattr(param, f"Rem{kind}")(name)
         self.doc.UndoMode = 1
         App.setActiveDocument(self.doc.Name)
@@ -2687,6 +2689,128 @@ class SteppedCornerPanelTest(FoldedPanelFixture):
                 self.assertTrue(widget.toolTip().startswith("<") and widget.toolTip().endswith(">"), widget)
             row = self.rows(panel)[0]
             self.assertTrue(row.startswith("<<1 · ") and row.endswith("> · stepped>"), row)
+
+
+class TangentHingePanelTest(FoldedPanelFixture):
+    """odd/tasks/tangent-hinge.md S7: the tangent hinge of each corner, a check box with the rules of the key (multi-select,
+    Mixed values, no expression, remembered for the next corner); the open corner does not fold, so it has none."""
+
+    def hinges(self, bar):
+        return [corner.TangentHinge for corner in self.folded_corners(bar)]
+
+    def test_the_hinge_shows_the_selected_corner_and_goes_to_every_selected_one(self):
+        _, bar = self.make_bar(corners=[bend(tangent_hinge=True, **PLAIN), bend(**PLAIN), bend(**PLAIN)])
+        panel = self.edit(bar)
+        form = panel.form
+        box = form.cb_tangent_hinge
+        self.assertEqual("Hinge at tangent", box.text())
+        self.assertEqual(
+            "Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut "
+            "crosses flat faces only",
+            box.toolTip(),
+        )
+        self.assertIs(form.groupBox_corner, box.parent())
+        # Nothing selected: nothing to edit.
+        self.assertFalse(box.isEnabled())
+
+        self.pick(panel, 0)
+        self.assertTrue(box.isEnabled())
+        self.assertTrue(box.isChecked())
+        self.pick(panel, 1)
+        self.assertFalse(box.isChecked())
+        self.assertFalse(box.property("mixedValues"))
+        self.pick(panel, 0, 1)
+        self.assertTrue(box.isEnabled())
+        self.assertFalse(box.isChecked())
+        self.assertTrue(box.property("mixedValues"))
+        self.assertEqual("Hinge at tangent — Mixed values", box.text())
+
+        box.setChecked(True)
+
+        self.assertFalse(box.property("mixedValues"))
+        self.assertEqual("Hinge at tangent", box.text())
+        panel.update_preview()
+        self.assertEqual([True, True, False], self.hinges(bar))
+        self.pick(panel, 0)
+        box.setChecked(False)
+        panel.update_preview()
+        self.assertEqual([False, True, False], self.hinges(bar))
+        self.assertTrue(panel.accept())
+        self.close_dialog()
+        self.assertEqual([False, True, False], self.hinges(bar))
+        self.assertOneSolid(bar)
+
+    def test_the_open_row_has_no_hinge(self):
+        _, bar = self.make_bar(**PLAIN)
+        panel = self.edit(bar)
+        form = panel.form
+
+        for rows in ((3,), (0, 3)):
+            with self.subTest(rows=rows):
+                self.pick(panel, *rows)
+                self.assertFalse(form.cb_tangent_hinge.isEnabled())
+                # Even set from code, the open corner does not take it.
+                form.cb_tangent_hinge.setChecked(True)
+                panel.update_preview()
+                self.assertEqual([False] * 4, [corner.TangentHinge for corner in bar.Corners])
+                form.cb_tangent_hinge.setChecked(False)
+        self.pick(panel, 0)
+        self.assertTrue(form.cb_tangent_hinge.isEnabled())
+
+    def test_cancel_with_undo_off_puts_the_hinge_back(self):
+        _, bar = self.make_bar(**PLAIN)
+        self.doc.UndoMode = 0
+        volume = bar.Shape.Volume
+        panel = self.edit(bar)
+        self.pick(panel, 0, 2)
+        panel.form.cb_tangent_hinge.setChecked(True)
+        panel.update_preview()
+        self.assertEqual([True, False, True], self.hinges(bar))
+
+        self.assertTrue(panel.reject())
+        self.close_dialog()
+
+        self.assertEqual([False] * 4, [corner.TangentHinge for corner in bar.Corners])
+        self.assertShapeBack(bar, volume)
+
+    def test_a_new_corner_starts_with_the_hinge_last_set_and_ok_remembers_it(self):
+        bottom, right, top, left = self.frame()
+        panel = self.run_command(bottom, right)
+        form = panel.form
+        # Nothing selected: the box shows what a new corner gets, off before any value was set.
+        self.assertFalse(form.cb_tangent_hinge.isChecked())
+        self.pick(panel, 0)
+        form.cb_tangent_hinge.setChecked(True)
+
+        Gui.Selection.addSelection(self.doc.Name, top.Name, "Face1")
+        self.events()
+
+        self.pick(panel, 1)
+        self.assertTrue(form.cb_tangent_hinge.isChecked())
+        param = get_param_group()
+        self.assertNotIn("Folded Corner Tangent Hinge", param.GetBools())
+        self.assertTrue(panel.accept())
+        self.close_dialog()
+        (bar,) = self.bars()
+        self.assertEqual([True, True], [corner.TangentHinge for corner in bar.Corners])
+        self.assertTrue(param.GetBool("Folded Corner Tangent Hinge"))
+
+        # The next bar starts with it.
+        others = self.frame()
+        panel = self.run_command(*others[:3])
+        self.pick(panel, 0)
+        self.assertTrue(panel.form.cb_tangent_hinge.isChecked())
+
+    def test_the_hinge_texts_go_through_translate(self):
+        def marked(context, text, *args):
+            return f"<{text}>"
+
+        with patch.object(create_folded_bar_tool, "translate", marked):
+            panel = self.run_command(*self.frame())
+            box = panel.form.cb_tangent_hinge
+
+            self.assertEqual("<Hinge at tangent>", box.text())
+            self.assertTrue(box.toolTip().startswith("<Start the notch") and box.toolTip().endswith(">"))
 
 
 class OutputCommandsTest(FoldedPanelFixture):

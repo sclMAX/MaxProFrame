@@ -283,6 +283,12 @@ class TestInterlockTextsSpanish(unittest.TestCase):
             ).format("Crossbar", "Rail", "FoldedBar"),
         )
 
+    def test_the_square_tip_and_the_square_family_keep_their_own_spanish(self):
+        # Both texts are "Square" in the one MaxProFrame context (Addons#220 L3): the tip is told apart by its
+        # disambiguation, the family name of the libraries is not.
+        self.assertEqual("Recta", translate("MaxProFrame", "Square", "interlock tip"))
+        self.assertEqual("Barra Cuadrada Maciza", translate("MaxProFrame", "Square"))
+
     def test_the_miter_corner_texts_are_spanish(self):
         self.assertEqual(
             "Las aletas de la esquina entre TubeA y TubeB necesitan un inglete de TubeB contra TubeA: hacelo con Crear "

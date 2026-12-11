@@ -1,7 +1,7 @@
 """The Folded Bar panel shows Spanish text when FreeCAD runs in Spanish.
 
 odd/tasks/folded-miter.md, T7, with the corner list of odd/tasks/folded-corners.md, T4. The texts are in the
-MaxProFrame context of the Spanish catalog; the mixed state is Create Profile's ("Mixed values" of frameforge).
+MaxProFrame context of the Spanish catalog; the mixed state is Create Profile's ("Mixed values").
 """
 
 import unittest
@@ -13,6 +13,16 @@ from test_folded_bar_panel import FoldedPanelFixture
 from test_unfolded_geometry import PLAIN, bend
 
 from freecad.maxproframe.ff_tools import translate
+
+# odd/tasks/tangent-hinge.md, S7: the tooltip of the tangent hinge, in English and in Spanish.
+TANGENT_HINGE_EN = (
+    "Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses "
+    "flat faces only"
+)
+TANGENT_HINGE_ES = (
+    "Iniciar la muesca donde terminan los bordes redondeados del tubo: se pliegan con la pared, así cada corte de la "
+    "muesca atraviesa solo caras planas"
+)
 
 
 def field_label(group, field):
@@ -158,6 +168,19 @@ class TestFoldedBarPanelSpanish(FoldedPanelFixture):
             "1 · Profile → Profile001 · R 5 mm · sin llave · holgura 0 mm · escalonada", self.rows(panel)[0]
         )
 
+    def test_the_tangent_hinge_is_spanish(self):
+        # odd/tasks/tangent-hinge.md, S7: the check box of the panel and the tooltip of the corner property.
+        panel = self.run_command(*self.frame())
+
+        box = panel.form.cb_tangent_hinge
+        self.assertEqual("Bisagra en la tangente", box.text())
+        self.assertEqual(TANGENT_HINGE_ES, box.toolTip())
+        self.assertEqual(TANGENT_HINGE_ES, translate("App::Property", TANGENT_HINGE_EN))
+        self.pick(panel, 0, 1)
+        panel.form.cb_tangent_hinge.setChecked(True)
+        self.pick(panel, 1, 2)
+        self.assertEqual("Bisagra en la tangente — Varios", box.text())
+
     def test_the_folded_corner_property_tooltips_are_spanish(self):
         # odd/tasks/folded-corners.md, T5: the property editor of a Folded Corner speaks Spanish.
         self.assertEqual(
@@ -227,7 +250,7 @@ class TestFoldedBarToolMessagesSpanish(unittest.TestCase):
         )
         self.assertEqual(
             "Profile001 no se puede cortar en su esquina plegada con Profile002.",
-            translate("frameforge", "{} cannot be cut at its folded corner with {}.").format(
+            translate("MaxProFrame", "{} cannot be cut at its folded corner with {}.").format(
                 "Profile001", "Profile002"
             ),
         )

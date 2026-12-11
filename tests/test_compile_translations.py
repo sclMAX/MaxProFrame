@@ -1,11 +1,20 @@
 """Unit tests for compile_translations scoping and alias generation."""
 
+import importlib.util
 import os
 import shutil
 import tempfile
 import unittest
 
-from freecad.maxproframe.compile_translations import compile_all_translations, compile_ts
+# A build tool, not part of the addon: it lives in tools/, outside the runtime package (Addons#220 M4).
+TOOL_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "compile_translations.py"
+)
+_spec = importlib.util.spec_from_file_location("compile_translations", TOOL_PATH)
+compile_translations = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(compile_translations)
+compile_all_translations = compile_translations.compile_all_translations
+compile_ts = compile_translations.compile_ts
 
 try:
     from PySide import QtCore
@@ -24,7 +33,7 @@ MINIMAL_MAXPROFRAME_ES_TS = """<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE TS>
 <TS version="2.1" language="es" sourcelanguage="en">
 <context>
-    <name>frameforge</name>
+    <name>MaxProFrame</name>
     <message>
         <source>Create Profile</source>
         <translation>Crear perfil</translation>
@@ -89,6 +98,26 @@ RETIRED_MESSAGES_TS = """<?xml version="1.0" encoding="utf-8"?>
 """
 
 
+# One source, two meanings: lupdate tells them apart by the disambiguation <comment>.
+DISAMBIGUATED_TS = """<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="es" sourcelanguage="en">
+<context>
+    <name>MaxProFrame</name>
+    <message>
+        <source>Square</source>
+        <comment>interlock tip</comment>
+        <translation>Recta</translation>
+    </message>
+    <message>
+        <source>Square</source>
+        <translation>Barra Cuadrada Maciza</translation>
+    </message>
+</context>
+</TS>
+"""
+
+
 class TestCompileTranslations(unittest.TestCase):
     def setUp(self):
         self.test_dir = tempfile.mkdtemp(prefix="ff_test_compile_")
@@ -117,7 +146,7 @@ class TestCompileTranslations(unittest.TestCase):
                 translator = QtCore.QTranslator()
                 self.assertTrue(translator.load(qm_file), f"Failed to load {alias_name}")
                 self.assertEqual(
-                    translator.translate("frameforge", "Create Profile"),
+                    translator.translate("MaxProFrame", "Create Profile"),
                     "Crear perfil",
                     f"Wrong translation in {alias_name}",
                 )
@@ -146,6 +175,21 @@ class TestCompileTranslations(unittest.TestCase):
         for source in ("Count", "Width", "Height"):
             with self.subTest(source):
                 self.assertEqual(translator.translate("custom", source), "")
+
+    @unittest.skipUnless(HAS_PYSIDE, "PySide is required to read the compiled catalog")
+    def test_a_disambiguated_message_keeps_its_own_translation(self):
+        """As Qt's lrelease: the comment is part of the message, and a lookup without it finds the plain one."""
+        ts_path = os.path.join(self.test_dir, "custom_es.ts")
+        with open(ts_path, "w", encoding="utf-8") as f:
+            f.write(DISAMBIGUATED_TS)
+        qm_path = os.path.join(self.test_dir, "custom_es.qm")
+        compile_ts(ts_path, qm_path)
+        translator = QtCore.QTranslator()
+        self.assertTrue(translator.load(qm_path))
+        self.assertEqual(translator.translate("MaxProFrame", "Square", "interlock tip"), "Recta")
+        self.assertEqual(translator.translate("MaxProFrame", "Square"), "Barra Cuadrada Maciza")
+        # Qt falls back to the message without disambiguation when none has the one asked for.
+        self.assertEqual(translator.translate("MaxProFrame", "Square", "other"), "Barra Cuadrada Maciza")
 
     def test_unrelated_catalogs_preserve_own_output_without_overwriting_or_aliasing(self):
         """Unrelated Spanish and non-Spanish catalogs only compile to their own single output."""
@@ -189,7 +233,7 @@ class TestCompileTranslations(unittest.TestCase):
             translator = QtCore.QTranslator()
             self.assertTrue(translator.load(os.path.join(self.test_dir, "maxproframe_es-CO.qm")))
             self.assertEqual(
-                translator.translate("frameforge", "Create Profile"),
+                translator.translate("MaxProFrame", "Create Profile"),
                 "Crear perfil",
                 "maxproframe_es-CO.qm was corrupted or overwritten by unrelated_es.ts!",
             )

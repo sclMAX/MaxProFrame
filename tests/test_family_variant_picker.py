@@ -144,7 +144,7 @@ class TestFamilyVariantPicker(unittest.TestCase):
                 dialog.select_family(family)
                 self.assertEqual(dialog.get_values(), (family, False))
                 item = dialog.list_families.currentItem()
-                self.assertEqual(item.text(), translate("frameforge", family))
+                self.assertEqual(item.text(), translate("MaxProFrame", family))
                 self.assertFalse(item.icon().isNull())
                 self.assertFalse(dialog.lbl_preview.pixmap().isNull())
                 self.assertEqual(dialog.cb_fillet.isEnabled(), family in FILLET_FAMILIES)
@@ -160,14 +160,14 @@ class TestFamilyVariantPicker(unittest.TestCase):
         dialog = AddFamilyDialog()
         self.addCleanup(dialog.close)
 
-        self.assertEqual(dialog.windowTitle(), translate("frameforge", "Add Family"))
+        self.assertEqual(dialog.windowTitle(), translate("MaxProFrame", "Add Family"))
         self.assertEqual(dialog.list_families.count(), len(KNOWN_FAMILIES))
 
         for row in range(dialog.list_families.count()):
             item = dialog.list_families.item(row)
             fam_key = item.data(QtCore.Qt.UserRole)
             self.assertIn(fam_key, KNOWN_FAMILIES)
-            self.assertEqual(item.text(), translate("frameforge", fam_key))
+            self.assertEqual(item.text(), translate("MaxProFrame", fam_key))
             self.assertFalse(item.icon().isNull(), f"Icon missing for {fam_key}")
 
         # Verify Spanish translations in dialog
@@ -459,8 +459,8 @@ class TestFamilyVariantPicker(unittest.TestCase):
         self.assertIn("Square Hollow (No Fillet)", raw_keys)
 
         # Display texts derived from canonical type + boolean
-        expected_fillet = f"{translate('frameforge', 'Square Hollow')} ({translate('frameforge', 'Fillet')})"
-        expected_no_fillet = f"{translate('frameforge', 'Square Hollow')} ({translate('frameforge', 'No Fillet')})"
+        expected_fillet = f"{translate('MaxProFrame', 'Square Hollow')} ({translate('MaxProFrame', 'Fillet')})"
+        expected_no_fillet = f"{translate('MaxProFrame', 'Square Hollow')} ({translate('MaxProFrame', 'No Fillet')})"
         display_texts = [dialog.list_families.item(i).text() for i in range(dialog.list_families.count())]
         self.assertIn(expected_fillet, display_texts)
         self.assertIn(expected_no_fillet, display_texts)

@@ -49,7 +49,7 @@ def spanish_catalog():
     return {
         message.findtext("source"): message.findtext("translation")
         for context in root.findall("context")
-        if context.findtext("name") == "frameforge"
+        if context.findtext("name") == "MaxProFrame"
         for message in context.findall("message")
     }
 
@@ -110,7 +110,7 @@ class TestHelpGuide(unittest.TestCase):
         self.assertTrue(window.isVisible())
         self.assertFalse(window.isModal())
         self.assertTrue(window.windowFlags() & QtCore.Qt.Window)
-        self.assertEqual(window.windowTitle(), translate("frameforge", "MaxProFrame Help"))
+        self.assertEqual(window.windowTitle(), translate("MaxProFrame", "MaxProFrame Help"))
         browser = window.findChild(QtWidgets.QTextBrowser)
         self.assertTrue(browser.isReadOnly())
         self.assertTrue(browser.openExternalLinks())
@@ -212,7 +212,7 @@ class TestLibraryManagerHelp(unittest.TestCase):
     def test_help_button_sits_in_the_header(self):
         button = self.dialog.btn_help
         self.assertEqual(button.text(), "?")
-        self.assertEqual(button.toolTip(), translate("frameforge", "Help (F1)"))
+        self.assertEqual(button.toolTip(), translate("MaxProFrame", "Help (F1)"))
         self.assertTrue(button.isVisible())
 
     def test_help_button_and_f1_open_the_focused_area_topic(self):
@@ -320,7 +320,7 @@ class TestLibraryManagerHelp(unittest.TestCase):
         }
         for widget, text in expected.items():
             with self.subTest(text=text):
-                self.assertEqual(widget.toolTip(), translate("frameforge", text))
+                self.assertEqual(widget.toolTip(), translate("MaxProFrame", text))
         controls = (QtWidgets.QAbstractButton, QtWidgets.QLineEdit, QtWidgets.QAbstractItemView)
         missing = [
             widget.metaObject().className() + ":" + getattr(widget, "text", lambda: "")()
@@ -340,17 +340,17 @@ class TestLibraryManagerHelp(unittest.TestCase):
         self.assertTrue(self.dialog.lbl_families_empty.isVisible())
         self.assertEqual(
             self.dialog.lbl_families_empty.text(),
-            translate("frameforge", "This library has no families yet. Add one with +."),
+            translate("MaxProFrame", "This library has no families yet. Add one with +."),
         )
         self.library("Bare")
         self.assertTrue(self.dialog.lbl_families_empty.isVisible())
         self.assertEqual(
             self.dialog.lbl_families_empty.text(),
-            translate("frameforge", "This system library is read-only. Duplicate it to create your own families."),
+            translate("MaxProFrame", "This system library is read-only. Duplicate it to create your own families."),
         )
         self.library("Catalog")
         self.assertFalse(self.dialog.lbl_families_empty.isVisible())
-        no_profiles = translate("frameforge", "This family has no profiles.")
+        no_profiles = translate("MaxProFrame", "This family has no profiles.")
         for library, family, hint in (
             ("Catalog", "Pipe", "Add a size with +."),
             ("Catalog", "C", "Capture a section or import a DXF to add one."),
@@ -362,13 +362,13 @@ class TestLibraryManagerHelp(unittest.TestCase):
                 self.assertTrue(self.dialog.lbl_profiles_empty.isVisible())
                 self.assertEqual(self.dialog.lbl_profiles_empty.text(), no_profiles)
                 self.assertTrue(self.dialog.lbl_profiles_hint.isVisible())
-                self.assertEqual(self.dialog.lbl_profiles_hint.text(), translate("frameforge", hint))
+                self.assertEqual(self.dialog.lbl_profiles_hint.text(), translate("MaxProFrame", hint))
         self.library("Catalog")
         self.family("Square Hollow")
         self.assertFalse(self.dialog.lbl_profiles_empty.isVisible())
         self.assertFalse(self.dialog.lbl_profiles_hint.isVisible())
         self.dialog.le_search.setText("missing")
-        self.assertEqual(self.dialog.lbl_profiles_empty.text(), translate("frameforge", "No matching profiles."))
+        self.assertEqual(self.dialog.lbl_profiles_empty.text(), translate("MaxProFrame", "No matching profiles."))
         self.assertFalse(self.dialog.lbl_profiles_hint.isVisible())
         self.assertFalse(self.dialog.is_dirty)
 

@@ -1,19 +1,19 @@
 # MaxProFrame
 
-![MaxProFrame Banner](docs/images/maxproframe-banner.png)
+![MaxProFrame Banner](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/maxproframe-banner.png)
 
 [![CI](https://github.com/sclMAX/MaxProFrame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sclMAX/MaxProFrame/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/sclMAX/MaxProFrame)](https://github.com/sclMAX/MaxProFrame/releases)
 [![FreeCAD](https://img.shields.io/badge/FreeCAD-%E2%89%A5%201.1.4-blue)](https://www.freecad.org)
-[![License: LGPL-3.0](https://img.shields.io/badge/license-LGPL--3.0-green)](LICENSE)
+[![License: LGPL-3.0](https://img.shields.io/badge/license-LGPL--3.0-green)](LICENSE-Code)
 
 **MaxProFrame** is a FreeCAD workbench for structural frames, weldments and profile work. Draw a skeleton with sketches or lines, place standard or custom profiles on its edges, miter and trim the joints, and get a cut list with real cutting angles.
 
 It is made for metal workshops, makers and engineers who build frames in steel, aluminium extrusion or wood.
 
-<p align="center"><img src="docs/images/readme/hero-frame.png" alt="Armchair frame built from rectangular tubes with mitered corners" width="720"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/hero-frame.png" alt="Armchair frame built from rectangular tubes with mitered corners" width="720"></p>
 
-<p align="center"><img src="docs/video/maxproframe-demo.gif" alt="Demo: a table frame from a sketch skeleton, square tube profiles, mitered corners, holes with Cutout / Hole and the cut list" width="720"><br><em>From skeleton to cut list in under a minute. <a href="docs/video/maxproframe-demo.mp4">Watch it in full HD (MP4)</a>.</em></p>
+<p align="center"><img src="https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/video/maxproframe-demo.gif" alt="Demo: a table frame from a sketch skeleton, square tube profiles, mitered corners, holes with Cutout / Hole and the cut list" width="720"><br><em>From skeleton to cut list in under a minute. <a href="https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/video/maxproframe-demo.mp4">Watch it in full HD (MP4)</a>.</em></p>
 
 ## Features
 
@@ -23,7 +23,7 @@ It is made for metal workshops, makers and engineers who build frames in steel, 
 - **Placement control**: nine alignment anchors, rotation, mirrors and X/Y offsets per edge, with a live preview of the section.
 - **Joints**: end miters with live preview, extension and gap; **Notch** to fit profiles against the shape of another profile; **Extend / Cut** to bring several profiles up to a face; **Cutout / Hole** for holes and clearances drawn on a face, one or a row of them along the profile; **Drill Hole** for round holes, one or a pattern on both sides along and across, placed with one click from a corner, the middle of an edge or the center of a face.
 - **Profile Pattern**: repeat a profile, trimmed profile, cutout or drill hole along a straight edge, by count and pitch (inverted or symmetric) or spread between two faces with equal gaps. The copies are Links, so a change to the piece shows on every copy, and they follow the frame when its sketch changes.
-- **Folded miters**: join square or rectangular tubes at corners of any angle by folding them: a laser-cut V notch with an interlocking key and a relief, and the outer wall bent with its real radius. A frame becomes one **Folded Bar** (one piece of its developed length in the BOM), which **Unfold Bar** turns into one straight solid with every cut, ready for File > Export (STEP, IGES, BREP) to a CNC tube laser. Each corner is a **Folded Corner** with its own outer radius, clearance, key, K-factor (automatic from DIN 6935, or your own value) and joint: a **Miter** for a bevel-head laser, or a **Stepped** interlock made only of straight cuts for any tube laser, at any angle and at the open corner of a closed frame too, editable from the panel's list of corners or with expressions; the wall thickness and material come from the profile. Create Miter Ends, Extend / Cut, Notch, Cutout / Hole and Drill Hole work on a Folded Bar by clicking it (on the tube under the click), and Profile Pattern repeats the whole bar. **Interlock** adds laser-cut fingers at the inner vertex of a folded corner (count, width, square, chamfered or round tips, depth, clearance) so its two tubes locate each other, cut with straight cuts only; the same fingers join two separate tubes at an End Miter corner, each one cut by its End Miter against the other, straight tubes or the free end of a Folded Bar. At a T joint it puts tabs on the end of a crossbar through slots cut in the rail (count, width, tips, length, clearance), at any angle, on straight tubes or tubes of a Folded Bar; the Cut List gives the crossbar up to its tab tips. See the [tutorial](docs/tutorial.md#folded-miters).
+- **Folded miters**: join square or rectangular tubes at corners of any angle by folding them: a laser-cut V notch with an interlocking key and a relief, and the outer wall bent with its real radius. A frame becomes one **Folded Bar** (one piece of its developed length in the BOM), which **Unfold Bar** turns into one straight solid with every cut, ready for File > Export (STEP, IGES, BREP) to a CNC tube laser. Each corner is a **Folded Corner** with its own outer radius, clearance, key, K-factor (automatic from DIN 6935, or your own value), hinge at tangent (so the rounded edges of thin-walled tube bend with the wall and the notch is cut on flat faces only) and joint: a **Miter** for a bevel-head laser, or a **Stepped** interlock made only of straight cuts for any tube laser, at any angle and at the open corner of a closed frame too, editable from the panel's list of corners or with expressions; the wall thickness and material come from the profile. Create Miter Ends, Extend / Cut, Notch, Cutout / Hole and Drill Hole work on a Folded Bar by clicking it (on the tube under the click), and Profile Pattern repeats the whole bar. **Interlock** adds laser-cut fingers at the inner vertex of a folded corner (count, width, square, chamfered or round tips, depth, clearance) so its two tubes locate each other, cut with straight cuts only; the same fingers join two separate tubes at an End Miter corner, each one cut by its End Miter against the other, straight tubes or the free end of a Folded Bar. At a T joint it puts tabs on the end of a crossbar through slots cut in the rail (count, width, tips, length, clearance), at any angle, on straight tubes or tubes of a Folded Bar; the Cut List gives the crossbar up to its tab tips. See the [tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#folded-miters).
 - **Expressions**: the **Fx** icon of the panel number fields links a value to a VarSet, a spreadsheet or a formula, as in FreeCAD's own panels.
 - **Fabrication output**: bill of materials and cut list with cutting angles, stock length and blade kerf; part IDs, TechDraw balloons and a **Piece Table** on the drawing page (ID, piece, quantity, length and cut angles, matching the balloons). Lengths are the longest side of each piece along its axis, the one a tape measures to cut it.
 
@@ -31,19 +31,19 @@ It is made for metal workshops, makers and engineers who build frames in steel, 
 
 **Live placement preview**: edit the rotation, mirrors and offsets of each edge and see the profile move in the 3D view before you press OK.
 
-![Create Profiles on three sketch edges with the live preview of an aluminium extrusion offset by 50 mm](docs/images/readme/placement-preview.png)
+![Create Profiles on three sketch edges with the live preview of an aluminium extrusion offset by 50 mm](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/placement-preview.png)
 
 | Create Profiles | Profile Library Manager |
 |---|---|
-| ![Create Profiles task panel with the alignment preview](docs/images/readme/create-profiles-panel.png) | ![Profile Library Manager with custom profile cards](docs/images/readme/library-manager-cards.png) |
+| ![Create Profiles task panel with the alignment preview](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/create-profiles-panel.png) | ![Profile Library Manager with custom profile cards](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/library-manager-cards.png) |
 
 | Add a family | Built-in help |
 |---|---|
-| ![Add Family dialog with preview](docs/images/readme/add-family.png) | ![Library manager guide open at Families](docs/images/readme/library-manager-help.png) |
+| ![Add Family dialog with preview](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/add-family.png) | ![Library manager guide open at Families](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/library-manager-help.png) |
 
 | Miter Ends with live preview | Mitered corners |
 |---|---|
-| ![Miter Ends task panel previewing two joints between three aluminium extrusions](docs/images/readme/end-miter.png) | ![Three aluminium extrusions joined with mitered corners](docs/images/readme/end-miter-result.png) |
+| ![Miter Ends task panel previewing two joints between three aluminium extrusions](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/end-miter.png) | ![Three aluminium extrusions joined with mitered corners](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/end-miter-result.png) |
 
 <!-- bom-cutlist.png, techdraw-balloons.png and workflow.gif are added when available -->
 
@@ -82,7 +82,7 @@ The Addon Manager shows an update when a new version is published on the `releas
 4. **Fit the other joints.** Use **Notch** to fit several profiles against a target profile, copying its shape (for example an I beam ending on another I beam), and **Extend / Cut** to extend or cut several profiles up to a face, with an optional gap. When the target crosses a profile, **Flip side** (or a double-click on its row) keeps the other piece of that profile, and the preview shows the discarded pieces in red. Use **Cutout / Hole** for holes and clearances: click a face, draw them on the sketch it opens, and close the sketch. For round holes use **Drill Hole**: click a face, then one of its nine circles (a corner, the middle of an edge or the center) to measure from, and set the offsets, the diameter and the depth. To repeat a piece, for example the cross members of a table, use **Profile Pattern**: select the piece, click a straight edge for the direction, and set the count and pitch or the two faces to spread the copies between.
 5. **Get the cut list.** Click **Create BOM**, select the frame, choose grouping, stock length and kerf, and the cut list with lengths and angles is written to a spreadsheet. On a TechDraw page, **Create Balloons** numbers the pieces of a view and **Piece Table** adds the table of those pieces.
 
-The [tutorial](docs/tutorial.md) walks through a complete frame step by step, and the [profile task panel reference](docs/commands.md) explains alignment, offsets and per-edge settings.
+The [tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md) walks through a complete frame step by step, and the [profile task panel reference](https://github.com/sclMAX/MaxProFrame/blob/main/docs/commands.md) explains alignment, offsets and per-edge settings.
 
 ### Keyboard shortcuts
 
@@ -106,7 +106,7 @@ Open **Manage Profile Libraries** to work with your catalogs. System libraries (
 
 To add your own section, select a **Custom Profile** family, then **Capture Section** from a closed sketch or **Import DXF**, and click **Save Changes**. Custom sections are copied into each document that uses them, so models keep working without the library.
 
-Click **?** or press **F1** in the manager to open its guide at the section for what you are doing ([English](freecad/maxproframe/resources/help/library-manager.md), [Spanish](freecad/maxproframe/resources/help/library-manager.es.md)). More details: [folder libraries](docs/folder-libraries.md), [ZIP exchange](docs/library-zip.md), [DXF import](docs/dxf-section-import.md), [custom profiles](docs/custom-profiles.md).
+Click **?** or press **F1** in the manager to open its guide at the section for what you are doing ([English](freecad/maxproframe/resources/help/library-manager.md), [Spanish](freecad/maxproframe/resources/help/library-manager.es.md)). More details: [folder libraries](https://github.com/sclMAX/MaxProFrame/blob/main/docs/folder-libraries.md), [ZIP exchange](https://github.com/sclMAX/MaxProFrame/blob/main/docs/library-zip.md), [DXF import](https://github.com/sclMAX/MaxProFrame/blob/main/docs/dxf-section-import.md), [custom profiles](https://github.com/sclMAX/MaxProFrame/blob/main/docs/custom-profiles.md).
 
 ## Coming from FrameForge
 
@@ -128,7 +128,7 @@ Every change runs the full native test suite on the official FreeCAD 1.1.4 Linux
 
 ## Contributing
 
-Bug reports and ideas are welcome in the [issue tracker](https://github.com/sclMAX/MaxProFrame/issues). To work on the code, see the [development setup](docs/development.md), [local FreeCAD testing](docs/local-freecad-testing.md) and [CI](docs/ci.md) guides.
+Bug reports and ideas are welcome in the [issue tracker](https://github.com/sclMAX/MaxProFrame/issues). To work on the code, see the [development setup](https://github.com/sclMAX/MaxProFrame/blob/main/docs/development.md), [local FreeCAD testing](https://github.com/sclMAX/MaxProFrame/blob/main/docs/local-freecad-testing.md) and [CI](https://github.com/sclMAX/MaxProFrame/blob/main/docs/ci.md) guides.
 
 ## Support
 
@@ -145,4 +145,4 @@ MaxProFrame builds on **FrameForge**, originally written by Vivien Henry ([lukh/
 
 ## License
 
-MaxProFrame is licensed under the [GNU Lesser General Public License v3.0](LICENSE).
+MaxProFrame is licensed under the [GNU Lesser General Public License v3.0](LICENSE-Code); its icons, images and other resources under the same license ([LICENSE-Assets](LICENSE-Assets)).

@@ -16,11 +16,15 @@ class TestNativePreferenceStrings(unittest.TestCase):
         self.root = "User parameter:BaseApp/Preferences/" + self.name
         self.canonical = App.ParamGet(self.root + "/canonical")
         # Only the MaxProFrame group is mapped: any other group lookup raises KeyError.
-        self.groups = {"User parameter:BaseApp/Preferences/MaxProFrame": self.canonical}
+        self.groups = {ff_tools.PREFERENCES_PATH: self.canonical}
         self.bridge = patch.object(ff_tools, "FreeCAD", SimpleNamespace(ParamGet=self.groups.__getitem__))
         self.bridge.start()
+        # The legacy-path migration is covered by test_preferences_migration.
+        self.migrated = patch.object(ff_tools, "_legacy_preferences_checked", True)
+        self.migrated.start()
 
     def tearDown(self):
+        self.migrated.stop()
         self.bridge.stop()
         App.ParamGet("User parameter:BaseApp/Preferences").RemGroup(self.name)
 

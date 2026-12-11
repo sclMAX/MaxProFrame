@@ -4,13 +4,9 @@ import math
 import os
 import unicodedata
 
-try:
-    from PySide import QtCore, QtGui, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtGui, QtWidgets
-
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe.dxf_section_dialog import DXFSectionReview, DXFUnitsDialog
 from freecad.maxproframe.dxf_section_import import import_dxf_section, inspect_dxf
@@ -148,7 +144,7 @@ class NewLibraryDialog(QtWidgets.QDialog):
         self._destination_manager = LibraryManager(user_dir=user_dir)
         self._custom_destination = None
         self._help_topic = "duplicate" if is_duplicate else "new-library"
-        self.setWindowTitle(translate("frameforge", title))
+        self.setWindowTitle(translate("MaxProFrame", title))
         self.resize(380, 160)
 
         layout = QtWidgets.QVBoxLayout(self)
@@ -156,7 +152,7 @@ class NewLibraryDialog(QtWidgets.QDialog):
         if is_folder:
             lbl_info = QtWidgets.QLabel(
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "Folder libraries require an empty folder on disk. Existing legacy data is not automatically moved.",
                 )
             )
@@ -165,15 +161,15 @@ class NewLibraryDialog(QtWidgets.QDialog):
             layout.addWidget(lbl_info)
 
         # Name row
-        layout.addWidget(QtWidgets.QLabel(translate("frameforge", "Library Name:")))
+        layout.addWidget(QtWidgets.QLabel(translate("MaxProFrame", "Library Name:")))
         self.le_name = QtWidgets.QLineEdit(default_name)
         layout.addWidget(self.le_name)
 
         # Material row
-        layout.addWidget(QtWidgets.QLabel(translate("frameforge", "Material / Density:")))
+        layout.addWidget(QtWidgets.QLabel(translate("MaxProFrame", "Material / Density:")))
         self.combo_material = QtWidgets.QComboBox()
         for mat, dens in STANDARD_DENSITIES.items():
-            self.combo_material.addItem(f"{translate('frameforge', mat)} ({dens} g/cm³)", (mat, dens))
+            self.combo_material.addItem(f"{translate('MaxProFrame', mat)} ({dens} g/cm³)", (mat, dens))
 
         if default_material not in STANDARD_DENSITIES:
             density = default_density if default_density is not None else 7.85
@@ -185,7 +181,7 @@ class NewLibraryDialog(QtWidgets.QDialog):
             if mat_key.lower() == default_material.lower():
                 if default_density is not None:
                     self.combo_material.setItemData(i, (mat_key, default_density))
-                    self.combo_material.setItemText(i, f"{translate('frameforge', mat_key)} ({default_density} g/cm³)")
+                    self.combo_material.setItemText(i, f"{translate('MaxProFrame', mat_key)} ({default_density} g/cm³)")
                 self.combo_material.setCurrentIndex(i)
                 break
         layout.addWidget(self.combo_material)
@@ -193,17 +189,17 @@ class NewLibraryDialog(QtWidgets.QDialog):
         self.cb_recalc = None
         if is_duplicate:
             self.cb_recalc = QtWidgets.QCheckBox(
-                translate("frameforge", "Recalculate theoretical weights for new material")
+                translate("MaxProFrame", "Recalculate theoretical weights for new material")
             )
             self.cb_recalc.setChecked(True)
             layout.addWidget(self.cb_recalc)
 
-        layout.addWidget(QtWidgets.QLabel(translate("frameforge", "Library Folder:")))
+        layout.addWidget(QtWidgets.QLabel(translate("MaxProFrame", "Library Folder:")))
         destination_row = QtWidgets.QHBoxLayout()
         self.le_destination = QtWidgets.QLineEdit()
         self.le_destination.setReadOnly(True)
         destination_row.addWidget(self.le_destination, 1)
-        self.btn_destination = QtWidgets.QPushButton(translate("frameforge", "Choose Folder…"))
+        self.btn_destination = QtWidgets.QPushButton(translate("MaxProFrame", "Choose Folder…"))
         self.btn_destination.clicked.connect(self._choose_destination)
         destination_row.addWidget(self.btn_destination)
         layout.addLayout(destination_row)
@@ -230,7 +226,7 @@ class NewLibraryDialog(QtWidgets.QDialog):
 
     def _choose_destination(self):
         path = QtWidgets.QFileDialog.getExistingDirectory(
-            self, translate("frameforge", "Select Empty Folder for Library"), self.get_destination()
+            self, translate("MaxProFrame", "Select Empty Folder for Library"), self.get_destination()
         )
         if path:
             self._custom_destination = os.path.abspath(path)
@@ -253,13 +249,13 @@ class AddFamilyDialog(QtWidgets.QDialog):
 
     def __init__(self, parent=None, current_lib_meta=None):
         super().__init__(parent)
-        self.setWindowTitle(translate("frameforge", "Add Family"))
+        self.setWindowTitle(translate("MaxProFrame", "Add Family"))
         self.resize(360, 420)
         self.current_lib_meta = current_lib_meta
 
         layout = QtWidgets.QVBoxLayout(self)
 
-        layout.addWidget(QtWidgets.QLabel(translate("frameforge", "Select geometric family:")))
+        layout.addWidget(QtWidgets.QLabel(translate("MaxProFrame", "Select geometric family:")))
 
         self.list_families = QtWidgets.QListWidget()
         self.list_families.setIconSize(QtCore.QSize(60, 30))
@@ -268,7 +264,7 @@ class AddFamilyDialog(QtWidgets.QDialog):
             img_path = os.path.join(PROFILEIMAGES_PATH, "Metal", img_name)
             if not os.path.isfile(img_path):
                 img_path = os.path.join(PROFILEIMAGES_PATH, "Warehouse.png")
-            item = QtWidgets.QListWidgetItem(translate("frameforge", fam_key))
+            item = QtWidgets.QListWidgetItem(translate("MaxProFrame", fam_key))
             if os.path.isfile(img_path):
                 item.setIcon(QtGui.QIcon(img_path))
             item.setData(QtCore.Qt.UserRole, fam_key)
@@ -288,7 +284,7 @@ class AddFamilyDialog(QtWidgets.QDialog):
         layout.addLayout(preview_container)
 
         # Fillet option
-        self.cb_fillet = QtWidgets.QCheckBox(translate("frameforge", "With Fillet"))
+        self.cb_fillet = QtWidgets.QCheckBox(translate("MaxProFrame", "With Fillet"))
         self.cb_fillet.toggled.connect(self._on_fillet_toggled)
         layout.addWidget(self.cb_fillet)
 
@@ -485,7 +481,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         # Header description
         header = QtWidgets.QLabel(
             translate(
-                "frameforge",
+                "MaxProFrame",
                 "<b>Profile Library Management</b><br>"
                 "Create, duplicate and modify custom libraries (e.g. Aluminum Tubes) with specific dimensions and material weights.",
             )
@@ -496,7 +492,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         header_row.addWidget(header, 1)
         self.btn_help = QtWidgets.QToolButton()
         self.btn_help.setText("?")
-        self.btn_help.setToolTip(translate("frameforge", "Help (F1)"))
+        self.btn_help.setToolTip(translate("MaxProFrame", "Help (F1)"))
         self.btn_help.clicked.connect(self._on_help)
         header_row.addWidget(self.btn_help, 0, QtCore.Qt.AlignTop)
         main_layout.addLayout(header_row)
@@ -515,15 +511,15 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         lib_layout.setContentsMargins(0, 0, 0, 0)
 
         lib_header = QtWidgets.QHBoxLayout()
-        lib_header.addWidget(QtWidgets.QLabel(translate("frameforge", "<b>Available Libraries:</b>")), 1)
+        lib_header.addWidget(QtWidgets.QLabel(translate("MaxProFrame", "<b>Available Libraries:</b>")), 1)
         self.btn_new_lib = self._compact_button("list-add.svg", "New Library", self._on_new_library)
         self.btn_import_lib = self._compact_button("import_library.svg", "Import Library", self._on_import_library)
         # The menu owns activation: a toolbar click must not also import a ZIP.
         self.btn_import_lib.clicked.disconnect(self._on_import_library)
         self.btn_import_lib.setPopupMode(QtWidgets.QToolButton.InstantPopup)
         import_menu = QtWidgets.QMenu(self.btn_import_lib)
-        import_menu.addAction(translate("frameforge", "Import ZIP…"), self._on_import_library)
-        import_menu.addAction(translate("frameforge", "Register Folder Library"), self._on_register_folder_library)
+        import_menu.addAction(translate("MaxProFrame", "Import ZIP…"), self._on_import_library)
+        import_menu.addAction(translate("MaxProFrame", "Register Folder Library"), self._on_register_folder_library)
         self.btn_import_lib.setMenu(import_menu)
         self.btn_export_lib = self._compact_button("export_library.svg", "Export Library", self._on_export_library)
         self.btn_export_lib.setEnabled(False)
@@ -540,7 +536,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         lib_layout.addLayout(lib_header)
         self.list_libraries = QtWidgets.QListWidget()
         self.list_libraries.setToolTip(
-            translate("frameforge", "Select a library to see its families. [System] libraries are read-only.")
+            translate("MaxProFrame", "Select a library to see its families. [System] libraries are read-only.")
         )
         self.list_libraries.currentItemChanged.connect(self._on_library_selection_changed)
         self.list_libraries.itemSelectionChanged.connect(self._update_section_buttons)
@@ -550,7 +546,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         family_layout = QtWidgets.QVBoxLayout(family_widget)
         family_layout.setContentsMargins(0, 0, 0, 0)
         family_header = QtWidgets.QHBoxLayout()
-        family_header.addWidget(QtWidgets.QLabel(translate("frameforge", "<b>Library Families:</b>")), 1)
+        family_header.addWidget(QtWidgets.QLabel(translate("MaxProFrame", "<b>Library Families:</b>")), 1)
         self.btn_add_family = self._compact_button("list-add.svg", "Add Family", self._on_add_family)
         self.btn_del_family = self._compact_button("list-remove.svg", "Delete Family", self._on_delete_family)
         family_header.addWidget(self.btn_add_family)
@@ -558,7 +554,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         family_layout.addLayout(family_header)
         self.list_families = QtWidgets.QListWidget()
         self.list_families.setIconSize(QtCore.QSize(60, 30))
-        self.list_families.setToolTip(translate("frameforge", "Select a family to see its profiles."))
+        self.list_families.setToolTip(translate("MaxProFrame", "Select a family to see its profiles."))
         self.list_families.currentItemChanged.connect(self._on_family_selection_changed)
         self.list_families.itemSelectionChanged.connect(self._update_section_buttons)
         family_layout.addWidget(self.list_families, 1)
@@ -616,10 +612,10 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         # Metadata and compact size actions
         meta_row = QtWidgets.QHBoxLayout()
         meta_row.setContentsMargins(0, 0, 0, 0)
-        meta_row.addWidget(QtWidgets.QLabel(translate("frameforge", "Standard / Ref:")))
+        meta_row.addWidget(QtWidgets.QLabel(translate("MaxProFrame", "Standard / Ref:")))
         self.le_norm = QtWidgets.QLineEdit()
         self.le_norm.setToolTip(
-            translate("frameforge", "Standard or catalog reference of this family, for example EN 10219.")
+            translate("MaxProFrame", "Standard or catalog reference of this family, for example EN 10219.")
         )
         self.le_norm.textChanged.connect(self._mark_dirty)
         meta_row.addWidget(self.le_norm, 1)
@@ -650,9 +646,11 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
         search_row = QtWidgets.QHBoxLayout()
         self.le_search = QtWidgets.QLineEdit()
-        self.le_search.setPlaceholderText(translate("frameforge", "Search this family…"))
+        self.le_search.setPlaceholderText(translate("MaxProFrame", "Search this family…"))
         self.le_search.setClearButtonEnabled(True)
-        self.le_search.setToolTip(translate("frameforge", "Filter the profiles of this family by code or description."))
+        self.le_search.setToolTip(
+            translate("MaxProFrame", "Filter the profiles of this family by code or description.")
+        )
         self.le_search.textChanged.connect(self._filter_profiles)
         search_row.addWidget(self.le_search, 1)
         self.lbl_profile_count = QtWidgets.QLabel()
@@ -669,10 +667,10 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         # Sizes Table
         self.table_sizes = QtWidgets.QTableWidget()
         self.table_sizes.setToolTip(
-            translate("frameforge", "Profiles of this family: one row per size, dimensions in mm and weight in kg/m.")
+            translate("MaxProFrame", "Profiles of this family: one row per size, dimensions in mm and weight in kg/m.")
         )
         self.table_sizes.setColumnCount(len(self.TABLE_COLUMNS))
-        self.table_sizes.setHorizontalHeaderLabels([translate("frameforge", col[1]) for col in self.TABLE_COLUMNS])
+        self.table_sizes.setHorizontalHeaderLabels([translate("MaxProFrame", col[1]) for col in self.TABLE_COLUMNS])
         self.table_sizes.horizontalHeader().setStretchLastSection(True)
         self.table_sizes.itemChanged.connect(self._on_table_item_changed)
         self.table_sizes.itemSelectionChanged.connect(self._update_section_buttons)
@@ -698,12 +696,12 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         self.lbl_status.setStyleSheet("font-weight: bold;")
         bottom_layout.addWidget(self.lbl_status, 1)
 
-        self.btn_save = QtWidgets.QPushButton(translate("frameforge", "Save Changes"))
+        self.btn_save = QtWidgets.QPushButton(translate("MaxProFrame", "Save Changes"))
         self.btn_save.setEnabled(False)
-        self.btn_save.setToolTip(translate("frameforge", "Save the pending changes of this library."))
+        self.btn_save.setToolTip(translate("MaxProFrame", "Save the pending changes of this library."))
         self.btn_save.clicked.connect(self._on_save_library)
-        self.btn_close = QtWidgets.QPushButton(translate("frameforge", "Close"))
-        self.btn_close.setToolTip(translate("frameforge", "Close the library manager."))
+        self.btn_close = QtWidgets.QPushButton(translate("MaxProFrame", "Close"))
+        self.btn_close.setToolTip(translate("MaxProFrame", "Close the library manager."))
         self.btn_close.clicked.connect(self.close)
 
         bottom_layout.addWidget(self.btn_save)
@@ -759,7 +757,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             button.setIcon(self.style().standardIcon(icon))
         else:
             button.setIcon(QtGui.QIcon(os.path.join(ICONPATH, icon)))
-        button.setToolTip(translate("frameforge", tooltip))
+        button.setToolTip(translate("MaxProFrame", tooltip))
         button.setFixedSize(26, 26)
         button.clicked.connect(callback)
         return button
@@ -770,10 +768,10 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except Exception as err:
             QtWidgets.QMessageBox.critical(
                 self,
-                translate("frameforge", "Error"),
-                translate("frameforge", "Failed to load libraries: %s") % str(err),
+                translate("MaxProFrame", "Error"),
+                translate("MaxProFrame", "Failed to load libraries: %s") % str(err),
             )
-            self._set_status(translate("frameforge", "Error loading libraries: %s") % str(err), is_error=True)
+            self._set_status(translate("MaxProFrame", "Error loading libraries: %s") % str(err), is_error=True)
             return False
 
         self._refresh_load_error = None
@@ -789,11 +787,11 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
             for lib in libs:
                 if lib.get("is_folder"):
-                    tag = translate("frameforge", "[Folder] ")
+                    tag = translate("MaxProFrame", "[Folder] ")
                 elif lib.get("is_user"):
-                    tag = translate("frameforge", "[User] ")
+                    tag = translate("MaxProFrame", "[User] ")
                 else:
-                    tag = translate("frameforge", "[System] ")
+                    tag = translate("MaxProFrame", "[System] ")
                 item = QtWidgets.QListWidgetItem(f"{tag}{lib['name']}")
                 item.setData(QtCore.Qt.UserRole, lib)
                 if lib.get("folder_path"):
@@ -841,16 +839,16 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             try:
                 self._commit_current_family_edits()
             except ValueError as e:
-                QtWidgets.QMessageBox.warning(self, translate("frameforge", "Warning"), str(e))
+                QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Warning"), str(e))
 
         reply = QtWidgets.QMessageBox.question(
             self,
-            translate("frameforge", "Unsaved Changes"),
+            translate("MaxProFrame", "Unsaved Changes"),
             (
-                translate("frameforge", "You have unsaved changes. Do you want to save them before closing?")
+                translate("MaxProFrame", "You have unsaved changes. Do you want to save them before closing?")
                 if closing
                 else translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "You have unsaved changes. Do you want to save them before switching libraries?",
                 )
             ),
@@ -885,11 +883,11 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except Exception as e:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Error"),
-                translate("frameforge", "Error loading library '%s': %s") % (lib_meta["name"], str(e)),
+                translate("MaxProFrame", "Error"),
+                translate("MaxProFrame", "Error loading library '%s': %s") % (lib_meta["name"], str(e)),
             )
             self._set_status(
-                translate("frameforge", "Error loading library '%s': %s") % (lib_meta["name"], str(e)),
+                translate("MaxProFrame", "Error loading library '%s': %s") % (lib_meta["name"], str(e)),
                 is_error=True,
             )
             if getattr(self, "_in_refresh", False):
@@ -924,13 +922,13 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         self.btn_add_family.setEnabled(is_user)
 
         if is_folder:
-            self.btn_del_lib.setToolTip(translate("frameforge", "Unregister Folder Library"))
+            self.btn_del_lib.setToolTip(translate("MaxProFrame", "Unregister Folder Library"))
             self.btn_dup_lib.setEnabled(True)
-            self.btn_dup_lib.setToolTip(translate("frameforge", "Duplicate Library"))
+            self.btn_dup_lib.setToolTip(translate("MaxProFrame", "Duplicate Library"))
         else:
-            self.btn_del_lib.setToolTip(translate("frameforge", "Delete Library"))
+            self.btn_del_lib.setToolTip(translate("MaxProFrame", "Delete Library"))
             self.btn_dup_lib.setEnabled(True)
-            self.btn_dup_lib.setToolTip(translate("frameforge", "Duplicate Library"))
+            self.btn_dup_lib.setToolTip(translate("MaxProFrame", "Duplicate Library"))
 
         self._update_banner(is_user, lib_meta["name"], is_folder=is_folder, folder_path=folder_path)
 
@@ -941,7 +939,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
     def _update_banner(self, is_user, name, is_folder=False, folder_path=None):
         mat, dens = self.manager.get_library_material_info(name)
-        mat_display = translate("frameforge", mat)
+        mat_display = translate("MaxProFrame", mat)
         if is_folder:
             self.lbl_lib_banner.setText(f"{name} | {mat_display}")
             self.lbl_lib_banner.setToolTip(f"{dens} g/cm³\n{folder_path or ''}")
@@ -949,7 +947,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             self.lbl_lib_banner.setText(f"{name} | {mat_display}")
             self.lbl_lib_banner.setToolTip(f"{dens} g/cm³")
         else:
-            self.lbl_lib_banner.setText(f"{name} | {mat_display} | {translate('frameforge', 'Read-only')}")
+            self.lbl_lib_banner.setText(f"{name} | {mat_display} | {translate('MaxProFrame', 'Read-only')}")
             self.lbl_lib_banner.setToolTip(f"{dens} g/cm³")
         self.lbl_lib_banner.setFixedHeight(
             max(self.lbl_lib_banner.minimumSizeHint().height(), self.lbl_family_name.minimumSizeHint().height())
@@ -974,12 +972,12 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             canonical = family_data["canonical_family"]
             has_fillet = bool(family_data.get("fillet", False))
             if has_fillet:
-                return f"{translate('frameforge', canonical)} ({translate('frameforge', 'Fillet')})"
+                return f"{translate('MaxProFrame', canonical)} ({translate('MaxProFrame', 'Fillet')})"
             elif family_key.endswith(" (No Fillet)"):
-                return f"{translate('frameforge', canonical)} ({translate('frameforge', 'No Fillet')})"
+                return f"{translate('MaxProFrame', canonical)} ({translate('MaxProFrame', 'No Fillet')})"
             else:
-                return translate("frameforge", canonical)
-        return translate("frameforge", family_key)
+                return translate("MaxProFrame", canonical)
+        return translate("MaxProFrame", family_key)
 
     def _populate_families(self, select_family=None):
         self.combo_family.blockSignals(True)
@@ -1012,11 +1010,11 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             self.list_families.setCurrentRow(row)
         if self.current_lib_meta and self.current_lib_meta.get("is_user"):
             self.lbl_families_empty.setText(
-                translate("frameforge", "This library has no families yet. Add one with +.")
+                translate("MaxProFrame", "This library has no families yet. Add one with +.")
             )
         else:
             self.lbl_families_empty.setText(
-                translate("frameforge", "This system library is read-only. Duplicate it to create your own families.")
+                translate("MaxProFrame", "This system library is read-only. Duplicate it to create your own families.")
             )
         self.lbl_families_empty.setVisible(not families)
         self.combo_family.blockSignals(False)
@@ -1029,7 +1027,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             self._commit_current_family_edits()
         except ValueError as e:
-            QtWidgets.QMessageBox.warning(self, translate("frameforge", "Warning"), str(e))
+            QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Warning"), str(e))
             if previous:
                 self.list_families.blockSignals(True)
                 self.list_families.setCurrentItem(previous)
@@ -1051,7 +1049,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             self._commit_current_family_edits()
         except ValueError as e:
-            QtWidgets.QMessageBox.warning(self, translate("frameforge", "Warning"), str(e))
+            QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Warning"), str(e))
             if self.current_family:
                 self.list_families.blockSignals(True)
                 prev_idx = self.combo_family.findText(self.current_family)
@@ -1204,7 +1202,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 label = "Side [mm]"
             elif key == "Radius1" and canonical == "C":
                 label = "Exterior Radius [mm]"
-            self.table_sizes.horizontalHeaderItem(index).setText(translate("frameforge", label))
+            self.table_sizes.horizontalHeaderItem(index).setText(translate("MaxProFrame", label))
             self.table_sizes.setColumnHidden(index, key not in visible)
 
         # Reorder presentation only; logical indices still drive editing and serialization.
@@ -1222,7 +1220,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
     def _mark_unequal_side_rows(self, canonical):
         """Flags legacy rows whose sides differ in an equal-sided family; returns whether any exist."""
-        warning = translate("frameforge", "Height and width differ in an equal-sided family.")
+        warning = translate("MaxProFrame", "Height and width differ in an equal-sided family.")
         found = False
         was_blocked = self.table_sizes.blockSignals(True)
         try:
@@ -1308,22 +1306,22 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             visible += int(matches)
         self.cards_view.filter_from_table()
         total = self.table_sizes.rowCount()
-        self.lbl_profile_count.setText(translate("frameforge", "%s of %s profiles") % (visible, total))
+        self.lbl_profile_count.setText(translate("MaxProFrame", "%s of %s profiles") % (visible, total))
         self.lbl_profiles_empty.setText(
-            translate("frameforge", "This family has no profiles.")
+            translate("MaxProFrame", "This family has no profiles.")
             if not total
-            else translate("frameforge", "No matching profiles.")
+            else translate("MaxProFrame", "No matching profiles.")
         )
         self.lbl_profiles_empty.setVisible(not visible)
         hint = ""
         if not total and self.current_family and self.current_family in self.current_lib_data:
             fam_data = self.current_lib_data[self.current_family]
             if not (self.current_lib_meta and self.current_lib_meta.get("is_user")):
-                hint = translate("frameforge", "Duplicate the library to edit it.")
+                hint = translate("MaxProFrame", "Duplicate the library to edit it.")
             elif get_canonical_family(self.current_family, fam_data) == "Custom Profile":
-                hint = translate("frameforge", "Capture a section or import a DXF to add one.")
+                hint = translate("MaxProFrame", "Capture a section or import a DXF to add one.")
             else:
-                hint = translate("frameforge", "Add a size with +.")
+                hint = translate("MaxProFrame", "Add a size with +.")
         self.lbl_profiles_hint.setText(hint)
         self.lbl_profiles_hint.setVisible(bool(hint))
         self._update_section_buttons()
@@ -1396,7 +1394,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if duplicates:
             raise ValueError(
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "Duplicate size codes found: %s. Each size must have a unique code.",
                 )
                 % (", ".join(duplicates))
@@ -1412,18 +1410,18 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 except Exception:
                     raise ValueError(
                         translate(
-                            "frameforge",
+                            "MaxProFrame",
                             "Invalid weight '%s' for custom profile '%s'. Weight must be a positive finite number.",
                         )
                         % (w_str, name)
-                    )
+                    ) from None
 
         self.current_lib_data[self.current_family]["norm"] = self.le_norm.text().strip()
         self.current_lib_data[self.current_family]["sizes"] = sizes
 
     def _mark_dirty(self):
         self.is_dirty = True
-        self._set_status(translate("frameforge", "Unsaved changes."), is_warning=True)
+        self._set_status(translate("MaxProFrame", "Unsaved changes."), is_warning=True)
 
     def _recalculate_row_weight(self, row):
         if not self.current_family or not self.current_lib_meta:
@@ -1582,20 +1580,20 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except (FileExistsError, ValueError, OSError) as err:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Error"),
-                translate("frameforge", "Could not create library '%s': %s") % (name, str(err)),
+                translate("MaxProFrame", "Error"),
+                translate("MaxProFrame", "Could not create library '%s': %s") % (name, str(err)),
             )
             return
 
         if not self.refresh_libraries(select_name=name):
             return
-        self._set_status(translate("frameforge", "Library '%s' created successfully.") % name)
+        self._set_status(translate("MaxProFrame", "Library '%s' created successfully.") % name)
 
     def _on_import_library(self):
         if not self._prompt_dirty_save():
             return
         archive, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self, translate("frameforge", "Import Library ZIP"), "", "ZIP (*.zip)"
+            self, translate("MaxProFrame", "Import Library ZIP"), "", "ZIP (*.zip)"
         )
         if not archive:
             return
@@ -1604,12 +1602,12 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except Exception as err:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Error"),
-                translate("frameforge", "Could not import library: %s") % str(err),
+                translate("MaxProFrame", "Error"),
+                translate("MaxProFrame", "Could not import library: %s") % str(err),
             )
             return
         if self.refresh_libraries(select_name=meta["name"]):
-            self._set_status(translate("frameforge", "Library '%s' imported successfully.") % meta["name"])
+            self._set_status(translate("MaxProFrame", "Library '%s' imported successfully.") % meta["name"])
 
     def _on_export_library(self):
         if not self.current_lib_meta or not self.current_lib_meta.get("is_user"):
@@ -1617,8 +1615,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if self.is_dirty:
             reply = QtWidgets.QMessageBox.question(
                 self,
-                translate("frameforge", "Unsaved Changes"),
-                translate("frameforge", "Save changes before exporting the library?"),
+                translate("MaxProFrame", "Unsaved Changes"),
+                translate("MaxProFrame", "Save changes before exporting the library?"),
                 QtWidgets.QMessageBox.Save | QtWidgets.QMessageBox.Cancel,
                 QtWidgets.QMessageBox.Save,
             )
@@ -1629,7 +1627,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 return
         name = self.current_lib_meta["name"]
         archive, _ = QtWidgets.QFileDialog.getSaveFileName(
-            self, translate("frameforge", "Export Library ZIP"), sanitize_library_name(name) + ".zip", "ZIP (*.zip)"
+            self, translate("MaxProFrame", "Export Library ZIP"), sanitize_library_name(name) + ".zip", "ZIP (*.zip)"
         )
         if not archive:
             return
@@ -1640,18 +1638,18 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except Exception as err:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Error"),
-                translate("frameforge", "Could not export library '%s': %s") % (name, str(err)),
+                translate("MaxProFrame", "Error"),
+                translate("MaxProFrame", "Could not export library '%s': %s") % (name, str(err)),
             )
             return
-        self._set_status(translate("frameforge", "Library '%s' exported successfully.") % name)
+        self._set_status(translate("MaxProFrame", "Library '%s' exported successfully.") % name)
 
     def _on_register_folder_library(self):
         if not self._prompt_dirty_save():
             return
 
         folder_path = QtWidgets.QFileDialog.getExistingDirectory(
-            self, translate("frameforge", "Select Existing Folder Library Directory")
+            self, translate("MaxProFrame", "Select Existing Folder Library Directory")
         )
         if not folder_path:
             return
@@ -1661,15 +1659,15 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except Exception as err:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Error"),
-                translate("frameforge", "Could not register folder library: %s") % str(err),
+                translate("MaxProFrame", "Error"),
+                translate("MaxProFrame", "Could not register folder library: %s") % str(err),
             )
             return
 
         reg_name = meta.get("name") if isinstance(meta, dict) else None
         if not self.refresh_libraries(select_name=reg_name):
             return
-        self._set_status(translate("frameforge", "Folder library '%s' registered successfully.") % reg_name)
+        self._set_status(translate("MaxProFrame", "Folder library '%s' registered successfully.") % reg_name)
 
     def _on_duplicate_library(self):
         if not self.current_lib_meta:
@@ -1681,7 +1679,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         source_name = self.current_lib_meta["name"]
         source_mat, source_density = self.manager.get_library_material_info(source_name)
         if self.current_lib_meta:
-            default_name = translate("frameforge", "%s Custom") % source_name
+            default_name = translate("MaxProFrame", "%s Custom") % source_name
 
             dlg = NewLibraryDialog(
                 self,
@@ -1712,14 +1710,14 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             except (FileExistsError, ValueError, OSError) as err:
                 QtWidgets.QMessageBox.warning(
                     self,
-                    translate("frameforge", "Error"),
-                    translate("frameforge", "Could not duplicate library '%s': %s") % (source_name, str(err)),
+                    translate("MaxProFrame", "Error"),
+                    translate("MaxProFrame", "Could not duplicate library '%s': %s") % (source_name, str(err)),
                 )
                 return
 
             if not self.refresh_libraries(select_name=new_name):
                 return
-            self._set_status(translate("frameforge", "Library duplicated as '%s'.") % new_name)
+            self._set_status(translate("MaxProFrame", "Library duplicated as '%s'.") % new_name)
 
     def _on_delete_library(self):
         if not self._has_list_selection(self.list_libraries):
@@ -1737,9 +1735,9 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             folder_path = self.current_lib_meta.get("folder_path")
             reply = QtWidgets.QMessageBox.question(
                 self,
-                translate("frameforge", "Confirm Unregister"),
+                translate("MaxProFrame", "Confirm Unregister"),
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "Unregister folder library '%s'?\n\nAll files and sketches on disk will be kept intact.",
                 )
                 % name,
@@ -1753,20 +1751,20 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             except Exception as e:
                 QtWidgets.QMessageBox.warning(
                     self,
-                    translate("frameforge", "Error"),
-                    translate("frameforge", "Could not unregister folder library '%s': %s") % (name, str(e)),
+                    translate("MaxProFrame", "Error"),
+                    translate("MaxProFrame", "Could not unregister folder library '%s': %s") % (name, str(e)),
                 )
                 return
 
             self.is_dirty = False
             if not self.refresh_libraries():
                 return
-            self._set_status(translate("frameforge", "Folder library '%s' unregistered.") % name)
+            self._set_status(translate("MaxProFrame", "Folder library '%s' unregistered.") % name)
         else:
             reply = QtWidgets.QMessageBox.question(
                 self,
-                translate("frameforge", "Confirm deletion"),
-                translate("frameforge", "Are you sure you want to delete library '%s'?") % name,
+                translate("MaxProFrame", "Confirm deletion"),
+                translate("MaxProFrame", "Are you sure you want to delete library '%s'?") % name,
                 QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
             )
             if reply == QtWidgets.QMessageBox.Yes:
@@ -1775,15 +1773,15 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 except Exception as e:
                     QtWidgets.QMessageBox.warning(
                         self,
-                        translate("frameforge", "Error"),
-                        translate("frameforge", "Could not delete library '%s': %s") % (name, str(e)),
+                        translate("MaxProFrame", "Error"),
+                        translate("MaxProFrame", "Could not delete library '%s': %s") % (name, str(e)),
                     )
                     return
 
                 self.is_dirty = False
                 if not self.refresh_libraries():
                     return
-                self._set_status(translate("frameforge", "Library '%s' deleted.") % name)
+                self._set_status(translate("MaxProFrame", "Library '%s' deleted.") % name)
 
     def _on_add_family(self):
         if not self.current_lib_meta or not self.current_lib_meta["is_user"]:
@@ -1805,16 +1803,16 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             existing_fillet = bool(existing_data.get("fillet", False))
             if existing_canonical == canonical_family and existing_fillet == with_fillet:
                 fillet_label = (
-                    translate("frameforge", "With Fillet") if with_fillet else translate("frameforge", "No Fillet")
+                    translate("MaxProFrame", "With Fillet") if with_fillet else translate("MaxProFrame", "No Fillet")
                 )
                 QtWidgets.QMessageBox.warning(
                     self,
-                    translate("frameforge", "Warning"),
+                    translate("MaxProFrame", "Warning"),
                     translate(
-                        "frameforge",
+                        "MaxProFrame",
                         "A family variant for '%s' (%s) already exists in this library.",
                     )
-                    % (translate("frameforge", canonical_family), fillet_label),
+                    % (translate("MaxProFrame", canonical_family), fillet_label),
                 )
                 return
 
@@ -1830,16 +1828,16 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         # Guard against destination-key collision before insertion
         if new_family_key in self.current_lib_data:
             fillet_label = (
-                translate("frameforge", "With Fillet") if with_fillet else translate("frameforge", "No Fillet")
+                translate("MaxProFrame", "With Fillet") if with_fillet else translate("MaxProFrame", "No Fillet")
             )
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Warning"),
+                translate("MaxProFrame", "Warning"),
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "A family variant for '%s' (%s) already exists in this library.",
                 )
-                % (translate("frameforge", canonical_family), fillet_label),
+                % (translate("MaxProFrame", canonical_family), fillet_label),
             )
             return
 
@@ -1865,8 +1863,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
         reply = QtWidgets.QMessageBox.question(
             self,
-            translate("frameforge", "Delete Family"),
-            translate("frameforge", "Delete family '%s' and all its dimensions?")
+            translate("MaxProFrame", "Delete Family"),
+            translate("MaxProFrame", "Delete family '%s' and all its dimensions?")
             % self._get_family_display_name(fam, self.current_lib_data.get(fam, {})),
             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
         )
@@ -1880,7 +1878,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             return
         if not self.current_family or self.current_family not in self.current_lib_data:
             self._set_status(
-                translate("frameforge", "You must select or create a family before adding dimensions."),
+                translate("MaxProFrame", "You must select or create a family before adding dimensions."),
                 is_warning=True,
             )
             return
@@ -1952,10 +1950,10 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             return
 
         # Escape the whole question so user-supplied codes cannot become rich text.
-        question = translate("frameforge", "Remove size '%s'?") % size_item.text()
+        question = translate("MaxProFrame", "Remove size '%s'?") % size_item.text()
         reply = QtWidgets.QMessageBox.question(
             self,
-            translate("frameforge", "Remove Size"),
+            translate("MaxProFrame", "Remove Size"),
             "<p>" + html.escape(question) + "</p>",
             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
             QtWidgets.QMessageBox.No,
@@ -1977,11 +1975,11 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 except Exception as err:
                     QtWidgets.QMessageBox.warning(
                         self,
-                        translate("frameforge", "Error"),
-                        translate("frameforge", "Cannot delete size with invalid asset path: %s") % str(err),
+                        translate("MaxProFrame", "Error"),
+                        translate("MaxProFrame", "Cannot delete size with invalid asset path: %s") % str(err),
                     )
                     self._set_status(
-                        translate("frameforge", "Cannot delete size with invalid asset path: %s") % str(err),
+                        translate("MaxProFrame", "Cannot delete size with invalid asset path: %s") % str(err),
                         is_error=True,
                     )
                     return
@@ -2001,8 +1999,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if row < 0:
             QtWidgets.QMessageBox.information(
                 self,
-                translate("frameforge", "Information"),
-                translate("frameforge", "Select a row to calculate weight."),
+                translate("MaxProFrame", "Information"),
+                translate("MaxProFrame", "Select a row to calculate weight."),
             )
             return
 
@@ -2010,8 +2008,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         density_items = [f"{mat} ({dens} g/cm³)" for mat, dens in STANDARD_DENSITIES.items()]
         item, ok = QtWidgets.QInputDialog.getItem(
             self,
-            translate("frameforge", "Material Density"),
-            translate("frameforge", "Select material for weight calculation:"),
+            translate("MaxProFrame", "Material Density"),
+            translate("MaxProFrame", "Select material for weight calculation:"),
             density_items,
             0,
             False,
@@ -2060,12 +2058,12 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             # Column 7 is Weight
             self.table_sizes.setItem(row, 7, QtWidgets.QTableWidgetItem(str(calc_weight)))
             self._mark_dirty()
-            self._set_status(translate("frameforge", "Calculated weight: %s kg/m (%s)") % (calc_weight, mat_key))
+            self._set_status(translate("MaxProFrame", "Calculated weight: %s kg/m (%s)") % (calc_weight, mat_key))
         except Exception as e:
             QtWidgets.QMessageBox.warning(
-                self, translate("frameforge", "Error"), translate("frameforge", "Could not calculate weight: %s") % e
+                self, translate("MaxProFrame", "Error"), translate("MaxProFrame", "Could not calculate weight: %s") % e
             )
-            self._set_status(translate("frameforge", "Error calculating weight: %s") % e, is_error=True)
+            self._set_status(translate("MaxProFrame", "Error calculating weight: %s") % e, is_error=True)
 
     def _on_save_library(self):
         if not self.current_lib_meta or not self.current_lib_meta["is_user"]:
@@ -2075,7 +2073,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             not self.current_family or self.current_family not in self.current_lib_data
         ):
             self._set_status(
-                translate("frameforge", "Cannot save orphan dimensions without an active family."),
+                translate("MaxProFrame", "Cannot save orphan dimensions without an active family."),
                 is_error=True,
             )
             return
@@ -2084,7 +2082,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             self._commit_current_family_edits()
         except ValueError as e:
-            QtWidgets.QMessageBox.warning(self, translate("frameforge", "Error"), str(e))
+            QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Error"), str(e))
             self.lbl_status.setText(str(e))
             return
 
@@ -2106,10 +2104,10 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                     except Exception as err:
                         QtWidgets.QMessageBox.warning(
                             self,
-                            translate("frameforge", "Error"),
-                            translate("frameforge", "Error saving library: %s") % str(err),
+                            translate("MaxProFrame", "Error"),
+                            translate("MaxProFrame", "Error saving library: %s") % str(err),
                         )
-                        self._set_status(translate("frameforge", "Error saving library: %s") % str(err), is_error=True)
+                        self._set_status(translate("MaxProFrame", "Error saving library: %s") % str(err), is_error=True)
                         return
 
                 # Pre-validate all remaining asset paths before writing manifest
@@ -2118,7 +2116,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                         continue
                     sizes = fam_v.get("sizes", {})
                     if isinstance(sizes, dict):
-                        for s_k, s_v in sizes.items():
+                        for _s_k, s_v in sizes.items():
                             if isinstance(s_v, dict):
                                 ap = s_v.get("asset_path")
                                 if ap and isinstance(ap, str):
@@ -2127,11 +2125,11 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                                     except Exception as err:
                                         QtWidgets.QMessageBox.warning(
                                             self,
-                                            translate("frameforge", "Error"),
-                                            translate("frameforge", "Error saving library: %s") % str(err),
+                                            translate("MaxProFrame", "Error"),
+                                            translate("MaxProFrame", "Error saving library: %s") % str(err),
                                         )
                                         self._set_status(
-                                            translate("frameforge", "Error saving library: %s") % str(err),
+                                            translate("MaxProFrame", "Error saving library: %s") % str(err),
                                             is_error=True,
                                         )
                                         return
@@ -2153,14 +2151,14 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             else:
                 self.manager.save_user_library(lib_name, self.current_lib_data, overwrite=True)
             self.is_dirty = False
-            self._set_status(translate("frameforge", "Library '%s' saved successfully.") % lib_name)
+            self._set_status(translate("MaxProFrame", "Library '%s' saved successfully.") % lib_name)
         except Exception as e:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Error"),
-                translate("frameforge", "Error saving library: %s") % str(e),
+                translate("MaxProFrame", "Error"),
+                translate("MaxProFrame", "Error saving library: %s") % str(e),
             )
-            self._set_status(translate("frameforge", "Error saving library: %s") % str(e), is_error=True)
+            self._set_status(translate("MaxProFrame", "Error saving library: %s") % str(e), is_error=True)
 
     def _update_section_buttons(self):
         is_user = bool(self.current_lib_meta and self.current_lib_meta.get("is_user"))
@@ -2201,8 +2199,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if not self.current_lib_meta.get("is_folder") or not self.current_lib_meta.get("folder_path"):
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Warning"),
-                translate("frameforge", "Custom section capture is only available for folder libraries."),
+                translate("MaxProFrame", "Warning"),
+                translate("MaxProFrame", "Custom section capture is only available for folder libraries."),
             )
             return
 
@@ -2300,12 +2298,12 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if self._active_edit_session is not None:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Warning"),
-                translate("frameforge", "Finish the active section edit before importing DXF."),
+                translate("MaxProFrame", "Warning"),
+                translate("MaxProFrame", "Finish the active section edit before importing DXF."),
             )
             return
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self, translate("frameforge", "Import DXF"), "", "DXF (*.dxf *.DXF)"
+            self, translate("MaxProFrame", "Import DXF"), "", "DXF (*.dxf *.DXF)"
         )
         if not path:
             return
@@ -2346,8 +2344,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 App.setActiveDocument(previous_doc)
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Import DXF"),
-                translate("frameforge", "Could not import DXF: %s") % str(err),
+                translate("MaxProFrame", "Import DXF"),
+                translate("MaxProFrame", "Could not import DXF: %s") % str(err),
             )
 
     def _add_dxf_section(self, code):
@@ -2360,14 +2358,15 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             return
         try:
             if not code:
-                raise ValueError(translate("frameforge", "Enter a non-empty size code."))
+                raise ValueError(translate("MaxProFrame", "Enter a non-empty size code."))
             # Read current table codes as well as the inactive Custom family without committing edits.
             codes = set(self.current_lib_data.get("Custom Profile", {}).get("sizes", {}))
             if self.current_family == "Custom Profile":
                 codes = {self.table_sizes.item(row, 0).text().strip() for row in range(self.table_sizes.rowCount())}
             if code in codes:
                 raise ValueError(
-                    translate("frameforge", "Duplicate size codes found: %s. Each size must have a unique code.") % code
+                    translate("MaxProFrame", "Duplicate size codes found: %s. Each size must have a unique code.")
+                    % code
                 )
             # Reuse existing table/card validation without consuming unsaved catalog state.
             original_data = copy.deepcopy(self.current_lib_data)
@@ -2383,8 +2382,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except Exception as err:
             QtWidgets.QMessageBox.warning(
                 review,
-                translate("frameforge", "Import DXF"),
-                translate("frameforge", "Could not add section: %s") % str(err),
+                translate("MaxProFrame", "Import DXF"),
+                translate("MaxProFrame", "Could not add section: %s") % str(err),
             )
             return
         self._staged_new_assets.add(asset_meta["asset_path"])
@@ -2428,8 +2427,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if row < 0:
             QtWidgets.QMessageBox.information(
                 self,
-                translate("frameforge", "Information"),
-                translate("frameforge", "Select a section row to edit."),
+                translate("MaxProFrame", "Information"),
+                translate("MaxProFrame", "Select a section row to edit."),
             )
             return
 
@@ -2441,8 +2440,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if not isinstance(size_props, dict) or "asset_path" not in size_props:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Warning"),
-                translate("frameforge", "Selected row does not have a linked section geometry asset."),
+                translate("MaxProFrame", "Warning"),
+                translate("MaxProFrame", "Selected row does not have a linked section geometry asset."),
             )
             return
 
@@ -2456,8 +2455,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except Exception as err:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Security Warning"),
-                translate("frameforge", "Invalid asset path: %s") % str(err),
+                translate("MaxProFrame", "Security Warning"),
+                translate("MaxProFrame", "Invalid asset path: %s") % str(err),
             )
             return
 
@@ -2484,8 +2483,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except Exception as err:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Error"),
-                translate("frameforge", "Failed to open section for editing: %s") % str(err),
+                translate("MaxProFrame", "Error"),
+                translate("MaxProFrame", "Failed to open section for editing: %s") % str(err),
             )
             return
 
@@ -2510,33 +2509,33 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 gui_doc = Gui.getDocument(session.working_doc_name) if hasattr(Gui, "getDocument") else None
                 if gui_doc is None or not hasattr(gui_doc, "setEdit"):
                     raise RuntimeError(
-                        translate("frameforge", "Active FreeCAD GUI document not available for editing.")
+                        translate("MaxProFrame", "Active FreeCAD GUI document not available for editing.")
                     )
                 set_edit_ok = gui_doc.setEdit(session.working_sketch_name)
                 if not set_edit_ok:
-                    raise RuntimeError(translate("frameforge", "Failed to enter edit mode for sketch."))
+                    raise RuntimeError(translate("MaxProFrame", "Failed to enter edit mode for sketch."))
                 in_edit = gui_doc.getInEdit() if hasattr(gui_doc, "getInEdit") else None
                 if (
                     in_edit is None
                     or getattr(in_edit, "Object", None) is None
                     or in_edit.Object.Name != session.working_sketch_name
                 ):
-                    raise RuntimeError(translate("frameforge", "Sketch edit mode could not be verified."))
+                    raise RuntimeError(translate("MaxProFrame", "Sketch edit mode could not be verified."))
                 entered_gui_edit = True
             except Exception as err:
                 session.close(discard_uncommitted=True)
                 self._detach_sketch_edit_watcher()
                 QtWidgets.QMessageBox.warning(
                     self,
-                    translate("frameforge", "Error"),
-                    translate("frameforge", "Failed to open section for editing: %s") % str(err),
+                    translate("MaxProFrame", "Error"),
+                    translate("MaxProFrame", "Failed to open section for editing: %s") % str(err),
                 )
                 return
 
         self._active_edit_session = session
         self.btn_apply_edit.setEnabled(True)
         self._set_status(
-            translate("frameforge", "Section opened in FreeCAD. Edit sketch, then click 'Apply Section Edit'."),
+            translate("MaxProFrame", "Section opened in FreeCAD. Edit sketch, then click 'Apply Section Edit'."),
             is_warning=True,
         )
 
@@ -2587,8 +2586,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if self._active_edit_session is None:
             QtWidgets.QMessageBox.information(
                 self,
-                translate("frameforge", "Information"),
-                translate("frameforge", "No active section edit session. Click 'Edit Section' first."),
+                translate("MaxProFrame", "Information"),
+                translate("MaxProFrame", "No active section edit session. Click 'Edit Section' first."),
             )
             return
 
@@ -2599,16 +2598,16 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if not current_folder or os.path.realpath(current_folder) != os.path.realpath(session.library_root):
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Warning"),
-                translate("frameforge", "Active edit session belongs to a different library."),
+                translate("MaxProFrame", "Warning"),
+                translate("MaxProFrame", "Active edit session belongs to a different library."),
             )
             return
 
         if self.current_family != session.family:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Warning"),
-                translate("frameforge", "Active edit session belongs to a different family."),
+                translate("MaxProFrame", "Warning"),
+                translate("MaxProFrame", "Active edit session belongs to a different family."),
             )
             return
 
@@ -2617,8 +2616,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if p_idx is None or not p_idx.isValid():
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Warning"),
-                translate("frameforge", "Target section row was removed or is invalid."),
+                translate("MaxProFrame", "Warning"),
+                translate("MaxProFrame", "Target section row was removed or is invalid."),
             )
             session.close(discard_uncommitted=True)
             self._active_edit_session = None
@@ -2629,8 +2628,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if target_row < 0 or target_row >= self.table_sizes.rowCount():
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Warning"),
-                translate("frameforge", "Target section row index is out of bounds."),
+                translate("MaxProFrame", "Warning"),
+                translate("MaxProFrame", "Target section row index is out of bounds."),
             )
             session.close(discard_uncommitted=True)
             self._active_edit_session = None
@@ -2645,8 +2644,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         except Exception as err:
             QtWidgets.QMessageBox.warning(
                 self,
-                translate("frameforge", "Error"),
-                translate("frameforge", "Failed to apply section edit: %s") % str(err),
+                translate("MaxProFrame", "Error"),
+                translate("MaxProFrame", "Failed to apply section edit: %s") % str(err),
             )
             return
 
@@ -2687,7 +2686,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             self.cards_view.refresh_card(target_row)
 
         self._mark_dirty()
-        self._set_status(translate("frameforge", "Section edits applied. Save library to publish changes."))
+        self._set_status(translate("MaxProFrame", "Section edits applied. Save library to publish changes."))
         return True
 
     def _cleanup_uncommitted_staged_new_assets(self):
@@ -2752,13 +2751,13 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
         if self._active_edit_session is not None:
             self._set_status(
-                translate("frameforge", "Section opened in FreeCAD. Edit sketch, then click 'Apply Section Edit'."),
+                translate("MaxProFrame", "Section opened in FreeCAD. Edit sketch, then click 'Apply Section Edit'."),
                 is_warning=True,
             )
         else:
             self._restore_previous_workbench()
             if self.is_dirty:
-                self._set_status(translate("frameforge", "Unsaved changes."), is_warning=True)
+                self._set_status(translate("MaxProFrame", "Unsaved changes."), is_warning=True)
             else:
                 self._set_status("")
 
@@ -2920,6 +2919,7 @@ class ManageProfileLibrariesCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "manage_profile_libraries.svg"),
+            "CmdType": "ForEdit",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_ManageProfileLibraries", "Manage Profile Libraries"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_ManageProfileLibraries",

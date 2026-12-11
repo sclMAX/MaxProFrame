@@ -55,13 +55,13 @@ def axis_positions(backward, forward, at_point):
 def _pattern_tips():
     return {
         "AlongBackwardCount": translate(
-            "frameforge", "Cutouts the pattern adds before the sketch, toward the start of the profile path"
+            "MaxProFrame", "Cutouts the pattern adds before the sketch, toward the start of the profile path"
         ),
-        "AlongBackwardPitch": translate("frameforge", "Distance between the cutouts before the sketch"),
+        "AlongBackwardPitch": translate("MaxProFrame", "Distance between the cutouts before the sketch"),
         "AlongForwardCount": translate(
-            "frameforge", "Cutouts the pattern adds after the sketch, toward the end of the profile path"
+            "MaxProFrame", "Cutouts the pattern adds after the sketch, toward the end of the profile path"
         ),
-        "AlongForwardPitch": translate("frameforge", "Distance between the cutouts after the sketch"),
+        "AlongForwardPitch": translate("MaxProFrame", "Distance between the cutouts after the sketch"),
     }
 
 
@@ -97,7 +97,7 @@ def pattern_offsets(sides):
     total = pattern_count(sides)
     if total > MAX_CUTOUTS:
         raise FrameForgeException(
-            translate("frameforge", "Cutout / Hole: the pattern makes {} cutouts, at most {}.").format(
+            translate("MaxProFrame", "Cutout / Hole: the pattern makes {} cutouts, at most {}.").format(
                 total, MAX_CUTOUTS
             )
         )
@@ -110,7 +110,7 @@ def path_direction(normal, axis):
     if along.Length < TOLERANCE:
         raise FrameForgeException(
             translate(
-                "frameforge", "Cutout / Hole: the face is square to the profile axis, the pattern has no direction."
+                "MaxProFrame", "Cutout / Hole: the face is square to the profile axis, the pattern has no direction."
             )
         )
     # A profile is attached at the end of its path and extruded back to its start: its path runs against
@@ -156,13 +156,13 @@ def cut_face(fp):
     """
     base, face_names = fp.baseObject
     if not face_names:
-        raise FrameForgeException(translate("frameforge", "Cutout / Hole: no face to cut."))
+        raise FrameForgeException(translate("MaxProFrame", "Cutout / Hole: no face to cut."))
     face_name = face_names[0]
     try:
         return base, base.Shape.getElement(face_name)
     except (IndexError, ValueError, Part.OCCError) as error:
         raise FrameForgeException(
-            translate("frameforge", "Cutout / Hole: {} no longer has the face {}.").format(base.Label, face_name)
+            translate("MaxProFrame", "Cutout / Hole: {} no longer has the face {}.").format(base.Label, face_name)
         ) from error
 
 
@@ -199,8 +199,8 @@ def _material_along(shape, points, direction):
         if len(ends) != 2:
             continue
 
-        def off_line(point):
-            offset = ends[0] - point
+        def off_line(point, start=ends[0]):
+            offset = start - point
             return (offset - direction * offset.dot(direction)).Length
 
         index = min(range(len(points)), key=lambda i: off_line(points[i]))
@@ -329,20 +329,20 @@ class ExtrudedCutout:
             "App::PropertyLink",
             "Sketch",
             "ExtrudedCutout",
-            translate("FrameForge", "The sketch for the cut"),
+            translate("MaxProFrame", "The sketch for the cut"),
         ).Sketch = sketch
 
         obj.addProperty(
             "App::PropertyLength",
             "ExtrusionLength",
             "ExtrudedCutout",
-            translate("FrameForge", "Length of the extrusion direction 1"),
+            translate("MaxProFrame", "Length of the extrusion direction 1"),
         ).ExtrusionLength = 500.0
         obj.setEditorMode("ExtrusionLength", 2)  # Hide by default
 
         # CutType property
         obj.addProperty(
-            "App::PropertyEnumeration", "CutType", "ExtrudedCutout", translate("FrameForge", "Cut type")
+            "App::PropertyEnumeration", "CutType", "ExtrudedCutout", translate("MaxProFrame", "Cut type")
         ).CutType = list(CUT_TYPES)
         obj.CutType = "Through All"
 
@@ -611,12 +611,12 @@ class ViewProviderExtrudedCutout:
         return True
 
     def edit(self):
-        FreeCADGui.ActiveDocument.setEdit(self.Object, 0)
+        Gui.ActiveDocument.setEdit(self.Object, 0)
 
     def setupContextMenu(self, vobj, menu):
         """Edit sketch: open the sketch of the cutout in the Sketcher."""
         sketch = vobj.Object.Sketch
-        action = menu.addAction(translate("frameforge", "Edit sketch"))
+        action = menu.addAction(translate("MaxProFrame", "Edit sketch"))
         action.setObjectName("edit_cutout_sketch")
         action.setEnabled(sketch is not None)
         if sketch is None:

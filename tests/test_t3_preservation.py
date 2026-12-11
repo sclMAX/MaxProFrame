@@ -97,7 +97,7 @@ class TestT3Preservation(unittest.TestCase):
 
         with patch.object(QtWidgets.QMessageBox, "question", side_effect=cancel):
             self.dialog.btn_del_lib.click()
-        self.assertEqual(titles, [translate("frameforge", "Unsaved Changes")])
+        self.assertEqual(titles, [translate("MaxProFrame", "Unsaved Changes")])
         self.assert_preserved(disk)
 
     def test_d1_discard_then_unregister_failure_or_no_keeps_dirty(self):
@@ -236,7 +236,7 @@ class TestT3Preservation(unittest.TestCase):
         self.assert_preserved(disk)
         self.assertEqual(
             self.dialog.lbl_status.text(),
-            translate("frameforge", "Error loading library '%s': %s") % ("Created", "load Created failed"),
+            translate("MaxProFrame", "Error loading library '%s': %s") % ("Created", "load Created failed"),
         )
 
     def test_d4_refresh_error_not_overwritten_by_success(self):
@@ -266,7 +266,7 @@ class TestT3Preservation(unittest.TestCase):
                     self.dialog.btn_new_lib.click()
                 self.assertEqual(
                     self.dialog.lbl_status.text(),
-                    translate("frameforge", "Error loading libraries: %s") % "refresh failed",
+                    translate("MaxProFrame", "Error loading libraries: %s") % "refresh failed",
                 )
                 self.assertTrue(self.dialog.is_dirty)
                 self.assertEqual(self.dialog.le_norm.text(), "KEEP UNSAVED")
@@ -303,7 +303,7 @@ class TestT3Preservation(unittest.TestCase):
                     if action == "create"
                     else "Folder library '%s' registered successfully."
                 )
-                self.assertEqual(self.dialog.lbl_status.text(), translate("frameforge", message) % f"Lib_{action}")
+                self.assertEqual(self.dialog.lbl_status.text(), translate("MaxProFrame", message) % f"Lib_{action}")
 
     def test_unregister_keeps_nested_assets_byte_identical(self):
         from pathlib import Path
@@ -358,7 +358,7 @@ class TestT3Preservation(unittest.TestCase):
         self.assertEqual(hashes(self.snapshot()), hashes(before))
         self.assertEqual(
             self.dialog.lbl_status.text(),
-            translate("frameforge", "Error saving library: %s") % "disk full",
+            translate("MaxProFrame", "Error saving library: %s") % "disk full",
         )
 
     def test_existing_selection_save_discard_and_cancel(self):

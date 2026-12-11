@@ -2,11 +2,12 @@
 
 See odd/tasks/folded-miter.md, T6, and odd/tasks/folded-corners.md, T4. The panel lists the corners of the bar in
 chain order, corner 1 at its start and the open corner of a closed frame last (S1). The selected corners show in the
-3D view and fill the Corner fields with their outer radius, clearance, key, key diameter, K-factor and joint (Miter or
-Stepped, with the step depth and flip of a Stepped one; odd/tasks/stepped-corners.md, S6): a field whose value differs
-between them shows it is mixed, and a value typed goes to every selected corner (S2, S3). The open corner of a closed
-frame has its own joint, step and clearance, the ones of the bar's ends there; its other fields are the first
-corner's, disabled while it is selected. With one corner selected, once its Folded Corner object exists, the number
+3D view and fill the Corner fields with their outer radius, clearance, key, key diameter, K-factor, tangent hinge
+(odd/tasks/tangent-hinge.md, S7) and joint (Miter or Stepped, with the step depth and flip of a Stepped one;
+odd/tasks/stepped-corners.md, S6): a field whose value differs between them shows it is mixed, and a value typed goes
+to every selected corner (S2, S3). The open corner of a closed frame has its own joint, step and clearance, the ones of
+the bar's ends there; its other fields are the first corner's, disabled while it is selected (it does not fold: no
+tangent hinge). With one corner selected, once its Folded Corner object exists, the number
 fields take expressions bound to it (S9). Remove
 takes off the end tube of the first or last corner of an open bar, or opens a closed frame at the selected corner
 (S4). A new corner starts with the values last set in the panel, remembered in the MaxProFrame parameters on OK (S5).
@@ -95,6 +96,7 @@ PROPERTIES = (
     "Joint",
     "StepDepth",
     "StepFlip",
+    "TangentHinge",
     "Open",
 )
 # Corner object properties the number fields bind to, for the expression editor (S9).
@@ -122,9 +124,10 @@ LAST_VALUE_PARAMS = (
     ("Folded Corner Joint", "String", "joint"),
     ("Folded Corner Step Depth", "Float", "step_depth"),
     ("Folded Corner Step Flip", "Bool", "step_flip"),
+    ("Folded Corner Tangent Hinge", "Bool", "tangent_hinge"),
 )
 # A corner before any value was ever set: outer radius 10 mm, clearance 0.5 mm, the key of default size, automatic K,
-# a Miter joint (with an automatic step, not flipped, once Stepped).
+# no tangent hinge, a Miter joint (with an automatic step, not flipped, once Stepped).
 FIRST_VALUES = CornerSettings(
     outer_radius=10.0,
     clearance=0.5,
@@ -134,6 +137,7 @@ FIRST_VALUES = CornerSettings(
     joint=MITER,
     step_depth=0.0,
     step_flip=False,
+    tangent_hinge=False,
 )
 # The selected corners drawn over the 3D view (S13): room added around a corner (mm), transparency of the faces, width
 # of the edges and tolerance of the drawn faces and edges (mm).
@@ -172,7 +176,7 @@ def remember_values(settings):
 def _setting(field, value):
     """``value`` (a property value or a plain one) as the ``CornerSettings`` ``field`` takes it."""
     value = value.Value if hasattr(value, "Value") else value
-    if field in ("key", "step_flip"):
+    if field in ("key", "step_flip", "tangent_hinge"):
         return bool(value)
     if field == "joint":
         return str(value)
@@ -520,6 +524,16 @@ class FoldedBarTaskPanel:
             )
         )
         corner.addRow(translate("MaxProFrame", "K-factor"), form.spin_k_factor)
+        # The tangent hinge (odd/tasks/tangent-hinge.md, S7): a folded corner's only, the open one does not fold.
+        form.cb_tangent_hinge = QtWidgets.QCheckBox(translate("MaxProFrame", "Hinge at tangent"))
+        form.cb_tangent_hinge.setToolTip(
+            translate(
+                "MaxProFrame",
+                "Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut "
+                "crosses flat faces only",
+            )
+        )
+        corner.addRow(form.cb_tangent_hinge)
         # The joint (stepped-corners S1, S5, S6): the stored values stay Miter and Stepped, whatever the language.
         form.combo_joint = QtWidgets.QComboBox()
         form.combo_joint.addItem(translate("MaxProFrame", "Miter"), MITER)
@@ -581,6 +595,7 @@ class FoldedBarTaskPanel:
             spin.lineEdit().textEdited.connect(lambda _text, name=name: self._mixed_edits.add(name))
             spin.editingFinished.connect(lambda name=name, field=field: self._finish_mixed(name, field))
         form.cb_key.toggled.connect(lambda checked: self._field_changed("key", bool(checked)))
+        form.cb_tangent_hinge.toggled.connect(lambda checked: self._field_changed("tangent_hinge", bool(checked)))
         form.combo_joint.currentIndexChanged.connect(self._joint_changed)
         # The joint shown under Mixed values chosen again: no index change, it goes to every corner all the same.
         form.combo_joint.activated.connect(self._joint_activated)
@@ -749,7 +764,7 @@ class FoldedBarTaskPanel:
         if box.isChecked() != checked:
             box.setChecked(checked)
         box.setProperty("mixedValues", mixed)
-        box.setText(f"{text} — {translate('frameforge', 'Mixed values')}" if mixed else text)
+        box.setText(f"{text} — {translate('MaxProFrame', 'Mixed values')}" if mixed else text)
         return checked, mixed
 
     def _present_fields(self):
@@ -776,6 +791,12 @@ class FoldedBarTaskPanel:
             )
             form.cb_key.setEnabled(enabled and folded_only)
             form.spin_key_diameter.setEnabled(enabled and folded_only and (checked or mixed))
+            self._present_check(
+                form.cb_tangent_hinge,
+                translate("MaxProFrame", "Hinge at tangent"),
+                [value.tangent_hinge for value in values],
+            )
+            form.cb_tangent_hinge.setEnabled(enabled and folded_only)
             index = form.combo_joint.findData(values[0].joint)
             if form.combo_joint.currentIndex() != index:
                 form.combo_joint.setCurrentIndex(index)
@@ -1738,6 +1759,7 @@ class FoldedBarCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "FoldedBar.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_FoldedBar", "Folded Bar"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_FoldedBar",
@@ -1763,6 +1785,7 @@ class UnfoldBarCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "UnfoldedBar.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_UnfoldBar", "Unfold Bar"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_UnfoldBar",

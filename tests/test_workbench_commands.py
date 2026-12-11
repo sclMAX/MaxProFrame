@@ -19,13 +19,14 @@ TOOLBARS = (
     "toolbox_utilities",
 )
 
-# Toolbar title -> its commands: every toolbar stays as it was before the single menu.
+# Toolbar identifier -> its commands: every toolbar stays as it was before the single menu; since Addons#220 L3
+# every identifier starts with MaxProFrame.
 TOOLBAR_COMMANDS = {
-    "Drawing Primitives": MaxProFrame.toolbox_drawing,
+    "MaxProFrame Drawing Primitives": MaxProFrame.toolbox_drawing,
     "MaxProFrame": MaxProFrame.toolbox_maxproframe,
-    "Folded Miters": MaxProFrame.toolbox_folded,
-    "Profiles Group": MaxProFrame.toolbox_group,
-    "Part Primitives": MaxProFrame.toolbox_part,
+    "MaxProFrame Folded Miters": MaxProFrame.toolbox_folded,
+    "MaxProFrame Profiles Group": MaxProFrame.toolbox_group,
+    "MaxProFrame Part Primitives": MaxProFrame.toolbox_part,
     "MaxProFrame Output": MaxProFrame.toolbox_output,
     "MaxProFrame Utilities": MaxProFrame.toolbox_utilities,
 }
@@ -120,7 +121,7 @@ class TestWorkbenchCommands(unittest.TestCase):
         items = Gui.activeWorkbench().getToolbarItems()
         cuts = items["MaxProFrame"]
         self.assertEqual(cuts.index("MaxProFrame_Interlock"), cuts.index("MaxProFrame_Notch") + 1)
-        self.assertEqual(items["Folded Miters"], ["MaxProFrame_FoldedBar", "MaxProFrame_UnfoldBar"])
+        self.assertEqual(items["MaxProFrame Folded Miters"], ["MaxProFrame_FoldedBar", "MaxProFrame_UnfoldBar"])
 
     def test_every_toolbar_stays_with_its_commands(self):
         self._activate()

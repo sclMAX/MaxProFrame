@@ -60,7 +60,8 @@ def _bind_ui_children(form, path):
     # before any layout moves or FormProxy snapshots use those aliases.
     from xml.etree import ElementTree
 
-    tree = ElementTree.parse(path)
+    # The addon's own .ui resource, not user data.
+    tree = ElementTree.parse(path)  # nosec B314
     # Promoted FreeCAD widgets (Gui::DoubleSpinBox) resolve as the Qt class they extend.
     extends = {custom.findtext("class"): custom.findtext("extends") for custom in tree.iter("customwidget")}
     for element in tree.iter():
@@ -128,7 +129,7 @@ class _TranslatedFamilyPresentation(QtWidgets.QStyledItemDelegate):
 
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
-        option.text = translate("frameforge", option.text)
+        option.text = translate("MaxProFrame", option.text)
 
 
 class _TranslatedFamilyLabel(QtCore.QObject):
@@ -145,9 +146,9 @@ class _TranslatedFamilyLabel(QtCore.QObject):
             option = QtWidgets.QStyleOptionComboBox()
             watched.initStyleOption(option)
             option.currentText = (
-                translate("frameforge", "Mixed values")
+                translate("MaxProFrame", "Mixed values")
                 if watched.property("mixedValues")
-                else translate("frameforge", watched.currentText())
+                else translate("MaxProFrame", watched.currentText())
             )
             painter = QtWidgets.QStylePainter(watched)
             painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
@@ -166,7 +167,7 @@ class _MixedLabel(QtWidgets.QLabel):
     """
 
     def __init__(self, spin):
-        super().__init__(translate("frameforge", "Mixed values"), spin)
+        super().__init__(translate("MaxProFrame", "Mixed values"), spin)
         self.spin = spin
         self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
         self.hide()
@@ -225,7 +226,7 @@ class _MixedPresentation(QtCore.QObject):
         if self.combo and event.type() == QtCore.QEvent.Paint and watched.property("mixedValues"):
             option = QtWidgets.QStyleOptionComboBox()
             watched.initStyleOption(option)
-            option.currentText = translate("frameforge", "Mixed values")
+            option.currentText = translate("MaxProFrame", "Mixed values")
             painter = QtWidgets.QStylePainter(watched)
             painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
             painter.drawControl(QtWidgets.QStyle.CE_ComboBoxLabel, option)
@@ -501,7 +502,7 @@ class BaseProfileTaskPanel(ABC):
         f_pname.setBold(True)
         self.label_profile_name.setFont(f_pname)
         if hasattr(first, "combo_size"):
-            self.label_profile_name.setText(f"{translate('frameforge', 'Profile')}: {first.combo_size.currentText()}")
+            self.label_profile_name.setText(f"{translate('MaxProFrame', 'Profile')}: {first.combo_size.currentText()}")
         if placement is not None and hasattr(placement, "addRow"):
             placement.addRow(self.label_profile_name)
 
@@ -519,7 +520,7 @@ class BaseProfileTaskPanel(ABC):
         offset_row = QtWidgets.QHBoxLayout(self.widget_offset)
         offset_row.setContentsMargins(0, 0, 0, 0)
         offset_row.setSpacing(6)
-        self.label_offset = QtWidgets.QLabel(translate("frameforge", "Offset"), self.widget_offset)
+        self.label_offset = QtWidgets.QLabel(translate("MaxProFrame", "Offset"), self.widget_offset)
         self.label_offset.setObjectName("label_offset")
         offset_row.addWidget(self.label_offset)
         for axis, tip in (
@@ -531,8 +532,8 @@ class BaseProfileTaskPanel(ABC):
             spin.setObjectName(f"sb_offset_{axis}")
             spin.setPrefix(f"{axis.upper()} ")
             spin.setKeyboardTracking(False)
-            spin.setAccessibleName(f"{translate('frameforge', 'Offset')} {axis.upper()}")
-            spin.setToolTip(translate("frameforge", tip))
+            spin.setAccessibleName(f"{translate('MaxProFrame', 'Offset')} {axis.upper()}")
+            spin.setToolTip(translate("MaxProFrame", tip))
             spin.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
             offset_row.addWidget(spin, 1)
             setattr(first, spin.objectName(), spin)
@@ -553,7 +554,7 @@ class BaseProfileTaskPanel(ABC):
 
         self.btn_mirror_h = QtWidgets.QToolButton(parent_placement)
         self.btn_mirror_h.setObjectName("btn_mirror_h")
-        self.btn_mirror_h.setText(f" {translate('frameforge', 'Mirror H')}")
+        self.btn_mirror_h.setText(f" {translate('MaxProFrame', 'Mirror H')}")
         self.btn_mirror_h.setIcon(create_mirror_h_icon())
         self.btn_mirror_h.setCheckable(True)
         self.btn_mirror_h.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
@@ -561,7 +562,7 @@ class BaseProfileTaskPanel(ABC):
 
         self.btn_mirror_v = QtWidgets.QToolButton(parent_placement)
         self.btn_mirror_v.setObjectName("btn_mirror_v")
-        self.btn_mirror_v.setText(f" {translate('frameforge', 'Mirror V')}")
+        self.btn_mirror_v.setText(f" {translate('MaxProFrame', 'Mirror V')}")
         self.btn_mirror_v.setIcon(create_mirror_v_icon())
         self.btn_mirror_v.setCheckable(True)
         self.btn_mirror_v.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
@@ -569,7 +570,7 @@ class BaseProfileTaskPanel(ABC):
 
         self.btn_pre_extend = QtWidgets.QToolButton(parent_placement)
         self.btn_pre_extend.setObjectName("btn_pre_extend")
-        self.btn_pre_extend.setText(f" {translate('frameforge', 'Extend')}")
+        self.btn_pre_extend.setText(f" {translate('MaxProFrame', 'Extend')}")
         self.btn_pre_extend.setIcon(create_pre_extend_icon())
         self.btn_pre_extend.setCheckable(True)
         self.btn_pre_extend.setChecked(False)
@@ -605,7 +606,7 @@ class BaseProfileTaskPanel(ABC):
 
         def section_header(title, name, parent, target, expanded):
             button = SectionHeaderButton(
-                translate("frameforge", title), target_widget=target, parent=parent, expanded=expanded
+                translate("MaxProFrame", title), target_widget=target, parent=parent, expanded=expanded
             )
             button.setObjectName(name)
             button.setAutoRaise(True)
@@ -707,7 +708,7 @@ class BaseProfileTaskPanel(ABC):
             "Exterior radius",
             "Small Radius",
         ):
-            label = QtWidgets.QLabel(translate("frameforge", name), self.information_content)
+            label = QtWidgets.QLabel(translate("MaxProFrame", name), self.information_content)
             value = QtWidgets.QLabel(self.information_content)
             value.setObjectName("information_" + name.lower().replace(" ", "_"))
             info_rows.addRow(label, value)
@@ -716,13 +717,13 @@ class BaseProfileTaskPanel(ABC):
         self.information_content.hide()
         # UI files use the generic Dialog context; product copy uses frameforge.
         for form in self.form + [self._legacy_form]:
-            form.setWindowTitle(translate("frameforge", form.windowTitle()))
+            form.setWindowTitle(translate("MaxProFrame", form.windowTitle()))
             for widget in form.findChildren(QtWidgets.QWidget):
                 for getter, setter in (("text", "setText"), ("title", "setTitle"), ("toolTip", "setToolTip")):
                     if hasattr(widget, getter) and hasattr(widget, setter):
                         text = getattr(widget, getter)()
                         if text:
-                            getattr(widget, setter)(translate("frameforge", text))
+                            getattr(widget, setter)(translate("MaxProFrame", text))
 
     def load_data(self):
         self.library_manager = LibraryManager()
@@ -959,11 +960,13 @@ class BaseProfileTaskPanel(ABC):
                 section = build_section_face(parameters, custom_face=face)
                 self.alignment_widget.set_section(section)
                 self.alignment_widget.setToolTip(
-                    translate("frameforge", "Click a section bounding-box anchor to align profile (or use arrow keys).")
+                    translate(
+                        "MaxProFrame", "Click a section bounding-box anchor to align profile (or use arrow keys)."
+                    )
                 )
             except Exception as error:
                 self.alignment_widget.set_section(None)
-                self.alignment_widget.setToolTip(translate("frameforge", "No Preview") + ": " + str(error))
+                self.alignment_widget.setToolTip(translate("MaxProFrame", "No Preview") + ": " + str(error))
             self._alignment_geometry_key = key
         self.alignment_widget.set_state(
             self.get_anchor(),
@@ -1049,7 +1052,7 @@ class BaseProfileTaskPanel(ABC):
             self.information_labels[name].setVisible(visible)
             self.information_values[name].setVisible(visible)
             self.information_values[name].setText(
-                (translate("frameforge", "Mixed values") if mixed else "%g mm" % number) if visible else ""
+                (translate("MaxProFrame", "Mixed values") if mixed else "%g mm" % number) if visible else ""
             )
 
     def on_input_changed(self):
@@ -1062,14 +1065,14 @@ class BaseProfileTaskPanel(ABC):
         if hasattr(self.form_proxy, "sb_lip_length"):
             self.form_proxy.sb_lip_length.setVisible(is_c)
         if hasattr(self.form_proxy, "label_lip_length"):
-            self.form_proxy.label_lip_length.setText(translate("frameforge", "Lip Length"))
+            self.form_proxy.label_lip_length.setText(translate("MaxProFrame", "Lip Length"))
             self.form_proxy.label_lip_length.setVisible(is_c)
 
         if hasattr(self.form_proxy, "label_8"):
             if is_c:
-                self.form_proxy.label_8.setText(translate("frameforge", "Exterior radius"))
+                self.form_proxy.label_8.setText(translate("MaxProFrame", "Exterior radius"))
             else:
-                self.form_proxy.label_8.setText(translate("frameforge", "Large Radius"))
+                self.form_proxy.label_8.setText(translate("MaxProFrame", "Large Radius"))
 
         if hasattr(self.form_proxy, "label_7"):
             self.form_proxy.label_7.setVisible(not is_c)
@@ -1131,9 +1134,9 @@ class BaseProfileTaskPanel(ABC):
         library = str(self.form_proxy.combo_material.currentText())
         if library in self.profiles:
             material, _density = self.library_manager.get_library_material_info(library)
-            self.material_info.setText(translate("frameforge", "Material: %s") % material)
+            self.material_info.setText(translate("MaxProFrame", "Material: %s") % material)
         else:
-            self.material_info.setText(translate("frameforge", "Material unavailable"))
+            self.material_info.setText(translate("MaxProFrame", "Material unavailable"))
 
     def on_material_changed(self, index):
         material = str(self.form_proxy.combo_material.currentText())
@@ -1160,8 +1163,8 @@ class BaseProfileTaskPanel(ABC):
         self._update_family_controls(canonical)
 
         is_custom = canonical == "Custom Profile"
-        self.form[0].label_2.setText(translate("frameforge", "Profile" if is_custom else "Size"))
-        self.form_proxy.combo_family.setToolTip(translate("frameforge", canonical))
+        self.form[0].label_2.setText(translate("MaxProFrame", "Profile" if is_custom else "Size"))
+        self.form_proxy.combo_family.setToolTip(translate("MaxProFrame", canonical))
 
         fillet_val = False if is_custom else bool(self.profiles.get(material, {}).get(family, {}).get("fillet", False))
         # The sizes still belong to the previous family; on_size_changed rebuilds once they match.
@@ -1176,8 +1179,8 @@ class BaseProfileTaskPanel(ABC):
         norm_val = fam_dict.get("norm", "Custom" if is_custom else "")
         unit_val = fam_dict.get("unit", "Metric Units" if is_custom else "")
 
-        self.form_proxy.label_norm.setText(translate("frameforge", norm_val))
-        self.form_proxy.label_unit.setText(translate("frameforge", unit_val))
+        self.form_proxy.label_norm.setText(translate("MaxProFrame", norm_val))
+        self.form_proxy.label_unit.setText(translate("MaxProFrame", unit_val))
 
         self.form_proxy.combo_size.blockSignals(True)
         self.form_proxy.combo_size.clear()
@@ -1261,7 +1264,7 @@ class BaseProfileTaskPanel(ABC):
             self.enable_signals(True)
             if hasattr(self, "label_profile_name") and self.label_profile_name is not None:
                 self.label_profile_name.setText(
-                    f"{translate('frameforge', 'Profile')}: {self.form_proxy.combo_size.currentText()}"
+                    f"{translate('MaxProFrame', 'Profile')}: {self.form_proxy.combo_size.currentText()}"
                 )
             self.update_image()
             self.on_input_changed()
@@ -1682,7 +1685,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 widget.lineEdit().textEdited.connect(lambda _text, n=name: self._mixed_spin_edits.add(n))
                 widget.editingFinished.connect(lambda n=name: self._finish_mixed_spin(n))
         self.edge_list_widget.list_widget.setToolTip(
-            translate("frameforge", "Click, Ctrl-click, Shift-click or Ctrl+A to select edges to edit.")
+            translate("MaxProFrame", "Click, Ctrl-click, Shift-click or Ctrl+A to select edges to edit.")
         )
         for name in ("rb_profiles_in_place", "rb_profiles_in_part", "rb_profiles_in_group"):
             getattr(self.form_proxy, name).toggled.connect(self._on_container_toggled)
@@ -1824,7 +1827,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             if reference is not None and signature != self._presented_selection:
                 self._load_edge_properties_to_controls(reference)
             self._presented_selection = signature
-            mixed_text = translate("frameforge", "Mixed values")
+            mixed_text = translate("MaxProFrame", "Mixed values")
             for name in (
                 "combo_material",
                 "combo_family",
@@ -1850,7 +1853,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             if keys:
                 sizes = [self._edge_sections[key]["combo_size"].currentText() for key in keys]
                 self.label_profile_name.setText(
-                    translate("frameforge", "Profile") + ": " + (mixed_text if len(set(sizes)) > 1 else sizes[0])
+                    translate("MaxProFrame", "Profile") + ": " + (mixed_text if len(set(sizes)) > 1 else sizes[0])
                 )
             rotations = [self._edge_properties[key]["rotation"] for key in keys]
             self._mixed_presenters["combo_rotation"].set_mixed(len(set(rotations)) > 1)
@@ -1868,7 +1871,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 button.setProperty("mixedValues", mixed)
                 if mixed:
                     button.setChecked(False)
-                text = translate("frameforge", caption) + (" — " + mixed_text if mixed else "")
+                text = translate("MaxProFrame", caption) + (" — " + mixed_text if mixed else "")
                 button.setText(" " + text)
                 button.setAccessibleName(text)
                 button.setToolTip(text)
@@ -1881,16 +1884,16 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     self.form_proxy.cb_mirror_v.isChecked(),
                 )
             if len(keys) > 1:
-                self.label_editing_edge.setText(translate("frameforge", "Editing %s edges") % len(keys))
+                self.label_editing_edge.setText(translate("MaxProFrame", "Editing %s edges") % len(keys))
             elif reference is not None:
                 obj, edge = reference
-                name = f"{translate('frameforge', 'Edge')} {edge.removeprefix('Edge')}"
-                self.label_editing_edge.setText(translate("frameforge", "Editing: %s") % f"{name} · {obj.Label}")
+                name = f"{translate('MaxProFrame', 'Edge')} {edge.removeprefix('Edge')}"
+                self.label_editing_edge.setText(translate("MaxProFrame", "Editing: %s") % f"{name} · {obj.Label}")
             else:
                 self.label_editing_edge.setText(
-                    translate("frameforge", "No edges selected for editing")
+                    translate("MaxProFrame", "No edges selected for editing")
                     if disabled
-                    else translate("frameforge", "Default profile settings")
+                    else translate("MaxProFrame", "Default profile settings")
                 )
             self.label_editing_edge.show()
             self._refresh_information()
@@ -2010,7 +2013,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     pass
         if hasattr(self, "edge_list_widget"):
             edges_list = [
-                (k, f"{translate('frameforge', 'Edge')} {k[1].removeprefix('Edge')} ({k[0].Label})")
+                (k, f"{translate('MaxProFrame', 'Edge')} {k[1].removeprefix('Edge')} ({k[0].Label})")
                 for k in self._edge_properties
             ]
             self.edge_list_widget.set_edges(edges_list)
@@ -2169,12 +2172,12 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             self.proceed()
             return True
         else:
-            App.Console.PrintMessage(translate("frameforge", "Select Edges or set Length to create a profile\n"))
+            App.Console.PrintMessage(translate("MaxProFrame", "Select Edges or set Length to create a profile\n"))
 
             diag = QtGui.QMessageBox(
                 QtGui.QMessageBox.Warning,
-                translate("frameforge", "Create Profile"),
-                translate("frameforge", "Select Edges or set Length to create a profile"),
+                translate("MaxProFrame", "Create Profile"),
+                translate("MaxProFrame", "Select Edges or set Length to create a profile"),
             )
             diag.setWindowModality(QtCore.Qt.ApplicationModal)
             diag.exec_()
@@ -2241,13 +2244,13 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         has_sel = self._has_path_edges()
         if not (has_sel or self.form_proxy.sb_length.value() > 0):
             App.Console.PrintMessage(
-                translate("frameforge", "Not Accepting CreateProfile\nSelect Edges or set Length\n")
+                translate("MaxProFrame", "Not Accepting CreateProfile\nSelect Edges or set Length\n")
             )
 
             diag = QtGui.QMessageBox(
                 QtGui.QMessageBox.Warning,
-                translate("frameforge", "Create Profile"),
-                translate("frameforge", "Select Edges or set Length to create a profile"),
+                translate("MaxProFrame", "Create Profile"),
+                translate("MaxProFrame", "Select Edges or set Length to create a profile"),
             )
             diag.setWindowModality(QtCore.Qt.ApplicationModal)
             diag.exec_()
@@ -2261,7 +2264,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         if defer is None:
             defer = self._is_active_gui_dialog() and self._needs_first_custom_import()
 
-        App.Console.PrintMessage(translate("frameforge", "Accepting CreateProfile\n"))
+        App.Console.PrintMessage(translate("MaxProFrame", "Accepting CreateProfile\n"))
 
         param = get_param_group(writable=True)
         param.SetString("Default Profile Material", self.form_proxy.combo_material.currentText())
@@ -2339,7 +2342,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 diag = QtGui.QMessageBox(
                     QtGui.QMessageBox.Critical,
                     "Create Profile",
-                    f"{translate('frameforge', 'Failed to create profile')}: {err}",
+                    f"{translate('MaxProFrame', 'Failed to create profile')}: {err}",
                 )
                 diag.setWindowModality(QtCore.Qt.ApplicationModal)
                 diag.exec_()
@@ -2518,7 +2521,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 if container:
                     self._placed_in_part = True
 
-                for i, edge in enumerate(edges):
+                for edge in edges:
                     key = (sketch_sel.Object, edge)
                     if key in seen_edges or key in getattr(self, "_excluded_edges", ()):
                         continue
@@ -2971,16 +2974,16 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         count = sum(len(edges) for _name, edges in details)
         if selections:
             source = "1 edge selected" if count == 1 else "%s edges selected"
-            text = translate("frameforge", source)
+            text = translate("MaxProFrame", source)
             if count != 1:
                 text = text % count
             tooltip = "\n".join(f"{name}: {', '.join(edges)}" for name, edges in details)
         else:
             text = translate(
-                "frameforge", "Define a length" if self.form_proxy.sb_length.value() <= 0 else "Manual length"
+                "MaxProFrame", "Define a length" if self.form_proxy.sb_length.value() <= 0 else "Manual length"
             )
             tooltip = translate(
-                "frameforge", "Select edges or a whole object to use its edges, or enter a positive length."
+                "MaxProFrame", "Select edges or a whole object to use its edges, or enter a positive length."
             )
         lbl = getattr(self.form_proxy, "label_attach", None)
         if hasattr(lbl, "widget") and callable(lbl.widget):
@@ -2991,7 +2994,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             lbl.setToolTip(tooltip)
         if hasattr(self, "label_ignored_selection"):
             ignored = self._ignored_selections()
-            notice = translate("frameforge", "Ignored %s: select a sketch, wire or specific edges.")
+            notice = translate("MaxProFrame", "Ignored %s: select a sketch, wire or specific edges.")
             self.label_ignored_selection.setText("\n".join(notice % obj.Label for obj in ignored))
             self.label_ignored_selection.setVisible(bool(ignored))
 
@@ -3003,7 +3006,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 key = (obj, edge_name)
                 if hasattr(self, "_excluded_edges") and key in self._excluded_edges:
                     continue
-                display_edge = f"{translate('frameforge', 'Edge')} {edge_name.removeprefix('Edge')}"
+                display_edge = f"{translate('MaxProFrame', 'Edge')} {edge_name.removeprefix('Edge')}"
                 display_name = f"{display_edge} ({obj_label})"
                 edges_list.append((key, display_name))
                 if key not in self._edge_properties:
@@ -3059,6 +3062,7 @@ class CreateProfilesCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "warehouse_profiles.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_CreateProfiles", "Create Profile"),
             "Accel": "M, P",
             "ToolTip": QT_TRANSLATE_NOOP(

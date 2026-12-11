@@ -4,7 +4,7 @@
 
 FrameForge is dedicated for creating Frames and Beams, and apply operations (miter cuts, trim cuts) on these profiles.
 
-The commands are on the workbench toolbars and in one **MaxProFrame** menu, grouped in submenus (Spanish in italics): **Profiles and Cuts** (*Perfiles y cortes*), **Folded Miters** (*Ingletes plegados*), **Profiles Group**, **Output** (*Salida*: IDs, balloons, piece table, BOM) and **Utilities** (*Utilidades*). The Sketcher and Part commands of the **Drawing Primitives** and **Part Primitives** toolbars are only on those toolbars.
+The commands are on the workbench toolbars and in one **MaxProFrame** menu, grouped in submenus (Spanish in italics): **Profiles and Cuts** (*Perfiles y cortes*), **Folded Miters** (*Ingletes plegados*), **Profiles Group** (*Grupos de perfiles*), **Output** (*Salida*: IDs, balloons, piece table, BOM) and **Utilities** (*Utilidades*). Every toolbar name starts with MaxProFrame: **MaxProFrame Drawing Primitives**, **MaxProFrame**, **MaxProFrame Folded Miters**, **MaxProFrame Profiles Group**, **MaxProFrame Part Primitives**, **MaxProFrame Output** and **MaxProFrame Utilities**; FreeCAD shows them translated, but keeps your toolbar placement and customizations under the English names, so they survive a language change. Up to 1.16.1 the names were translated and partly unprefixed: placement or customizations of those toolbars made with an older release are reset once. The Sketcher and Part commands of the **MaxProFrame Drawing Primitives** and **MaxProFrame Part Primitives** toolbars are only on those toolbars.
 
 ## Create the skeleton
 
@@ -294,7 +294,7 @@ Now, you should have something like this:
 
 You have Profiles, and TrimmedProfiles object (with two differents icons) TrimmedProfiles have Profiles or other TrimmedProfile as child.
 
-There are three solutions to help organizing the project: (accessible from the frameforge toolbar)
+There are three solutions to help organizing the project: (accessible from the **MaxProFrame Profiles Group** toolbar and, for Fusion, the **MaxProFrame Part Primitives** toolbar)
 
 
 - Part Container
@@ -444,7 +444,7 @@ A trim, cutout or drill hole made from the piece after the pattern shows on ever
 
 A **folded corner** joins two tubes without cutting them apart: the tube is one bar, the laser cuts a V notch through the walls on the inside of the corner, and the wall on the outside of the corner stays whole and is bent. Folding the bar closes the V. MaxProFrame draws the folded bar with its real bend radius and unfolds it into one straight solid with every cut, which you export for a CNC tube laser. Each corner chooses how its inner wall is cut: a **Miter**, tilted, for a laser with a bevel head, or a **Stepped** joint made of straight cuts only, for any tube laser (see [Miter or stepped joint](#miter-or-stepped-joint)).
 
-The commands are on the **Folded Miters** toolbar and in the **MaxProFrame > Folded Miters** menu (Spanish *Ingletes plegados*): **Folded Bar** (*Barra plegada*) and **Unfold Bar** (*Desplegar barra*). **Interlock** (*Encastre*, see [Interlock](#interlock)) is on the **MaxProFrame** toolbar and in **MaxProFrame > Profiles and Cuts**, after **End Miter**, **Extend / Cut** and **Notch**, because it also works on straight tubes.
+The commands are on the **MaxProFrame Folded Miters** toolbar and in the **MaxProFrame > Folded Miters** menu (Spanish *Ingletes plegados*): **Folded Bar** (*Barra plegada*) and **Unfold Bar** (*Desplegar barra*). **Interlock** (*Encastre*, see [Interlock](#interlock)) is on the **MaxProFrame** toolbar and in **MaxProFrame > Profiles and Cuts**, after **End Miter**, **Extend / Cut** and **Notch**, because it also works on straight tubes.
 
 ### Draw the frame
 
@@ -477,8 +477,9 @@ The first tube you select is where the bar starts. In a closed frame the bar ope
    - **Joint** (Spanish *Unión*): how the inner wall is cut, **Miter** (*Inglete*) or **Stepped** (*Escalonada*); see [Miter or stepped joint](#miter-or-stepped-joint).
    - **Step depth** (Spanish *Profundidad del escalón*), only for a Stepped joint: how deep the step goes into the tube, across the bent wall. **Automatic**, the default, is the larger of the wall thickness and the outer corner radius of the tube.
    - **Flip step** (Spanish *Invertir escalón*), only for a Stepped joint: swaps the two tubes, so the other one covers the step.
+   - **Hinge at tangent** (Spanish *Bisagra en la tangente*), off by default: starts the V and the relief where the rounded edges of the tube end, instead of at the inside face of the bent wall. Off, on a thin-walled tube whose corner radius is larger than the wall thickness, the cut runs through the rounded edge next to the bent wall: a tube laser tilts its head there, toward the center of the round, and the seam does not close cleanly after bending. On, the rounded edges and the side walls up to where they end bend with the wall, so every cut of the notch crosses flat faces only. The height comes from the profile: the larger of the wall thickness, its outer corner radius and the wall thickness plus its inner corner radius (a 40x40x1.5 tube with radii of 3 and 1.5 mm starts the notch 3 mm from the outer face instead of 1.5). A profile without rounded edges (its **MakeFillet** property false) folds as with the option off. The open corner does not fold, so the check box is disabled while it is selected.
 
-   A new corner starts with the values last set in the panel: if you made a corner with an outer radius of 30 mm and a clearance of 0.2 mm, the next corner you add has them too. The values are remembered when you press **OK**, also after restarting FreeCAD; the first time they are an outer radius of 10 mm, a clearance of 0.5 mm, the key on with its **Default** diameter, an **Automatic** K-factor and a **Miter** joint (with an **Automatic** step depth and the step not flipped). The open corner of a new frame takes the joint of the first corner until you change it on its own row.
+   A new corner starts with the values last set in the panel: if you made a corner with an outer radius of 30 mm and a clearance of 0.2 mm, the next corner you add has them too. The values are remembered when you press **OK**, also after restarting FreeCAD; the first time they are an outer radius of 10 mm, a clearance of 0.5 mm, the key on with its **Default** diameter, an **Automatic** K-factor and a **Miter** joint (with an **Automatic** step depth and the step not flipped), with **Hinge at tangent** off. The open corner of a new frame takes the joint of the first corner until you change it on its own row.
 
    With one corner selected, **Outer radius**, **Clearance**, **Key diameter**, **K-factor** and **Step depth** take FreeCAD expressions: click the **Fx** icon at the right of the field, or type `=` (see [Expressions in panel fields](#expressions-in-panel-fields)). The expression goes on the Folded Corner object of that corner (see [Folded Corner objects](#folded-corner-objects)), so it appears once the preview exists. With several corners selected the fields take plain values only.
 
@@ -491,7 +492,7 @@ The first tube you select is where the bar starts. In a closed frame the bar ope
 
 What keeps the bar from folding is shown at the bottom of the panel, and **OK** stays disabled until it is fixed:
 
-- **Radius limits**: the outer radius of each corner is at least twice the wall thickness and at most the largest radius whose inside of the bend still passes outside the inner corner of the tube, less two wall thicknesses, plus the wall: (tube size across the bent wall − wall thickness) / (1 − cos(angle / 2)) − wall thickness, rounded down to 0.1 mm. It depends on the angle of each corner, and the key takes no room from it. Outside them, the panel names the corner and shows its allowed range, for example "The outer radius of the corner between Profile and Profile001 must be between 4 and 161.8 mm." for a 50x50x2 tube bent at 90 degrees, or up to 129.9 mm for a 40x40x1.5 tube. With a large radius the bend axis lies past the inner wall: the inner corner stays sharp and the outer wall becomes a wide round. Each tube must also be long enough for the round of its corners.
+- **Radius limits**: the outer radius of each corner is at least twice the wall thickness and at most the largest radius whose inside of the bend still passes outside the inner corner of the tube, less two wall thicknesses, plus the wall: (tube size across the bent wall − wall thickness) / (1 − cos(angle / 2)) − wall thickness, rounded down to 0.1 mm. It depends on the angle of each corner, and the key takes no room from it. Outside them, the panel names the corner and shows its allowed range, for example "The outer radius of the corner between Profile and Profile001 must be between 4 and 161.8 mm." for a 50x50x2 tube bent at 90 degrees, or up to 129.9 mm for a 40x40x1.5 tube. With **Hinge at tangent** on, the smallest outer radius is the hinge height plus the wall thickness, so the rounded edges that bend keep an inside radius of at least the wall thickness: 6 mm for a 50x50x2 tube with an outer corner radius of 4 mm. With a large radius the bend axis lies past the inner wall: the inner corner stays sharp and the outer wall becomes a wide round. Each tube must also be long enough for the round of its corners.
 - **Tube too short**: along the outer wall, each tube must hold the rounds of the folded corners at its ends. Each folded corner takes outer radius × tan(angle / 2) of it, measured from the outer corner of the frame as drawn; an open end of the chain takes nothing. Some straight outer wall must be left between them: when they take the whole tube or more, the panel names the tube, for example "Profile001 is too short for the radius of its corners.": a 50x50x2 frame with 200 mm sides (250 mm outside) holds two 90 degree corners with an outer radius of 122 mm (2 × 122 = 244 mm), not 132 (2 × 132 = 264 mm). Make the outer radius of one of those corners smaller. An end tube of a closed frame must also hold the **Stepped** joint of the open corner: "Profile003 is too short for the stepped joint of the open corner." (see [The open corner of a closed frame](#the-open-corner-of-a-closed-frame)).
 - **The key does not fit** anywhere on the miter line: "The key does not fit in the notch between Profile and Profile001: make it smaller." Make it smaller, or turn it off; with a clearance of half the key diameter or more, the key cannot stand out of its flank either. When not even the smallest key fits (its socket taller than the side wall wherever it sits, which a very large clearance causes, or a radius near the largest, where the miter line is only a millimeter or two long), the panel says "The key does not fit in the notch between Profile and Profile001 with this radius: make the radius smaller or turn the key off."
 - A **K-factor** set in the property editor out of its range: "The K-factor of the corner between Profile and Profile001 must be between 0 and 1."
@@ -723,7 +724,7 @@ This is the reference object, that you can send to manufacturer, make nice 2D Te
 
 Add an object to yout design:
 - Select the object in the Tree View
-- Click on the "Attached Link" command in FrameForge toolbar.
+- Click on the "Attached Link" command in the MaxProFrame Part Primitives toolbar.
 - It will open the AttachementEditor Task (the same as FreeCAD internal attachement)
 - You can then attach your Linked Part to what you want, via Vertexes and Edges of your base sketch.
 - Validate the Task
@@ -748,7 +749,7 @@ You can use Populate ID and Reset ID to fill them automatically, regarding your 
 
 Workflow:
 - Select Profiles, Links, or Part Container/Fusion/Group.
-- Click on "Populate IDs" command in FrameForge toolbar.
+- Click on "Populate IDs" command in the MaxProFrame Output toolbar (or **MaxProFrame > Output** in the menu).
 - The Populate ID Task opens, configure it the way you want:
     - Allow Duplicating IDs : Don't check for existing IDs inside the document
 
@@ -783,7 +784,7 @@ Balloons mark each piece of a TechDraw drawing with its ID, the same ID the BOM 
 Workflow:
 - Number the pieces with "Populate IDs": a piece without ID gets no balloon.
 - Create a TechDraw Page and insert a View with Profiles, Links, or Part containers of Profiles and Links. A view of a projection group or a standalone view both work.
-- Select the View and click on the "Create Balloons" Command (`M, O`) in the MaxProFrame toolbar. Or click the Command first: the status bar asks for a View; click one (any of its edges) on the page. A detail view gets no balloons: the status bar says so and waits for another View. Esc, clicking the Command again or selecting something outside TechDraw cancels.
+- Select the View and click on the "Create Balloons" Command (`M, O`) in the MaxProFrame Output toolbar. Or click the Command first: the status bar asks for a View; click one (any of its edges) on the page. A detail view gets no balloons: the status bar says so and waits for another View. Esc, clicking the Command again or selecting something outside TechDraw cancels.
 
 Each piece of the View gets a balloon with its ID, the arrow on the center of the piece and the bubble 20 mm away on the paper, at any view scale. Move the bubbles where you want them. Pieces that already have a balloon in that View are skipped, so after adding pieces, running it again marks only the new ones. To mark only some pieces, select them with the View, or before clicking the Command and then the View.
 

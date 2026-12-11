@@ -5,11 +5,7 @@ import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
-
-try:
-    from PySide import QtCore, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtWidgets
+from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.ff_tools import translate
 
@@ -26,7 +22,7 @@ class CustomProfileEditor(QtWidgets.QDialog):
         self._geometry = False
         self._finishing = False
         self.setObjectName("custom_properties_dialog")
-        self.setWindowTitle(translate("frameforge", "Edit Profile"))
+        self.setWindowTitle(translate("MaxProFrame", "Edit Profile"))
         self.setMinimumWidth(380)
         layout = QtWidgets.QVBoxLayout(self)
         form = QtWidgets.QFormLayout()
@@ -37,24 +33,24 @@ class CustomProfileEditor(QtWidgets.QDialog):
         self.weight = QtWidgets.QLineEdit(manager.table_sizes.item(row, 7).text())
         for field, name in ((self.code, "code"), (self.description, "description"), (self.weight, "weight")):
             field.setObjectName("property_" + name)
-        form.addRow(translate("frameforge", "Code:"), self.code)
-        form.addRow(translate("frameforge", "Description:"), self.description)
-        form.addRow(translate("frameforge", "Weight (kg/m):"), self.weight)
+        form.addRow(translate("MaxProFrame", "Code:"), self.code)
+        form.addRow(translate("MaxProFrame", "Description:"), self.description)
+        form.addRow(translate("MaxProFrame", "Weight (kg/m):"), self.weight)
         layout.addLayout(form)
-        self.btn_geometry = QtWidgets.QPushButton(translate("frameforge", "Edit Section"))
+        self.btn_geometry = QtWidgets.QPushButton(translate("MaxProFrame", "Edit Section"))
         self.btn_geometry.setObjectName("edit_profile_section")
         self.btn_geometry.setEnabled(bool(self.library.get("is_folder") and props.get("asset_path")))
         self.btn_geometry.clicked.connect(lambda: self.done(self.EditGeometry))
         layout.addWidget(self.btn_geometry)
         self.hint = QtWidgets.QLabel(
-            translate("frameforge", "Confirming geometry recalculates weight from the library material.")
+            translate("MaxProFrame", "Confirming geometry recalculates weight from the library material.")
         )
         self.hint.setWordWrap(True)
         self.hint.hide()
         layout.addWidget(self.hint)
         self.buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
-        self.buttons.button(QtWidgets.QDialogButtonBox.Ok).setText(translate("frameforge", "Accept"))
-        self.buttons.button(QtWidgets.QDialogButtonBox.Cancel).setText(translate("frameforge", "Cancel"))
+        self.buttons.button(QtWidgets.QDialogButtonBox.Ok).setText(translate("MaxProFrame", "Accept"))
+        self.buttons.button(QtWidgets.QDialogButtonBox.Cancel).setText(translate("MaxProFrame", "Cancel"))
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         layout.addWidget(self.buttons)
@@ -81,17 +77,17 @@ class CustomProfileEditor(QtWidgets.QDialog):
 
     def _validate(self):
         if not self._valid_target() or not self.library.get("is_user"):
-            raise ValueError(translate("frameforge", "Target section row was removed or is invalid."))
+            raise ValueError(translate("MaxProFrame", "Target section row was removed or is invalid."))
         code = self.code.text().strip()
         if not code:
-            raise ValueError(translate("frameforge", "Enter a non-empty size code."))
+            raise ValueError(translate("MaxProFrame", "Enter a non-empty size code."))
         table = self.manager.table_sizes
         if any(
             row != self.index.row() and table.item(row, 0) and table.item(row, 0).text().strip() == code
             for row in range(table.rowCount())
         ):
             raise ValueError(
-                translate("frameforge", "Duplicate size codes found: %s. Each size must have a unique code.") % code
+                translate("MaxProFrame", "Duplicate size codes found: %s. Each size must have a unique code.") % code
             )
         if not self._geometry:
             value = self.weight.text().strip()
@@ -102,11 +98,11 @@ class CustomProfileEditor(QtWidgets.QDialog):
             except ValueError:
                 raise ValueError(
                     translate(
-                        "frameforge",
+                        "MaxProFrame",
                         "Invalid weight '%s' for custom profile '%s'. Weight must be a positive finite number.",
                     )
                     % (value, code)
-                )
+                ) from None
 
     def start_geometry(self):
         if not self._valid_target():
@@ -125,7 +121,7 @@ class CustomProfileEditor(QtWidgets.QDialog):
         self.setModal(False)
         self.btn_geometry.hide()
         self.hint.show()
-        self.buttons.button(QtWidgets.QDialogButtonBox.Ok).setText(translate("frameforge", "OK"))
+        self.buttons.button(QtWidgets.QDialogButtonBox.Ok).setText(translate("MaxProFrame", "OK"))
         self.manager.hide()
         self.show()
         self.raise_()
@@ -138,7 +134,7 @@ class CustomProfileEditor(QtWidgets.QDialog):
         try:
             self._validate()
         except ValueError as error:
-            QtWidgets.QMessageBox.warning(self, translate("frameforge", "Edit Profile"), str(error))
+            QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Edit Profile"), str(error))
             return
         if self._geometry:
             session = self.manager._active_edit_session
@@ -197,7 +193,7 @@ class CustomProfileEditor(QtWidgets.QDialog):
             self.manager._restore_previous_workbench()
             if is_rejection:
                 if self.manager.is_dirty:
-                    self.manager._set_status(translate("frameforge", "Unsaved changes."), is_warning=True)
+                    self.manager._set_status(translate("MaxProFrame", "Unsaved changes."), is_warning=True)
                 else:
                     self.manager._set_status("")
             if not self.manager._is_closed:
@@ -222,8 +218,8 @@ class CustomProfileEditor(QtWidgets.QDialog):
         self.timer.stop()
         answer = QtWidgets.QMessageBox.question(
             self,
-            translate("frameforge", "Discard profile edit?"),
-            translate("frameforge", "Discard the current profile edit? Earlier library changes will be kept."),
+            translate("MaxProFrame", "Discard profile edit?"),
+            translate("MaxProFrame", "Discard the current profile edit? Earlier library changes will be kept."),
             QtWidgets.QMessageBox.Discard | QtWidgets.QMessageBox.Cancel,
             QtWidgets.QMessageBox.Cancel,
         )

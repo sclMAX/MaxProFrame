@@ -10,6 +10,7 @@ import os
 import FreeCAD as App
 import Part
 
+from freecad.maxproframe import observers
 from freecad.maxproframe._utils import get_profile_from_trimmedbody, is_profile, is_profile_pattern
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, place_in_container_of, translate
 from freecad.maxproframe.version import __version__ as ff_version
@@ -25,13 +26,13 @@ SYMMETRIC = "Symmetric"
 SENSES = (EDGE_SENSE, INVERTED, SYMMETRIC)
 # Labels of the modes and senses, translated where they are shown.
 MODE_LABELS = {
-    COUNT_AND_PITCH: QT_TRANSLATE_NOOP("frameforge", "Count and pitch"),
-    BETWEEN_FACES: QT_TRANSLATE_NOOP("frameforge", "Between faces"),
+    COUNT_AND_PITCH: QT_TRANSLATE_NOOP("MaxProFrame", "Count and pitch"),
+    BETWEEN_FACES: QT_TRANSLATE_NOOP("MaxProFrame", "Between faces"),
 }
 SENSE_LABELS = {
-    EDGE_SENSE: QT_TRANSLATE_NOOP("frameforge", "Edge sense"),
-    INVERTED: QT_TRANSLATE_NOOP("frameforge", "Inverted"),
-    SYMMETRIC: QT_TRANSLATE_NOOP("frameforge", "Symmetric (count on each side)"),
+    EDGE_SENSE: QT_TRANSLATE_NOOP("MaxProFrame", "Edge sense"),
+    INVERTED: QT_TRANSLATE_NOOP("MaxProFrame", "Inverted"),
+    SYMMETRIC: QT_TRANSLATE_NOOP("MaxProFrame", "Symmetric (count on each side)"),
 }
 DEFAULT_PITCH = 100.0
 MAX_COUNT = 10000
@@ -110,7 +111,7 @@ def edge_direction(obj, sub):
     """Global unit vector of the straight edge ``sub`` of ``obj``, from its first vertex to its last."""
     edge = global_element(obj, sub)
     if not is_straight_edge(edge):
-        raise ValueError(translate("frameforge", "Profile Pattern: the direction must be a straight edge."))
+        raise ValueError(translate("MaxProFrame", "Profile Pattern: the direction must be a straight edge."))
     return (edge.Vertexes[-1].Point - edge.Vertexes[0].Point).normalize()
 
 
@@ -125,7 +126,7 @@ def face_position(obj, sub, direction):
     """Where the planar face ``sub`` of ``obj`` is along ``direction``: the projection of its center."""
     face = global_element(obj, sub)
     if not is_planar_face(face):
-        raise ValueError(translate("frameforge", "Profile Pattern: the limits must be planar faces."))
+        raise ValueError(translate("MaxProFrame", "Profile Pattern: the limits must be planar faces."))
     return face.CenterOfMass.dot(direction)
 
 
@@ -259,9 +260,9 @@ def _parallel(element, vector):
 
 def _lost_error(holder, name, kind):
     if kind == EDGE:
-        message = translate("frameforge", "Profile Pattern: {} has no straight edge where its edge {} was.")
+        message = translate("MaxProFrame", "Profile Pattern: {} has no straight edge where its edge {} was.")
     else:
-        message = translate("frameforge", "Profile Pattern: {} has no planar face where its face {} was.")
+        message = translate("MaxProFrame", "Profile Pattern: {} has no planar face where its face {} was.")
     return ValueError(message.format(holder.Label, name))
 
 
@@ -343,21 +344,21 @@ def between_faces_problem(piece, direction):
         or getattr(profile, "MapMode", "Deactivated") == "Deactivated"
     ):
         return translate(
-            "frameforge",
+            "MaxProFrame",
             "Between faces moves the piece by the offsets of its profile, and {} has no path edge to offset from. "
             "Use Count and pitch.",
         ).format(piece.Label)
     axis, along_x, along_y = offset_axes(profile)
     if abs(axis.dot(direction)) > ACROSS_TOLERANCE:
         return translate(
-            "frameforge",
+            "MaxProFrame",
             "Between faces moves the piece by the offsets of its profile, across the piece: click an edge across "
             "it, not along it, or use Count and pitch.",
         )
     for prop, axis in (("OffsetX", along_x), ("OffsetY", along_y)):
         if abs(axis.dot(direction)) > ACROSS_TOLERANCE and _has_expression(profile, prop):
             return translate(
-                "frameforge",
+                "MaxProFrame",
                 "Between faces moves the piece by the offsets of its profile, and an expression sets {} of {}.",
             ).format(prop, profile.Label)
     return None
@@ -392,9 +393,9 @@ def between_faces_moves(low, high, first, second, count):
     gap = (abs(second - first) - count * width) / (count + 1)
     if gap < -MOVE_TOLERANCE:
         raise ValueError(
-            translate("frameforge", "Profile Pattern: {} pieces of {} mm do not fit between the faces ({} mm).").format(
-                count, round(width, 2), round(abs(second - first), 2)
-            )
+            translate(
+                "MaxProFrame", "Profile Pattern: {} pieces of {} mm do not fit between the faces ({} mm)."
+            ).format(count, round(width, 2), round(abs(second - first), 2))
         )
     # Where the side of the piece that faces the first face goes, slot by slot.
     near = low if sense > 0 else high
@@ -459,6 +460,8 @@ class ProfilePattern:
     """Keeps one App::Link per copy of the piece, placed by the mode, and their ID the piece's."""
 
     def __init__(self, obj):
+        # Its copies follow the newest piece from its first recompute: the piece may have newer ones already.
+        ensure_observer().wait(obj.Document)
         obj.addProperty("App::PropertyLink", "Piece", "Pattern", "The piece the copies repeat")
         obj.addProperty(
             "App::PropertyLinkSubGlobal", "Edge", "Pattern", "Straight edge the copies follow (its sense, Inverted)"
@@ -509,8 +512,10 @@ class ProfilePattern:
     def onDocumentRestored(self, obj):
         """Remember the elements the links name as saved: a new size that makes FreeCAD lose them finds them again.
 
-        A pattern saved hidden with its copies shown (files from before it listed its copies) is shown.
+        A pattern saved hidden with its copies shown (files from before it listed its copies) is shown. Its copies
+        follow the newest piece before the first recompute.
         """
+        ensure_observer().wait(obj.Document)
         remember_elements(obj)
         show_if_copies_shown(obj)
 
@@ -580,7 +585,7 @@ class ProfilePattern:
         piece = obj.Piece
         edge = link_sub(obj.Edge)
         if piece is None or edge is None:
-            raise ValueError(translate("frameforge", "Profile Pattern: a piece and a direction edge are needed."))
+            raise ValueError(translate("MaxProFrame", "Profile Pattern: a piece and a direction edge are needed."))
         direction = self._direction(obj, edge)
         # The copies show the newest piece: Between faces measures it, and moves it by the offsets of its profile.
         piece = newest_piece(piece)
@@ -635,7 +640,7 @@ class ProfilePattern:
             raise ValueError(problem)
         faces = self._faces(obj)
         if len(faces) != 2:
-            raise ValueError(translate("frameforge", "Profile Pattern: Between faces needs two planar faces."))
+            raise ValueError(translate("MaxProFrame", "Profile Pattern: Between faces needs two planar faces."))
         low, high = extent_along(global_shape(piece), direction)
         first, second = (face_position(face_obj, sub, direction) for face_obj, sub in faces)
         moves, gap = between_faces_moves(low, high, first, second, obj.Count)
@@ -732,7 +737,8 @@ def follow_newest_pieces(doc):
     """Link the copies of every pattern of ``doc`` to the newest piece of its chain; touch the patterns relinked.
 
     A trim, cutout or drill hole made from the piece later links the piece, not the pattern, and one removed leaves
-    the copies linking nothing: before the recompute, so it computes them before the patterns that place them.
+    the copies linking nothing: relinked before the recompute (``NewestPieceObserver``), it computes them before the
+    patterns that place them.
     """
     for obj in doc.Objects:
         if not is_profile_pattern(obj) or obj.Piece is None:
@@ -777,42 +783,61 @@ def show_when_showable(pieces, tries=SHOW_TRIES):
         QtCore.QTimer.singleShot(SHOW_RETRY_MS, lambda: show_when_showable(hidden, tries - 1))
 
 
-class NewestPieceObserver:
-    """Has every pattern follow the newest piece of its chain at each recompute of a document, and show it after an
-    Undo or Redo that relinked its copies."""
+# The key ``observers`` installs ``NewestPieceObserver`` under.
+NEWEST_PIECE_OBSERVER_KEY = "profile_pattern.NewestPieceObserver"
+
+
+def ensure_observer():
+    """The ``NewestPieceObserver``, installed on first use of a pattern."""
+    return observers.ensure(NEWEST_PIECE_OBSERVER_KEY, NewestPieceObserver)
+
+
+class NewestPieceObserver(observers.PieceFollower):
+    """Has every pattern follow the newest piece of its chain (``PieceFollower``), and show it after an Undo or Redo
+    that relinked its copies."""
+
+    # A pattern given another piece names it, not the newest piece made on it.
+    OWN_LINKS = ("Piece",)
 
     def __init__(self):
+        super().__init__()
         self._relinked = {}
 
-    def slotBeforeRecomputeDocument(self, doc):
+    def follow(self, doc):
         follow_newest_pieces(doc)
+
+    def concerns(self, doc):
+        return any(is_profile_pattern(obj) for obj in doc.Objects)
+
+    def is_follower(self, obj):
+        return is_profile_pattern(obj)
 
     def slotChangedObject(self, obj, prop):
         if prop == "LinkedObject" and getattr(obj.Document, "Transacting", False):
             self._relinked.setdefault(obj.Document.Name, set()).add(obj.Name)
+        super().slotChangedObject(obj, prop)
 
     def slotUndoDocument(self, doc):
         remember_all_elements(doc)
         show_newest_pieces(doc, self._relinked.pop(doc.Name, set()))
+        super().slotUndoDocument(doc)
 
     def slotRedoDocument(self, doc):
         remember_all_elements(doc)
         show_newest_pieces(doc, self._relinked.pop(doc.Name, set()))
+        super().slotRedoDocument(doc)
 
     def slotDeletedObject(self, obj):
         doc = getattr(obj, "Document", None)
         if doc is not None:
             _KEPT_ELEMENTS.pop((doc.Name, obj.Name), None)
+        super().slotDeletedObject(obj)
 
     def slotDeletedDocument(self, doc):
         self._relinked.pop(doc.Name, None)
         for key in [key for key in _KEPT_ELEMENTS if key[0] == doc.Name]:
             del _KEPT_ELEMENTS[key]
-
-
-if "_NEWEST_PIECE_OBSERVER" not in globals():
-    _NEWEST_PIECE_OBSERVER = NewestPieceObserver()
-    App.addDocumentObserver(_NEWEST_PIECE_OBSERVER)
+        super().slotDeletedDocument(doc)
 
 
 DISPLAY_MODE = "Default"

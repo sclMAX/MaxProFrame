@@ -31,32 +31,34 @@ LEGEND = (
     (
         "<",
         QT_TRANSLATE_NOOP(
-            "frameforge", "45.0 <80: the angle is seen on the 80 mm faces of the profile (the cut runs across the 80)"
+            "MaxProFrame", "45.0 <80: the angle is seen on the 80 mm faces of the profile (the cut runs across the 80)"
         ),
     ),
-    ("+", QT_TRANSLATE_NOOP("frameforge", "Compound cut: the angle seen on each face")),
+    ("+", QT_TRANSLATE_NOOP("MaxProFrame", "Compound cut: the angle seen on each face")),
     (
         TRAPEZOID,
-        QT_TRANSLATE_NOOP("frameforge", "Ends: both ends tilted on the same face in opposite directions (trapezoid)"),
+        QT_TRANSLATE_NOOP("MaxProFrame", "Ends: both ends tilted on the same face in opposite directions (trapezoid)"),
     ),
     (
         PARALLELOGRAM,
-        QT_TRANSLATE_NOOP("frameforge", "Ends: both ends tilted on the same face the same way (parallelogram)"),
+        QT_TRANSLATE_NOOP("MaxProFrame", "Ends: both ends tilted on the same face the same way (parallelogram)"),
     ),
-    (ONE_SQUARE, QT_TRANSLATE_NOOP("frameforge", "Ends: one end square, the other tilted on one face")),
+    (ONE_SQUARE, QT_TRANSLATE_NOOP("MaxProFrame", "Ends: one end square, the other tilted on one face")),
     (
         "@",
         QT_TRANSLATE_NOOP(
-            "frameforge",
+            "MaxProFrame",
             "Angle of a TrimmedProfile whose end is not one flat cut -> check length, angles and cut direction",
         ),
     ),
-    ("P", QT_TRANSLATE_NOOP("frameforge", "Perfect Cut, you have to notch it !")),
+    ("P", QT_TRANSLATE_NOOP("MaxProFrame", "Perfect Cut, you have to notch it !")),
     (
         "*",
-        QT_TRANSLATE_NOOP("frameforge", "Angles 1 and 2 are rotated 90° along the edge (end that is not one flat cut)"),
+        QT_TRANSLATE_NOOP(
+            "MaxProFrame", "Angles 1 and 2 are rotated 90° along the edge (end that is not one flat cut)"
+        ),
     ),
-    ("?", QT_TRANSLATE_NOOP("frameforge", "Can't compute the angle, do it yourself !")),
+    ("?", QT_TRANSLATE_NOOP("MaxProFrame", "Can't compute the angle, do it yourself !")),
 )
 # Sort value of an angle without a number ("@ P", "?"): above every negated number, so it comes last.
 NO_NUMBER = math.inf
@@ -124,7 +126,7 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["material"] = obj.Material
         p["length"] = f"{obj.DevelopedLength.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = "", "", ""
-        p["cutout"] = translate("frameforge", "Yes")
+        p["cutout"] = translate("MaxProFrame", "Yes")
         p["approx_weight"] = str(obj.ApproxWeight)
         p["price"] = str(obj.Price)
         p["quantity"] = "1"
@@ -147,7 +149,7 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["material"] = obj.Material
         p["length"] = f"{obj.Length.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = cut_ends(obj)
-        p["cutout"] = translate("frameforge", "Yes") if obj.Cutout else ""
+        p["cutout"] = translate("MaxProFrame", "Yes") if obj.Cutout else ""
         p["approx_weight"] = str(obj.ApproxWeight)
         p["price"] = str(obj.Price)
         p["quantity"] = "1"
@@ -196,7 +198,7 @@ def group_profiles(profiles_data):
 
     profiles_data_grouped = []
 
-    for k, group in groupby(profiles_data_sorted, key=key_func):
+    for _k, group in groupby(profiles_data_sorted, key=key_func):
         group = list(group)
         g = group[0]
         d = {}
@@ -249,22 +251,22 @@ def make_bom(profiles_data, links_data, bom_name="BOM", spreadsheet=None):
     if spreadsheet is None:
         spreadsheet = doc.addObject("Spreadsheet::Sheet", bom_name)
 
-    spreadsheet.set("A1", translate("frameforge", "Profiles"))
+    spreadsheet.set("A1", translate("MaxProFrame", "Profiles"))
 
-    spreadsheet.set("A2", translate("frameforge", "Parent"))
-    spreadsheet.set("B2", translate("frameforge", "ID"))
-    spreadsheet.set("C2", translate("frameforge", "Family"))
-    spreadsheet.set("D2", translate("frameforge", "SizeName"))
-    spreadsheet.set("E2", translate("frameforge", "Length"))
-    spreadsheet.set("F2", translate("frameforge", "CutAngle1"))
-    spreadsheet.set("G2", translate("frameforge", "CutAngle2"))
-    spreadsheet.set("H2", translate("frameforge", "Ends"))
-    spreadsheet.set("I2", translate("frameforge", "Drill/Cutout"))
-    spreadsheet.set("J2", translate("frameforge", "Quantity"))
-    spreadsheet.set("K2", translate("frameforge", "Material"))
-    spreadsheet.set("L2", translate("frameforge", "ApproxWeight"))
-    spreadsheet.set("M2", translate("frameforge", "Price/U"))
-    spreadsheet.set("N2", translate("frameforge", "Name"))
+    spreadsheet.set("A2", translate("MaxProFrame", "Parent"))
+    spreadsheet.set("B2", translate("MaxProFrame", "ID"))
+    spreadsheet.set("C2", translate("MaxProFrame", "Family"))
+    spreadsheet.set("D2", translate("MaxProFrame", "SizeName"))
+    spreadsheet.set("E2", translate("MaxProFrame", "Length"))
+    spreadsheet.set("F2", translate("MaxProFrame", "CutAngle1"))
+    spreadsheet.set("G2", translate("MaxProFrame", "CutAngle2"))
+    spreadsheet.set("H2", translate("MaxProFrame", "Ends"))
+    spreadsheet.set("I2", translate("MaxProFrame", "Drill/Cutout"))
+    spreadsheet.set("J2", translate("MaxProFrame", "Quantity"))
+    spreadsheet.set("K2", translate("MaxProFrame", "Material"))
+    spreadsheet.set("L2", translate("MaxProFrame", "ApproxWeight"))
+    spreadsheet.set("M2", translate("MaxProFrame", "Price/U"))
+    spreadsheet.set("N2", translate("MaxProFrame", "Name"))
 
     row = 3
 
@@ -288,14 +290,14 @@ def make_bom(profiles_data, links_data, bom_name="BOM", spreadsheet=None):
 
     if len(links_data) > 0:
         row += 1
-        spreadsheet.set("A" + str(row), translate("frameforge", "Parts"))
+        spreadsheet.set("A" + str(row), translate("MaxProFrame", "Parts"))
         row += 1
-        spreadsheet.set("A" + str(row), translate("frameforge", "Parent"))
-        spreadsheet.set("B" + str(row), translate("frameforge", "ID"))
-        spreadsheet.set("C" + str(row), translate("frameforge", "Part/Type"))
-        spreadsheet.set("D" + str(row), translate("frameforge", "Price/U"))
-        spreadsheet.set("E" + str(row), translate("frameforge", "Quantity"))
-        spreadsheet.set("F" + str(row), translate("frameforge", "Name"))
+        spreadsheet.set("A" + str(row), translate("MaxProFrame", "Parent"))
+        spreadsheet.set("B" + str(row), translate("MaxProFrame", "ID"))
+        spreadsheet.set("C" + str(row), translate("MaxProFrame", "Part/Type"))
+        spreadsheet.set("D" + str(row), translate("MaxProFrame", "Price/U"))
+        spreadsheet.set("E" + str(row), translate("MaxProFrame", "Quantity"))
+        spreadsheet.set("F" + str(row), translate("MaxProFrame", "Name"))
         row += 1
 
         for lnk in links_data:
@@ -367,10 +369,10 @@ def identical_bars(stocks):
 
 def write_legend(spreadsheet, row):
     """The Legend title at ``row``, then one row per mark."""
-    spreadsheet.set("A" + str(row), translate("frameforge", "Legend"))
+    spreadsheet.set("A" + str(row), translate("MaxProFrame", "Legend"))
     for offset, (mark, text) in enumerate(LEGEND, start=1):
         spreadsheet.set("A" + str(row + offset), "'" + mark)
-        spreadsheet.set("B" + str(row + offset), translate("frameforge", text))
+        spreadsheet.set("B" + str(row + offset), translate("MaxProFrame", text))
 
 
 def make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None):
@@ -379,14 +381,14 @@ def make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None):
     if spreadsheet is None:
         spreadsheet = doc.addObject("Spreadsheet::Sheet", cutlist_name)
 
-    spreadsheet.set("A1", translate("frameforge", "Material"))
-    spreadsheet.set("B1", translate("frameforge", "Stock"))
-    spreadsheet.set("C1", translate("frameforge", "CutPart ID"))
-    spreadsheet.set("D1", translate("frameforge", "Length"))
-    spreadsheet.set("E1", translate("frameforge", "CutAngle1"))
-    spreadsheet.set("F1", translate("frameforge", "CutAngle2"))
-    spreadsheet.set("G1", translate("frameforge", "Ends"))
-    spreadsheet.set("H1", translate("frameforge", "Quantity"))
+    spreadsheet.set("A1", translate("MaxProFrame", "Material"))
+    spreadsheet.set("B1", translate("MaxProFrame", "Stock"))
+    spreadsheet.set("C1", translate("MaxProFrame", "CutPart ID"))
+    spreadsheet.set("D1", translate("MaxProFrame", "Length"))
+    spreadsheet.set("E1", translate("MaxProFrame", "CutAngle1"))
+    spreadsheet.set("F1", translate("MaxProFrame", "CutAngle2"))
+    spreadsheet.set("G1", translate("MaxProFrame", "Ends"))
+    spreadsheet.set("H1", translate("MaxProFrame", "Quantity"))
 
     row = 2
 
@@ -394,11 +396,11 @@ def make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None):
         # Bars cut alike take one block, its title with the number of bars, Stock with their indexes.
         for bars, parts in identical_bars(stocks):
             stock = stocks[bars[0]]
-            title = translate("frameforge", "{} / used = {}, left = {}").format(
+            title = translate("MaxProFrame", "{} / used = {}, left = {}").format(
                 material, decimal_text(stock.used), decimal_text(stock.left)
             )
             if len(bars) > 1:
-                title += " " + translate("frameforge", "×{} bars").format(len(bars))
+                title += " " + translate("MaxProFrame", "×{} bars").format(len(bars))
             spreadsheet.set("A" + str(row), title)
 
             for prof, quantity in parts:
@@ -416,10 +418,10 @@ def make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None):
         row += 1
 
     row += 1
-    spreadsheet.set("A" + str(row), translate("frameforge", "Stock statistics"))
-    spreadsheet.set("B" + str(row), translate("frameforge", "Length Used"))
-    spreadsheet.set("C" + str(row), translate("frameforge", "Stock Used"))
-    spreadsheet.set("D" + str(row), translate("frameforge", "Stock Count"))
+    spreadsheet.set("A" + str(row), translate("MaxProFrame", "Stock statistics"))
+    spreadsheet.set("B" + str(row), translate("MaxProFrame", "Length Used"))
+    spreadsheet.set("C" + str(row), translate("MaxProFrame", "Stock Used"))
+    spreadsheet.set("D" + str(row), translate("MaxProFrame", "Stock Count"))
     row += 1
     for stocks in sorted_stocks:
         spreadsheet.set("A" + str(row), stocks)

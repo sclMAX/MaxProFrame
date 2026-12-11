@@ -2,7 +2,7 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="es" sourcelanguage="en">
 <context>
-    <name>frameforge</name>
+    <name>MaxProFrame</name>
     <message><source>Uniform</source><translation>Uniforme</translation></message>
     <message><source>Per edge</source><translation>Por arista</translation></message>
     <message><source>Edge</source><translation>Arista</translation></message>
@@ -885,14 +885,8 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
         <source>Apply</source>
         <translation>Aplicar</translation>
     </message>
-    <message>
-        <source>Preview</source>
-        <translation>Previsualización</translation>
-    </message>
-    <message>
-        <source>No preview</source>
-        <translation>Sin previsualización</translation>
-    </message>
+    <message><source>Preview</source><translation>Previsualización</translation></message>
+    <message><source>No preview</source><translation>Sin previsualización</translation></message>
     <message>
         <source>Unapplied changes</source>
         <translation>Cambios sin aplicar</translation>
@@ -1329,6 +1323,191 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Output</source><translation>Salida</translation></message>
     <message><source>Utilities</source><translation>Utilidades</translation></message>
     <message><source>Profiles Group</source><translation>Grupos de perfiles</translation></message>
+    <message><source>{} has no path to fold.</source><translation>{} no tiene trayectoria para plegar.</translation></message>
+    <message><source>{} follows a curved path: only straight profiles can be folded.</source><translation>{} sigue una trayectoria curva: solo se pueden plegar perfiles rectos.</translation></message>
+    <message><source>{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded.</source><translation>{} es un perfil {}: solo se pueden plegar los perfiles Tubo Cuadrado Hueco y Tubo Rectangular Hueco.</translation></message>
+    <message><source>{} is not the same tube as {}: {} instead of {}.</source><translation>{} no es el mismo tubo que {}: {} en lugar de {}.</translation></message>
+    <message><source>More than two of the selected profiles meet at one point.</source><translation>Más de dos de los perfiles seleccionados se unen en un mismo punto.</translation></message>
+    <message><source>The selected profiles do not form one chain: {} meets none of the others.</source><translation>Los perfiles seleccionados no forman una sola cadena: {} no se une con ninguno de los demás.</translation></message>
+    <message><source>{} and {} are in line: there is nothing to fold.</source><translation>{} y {} están alineados: no hay nada que plegar.</translation></message>
+    <message><source>{1} turns back on {0}: a corner can fold less than 180 degrees.</source><translation>{1} vuelve sobre {0}: una esquina solo puede plegarse menos de 180 grados.</translation></message>
+    <message><source>The corner between {} and {} bends across a corner of the tube: its walls must be parallel to the bend.</source><translation>La esquina entre {} y {} se dobla sobre una arista del tubo: sus paredes tienen que ser paralelas al plegado.</translation></message>
+    <message><source>{1} does not continue {0} across the fold: give both the same anchor, offsets and rotation.</source><translation>{1} no continúa a {0} a través del plegado: dales a los dos el mismo anclaje, desplazamientos y rotación.</translation></message>
+    <message><source>{} cuts {} at its folded corner with {}: delete it or make that corner the open one.</source><translation>{} corta {} en su esquina plegada con {}: eliminalo o hacé que esa esquina sea la abierta.</translation></message>
+    <message><source>{} cuts {} at its folded corner with {}: delete it.</source><translation>{} corta {} en su esquina plegada con {}: eliminalo.</translation></message>
+    <message><source>{} is not a profile.</source><translation>{} no es un perfil.</translation></message>
+    <message><source>{} is selected more than once.</source><translation>{} está seleccionado más de una vez.</translation></message>
+    <message><source>Select at least two profiles that meet end to end.</source><translation>Seleccioná al menos dos perfiles que se unan extremo con extremo.</translation></message>
+    <message><source>Only a closed frame has an open corner: these profiles already have two free ends.</source><translation>Solo un marco cerrado tiene una esquina abierta: estos perfiles ya tienen dos extremos libres.</translation></message>
+    <message><source>Select first a profile at one end of the chain: {} is in its middle.</source><translation>Seleccioná primero un perfil de un extremo de la cadena: {} está en el medio.</translation></message>
+    <message><source>{} and {} do not meet at a corner.</source><translation>{} y {} no se unen en una esquina.</translation></message>
+    <message><source>The open corner must be at one end of the first selected profile ({}).</source><translation>La esquina abierta tiene que estar en un extremo del primer perfil seleccionado ({}).</translation></message>
+    <message><source>The selected profiles do not form one chain.</source><translation>Los perfiles seleccionados no forman una sola cadena.</translation></message>
+    <message><source>The outer radius of the corner between {} and {} must be between {min:g} and {max:g} mm.</source><translation>El radio exterior de la esquina entre {} y {} tiene que estar entre {min:g} y {max:g} mm.</translation></message>
+    <message><source>The K-factor of the corner between {} and {} must be between 0 and 1.</source><translation>El factor K de la esquina entre {} y {} tiene que estar entre 0 y 1.</translation></message>
+    <message><source>The key does not fit in the notch between {} and {} with this radius: make the radius smaller or turn the key off.</source><translation>La llave no entra en la muesca entre {} y {} con este radio: achicá el radio o desactivá la llave.</translation></message>
+    <message><source>The corner between {} and {} has no Folded Corner object.</source><translation>La esquina entre {} y {} no tiene objeto Esquina plegada.</translation></message>
+    <message><source>The key does not fit in the notch between {} and {}: make it smaller.</source><translation>La llave no entra en la muesca entre {} y {}: achicala.</translation></message>
+    <message><source>{} is too short for the radius of its corners.</source><translation>{} es demasiado corto para el radio de sus esquinas.</translation></message>
+    <message><source>{} is too short for the stepped joint of the open corner.</source><translation>{} es demasiado corto para la unión escalonada de la esquina abierta.</translation></message>
+    <message><source>{}: its developed length ({:.1f} mm) is longer than the stock length of the cut list ({:.1f} mm).
+</source><translation>{}: su longitud desarrollada ({:.1f} mm) supera la longitud de barra de la lista de cortes ({:.1f} mm).
+</translation></message>
+    <message><source>{} does not fold into one solid: change its bend settings.</source><translation>{} no se pliega en un solo sólido: cambiá sus valores de plegado.</translation></message>
+    <message><source>{} does not unfold into one solid: change its bend settings.</source><translation>{} no se despliega en un solo sólido: cambiá sus valores de plegado.</translation></message>
+    <message><source>Folded Bar</source><translation>Barra plegada</translation></message>
+    <message><source>Corners</source><translation>Esquinas</translation></message>
+    <message><source>Gap between the notch flanks and around the key, half on each side</source><translation>Separación entre los flancos de la muesca y alrededor de la llave, la mitad de cada lado</translation></message>
+    <message><source>Clearance</source><translation>Holgura</translation></message>
+    <message><source>Interlocking key</source><translation>Llave de encastre</translation></message>
+    <message><source>Diameter of the key, a half circle on the miter line; Default: a quarter of the tube depth across the bent wall</source><translation>Diámetro de la llave, un medio círculo sobre la línea del inglete; Predeterminado: un cuarto de la medida del tubo perpendicular a la pared doblada</translation></message>
+    <message><source>Key diameter</source><translation>Diámetro de la llave</translation></message>
+    <message><source>Default</source><translation>Predeterminado</translation></message>
+    <message><source>K-factor</source><translation>Factor K</translation></message>
+    <message><source>Folded Miters</source><translation>Ingletes plegados</translation></message>
+    <message><source>Tube</source><translation>Tubo</translation></message>
+    <message><source>Material and wall thickness of the tubes, from their profile</source><translation>Material y espesor de pared de los tubos, tomados de su perfil</translation></message>
+    <message><source>Corners from the start of the bar: click, Ctrl+click or Shift+click to select the ones to edit</source><translation>Esquinas desde el inicio de la barra: hacé clic, Ctrl+clic o Mayús+clic para seleccionar las que vas a editar</translation></message>
+    <message><source>Open bar: take off the end tube of the first or last corner selected. Closed frame: open the frame at the selected corner.</source><translation>Barra abierta: quita el tubo del extremo de la primera o la última esquina seleccionada. Marco cerrado: abre el marco en la esquina seleccionada.</translation></message>
+    <message><source>Corner</source><translation>Esquina</translation></message>
+    <message><source>Radius seen outside the bend: the inside radius is it less the wall thickness</source><translation>Radio que se ve por fuera del plegado: el radio interior es este menos el espesor de pared</translation></message>
+    <message><source>Outer radius</source><translation>Radio exterior</translation></message>
+    <message><source>Automatic</source><translation>Automático</translation></message>
+    <message><source>Where the neutral axis sits in the wall, 0 &lt; K &lt;= 1; Automatic: from DIN 6935, by the inside radius and the wall thickness</source><translation>Dónde está la fibra neutra en la pared, 0 &lt; K &lt;= 1; Automático: según DIN 6935, por el radio interior y el espesor de pared</translation></message>
+    <message><source>Open · {} → {}</source><translation>Abierta · {} → {}</translation></message>
+    <message><source>key</source><translation>llave</translation></message>
+    <message><source>no key</source><translation>sin llave</translation></message>
+    <message><source>{} · {} → {} · R {} · {} · clearance {}</source><translation>{} · {} → {} · R {} · {} · holgura {}</translation></message>
+    <message><source>Click the tube where the bar starts.</source><translation>Hacé clic en el tubo donde empieza la barra.</translation></message>
+    <message><source>Click the next tube, after {}.</source><translation>Hacé clic en el tubo siguiente, después de {}.</translation></message>
+    <message><source>Tubes picked: {}</source><translation>Tubos elegidos: {}</translation></message>
+    <message><source>Click a straight part of the folded bar.</source><translation>Hacé clic en una parte recta de la barra plegada.</translation></message>
+    <message><source>{} does not fold into a valid solid: check the cuts on its tubes (a hole or cutout touching an edge or another cut).</source><translation>{} no se pliega en un sólido válido: revisá los cortes de sus tubos (un agujero o calado que toca un borde u otro corte).</translation></message>
+    <message><source>Joint</source><translation>Unión</translation></message>
+    <message><source>Stepped</source><translation>Escalonada</translation></message>
+    <message><source>How the inner wall is cut: Miter, at half the bend angle (a bevel cut); Stepped, an interlock of straight cuts only, for any tube laser</source><translation>Cómo se corta la pared interior: Inglete, a la mitad del ángulo de plegado (un corte biselado); Escalonada, un encastre solo de cortes rectos, para cualquier láser de tubos</translation></message>
+    <message><source>Step depth</source><translation>Profundidad del escalón</translation></message>
+    <message><source>Depth of the step of a Stepped joint across the bent wall; Automatic: the larger of the wall thickness and the outer corner radius of the tube</source><translation>Profundidad del escalón de una unión escalonada, perpendicular a la pared doblada; Automático: el mayor entre el espesor de pared y el radio exterior de las aristas del tubo</translation></message>
+    <message><source>Flip step</source><translation>Invertir escalón</translation></message>
+    <message><source>Swap the tubes of a Stepped joint: the other one covers the step</source><translation>Intercambia los tubos de una unión escalonada: el otro cubre el escalón</translation></message>
+    <message><source>{} · stepped</source><translation>{} · escalonada</translation></message>
+    <message><source>The step depth of the corner between {} and {} must be between {min:g} and {max:g} mm.</source><translation>La profundidad del escalón de la esquina entre {} y {} tiene que estar entre {min:g} y {max:g} mm.</translation></message>
+    <message><source>The step of the corner between {} and {} does not fit at this angle: make the step depth smaller.</source><translation>El escalón de la esquina entre {} y {} no entra con este ángulo: achicá la profundidad del escalón.</translation></message>
+    <message><source>The interlock of the corner between {} and {} needs at least 2 fingers.</source><translation>El encastre de la esquina entre {} y {} necesita al menos 2 aletas.</translation></message>
+    <message><source>The fingers of the corner between {} and {} do not fit: make them fewer or narrower.</source><translation>Las aletas de la esquina entre {} y {} no entran: poné menos o hacelas más angostas.</translation></message>
+    <message><source>The finger tips of the corner between {} and {} must be between 0 and {max:g} mm.</source><translation>El tamaño de la punta de las aletas de la esquina entre {} y {} tiene que estar entre 0 y {max:g} mm.</translation></message>
+    <message><source>The interlock between {} and {} is not on a folded corner of {}.</source><translation>El encastre entre {} y {} no está en una esquina plegada de {}.</translation></message>
+    <message><source>The corner between {} and {} has two interlocks: {} and {}.</source><translation>La esquina entre {} y {} tiene dos encastres: {} y {}.</translation></message>
+    <message><source>Click the inner walls of the two tubes at a folded corner of a Folded Bar or at an End Miter corner for fingers, or a wall of a crossbar and the face of the rail it butts against for tabs.</source><translation>Hacé clic en las paredes interiores de los dos tubos en una esquina plegada de una barra plegada o en una esquina en inglete para aletas, o en una pared de un travesaño y en la cara del larguero contra la que apoya para lengüetas.</translation></message>
+    <message><source>Click the inner wall of the other tube at that corner.</source><translation>Hacé clic en la pared interior del otro tubo en esa esquina.</translation></message>
+    <message><source>Click the inner wall of {}: its face on the inside of the folded corner.</source><translation>Hacé clic en la pared interior de {}: su cara del lado de adentro de la esquina plegada.</translation></message>
+    <message><source>{} is not a Folded Bar: click the inner walls of two tubes of a Folded Bar.</source><translation>{} no es una barra plegada: hacé clic en las paredes interiores de dos tubos de una barra plegada.</translation></message>
+    <message><source>Click both faces on the same Folded Bar.</source><translation>Hacé clic en las dos caras sobre la misma barra plegada.</translation></message>
+    <message><source>{} and {} meet at the open corner of {}, which does not fold: click the inner walls at a folded corner.</source><translation>{} y {} se unen en la esquina abierta de {}, que no se pliega: hacé clic en las paredes interiores en una esquina plegada.</translation></message>
+    <message><source>{} and {} do not meet at a folded corner of {}: click the inner walls of two tubes that do.</source><translation>{} y {} no se unen en una esquina plegada de {}: hacé clic en las paredes interiores de dos tubos que sí se unan.</translation></message>
+    <message><source>The corner between {} and {} has an interlock already: double-click {} to edit it.</source><translation>La esquina entre {} y {} ya tiene un encastre: hacé doble clic en {} para editarlo.</translation></message>
+    <message><source>Interlock</source><translation>Encastre</translation></message>
+    <message><source>Corner: {} → {}</source><translation>Esquina: {} → {}</translation></message>
+    <message><source>Fingers</source><translation>Aletas</translation></message>
+    <message><source>Kind</source><translation>Tipo</translation></message>
+    <message><source>Shape of the interlock: Fingers, at the inner vertex of a folded corner or of an End Miter corner; Tabs, on the end of a crossbar through slots in the rail at a T joint</source><translation>Forma del encastre: Aletas, en el vértice interior de una esquina plegada o de una esquina en inglete; Lengüetas, en el extremo de un travesaño a través de ranuras en el larguero en una unión en T</translation></message>
+    <message><source>Count</source><translation>Cantidad</translation></message>
+    <message><source>Number of fingers, at least 2; the tube before the corner owns the first one</source><translation>Cantidad de aletas, al menos 2; la primera es del tubo anterior a la esquina</translation></message>
+    <message><source>Finger width</source><translation>Ancho de aleta</translation></message>
+    <message><source>Even</source><translation>Uniforme</translation></message>
+    <message><source>Width of every finger but the two outermost, centered; Even: the fingers split the tube evenly</source><translation>Ancho de cada aleta menos las dos de los extremos, centradas; Uniforme: las aletas dividen el tubo en partes iguales</translation></message>
+    <message><source>Tip</source><translation>Punta</translation></message>
+    <message><source>Chamfer</source><translation>Biselada</translation></message>
+    <message><source>Round</source><translation>Redondeada</translation></message>
+    <message><source>Corners of each finger tip: Square, Chamfer or Round, to lead it in</source><translation>Esquinas de la punta de cada aleta: Recta, Biselada o Redondeada, para guiar su entrada</translation></message>
+    <message><source>Tip size</source><translation>Tamaño de punta</translation></message>
+    <message><source>Chamfer leg or radius of the finger tip corners, in the inner wall plane</source><translation>Cateto del bisel o radio de las esquinas de la punta de las aletas, en el plano de la pared interior</translation></message>
+    <message><source>Depth of the finger band across the bent wall; Automatic: the step depth of a Stepped joint</source><translation>Profundidad de la franja de aletas, perpendicular a la pared doblada; Automático: la profundidad del escalón de una unión escalonada</translation></message>
+    <message><source>Gap between every pair of mating finger faces, half on each side</source><translation>Separación entre cada par de caras enfrentadas de las aletas, la mitad de cada lado</translation></message>
+    <message><source>Flip</source><translation>Invertir</translation></message>
+    <message><source>Swap the tubes: the tube after the corner owns the first finger</source><translation>Intercambia los tubos: la primera aleta es del tubo posterior a la esquina</translation></message>
+    <message><source>Create this interlock in its own Undo step and keep the panel open: click the two faces of the next one, with the same settings.</source><translation>Crea este encastre en su propio paso de Deshacer y deja el panel abierto: hacé clic en las dos caras del próximo, con los mismos ajustes.</translation></message>
+    <message><source>{} meets neither end of the bar.</source><translation>{} no se une con ninguno de los extremos de la barra.</translation></message>
+    <message><source>{} is folded by {}: a tube folds into one bar only.</source><translation>{} ya está plegado en {}: un tubo se pliega en una sola barra.</translation></message>
+    <message><source>{} is another Folded Bar: a tube folds into one bar only.</source><translation>{} es otra barra plegada: un tubo se pliega en una sola barra.</translation></message>
+    <message><source>{} is a closed frame: it takes no more tubes.</source><translation>{} es un marco cerrado: no admite más tubos.</translation></message>
+    <message><source>Click the other face of the T joint: the face of the rail the crossbar butts against, or the wall of the crossbar that carries the tabs.</source><translation>Hacé clic en la otra cara de la unión en T: la cara del larguero contra la que apoya el travesaño, o la pared del travesaño que lleva las lengüetas.</translation></message>
+    <message><source>T joint</source><translation>Unión en T</translation></message>
+    <message><source>T joint: {} → {}</source><translation>Unión en T: {} → {}</translation></message>
+    <message><source>Tabs</source><translation>Lengüetas</translation></message>
+    <message><source>Tab width</source><translation>Ancho de lengüeta</translation></message>
+    <message><source>Number of tabs, at least 1, across the flat part of the crossbar wall</source><translation>Cantidad de lengüetas, al menos 1, a lo ancho de la parte plana de la pared del travesaño</translation></message>
+    <message><source>Width of every tab, with equal gaps between them and at both ends; Even: the tabs and the gaps split the flat part of the wall evenly</source><translation>Ancho de cada lengüeta, con huecos iguales entre ellas y en los dos extremos; Uniforme: las lengüetas y los huecos dividen la parte plana de la pared en partes iguales</translation></message>
+    <message><source>Corners of each tab tip: Square, Chamfer or Round, to lead it into its slot</source><translation>Esquinas de la punta de cada lengüeta: Recta, Biselada o Redondeada, para guiarla en su ranura</translation></message>
+    <message><source>Chamfer leg or radius of the tab tip corners, in the crossbar wall plane</source><translation>Cateto del bisel o radio de las esquinas de la punta de las lengüetas, en el plano de la pared del travesaño</translation></message>
+    <message><source>How far the tabs go across the rail wall, along its normal; Automatic: the rail wall thickness, flush with its inside face</source><translation>Cuánto atraviesan las lengüetas la pared del larguero, a lo largo de su normal; Automático: el espesor de pared del larguero, al ras de su cara interior</translation></message>
+    <message><source>Gap around each tab in its slot, half on each side</source><translation>Separación alrededor de cada lengüeta en su ranura, la mitad de cada lado</translation></message>
+    <message><source>There is no T joint between {} and {}: pick a flat face of each tube.</source><translation>No hay una unión en T entre {} y {}: elegí una cara plana de cada tubo.</translation></message>
+    <message><source>Both faces are on {}: click a wall of the crossbar and the face of the rail it butts against.</source><translation>Las dos caras están en {}: hacé clic en una pared del travesaño y en la cara del larguero contra la que apoya.</translation></message>
+    <message><source>There is no T joint between {} and {}: {crossbar} does not end on the face of {rail}.</source><translation>No hay una unión en T entre {} y {}: {crossbar} no termina sobre la cara de {rail}.</translation></message>
+    <message><source>There is no T joint between {} and {}: {crossbar} runs along the face of {rail}.</source><translation>No hay una unión en T entre {} y {}: {crossbar} corre a lo largo de la cara de {rail}.</translation></message>
+    <message><source>There is no T joint between {} and {}: the face of {crossbar} is not a wall along it.</source><translation>No hay una unión en T entre {} y {}: la cara de {crossbar} no es una pared a lo largo de ese tubo.</translation></message>
+    <message><source>The tabs of the T joint between {} and {} need two tubes: {} is a {} profile.</source><translation>Las lengüetas de la unión en T entre {} y {} necesitan dos tubos: {} es un perfil {}.</translation></message>
+    <message><source>The interlock of the T joint between {} and {} needs at least 1 tab.</source><translation>El encastre de la unión en T entre {} y {} necesita al menos 1 lengüeta.</translation></message>
+    <message><source>The tab length of the T joint between {} and {} must be 0 (automatic) or more.</source><translation>La longitud de las lengüetas de la unión en T entre {} y {} tiene que ser 0 (automática) o más.</translation></message>
+    <message><source>The tabs of the T joint between {} and {} do not fit: make them fewer or narrower.</source><translation>Las lengüetas de la unión en T entre {} y {} no entran: poné menos o hacelas más angostas.</translation></message>
+    <message><source>The tab tips of the T joint between {} and {} must be between 0 and {max:g} mm.</source><translation>El tamaño de la punta de las lengüetas de la unión en T entre {} y {} tiene que estar entre 0 y {max:g} mm.</translation></message>
+    <message><source>The slots of the T joint between {} and {} do not fall on the flat part of the face of {rail}.</source><translation>Las ranuras de la unión en T entre {} y {} no caen en la parte plana de la cara de {rail}.</translation></message>
+    <message><source>The T joint between {} and {} already has tabs on that face: {}.</source><translation>La unión en T entre {} y {} ya tiene lengüetas en esa cara: {}.</translation></message>
+    <message><source>The T joint between {} and {} is at a folded corner of {}: the tabs go on a free end of a Folded Bar.</source><translation>La unión en T entre {} y {} está en una esquina plegada de {}: las lengüetas van en un extremo libre de una barra plegada.</translation></message>
+    <message><source>The T joint between {} and {} is at the open corner of {}: the tabs go on a free end of a Folded Bar.</source><translation>La unión en T entre {} y {} está en la esquina abierta de {}: las lengüetas van en un extremo libre de una barra plegada.</translation></message>
+    <message><source>The interlock {} lost the face of {} it was made on.</source><translation>El encastre {} perdió la cara de {} sobre la que se hizo.</translation></message>
+    <message><source>Click the inner wall of the other tube at the End Miter corner for fingers, or the other face of the T joint for tabs.</source><translation>Hacé clic en la pared interior del otro tubo en la esquina en inglete para aletas, o en la otra cara de la unión en T para lengüetas.</translation></message>
+    <message><source>Number of fingers, at least 2; the tube of the first face clicked owns the first one</source><translation>Cantidad de aletas, al menos 2; la primera es del tubo de la primera cara en la que hiciste clic</translation></message>
+    <message><source>Depth of the finger band across the inner walls; Automatic: the step depth of a Stepped joint</source><translation>Profundidad de la franja de aletas, perpendicular a las paredes interiores; Automático: la profundidad del escalón de una unión escalonada</translation></message>
+    <message><source>Swap the tubes: the tube of the second face clicked owns the first finger</source><translation>Intercambia los tubos: la primera aleta es del tubo de la segunda cara en la que hiciste clic</translation></message>
+    <message><source>The faces of {} and {} are not the inner walls of an End Miter corner between them.</source><translation>Las caras de {} y {} no son las paredes interiores de una esquina en inglete entre ellos.</translation></message>
+    <message><source>{} and {} are not the same size along their corner: their fingers cannot match.</source><translation>{} y {} no tienen la misma medida a lo largo de su esquina: sus aletas no pueden coincidir.</translation></message>
+    <message><source>The finger depth of the corner between {} and {} must be between {min:g} and {max:g} mm.</source><translation>La profundidad de las aletas de la esquina entre {} y {} tiene que estar entre {min:g} y {max:g} mm.</translation></message>
+    <message><source>The fingers of the corner between {} and {} do not fit at this angle: make the depth smaller.</source><translation>Las aletas de la esquina entre {} y {} no entran con este ángulo: achicá la profundidad.</translation></message>
+    <message><source>The fingers of the corner between {} and {} do not reach across the miter gap: make the gap smaller or the depth larger.</source><translation>Las aletas de la esquina entre {} y {} no cruzan la separación del inglete: achicá la separación o agrandá la profundidad.</translation></message>
+    <message><source>Both faces are on {}: click the inner wall of each tube of the End Miter corner.</source><translation>Las dos caras están en {}: hacé clic en la pared interior de cada tubo de la esquina en inglete.</translation></message>
+    <message><source>The fingers of the corner between {} and {} need two tubes: {} is a {} profile.</source><translation>Las aletas de la esquina entre {} y {} necesitan dos tubos: {} es un perfil {}.</translation></message>
+    <message><source>The fingers of the corner between {} and {} need an End Miter of each tube against the other: make them with Miter Ends.</source><translation>Las aletas de la esquina entre {} y {} necesitan un inglete de cada tubo contra el otro: hacelos con Crear ingletes.</translation></message>
+    <message><source>The fingers of the corner between {} and {} need an End Miter of {} against {}: make it with Miter Ends.</source><translation>Las aletas de la esquina entre {} y {} necesitan un inglete de {} contra {}: hacelo con Crear ingletes.</translation></message>
+    <message><source>The End Miters of {} and {} have different gaps: give them the same Gap.</source><translation>Los ingletes de {} y {} tienen separaciones distintas: dales la misma Separación.</translation></message>
+    <message><source>The corner between {} and {} already has fingers: {}.</source><translation>La esquina entre {} y {} ya tiene aletas: {}.</translation></message>
+    <message><source>The End Miter corner between {} and {} is at a folded corner of {}: the fingers go on a free end of a Folded Bar.</source><translation>La esquina en inglete entre {} y {} está en una esquina plegada de {}: las aletas van en un extremo libre de una barra plegada.</translation></message>
+    <message><source>The End Miter corner between {} and {} is at the open corner of {}: the fingers go on a free end of a Folded Bar.</source><translation>La esquina en inglete entre {} y {} está en la esquina abierta de {}: las aletas van en un extremo libre de una barra plegada.</translation></message>
+    <message><source>Square</source><comment>interlock tip</comment><translation>Recta</translation></message>
+    <message><source>Length of the extrusion direction 1</source><translation>Longitud de la extrusión en la dirección 1</translation></message>
+    <message><source>The sketch for the cut</source><translation>El croquis del corte</translation></message>
+    <message><source>Accepting CreateProfile
+</source><translation>Aceptando Crear perfil
+</translation></message>
+    <message><source>Click a section bounding-box anchor to align profile (or use arrow keys).</source><translation>Hacé clic en un anclaje del rectángulo envolvente de la sección para alinear el perfil (o usá las flechas).</translation></message>
+    <message><source>End of the face along the profile the reference vertex was on: 1, -1 or 0</source><translation>Extremo de la cara, a lo largo del perfil, en el que estaba el vértice de referencia: 1, -1 o 0</translation></message>
+    <message><source>Failed to create profile</source><translation>No se pudo crear el perfil</translation></message>
+    <message><source>Not Accepting CreateProfile
+Select Edges or set Length
+</source><translation>Crear perfil no aceptado
+Seleccione aristas o defina la longitud
+</translation></message>
+    <message><source>Offset</source><translation>Desplazamiento</translation></message>
+    <message><source>Opening CreateBOM
+</source><translation>Abriendo Crear lista de materiales
+</translation></message>
+    <message><source>Rejecting CreateBOM
+</source><translation>Crear lista de materiales cancelado
+</translation></message>
+    <message><source>Section alignment</source><translation>Alineación de la sección</translation></message>
+    <message><source>Select Edges or set Length to create a profile
+</source><translation>Seleccione aristas o defina la longitud para crear un perfil
+</translation></message>
+    <message><source>Where the anchor put the section when the reference was taken, local to the profile</source><translation>Dónde ubicaba el anclaje a la sección al tomar la referencia, local al perfil</translation></message>
+    <message><source>{}: no trimming face cuts the profile, it is left uncut.
+</source><translation>{}: ninguna cara de recorte corta el perfil, queda sin cortar.
+</translation></message>
+    <message><source>{}: the discarded piece cannot be shown: {}
+</source><translation>{}: no se puede mostrar la pieza descartada: {}
+</translation></message>
+    <message><source>Hinge at tangent</source><translation>Bisagra en la tangente</translation></message>
+    <message><source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source><translation>Iniciar la muesca donde terminan los bordes redondeados del tubo: se pliegan con la pared, así cada corte de la muesca atraviesa solo caras planas</translation></message>
 </context>
 <context>
     <name>MaxProFrame_ParametricLine</name>
@@ -1420,170 +1599,6 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Export all TechDraw Pages as PDF</source><translation>Exportar todas las páginas TechDraw a PDF</translation></message>
 </context>
 <context>
-    <name>MaxProFrame</name>
-    <message><source>{} has no path to fold.</source><translation>{} no tiene trayectoria para plegar.</translation></message>
-    <message><source>{} follows a curved path: only straight profiles can be folded.</source><translation>{} sigue una trayectoria curva: solo se pueden plegar perfiles rectos.</translation></message>
-    <message><source>{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded.</source><translation>{} es un perfil {}: solo se pueden plegar los perfiles Tubo Cuadrado Hueco y Tubo Rectangular Hueco.</translation></message>
-    <message><source>{} is not the same tube as {}: {} instead of {}.</source><translation>{} no es el mismo tubo que {}: {} en lugar de {}.</translation></message>
-    <message><source>More than two of the selected profiles meet at one point.</source><translation>Más de dos de los perfiles seleccionados se unen en un mismo punto.</translation></message>
-    <message><source>The selected profiles do not form one chain: {} meets none of the others.</source><translation>Los perfiles seleccionados no forman una sola cadena: {} no se une con ninguno de los demás.</translation></message>
-    <message><source>{} and {} are in line: there is nothing to fold.</source><translation>{} y {} están alineados: no hay nada que plegar.</translation></message>
-    <message><source>{1} turns back on {0}: a corner can fold less than 180 degrees.</source><translation>{1} vuelve sobre {0}: una esquina solo puede plegarse menos de 180 grados.</translation></message>
-    <message><source>The corner between {} and {} bends across a corner of the tube: its walls must be parallel to the bend.</source><translation>La esquina entre {} y {} se dobla sobre una arista del tubo: sus paredes tienen que ser paralelas al plegado.</translation></message>
-    <message><source>{1} does not continue {0} across the fold: give both the same anchor, offsets and rotation.</source><translation>{1} no continúa a {0} a través del plegado: dales a los dos el mismo anclaje, desplazamientos y rotación.</translation></message>
-    <message><source>{} cuts {} at its folded corner with {}: delete it or make that corner the open one.</source><translation>{} corta {} en su esquina plegada con {}: eliminalo o hacé que esa esquina sea la abierta.</translation></message>
-    <message><source>{} cuts {} at its folded corner with {}: delete it.</source><translation>{} corta {} en su esquina plegada con {}: eliminalo.</translation></message>
-    <message><source>{} is not a profile.</source><translation>{} no es un perfil.</translation></message>
-    <message><source>{} is selected more than once.</source><translation>{} está seleccionado más de una vez.</translation></message>
-    <message><source>Select at least two profiles that meet end to end.</source><translation>Seleccioná al menos dos perfiles que se unan extremo con extremo.</translation></message>
-    <message><source>Only a closed frame has an open corner: these profiles already have two free ends.</source><translation>Solo un marco cerrado tiene una esquina abierta: estos perfiles ya tienen dos extremos libres.</translation></message>
-    <message><source>Select first a profile at one end of the chain: {} is in its middle.</source><translation>Seleccioná primero un perfil de un extremo de la cadena: {} está en el medio.</translation></message>
-    <message><source>{} and {} do not meet at a corner.</source><translation>{} y {} no se unen en una esquina.</translation></message>
-    <message><source>The open corner must be at one end of the first selected profile ({}).</source><translation>La esquina abierta tiene que estar en un extremo del primer perfil seleccionado ({}).</translation></message>
-    <message><source>The selected profiles do not form one chain.</source><translation>Los perfiles seleccionados no forman una sola cadena.</translation></message>
-    <message><source>The outer radius of the corner between {} and {} must be between {min:g} and {max:g} mm.</source><translation>El radio exterior de la esquina entre {} y {} tiene que estar entre {min:g} y {max:g} mm.</translation></message>
-    <message><source>The K-factor of the corner between {} and {} must be between 0 and 1.</source><translation>El factor K de la esquina entre {} y {} tiene que estar entre 0 y 1.</translation></message>
-    <message><source>The key does not fit in the notch between {} and {} with this radius: make the radius smaller or turn the key off.</source><translation>La llave no entra en la muesca entre {} y {} con este radio: achicá el radio o desactivá la llave.</translation></message>
-    <message><source>The corner between {} and {} has no Folded Corner object.</source><translation>La esquina entre {} y {} no tiene objeto Esquina plegada.</translation></message>
-    <message><source>The key does not fit in the notch between {} and {}: make it smaller.</source><translation>La llave no entra en la muesca entre {} y {}: achicala.</translation></message>
-    <message><source>{} is too short for the radius of its corners.</source><translation>{} es demasiado corto para el radio de sus esquinas.</translation></message>
-    <message><source>{} is too short for the stepped joint of the open corner.</source><translation>{} es demasiado corto para la unión escalonada de la esquina abierta.</translation></message>
-    <message><source>{}: its developed length ({:.1f} mm) is longer than the stock length of the cut list ({:.1f} mm).
-</source><translation>{}: su longitud desarrollada ({:.1f} mm) supera la longitud de barra de la lista de cortes ({:.1f} mm).
-</translation></message>
-    <message><source>{} does not fold into one solid: change its bend settings.</source><translation>{} no se pliega en un solo sólido: cambiá sus valores de plegado.</translation></message>
-    <message><source>{} does not unfold into one solid: change its bend settings.</source><translation>{} no se despliega en un solo sólido: cambiá sus valores de plegado.</translation></message>
-    <message><source>Folded Bar</source><translation>Barra plegada</translation></message>
-    <message><source>Corners</source><translation>Esquinas</translation></message>
-    <message><source>Gap between the notch flanks and around the key, half on each side</source><translation>Separación entre los flancos de la muesca y alrededor de la llave, la mitad de cada lado</translation></message>
-    <message><source>Clearance</source><translation>Holgura</translation></message>
-    <message><source>Interlocking key</source><translation>Llave de encastre</translation></message>
-    <message><source>Diameter of the key, a half circle on the miter line; Default: a quarter of the tube depth across the bent wall</source><translation>Diámetro de la llave, un medio círculo sobre la línea del inglete; Predeterminado: un cuarto de la medida del tubo perpendicular a la pared doblada</translation></message>
-    <message><source>Key diameter</source><translation>Diámetro de la llave</translation></message>
-    <message><source>Preview</source><translation>Previsualización</translation></message>
-    <message><source>Update automatically</source><translation>Actualizar automáticamente</translation></message>
-    <message><source>Default</source><translation>Predeterminado</translation></message>
-    <message><source>Pending changes</source><translation>Cambios pendientes</translation></message>
-    <message><source>Preview updated</source><translation>Previsualización actualizada</translation></message>
-    <message><source>No preview</source><translation>Sin previsualización</translation></message>
-    <message><source>K-factor</source><translation>Factor K</translation></message>
-    <message><source>Folded Miters</source><translation>Ingletes plegados</translation></message>
-    <message><source>Tube</source><translation>Tubo</translation></message>
-    <message><source>Material and wall thickness of the tubes, from their profile</source><translation>Material y espesor de pared de los tubos, tomados de su perfil</translation></message>
-    <message><source>Corners from the start of the bar: click, Ctrl+click or Shift+click to select the ones to edit</source><translation>Esquinas desde el inicio de la barra: hacé clic, Ctrl+clic o Mayús+clic para seleccionar las que vas a editar</translation></message>
-    <message><source>Remove</source><translation>Quitar</translation></message>
-    <message><source>Open bar: take off the end tube of the first or last corner selected. Closed frame: open the frame at the selected corner.</source><translation>Barra abierta: quita el tubo del extremo de la primera o la última esquina seleccionada. Marco cerrado: abre el marco en la esquina seleccionada.</translation></message>
-    <message><source>Corner</source><translation>Esquina</translation></message>
-    <message><source>Radius seen outside the bend: the inside radius is it less the wall thickness</source><translation>Radio que se ve por fuera del plegado: el radio interior es este menos el espesor de pared</translation></message>
-    <message><source>Outer radius</source><translation>Radio exterior</translation></message>
-    <message><source>Automatic</source><translation>Automático</translation></message>
-    <message><source>Where the neutral axis sits in the wall, 0 &lt; K &lt;= 1; Automatic: from DIN 6935, by the inside radius and the wall thickness</source><translation>Dónde está la fibra neutra en la pared, 0 &lt; K &lt;= 1; Automático: según DIN 6935, por el radio interior y el espesor de pared</translation></message>
-    <message><source>Open · {} → {}</source><translation>Abierta · {} → {}</translation></message>
-    <message><source>key</source><translation>llave</translation></message>
-    <message><source>no key</source><translation>sin llave</translation></message>
-    <message><source>{} · {} → {} · R {} · {} · clearance {}</source><translation>{} · {} → {} · R {} · {} · holgura {}</translation></message>
-    <message><source>Click the tube where the bar starts.</source><translation>Hacé clic en el tubo donde empieza la barra.</translation></message>
-    <message><source>Click the next tube, after {}.</source><translation>Hacé clic en el tubo siguiente, después de {}.</translation></message>
-    <message><source>Tubes picked: {}</source><translation>Tubos elegidos: {}</translation></message>
-    <message><source>Click a straight part of the folded bar.</source><translation>Hacé clic en una parte recta de la barra plegada.</translation></message>
-    <message><source>{} does not fold into a valid solid: check the cuts on its tubes (a hole or cutout touching an edge or another cut).</source><translation>{} no se pliega en un sólido válido: revisá los cortes de sus tubos (un agujero o calado que toca un borde u otro corte).</translation></message>
-    <message><source>Joint</source><translation>Unión</translation></message>
-    <message><source>Miter</source><translation>Inglete</translation></message>
-    <message><source>Stepped</source><translation>Escalonada</translation></message>
-    <message><source>How the inner wall is cut: Miter, at half the bend angle (a bevel cut); Stepped, an interlock of straight cuts only, for any tube laser</source><translation>Cómo se corta la pared interior: Inglete, a la mitad del ángulo de plegado (un corte biselado); Escalonada, un encastre solo de cortes rectos, para cualquier láser de tubos</translation></message>
-    <message><source>Step depth</source><translation>Profundidad del escalón</translation></message>
-    <message><source>Depth of the step of a Stepped joint across the bent wall; Automatic: the larger of the wall thickness and the outer corner radius of the tube</source><translation>Profundidad del escalón de una unión escalonada, perpendicular a la pared doblada; Automático: el mayor entre el espesor de pared y el radio exterior de las aristas del tubo</translation></message>
-    <message><source>Flip step</source><translation>Invertir escalón</translation></message>
-    <message><source>Swap the tubes of a Stepped joint: the other one covers the step</source><translation>Intercambia los tubos de una unión escalonada: el otro cubre el escalón</translation></message>
-    <message><source>{} · stepped</source><translation>{} · escalonada</translation></message>
-    <message><source>The step depth of the corner between {} and {} must be between {min:g} and {max:g} mm.</source><translation>La profundidad del escalón de la esquina entre {} y {} tiene que estar entre {min:g} y {max:g} mm.</translation></message>
-    <message><source>The step of the corner between {} and {} does not fit at this angle: make the step depth smaller.</source><translation>El escalón de la esquina entre {} y {} no entra con este ángulo: achicá la profundidad del escalón.</translation></message>
-    <message><source>The interlock of the corner between {} and {} needs at least 2 fingers.</source><translation>El encastre de la esquina entre {} y {} necesita al menos 2 aletas.</translation></message>
-    <message><source>The fingers of the corner between {} and {} do not fit: make them fewer or narrower.</source><translation>Las aletas de la esquina entre {} y {} no entran: poné menos o hacelas más angostas.</translation></message>
-    <message><source>The finger tips of the corner between {} and {} must be between 0 and {max:g} mm.</source><translation>El tamaño de la punta de las aletas de la esquina entre {} y {} tiene que estar entre 0 y {max:g} mm.</translation></message>
-    <message><source>The interlock between {} and {} is not on a folded corner of {}.</source><translation>El encastre entre {} y {} no está en una esquina plegada de {}.</translation></message>
-    <message><source>The corner between {} and {} has two interlocks: {} and {}.</source><translation>La esquina entre {} y {} tiene dos encastres: {} y {}.</translation></message>
-    <message><source>Click the inner walls of the two tubes at a folded corner of a Folded Bar or at an End Miter corner for fingers, or a wall of a crossbar and the face of the rail it butts against for tabs.</source><translation>Hacé clic en las paredes interiores de los dos tubos en una esquina plegada de una barra plegada o en una esquina en inglete para aletas, o en una pared de un travesaño y en la cara del larguero contra la que apoya para lengüetas.</translation></message>
-    <message><source>Click the inner wall of the other tube at that corner.</source><translation>Hacé clic en la pared interior del otro tubo en esa esquina.</translation></message>
-    <message><source>Click the inner wall of {}: its face on the inside of the folded corner.</source><translation>Hacé clic en la pared interior de {}: su cara del lado de adentro de la esquina plegada.</translation></message>
-    <message><source>{} is not a Folded Bar: click the inner walls of two tubes of a Folded Bar.</source><translation>{} no es una barra plegada: hacé clic en las paredes interiores de dos tubos de una barra plegada.</translation></message>
-    <message><source>Click both faces on the same Folded Bar.</source><translation>Hacé clic en las dos caras sobre la misma barra plegada.</translation></message>
-    <message><source>{} and {} meet at the open corner of {}, which does not fold: click the inner walls at a folded corner.</source><translation>{} y {} se unen en la esquina abierta de {}, que no se pliega: hacé clic en las paredes interiores en una esquina plegada.</translation></message>
-    <message><source>{} and {} do not meet at a folded corner of {}: click the inner walls of two tubes that do.</source><translation>{} y {} no se unen en una esquina plegada de {}: hacé clic en las paredes interiores de dos tubos que sí se unan.</translation></message>
-    <message><source>The corner between {} and {} has an interlock already: double-click {} to edit it.</source><translation>La esquina entre {} y {} ya tiene un encastre: hacé doble clic en {} para editarlo.</translation></message>
-    <message><source>Interlock</source><translation>Encastre</translation></message>
-    <message><source>Corner: {} → {}</source><translation>Esquina: {} → {}</translation></message>
-    <message><source>Fingers</source><translation>Aletas</translation></message>
-    <message><source>Kind</source><translation>Tipo</translation></message>
-    <message><source>Shape of the interlock: Fingers, at the inner vertex of a folded corner or of an End Miter corner; Tabs, on the end of a crossbar through slots in the rail at a T joint</source><translation>Forma del encastre: Aletas, en el vértice interior de una esquina plegada o de una esquina en inglete; Lengüetas, en el extremo de un travesaño a través de ranuras en el larguero en una unión en T</translation></message>
-    <message><source>Count</source><translation>Cantidad</translation></message>
-    <message><source>Number of fingers, at least 2; the tube before the corner owns the first one</source><translation>Cantidad de aletas, al menos 2; la primera es del tubo anterior a la esquina</translation></message>
-    <message><source>Finger width</source><translation>Ancho de aleta</translation></message>
-    <message><source>Even</source><translation>Uniforme</translation></message>
-    <message><source>Width of every finger but the two outermost, centered; Even: the fingers split the tube evenly</source><translation>Ancho de cada aleta menos las dos de los extremos, centradas; Uniforme: las aletas dividen el tubo en partes iguales</translation></message>
-    <message><source>Tip</source><translation>Punta</translation></message>
-    <message><source>Square</source><translation>Recta</translation></message>
-    <message><source>Chamfer</source><translation>Biselada</translation></message>
-    <message><source>Round</source><translation>Redondeada</translation></message>
-    <message><source>Corners of each finger tip: Square, Chamfer or Round, to lead it in</source><translation>Esquinas de la punta de cada aleta: Recta, Biselada o Redondeada, para guiar su entrada</translation></message>
-    <message><source>Tip size</source><translation>Tamaño de punta</translation></message>
-    <message><source>Chamfer leg or radius of the finger tip corners, in the inner wall plane</source><translation>Cateto del bisel o radio de las esquinas de la punta de las aletas, en el plano de la pared interior</translation></message>
-    <message><source>Depth</source><translation>Profundidad</translation></message>
-    <message><source>Depth of the finger band across the bent wall; Automatic: the step depth of a Stepped joint</source><translation>Profundidad de la franja de aletas, perpendicular a la pared doblada; Automático: la profundidad del escalón de una unión escalonada</translation></message>
-    <message><source>Gap between every pair of mating finger faces, half on each side</source><translation>Separación entre cada par de caras enfrentadas de las aletas, la mitad de cada lado</translation></message>
-    <message><source>Flip</source><translation>Invertir</translation></message>
-    <message><source>Swap the tubes: the tube after the corner owns the first finger</source><translation>Intercambia los tubos: la primera aleta es del tubo posterior a la esquina</translation></message>
-    <message><source>Create this interlock in its own Undo step and keep the panel open: click the two faces of the next one, with the same settings.</source><translation>Crea este encastre en su propio paso de Deshacer y deja el panel abierto: hacé clic en las dos caras del próximo, con los mismos ajustes.</translation></message>
-    <message><source>{} meets neither end of the bar.</source><translation>{} no se une con ninguno de los extremos de la barra.</translation></message>
-    <message><source>{} is folded by {}: a tube folds into one bar only.</source><translation>{} ya está plegado en {}: un tubo se pliega en una sola barra.</translation></message>
-    <message><source>{} is another Folded Bar: a tube folds into one bar only.</source><translation>{} es otra barra plegada: un tubo se pliega en una sola barra.</translation></message>
-    <message><source>{} is a closed frame: it takes no more tubes.</source><translation>{} es un marco cerrado: no admite más tubos.</translation></message>
-    <message><source>Click the other face of the T joint: the face of the rail the crossbar butts against, or the wall of the crossbar that carries the tabs.</source><translation>Hacé clic en la otra cara de la unión en T: la cara del larguero contra la que apoya el travesaño, o la pared del travesaño que lleva las lengüetas.</translation></message>
-    <message><source>T joint</source><translation>Unión en T</translation></message>
-    <message><source>T joint: {} → {}</source><translation>Unión en T: {} → {}</translation></message>
-    <message><source>Tabs</source><translation>Lengüetas</translation></message>
-    <message><source>Tab width</source><translation>Ancho de lengüeta</translation></message>
-    <message><source>Length</source><translation>Longitud</translation></message>
-    <message><source>Number of tabs, at least 1, across the flat part of the crossbar wall</source><translation>Cantidad de lengüetas, al menos 1, a lo ancho de la parte plana de la pared del travesaño</translation></message>
-    <message><source>Width of every tab, with equal gaps between them and at both ends; Even: the tabs and the gaps split the flat part of the wall evenly</source><translation>Ancho de cada lengüeta, con huecos iguales entre ellas y en los dos extremos; Uniforme: las lengüetas y los huecos dividen la parte plana de la pared en partes iguales</translation></message>
-    <message><source>Corners of each tab tip: Square, Chamfer or Round, to lead it into its slot</source><translation>Esquinas de la punta de cada lengüeta: Recta, Biselada o Redondeada, para guiarla en su ranura</translation></message>
-    <message><source>Chamfer leg or radius of the tab tip corners, in the crossbar wall plane</source><translation>Cateto del bisel o radio de las esquinas de la punta de las lengüetas, en el plano de la pared del travesaño</translation></message>
-    <message><source>How far the tabs go across the rail wall, along its normal; Automatic: the rail wall thickness, flush with its inside face</source><translation>Cuánto atraviesan las lengüetas la pared del larguero, a lo largo de su normal; Automático: el espesor de pared del larguero, al ras de su cara interior</translation></message>
-    <message><source>Gap around each tab in its slot, half on each side</source><translation>Separación alrededor de cada lengüeta en su ranura, la mitad de cada lado</translation></message>
-    <message><source>There is no T joint between {} and {}: pick a flat face of each tube.</source><translation>No hay una unión en T entre {} y {}: elegí una cara plana de cada tubo.</translation></message>
-    <message><source>Both faces are on {}: click a wall of the crossbar and the face of the rail it butts against.</source><translation>Las dos caras están en {}: hacé clic en una pared del travesaño y en la cara del larguero contra la que apoya.</translation></message>
-    <message><source>There is no T joint between {} and {}: {crossbar} does not end on the face of {rail}.</source><translation>No hay una unión en T entre {} y {}: {crossbar} no termina sobre la cara de {rail}.</translation></message>
-    <message><source>There is no T joint between {} and {}: {crossbar} runs along the face of {rail}.</source><translation>No hay una unión en T entre {} y {}: {crossbar} corre a lo largo de la cara de {rail}.</translation></message>
-    <message><source>There is no T joint between {} and {}: the face of {crossbar} is not a wall along it.</source><translation>No hay una unión en T entre {} y {}: la cara de {crossbar} no es una pared a lo largo de ese tubo.</translation></message>
-    <message><source>The tabs of the T joint between {} and {} need two tubes: {} is a {} profile.</source><translation>Las lengüetas de la unión en T entre {} y {} necesitan dos tubos: {} es un perfil {}.</translation></message>
-    <message><source>The interlock of the T joint between {} and {} needs at least 1 tab.</source><translation>El encastre de la unión en T entre {} y {} necesita al menos 1 lengüeta.</translation></message>
-    <message><source>The tab length of the T joint between {} and {} must be 0 (automatic) or more.</source><translation>La longitud de las lengüetas de la unión en T entre {} y {} tiene que ser 0 (automática) o más.</translation></message>
-    <message><source>The tabs of the T joint between {} and {} do not fit: make them fewer or narrower.</source><translation>Las lengüetas de la unión en T entre {} y {} no entran: poné menos o hacelas más angostas.</translation></message>
-    <message><source>The tab tips of the T joint between {} and {} must be between 0 and {max:g} mm.</source><translation>El tamaño de la punta de las lengüetas de la unión en T entre {} y {} tiene que estar entre 0 y {max:g} mm.</translation></message>
-    <message><source>The slots of the T joint between {} and {} do not fall on the flat part of the face of {rail}.</source><translation>Las ranuras de la unión en T entre {} y {} no caen en la parte plana de la cara de {rail}.</translation></message>
-    <message><source>The T joint between {} and {} already has tabs on that face: {}.</source><translation>La unión en T entre {} y {} ya tiene lengüetas en esa cara: {}.</translation></message>
-    <message><source>The T joint between {} and {} is at a folded corner of {}: the tabs go on a free end of a Folded Bar.</source><translation>La unión en T entre {} y {} está en una esquina plegada de {}: las lengüetas van en un extremo libre de una barra plegada.</translation></message>
-    <message><source>The T joint between {} and {} is at the open corner of {}: the tabs go on a free end of a Folded Bar.</source><translation>La unión en T entre {} y {} está en la esquina abierta de {}: las lengüetas van en un extremo libre de una barra plegada.</translation></message>
-    <message><source>The interlock {} lost the face of {} it was made on.</source><translation>El encastre {} perdió la cara de {} sobre la que se hizo.</translation></message>
-    <message><source>Click the inner wall of the other tube at the End Miter corner for fingers, or the other face of the T joint for tabs.</source><translation>Hacé clic en la pared interior del otro tubo en la esquina en inglete para aletas, o en la otra cara de la unión en T para lengüetas.</translation></message>
-    <message><source>Number of fingers, at least 2; the tube of the first face clicked owns the first one</source><translation>Cantidad de aletas, al menos 2; la primera es del tubo de la primera cara en la que hiciste clic</translation></message>
-    <message><source>Depth of the finger band across the inner walls; Automatic: the step depth of a Stepped joint</source><translation>Profundidad de la franja de aletas, perpendicular a las paredes interiores; Automático: la profundidad del escalón de una unión escalonada</translation></message>
-    <message><source>Swap the tubes: the tube of the second face clicked owns the first finger</source><translation>Intercambia los tubos: la primera aleta es del tubo de la segunda cara en la que hiciste clic</translation></message>
-    <message><source>The faces of {} and {} are not the inner walls of an End Miter corner between them.</source><translation>Las caras de {} y {} no son las paredes interiores de una esquina en inglete entre ellos.</translation></message>
-    <message><source>{} and {} are not the same size along their corner: their fingers cannot match.</source><translation>{} y {} no tienen la misma medida a lo largo de su esquina: sus aletas no pueden coincidir.</translation></message>
-    <message><source>The finger depth of the corner between {} and {} must be between {min:g} and {max:g} mm.</source><translation>La profundidad de las aletas de la esquina entre {} y {} tiene que estar entre {min:g} y {max:g} mm.</translation></message>
-    <message><source>The fingers of the corner between {} and {} do not fit at this angle: make the depth smaller.</source><translation>Las aletas de la esquina entre {} y {} no entran con este ángulo: achicá la profundidad.</translation></message>
-    <message><source>The fingers of the corner between {} and {} do not reach across the miter gap: make the gap smaller or the depth larger.</source><translation>Las aletas de la esquina entre {} y {} no cruzan la separación del inglete: achicá la separación o agrandá la profundidad.</translation></message>
-    <message><source>Both faces are on {}: click the inner wall of each tube of the End Miter corner.</source><translation>Las dos caras están en {}: hacé clic en la pared interior de cada tubo de la esquina en inglete.</translation></message>
-    <message><source>The fingers of the corner between {} and {} need two tubes: {} is a {} profile.</source><translation>Las aletas de la esquina entre {} y {} necesitan dos tubos: {} es un perfil {}.</translation></message>
-    <message><source>The fingers of the corner between {} and {} need an End Miter of each tube against the other: make them with Miter Ends.</source><translation>Las aletas de la esquina entre {} y {} necesitan un inglete de cada tubo contra el otro: hacelos con Crear ingletes.</translation></message>
-    <message><source>The fingers of the corner between {} and {} need an End Miter of {} against {}: make it with Miter Ends.</source><translation>Las aletas de la esquina entre {} y {} necesitan un inglete de {} contra {}: hacelo con Crear ingletes.</translation></message>
-    <message><source>The End Miters of {} and {} have different gaps: give them the same Gap.</source><translation>Los ingletes de {} y {} tienen separaciones distintas: dales la misma Separación.</translation></message>
-    <message><source>The corner between {} and {} already has fingers: {}.</source><translation>La esquina entre {} y {} ya tiene aletas: {}.</translation></message>
-    <message><source>The End Miter corner between {} and {} is at a folded corner of {}: the fingers go on a free end of a Folded Bar.</source><translation>La esquina en inglete entre {} y {} está en una esquina plegada de {}: las aletas van en un extremo libre de una barra plegada.</translation></message>
-    <message><source>The End Miter corner between {} and {} is at the open corner of {}: the fingers go on a free end of a Folded Bar.</source><translation>La esquina en inglete entre {} y {} está en la esquina abierta de {}: las aletas van en un extremo libre de una barra plegada.</translation></message>
-</context>
-<context>
     <name>MaxProFrame_FoldedBar</name>
     <message><source>Folded Bar</source><translation>Barra plegada</translation></message>
     <message><source>&lt;b&gt;Folded Bar&lt;/b&gt;&lt;br&gt;&lt;br&gt;Click two or more tube profiles (or pieces made from them) that meet end to end, the first one where the bar starts: their corners fold, with a V notch, a key and a relief cut by the laser and the outer wall bent. A closed frame stays open at one corner. Double-click the bar to edit it.</source><translation>&lt;b&gt;Barra plegada&lt;/b&gt;&lt;br&gt;&lt;br&gt;Hacé clic en dos o más perfiles de tubo (o piezas hechas con ellos) que se unan extremo con extremo, primero en aquel donde empieza la barra: sus esquinas se pliegan, con una muesca en V, una llave y un alivio cortados con láser y la pared exterior doblada. Un marco cerrado queda abierto en una esquina. Doble clic en la barra para editarla.</translation></message>
@@ -1635,5 +1650,21 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Piece and inner wall of the first tube, which owns the first finger</source><translation>Pieza y pared interior del primer tubo, del que es la primera aleta</translation></message>
     <message><source>Piece and inner wall of the second tube</source><translation>Pieza y pared interior del segundo tubo</translation></message>
     <message><source>The Interlock of the End Miter corner this piece adds its fingers for</source><translation>El encastre de la esquina en inglete para el que esta pieza agrega sus aletas</translation></message>
+    <message><source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source><translation>Iniciar la muesca donde terminan los bordes redondeados del tubo: se pliegan con la pared, así cada corte de la muesca atraviesa solo caras planas</translation></message>
+</context>
+<context>
+    <name>Workbench</name>
+    <message><source>MaxProFrame Drawing Primitives</source><translation>MaxProFrame Primitivas de dibujo</translation></message>
+    <message><source>MaxProFrame</source><translation>MaxProFrame</translation></message>
+    <message><source>MaxProFrame Folded Miters</source><translation>MaxProFrame Ingletes plegados</translation></message>
+    <message><source>MaxProFrame Profiles Group</source><translation>MaxProFrame Grupos de perfiles</translation></message>
+    <message><source>MaxProFrame Part Primitives</source><translation>MaxProFrame Primitivas de pieza</translation></message>
+    <message><source>MaxProFrame Output</source><translation>MaxProFrame Salida</translation></message>
+    <message><source>MaxProFrame Utilities</source><translation>MaxProFrame Utilidades</translation></message>
+    <message><source>Profiles and Cuts</source><translation>Perfiles y cortes</translation></message>
+    <message><source>Folded Miters</source><translation>Ingletes plegados</translation></message>
+    <message><source>Profiles Group</source><translation>Grupos de perfiles</translation></message>
+    <message><source>Output</source><translation>Salida</translation></message>
+    <message><source>Utilities</source><translation>Utilidades</translation></message>
 </context>
 </TS>

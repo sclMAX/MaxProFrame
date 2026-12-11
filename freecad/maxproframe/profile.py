@@ -480,7 +480,7 @@ class Profile:
             L = obj.Target[0].getSubObject(obj.Target[1][0]).Length
             L += obj.OffsetA + obj.OffsetB
             obj.ProfileLength = L
-        except:
+        except Exception:
             L = obj.ProfileLength + obj.OffsetA + obj.OffsetB
 
         obj.ApproxWeight = obj.LinearWeight * L / 1000
@@ -1582,7 +1582,7 @@ class ViewProviderProfile:
         if prop in ["Target", "OffsetA", "OffsetB", "RotationAngle"]:
             try:
                 self._updatePoints()
-            except:
+            except Exception:
                 App.Console.PrintMessage(
                     f"Can't update profile {fp.Label} and helper in 3D, maybe linked to a migration\n"
                 )
@@ -1688,7 +1688,7 @@ class ViewProviderProfile:
         return True
 
     def edit(self):
-        FreeCADGui.ActiveDocument.setEdit(self.Object, 0)
+        Gui.ActiveDocument.setEdit(self.Object, 0)
 
 
 class ViewProviderCustomProfile(ViewProviderProfile):
