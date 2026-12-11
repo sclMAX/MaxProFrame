@@ -1,0 +1,198 @@
+---
+title: Threat model — files from other people (STRIDE)
+owner: sclMAX
+sources:
+  - freecad/maxproframe/library_archive.py
+  - freecad/maxproframe/safe_xml.py
+  - freecad/maxproframe/section_library.py
+  - freecad/maxproframe/section_capture.py
+  - freecad/maxproframe/library_manager.py
+  - freecad/maxproframe/custom_profile_cards.py
+  - freecad/maxproframe/custom_section_geometry.py
+  - freecad/maxproframe/dxf_section_import.py
+  - freecad/maxproframe/dxf_section_dialog.py
+  - freecad/maxproframe/create_profiles_tool.py
+  - odd/tasks/portable-custom-libraries.md
+  - odd/tasks/folder-libraries-zip.md
+  - odd/tasks/addons-220-review.md
+verified: 0e7f30c
+status: current
+---
+
+# Threat model
+
+MaxProFrame runs inside the user's FreeCAD process, has no server, no network calls and no accounts
+([context](../architecture/c4-context.md)). The only inputs it takes from other people are files. This
+document covers exactly those (agreed scope: "Yes, imports only", `odd/tasks/architecture-docs.md` S4):
+
+| # | Boundary | What crosses it | Entry points |
+|---|---|---|---|
+| B1 | Library ZIP import (and its mirror, ZIP export) | An archive with `library.json` and `sections/*.FCStd` | `library_archive.py:import_library_zip`, `export_library_zip` |
+| B2 | Folder library in a shared or synced folder | `library.json` and `sections/` written by someone else, registered in place | `library_manager.py:LibraryManager.register_folder_library`, `list_libraries`, `get_library` |
+| B3 | `.FCStd` section assets | FreeCAD documents read by MaxProFrame or opened by FreeCAD | `custom_profile_cards.py:_extract_custom_section_face_from_fcstd`, `render_custom_section_thumbnail`; `section_library.py:get_or_import_section_sketch`, `SectionEditSession.open`, `recalculate_custom_profile_weight` |
+| B4 | DXF section import | An ASCII DXF picked by the user | `dxf_section_import.py:inspect_dxf`, `import_dxf_section` |
+| B5 | Folder-library registry | `<user_dir>/.registry/folders.json`, the local list of registered folders | `library_manager.py:LibraryManager._load_registry`, `_save_registry` |
+
+The checks the code performs on each input are listed once, in
+[Libraries — where untrusted input is validated](../features/libraries/README.md#where-untrusted-input-is-validated);
+this document names the threats and links to those checks by `path:symbol`. Terms (folder library, section asset,
+library ZIP) are in the [glossary](../glossary.md); the file layouts are in [libraries data](../features/libraries/data.md).
+
+```mermaid
+flowchart LR
+    subgraph other["Other people (untrusted)"]
+        zip["Library ZIP"]
+        shared["Shared or synced folder<br/>library.json + sections/"]
+        dxf["DXF file"]
+    end
+    subgraph mpf["MaxProFrame (FreeCAD process)"]
+        arc["library_archive<br/>stage + validate"]
+        lm["LibraryManager<br/>register, list, save"]
+        conf["resolve_and_validate_asset_path"]
+        cards["Thumbnails<br/>safe_xml + BREP"]
+        imp["get_or_import_section_sketch<br/>SectionEditSession"]
+        dxfi["dxf_section_import<br/>preflight + checks"]
+    end
+    subgraph local["Local user data"]
+        libs[("Folder libraries<br/>user_dir/slug")]
+        reg[("Registry<br/>.registry/folders.json")]
+        proj[(".FCStd project")]
+    end
+    subgraph fc["FreeCAD runtime (out of scope)"]
+        open["App.openDocument"]
+        readdxf["Import.readDXF"]
+    end
+    zip --> arc --> libs
+    arc --> lm
+    shared --> lm
+    lm --> reg
+    lm --> conf
+    conf --> cards
+    conf --> imp
+    cards -. "fallback, temp copy" .-> open
+    imp --> open
+    imp --> proj
+    dxf --> dxfi --> readdxf
+```
+
+## Out of scope
+
+- FreeCAD itself: what `App.openDocument` does while loading a document, the native DXF reader (`Import.readDXF`)
+  and the OpenCascade BREP reader (`Part.Shape.importBrepFromString`). The code says so for documents: "native FCStd
+  lifecycle validation remains the runtime's responsibility" ([library ZIP guide](../library-zip.md)). What MaxProFrame
+  does before handing a file to FreeCAD is in scope (see B3).
+- Project `.FCStd` documents exchanged between users: not an import path of MaxProFrame (S4 covers library ZIP, DXF
+  and section assets only).
+- Anyone who can already write as the user's OS account (the user data directory, FreeCAD preferences).
+- Concurrent edits of a synced folder: left to the user's sync tool by decision ("una persona por vez, si hay
+  concurrencia que lo maneje el sistema de sincorizacion", `odd/tasks/portable-custom-libraries.md` S6).
+- Authentication, roles and data classification: there are none (S4: no `auth.md`, no `data-classification.md`).
+
+## B1 — Library ZIP import and export
+
+| STRIDE | Threat | Mitigation in place (code) | Residual risk | Open question |
+|---|---|---|---|---|
+| S | An archive takes the name of a library the user already has, so the user picks the wrong one | `library_archive.py:import_library_zip` calls `LibraryManager._check_name_collision` before claiming a folder; destination must not exist (`os.path.lexists`) | Nothing says who made an archive; any name not already used is accepted | Q1 |
+| T | Zip-slip: a member writes outside the staging folder, overwrites a file, or plants a symlink | `library_archive.py:_member_name` (no `\`, `:`, NUL, leading `/`, empty/`.`/`..` segments); `_index` (regular files only, no duplicates after NFC + casefold); `_stage` (exact member set, files opened `xb` in a fresh `TemporaryDirectory`); `_catalog` → `section_library.py:resolve_and_validate_asset_path`; no `extractall` | Windows reserved names (`CON`, `NUL`…) are not refused by `_member_name`; Windows filesystem behavior is "not verified" ([library ZIP guide](../library-zip.md)) | Q2 |
+| R | An imported library keeps no record of the archive it came from | None | No way to tell later which archive a folder library came from | Q1 |
+| I | Export leaks machine-local data: absolute paths, the source of a duplicate, unrelated files | `library_archive.py:export_library_zip` drops `_metadata.cloned_from`, `_catalog` rejects any absolute path at any depth, only declared assets are written, symlinked asset paths refused, registry never exported | Section assets are copied byte for byte; any metadata FreeCAD wrote inside them (`asset_doc.saveAs` in `section_capture.py:save_section_asset`) goes with them | Q3 |
+| D | Zip bomb or huge archive exhausts memory or disk | `library_archive.py:_index` (`MAX_MEMBERS`, declared `MAX_MEMBER_BYTES`, `MAX_EXPANDED_BYTES`, stored/deflated only, no encryption); `_stream` counts the bytes actually written in `CHUNK_BYTES` chunks | > Inferred: `zipfile.ZipFile` reads the whole central directory before `_index` counts members, so the member limit does not bound that read. A `.FCStd` member is bounded at 64 MiB as a file; what its own inner members expand to when read later is not bounded (B3) | Q4 |
+| E | Import runs code or opens a document | `library_archive.py` module docstring: "Native sketches are never opened here"; `.FCStd` members are copied as bytes; a failed import removes only the folder it created (`shutil.rmtree(destination)`) | The guarantee ends at import: the first thumbnail or profile insertion hands the asset to FreeCAD (B3) | Q5 |
+
+## B2 — Folder library in a shared or synced folder
+
+The portable design expects folders on shared drives ("podria elejir una carpeta de google drive (sincronizada)",
+`odd/tasks/portable-custom-libraries.md` S3). Registering one never writes to it
+(`library_manager.py:LibraryManager.register_folder_library` docstring); other people can keep changing it afterwards.
+
+| STRIDE | Threat | Mitigation in place (code) | Residual risk | Open question |
+|---|---|---|---|---|
+| S | Someone edits the shared `library.json` after registration so its `_metadata.name` equals a stock or legacy library | `_check_name_collision` runs on create, register, save, duplicate and ZIP import | Not re-checked on read: `list_libraries` lists the legacy `[User]` libraries, then registered folders, then stock, and skips any later name already seen, so the renamed folder library **hides the stock catalog of that name** in the manager and in `get_all_profiles` (profile creation) | Q6 |
+| T | Someone replaces a section asset or the catalog values (dimensions, weight, material) | Profiles placed in a project keep a document-local copy of the section (`section_library.py:get_or_import_section_sketch` → `capture_section_sketch`), so existing projects do not change; the material of a folder library is immutable on save (`LibraryManager.save_folder_library`) | Nothing detects a changed asset or catalog (no hash or signature); new profiles use whatever the folder holds | Q1 |
+| R | Who changed a shared library is unknown | None; left to the sync tool (S6) | — | — |
+| I | Saving writes outside the folder | `_validate_not_symlink_escape` on `library.json`; `section_capture.py:save_section_asset` refuses a `sections` symlink escaping the root and publishes with `os.replace` from a temp dir inside `sections/` | — | — |
+| D | A huge or deeply nested `library.json` stalls the manager | A manifest that fails to read is skipped in `list_libraries` (`except Exception: continue`); a folder that is gone is skipped (`os.path.isdir`) | No size limit on `library.json` (`json.load`), as noted in the [libraries open questions](../features/libraries/README.md#open-questions) | Q4 |
+| E | An `asset_path` points outside the library (`../`, absolute, symlink) | `section_library.py:resolve_and_validate_asset_path` on every use: relative, no drive, no `..` before or after normalization, under `sections/`, `sections/` and the real target inside the root | Registration validates the catalog shape only, not each asset ("Existing-folder registration does not validate every referenced asset", `odd/tasks/folder-libraries-zip.md` L4); a bad path fails when used | — |
+
+## B3 — `.FCStd` section assets
+
+Assets arrive through B1 or B2. MaxProFrame reads them in two ways:
+
+1. **Without FreeCAD loading them**: `custom_profile_cards.py:_extract_custom_section_face_from_fcstd` opens the file
+   as a ZIP, parses `Document.xml` with `safe_xml.py:fromstring` (no DTD, no entity declarations; defusedxml when
+   installed, otherwise an expat pre-scan — decided in `odd/tasks/addons-220-review.md` S3, "Import opcional + guard")
+   and reads the shape's `.brp` into `Part.Shape.importBrepFromString`.
+2. **Loaded by FreeCAD** (`App.openDocument`), only after `resolve_and_validate_asset_path`:
+   - in place: `section_library.py:get_or_import_section_sketch` (inserting a custom profile; `UndoMode = 0` on the
+     asset document) and `SectionEditSession.open` (editing a section);
+   - on a temporary copy: `recalculate_custom_profile_weight` and the thumbnail fallback of
+     `custom_profile_cards.py:render_custom_section_thumbnail` when the direct read finds no face.
+
+Thumbnails are drawn whenever Custom Profile cards are shown (`custom_profile_cards.py`, `create_profiles_tool.py`),
+so browsing a library can reach the second path.
+
+| STRIDE | Threat | Mitigation in place (code) | Residual risk | Open question |
+|---|---|---|---|---|
+| S | The asset holds another kind of object under the catalog's `object_name` | Type check `Sketcher::SketchObject` in `get_or_import_section_sketch`, `recalculate_custom_profile_weight`, `render_custom_section_thumbnail`; the section contract `custom_section_geometry.py:build_custom_section_face` | These checks run **after** FreeCAD has loaded the whole document | Q5 |
+| T | Editing or weighing a section modifies the shared asset | Edits go to a new working document and are published as a new asset (`SectionEditSession.open`, `apply`); weight and thumbnail fallback use a temp copy | — | — |
+| R | — | Provenance on the project copy: `FF_Provenance`, `FF_AssetPath`, `FF_AssetId`, `FF_ObjectName` (`get_or_import_section_sketch`) | — | — |
+| I | XML external entities read local files | `safe_xml.py:fromstring` refuses DTD and entity declarations in any encoding | `FF_Provenance` stores the absolute local library root in the project, which travels with any project file the user shares | Q3 |
+| D | Billion-laughs XML, or a `.FCStd` whose internal members expand to gigabytes | `safe_xml.py` (no entity expansion); all exceptions in the direct read return `None` | No size limit: `archive.read("Document.xml")` and `archive.read(brp_file)` read whole members into memory; `App.openDocument` decompresses the document | Q4 |
+| E | Loading a crafted document runs code | MaxProFrame never loads an asset during ZIP import (B1); the direct read avoids FreeCAD for thumbnails when it can | > Inferred: FreeCAD restores each Python feature by importing the module its document names (FrameForge-era documents "store their objects under `freecad.frameforge`", CHANGELOG v1.0.0), so a crafted asset can make FreeCAD import a module available to it and call its restore hooks before any type check. Whether that can execute attacker-chosen code is FreeCAD's behavior, not verified here | Q5 |
+
+## B4 — DXF section import
+
+| STRIDE | Threat | Mitigation in place (code) | Residual risk | Open question |
+|---|---|---|---|---|
+| S | Units in the file make the section silently 25.4 or 1000 times off | `inspect_dxf` never guesses units; unknown `$INSUNITS` needs `unit_override`; the GUI confirms units every time (`dxf_section_dialog.py:DXFUnitsDialog`, `inspect_dxf` docstring) | — | — |
+| T | The native reader sees different geometry from the preflight (parser differential) | `import_dxf_section`: only lines and circular arcs, edge and wire counts must equal the preflight `contour_vertices`, native settings "Join geometry", "Import hidden blocks", "Import layout objects" must be "No", result fully constrained, section contract holds | — | — |
+| R | — | — | The original DXF is not kept with the section (not exported in ZIPs, [library ZIP guide](../library-zip.md)) | — |
+| I | — | The file is only read; the import runs in a temporary document closed in `finally` | — | — |
+| D | Huge DXF | Binary DXF and NUL bytes refused in `_records` | No size limit: `Path.read_bytes` and `splitlines` load the whole file, then `Import.readDXF` parses it again | Q4 |
+| E | Malformed input reaches the native DXF reader | `inspect_dxf` preflight rejects every entity but closed flat `LWPOLYLINE`/`POLYLINE`, non-finite numbers and malformed group pairs before `Import.readDXF` runs | The native reader is FreeCAD code (out of scope). > Inferred: `_native_defaults` sets two Draft DXF preferences and restores them in `finally`; if FreeCAD dies inside the reader they stay changed | — |
+
+## B5 — Folder-library registry
+
+| STRIDE | Threat | Mitigation in place (code) | Residual risk | Open question |
+|---|---|---|---|---|
+| S | A registry entry points at a folder that is not a valid library | Entries are canonical real paths (`_load_registry`, `_save_registry`); registration validates the manifest (`register_folder_library` → `_validate_folder_catalog_data`) | — | — |
+| T | A partial write corrupts the registry | `_save_registry` writes a `mkstemp` file, `fsync`, then `os.replace` | — | — |
+| R | — | — | — | — |
+| I | The list of local library paths leaves the machine | The registry lives in `<user_dir>/.registry/` and is never put in a ZIP ([library ZIP guide](../library-zip.md)) | > Inferred: if `MAXPROFRAME_USER_PROFILES_DIR` ([config](../operations/config.md)) points at a shared folder, the registry and every default library folder are shared with it | Q7 |
+| D | A corrupt registry | Fails closed: corrupt JSON or schema raises `ValueError` in `_load_registry`; only a missing file means "no folders" | `list_libraries` calls `_load_registry` without a guard, so while the file is corrupt listing fails for every library, stock included (manager window, `get_all_profiles` in `create_profiles_tool.py`) | — |
+| E | — | The registry only lists paths; it is written only by `LibraryManager` | — | — |
+
+## Findings
+
+Security-relevant gaps found while checking the code at `0e7f30c` (none is fixed here):
+
+1. **Name shadowing by a shared folder library**: `library_manager.py:LibraryManager.list_libraries` hides a stock
+   catalog whose name a registered folder library takes, and the name check (`_check_name_collision`) runs only when
+   MaxProFrame itself writes. A shared `library.json` edited by someone else can replace "IPE" or any stock catalog in
+   the profile tool.
+2. **Untrusted documents loaded by FreeCAD before type checks**: `section_library.py:get_or_import_section_sketch`
+   and `SectionEditSession.open` open the shared asset in place; `custom_profile_cards.py:render_custom_section_thumbnail`
+   falls back to `App.openDocument` on a temp copy when the direct read finds no face, which a crafted asset can force.
+   The "never opened" property of ZIP import (`library_archive.py`) does not extend past import.
+3. **Unbounded reads**: `custom_profile_cards.py:_extract_custom_section_face_from_fcstd` (`archive.read` of
+   `Document.xml` and the `.brp`), `dxf_section_import.py:_records` (`read_bytes`) and every `json.load` of a folder
+   `library.json`. Already an open question in [libraries](../features/libraries/README.md#open-questions).
+4. **Local path in shared projects**: `section_library.py:get_or_import_section_sketch` writes the canonical library
+   root to `FF_Provenance` of every imported section sketch.
+
+## Open questions
+
+- Q1. Should a library carry an author or origin, and should MaxProFrame detect a changed catalog or asset (hash,
+  signature)? Nothing exists today. TBD (owner: sclMAX)
+- Q2. Should `_member_name` also refuse Windows reserved names and trailing dots or spaces in directory names, given
+  Windows extraction is "not verified"? TBD (owner: sclMAX)
+- Q3. What does a section asset saved by `asset_doc.saveAs` reveal (author, original file name), and should
+  `FF_Provenance` keep an absolute path in project files? TBD (owner: sclMAX)
+- Q4. Size limits for DXF files, folder `library.json`, and the members read inside a `.FCStd`, like the ZIP path has.
+  TBD (owner: sclMAX)
+- Q5. Is loading a crafted `.FCStd` with `App.openDocument` able to run code in the FreeCAD versions MaxProFrame
+  supports (1.1.4 and newer)? If so, should assets be pre-checked (for example only `Sketcher::SketchObject` objects
+  in `Document.xml`, through `safe_xml`) before FreeCAD loads them? TBD (owner: sclMAX)
+- Q6. Should a registered folder library whose name now collides be refused or shown under another name instead of
+  hiding a stock or legacy library? TBD (owner: sclMAX)
+- Q7. Is pointing `MAXPROFRAME_USER_PROFILES_DIR` at a shared folder supported? TBD (owner: sclMAX)

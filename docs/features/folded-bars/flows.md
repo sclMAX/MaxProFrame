@@ -1,0 +1,250 @@
+---
+title: Folded bars — flows
+owner: sclMAX
+sources:
+  - freecad/maxproframe/create_folded_bar_tool.py
+  - freecad/maxproframe/folded_bar.py
+  - freecad/maxproframe/folded_bar_ends.py
+  - freecad/maxproframe/folded_chain.py
+  - freecad/maxproframe/folded_geometry.py
+  - freecad/maxproframe/unfolded_geometry.py
+  - freecad/maxproframe/observers.py
+verified: 0e7f30c
+status: current
+---
+
+# Folded bars — flows
+
+Every panel flow runs inside one document transaction: "Create Folded Bar" or "Edit Folded Bar"
+(`FoldedBarTaskPanel._open_transaction`). OK commits it and Cancel aborts it. Messages are quoted from the code; how
+each kind reaches the user is in [errors](../../operations/errors.md).
+
+## Create a folded bar from a chain
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant C as FoldedBarCommand
+    participant P as FoldedBarTaskPanel
+    participant FC as folded_chain
+    participant UG as unfolded_geometry
+    participant FB as folded_bar
+    participant D as FreeCAD document
+    U->>C: Folded Bar (pieces selected or not)
+    C->>P: FoldedBarTaskPanel(selection), show_panel, addObserver
+    loop each click on a tube piece
+        U->>P: addSelection
+        P->>P: add_member (refuse a tube another bar folds)
+        P->>FC: build_chain(selection, open pair)
+        P->>FC: cuts_at_folds
+        P->>UG: check_settings(chain, settings, open settings)
+        alt problems
+            P-->>U: messages, OK disabled, preview dropped if it shows other pieces
+        else no problem, after GAP_DELAY_MS or at once
+            P->>D: openTransaction("Create Folded Bar")
+            P->>FB: make_folded_bar or set_segments + update_corners
+            FB->>D: addObject FoldedBar and FoldedCorners, recompute
+            D-->>P: bar status (_failures)
+            P-->>U: "Preview updated" or the recompute error
+        end
+    end
+    alt OK
+        U->>P: accept
+        P->>P: _refresh, update_preview(force=True)
+        alt problems or recompute error
+            P-->>U: panel stays open with the message
+        else valid
+            P->>P: remember_values if changed
+            P->>D: commitTransaction
+        end
+    else Cancel or dialog closed
+        U->>P: reject or closed
+        P->>D: abortTransaction (or removeObject if undo is off)
+        P->>D: tips shown as before, recompute if changed
+    end
+```
+
+- **Ordering.** The first piece is where the bar starts. On an open chain it must have a free end ("Select first a
+  profile at one end of the chain: {} is in its middle."). A closed frame opens at the corner chosen in the panel,
+  else where the first and last pieces meet, else at the start of the first path (`build_chain`).
+- **New corners** start with the values last set in the panel, else `FIRST_VALUES`. OK stores them for the next
+  session (`last_values`, `remember_values`; keys in [config](../../operations/config.md)).
+- **Auto preview.** With "Update automatically" unchecked, the preview only runs on OK, which forces it
+  (`update_preview(force=True)`). The check box state is saved under `Folded Bar Auto Preview`.
+- **Dropped preview.** When the listed pieces no longer fold, the preview bar is removed. The expressions of its
+  corners are kept for the next preview (`_drop_preview`, `_restore_kept_expressions`).
+- **Waiting while a recompute runs** (S15). Recomputes pump Qt events. Any key, click, timer, OK or Cancel that
+  arrives while any open document recomputes is queued, and runs after the recompute ends (`_busy`, `_wait`,
+  `_RecomputeEnd`, `_defer`, `_run_waiting`). Running an OCC boolean inside the recompute would freeze FreeCAD
+  (`_wait` docstring). This queue is the panel's own; see
+  [recompute and observers](../recompute-and-observers/README.md) for the shared gate the other panels use.
+
+## Recompute of a Folded Bar
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant D as FreeCAD document
+    participant O as NewPieceObserver
+    participant B as FoldedBar.execute
+    participant FC as folded_chain
+    participant UG as unfolded_geometry
+    participant FG as folded_geometry
+    D->>O: slotBeforeRecomputeDocument (document marked)
+    O->>D: follow_new_pieces: set_segments(bar, bar_tips(bar))
+    D->>B: execute(bar)
+    B->>FC: bar_chain: build_chain(tips, open corner pair)
+    B->>B: _follow_tips (recompute touched tips first)
+    B->>UG: unfold_bar: bar_settings, corner_interlocks, open_settings, unfold
+    B->>FG: fold_bar(chain, unfolded)
+    B->>UG: sound_solid
+    alt one sound solid
+        B->>D: Shape (bar frame), DevelopedLength, Family, Weight, Price
+        B->>D: hide segment tips; warn if longer than Stock Length
+    else ChainError or UnfoldError
+        B-->>D: exception: bar in error with the message
+    end
+```
+
+`follow_new_pieces` catches its own exceptions per bar and prints "MaxProFrame: {bar} does not follow its pieces:
+{error}". The observer keeps a document marked when `follow` fails (`observers.PieceFollower` docstring). The last
+`unfold` result is cached on the proxy for the Unfolded Bar (`FoldedBar.unfolded`).
+
+## Edit a folded bar
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant V as ViewProviderFoldedBar
+    participant P as FoldedBarTaskPanel(edited)
+    participant FB as folded_bar
+    participant D as FreeCAD document
+    U->>V: double-click or Edit
+    alt another task dialog is open
+        V-->>U: "close the active task dialog before editing a folded bar."
+    else
+        V->>P: FoldedBarTaskPanel(edited=bar), show_panel, addObserver
+        P->>P: _snapshot(bar), load corner values
+        P->>D: openTransaction("Edit Folded Bar")
+        U->>P: select corners, change fields, Remove, click tubes
+        P->>FB: set_segments, update_corners
+        FB->>D: recompute
+        alt OK
+            P->>P: update_preview(force=True)
+            alt nothing changed (_unchanged)
+                P->>D: abortTransaction (no Undo step)
+            else
+                P->>D: commitTransaction
+            end
+        else Cancel
+            P->>D: abortTransaction
+            P->>P: _restore_edited (links, corners, values, expressions)
+            P->>D: recompute if anything was put back
+        end
+    end
+```
+
+- A value typed goes to every selected corner. A field whose value differs between them shows "Mixed values". A
+  field driven by an expression only shows the value (`_present_fields`, `_field_changed`, `_driven`).
+- With exactly one corner selected and its object existing, the number fields bind to it for the expression editor
+  (`_bind_fields`). The open corner binds `Clearance` and `StepDepth` only.
+- Remove: see [states](states.md#chain-open-bar-and-closed-frame). Pieces that leave the bar become visible again
+  (`_show_removed`).
+
+## Extend a folded bar
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant N as New-bar panel
+    participant E as Edit panel
+    participant FC as folded_chain
+    alt editing a bar
+        U->>E: click a tube
+        E->>E: _extend_clicked (deferred out of observer dispatch)
+        E->>FC: build_chain(selection + tube), then (tube + selection)
+        alt one of them chains
+            E-->>U: tube added at that end, preview follows
+        else refused
+            E-->>U: notice, OK unchanged
+        end
+    else new-bar panel, click on another Folded Bar
+        U->>N: click the bar
+        N->>N: _extend_other: clean, discard, close dialog
+        N->>E: setEdit(bar), extend_with(listed tubes)
+        E->>FC: _extend each tube that chains to an end
+        E-->>U: why the first tube left out was refused
+    end
+```
+
+## Unfold a bar
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant C as UnfoldBarCommand
+    participant FB as folded_bar
+    participant D as FreeCAD document
+    participant UB as UnfoldedBar.execute
+    U->>C: Unfold Bar (exactly one Folded Bar selected)
+    C->>D: openTransaction("Unfold Bar")
+    C->>FB: make_unfolded_bar(bar)
+    FB->>D: addObject UnfoldedBar, Label "<bar>_Unfolded", FoldedBar = bar, recompute
+    D->>UB: execute
+    UB->>FB: bar.Proxy.unfolded_bar(bar) (cache, or unfold now if touched)
+    alt one sound solid
+        UB->>D: Shape from X = 0 along +X
+    else
+        UB-->>D: UnfoldError "{bar} does not unfold into one solid: change its bend settings." or the _sound message
+    end
+    C->>D: commitTransaction
+```
+
+The user then exports the Unfolded Bar with File > Export (STEP, IGES, BREP), as the command tooltip says. Each call
+makes another Unfolded Bar; the command does not reuse an existing one (`make_unfolded_bar`).
+
+## A cut tool on a tube of the bar
+
+Drill Hole, Cutout, End Miter, Extend Cut and Interlock resolve a click on the bar with `segment_at` (see
+[cuts flows](../cuts/flows.md) and [joints](../joints/README.md) for the tools themselves):
+
+1. The clicked point must lie on exactly one planar face of one tube tip, parallel to the clicked face. Otherwise the
+   tool shows "Click a straight part of the folded bar." (`straight_part_message`). With `nearest=True` (End Miter,
+   the profiles of an Extend Cut) the nearest tip is taken instead.
+2. A whole bar picked with no face stands for its free-end tubes (`folded_bar_ends.free_end_tubes`). A closed one
+   stands for none. As an Extend Cut target it is refused: "Click a face of the folded bar."
+3. The new piece is built on the tube, not on the bar. At the next recompute `NewPieceObserver` relinks the bar to
+   it (recompute flow above).
+4. A tool that removes a preview piece outside an aborted transaction first calls `release_piece`, so the bar never
+   links a removed object.
+
+## Failure catalogue
+
+| Check | Message (exact text, `{}` filled with labels) | Raised in | Seen as |
+|---|---|---|---|
+| Fewer than two profiles | "Select at least two profiles that meet end to end." | `build_chain` | panel message, bar in error |
+| Not a profile / duplicate | "{} is not a profile." / "{} is selected more than once." | `build_chain` | same |
+| Family | "{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded." | `_check_tubes` | same |
+| Size or material | "{} is not the same tube as {}: {} instead of {}." | `_check_tubes` | same |
+| Path | "{} has no path to fold." / "{} follows a curved path: only straight profiles can be folded." | `_path_edge` | same |
+| Topology | "More than two of the selected profiles meet at one point." / "The selected profiles do not form one chain: {} meets none of the others." / "The selected profiles do not form one chain." | `_meeting_points`, `build_chain` | same |
+| Corner geometry | "{} and {} are in line: there is nothing to fold." / "{1} turns back on {0}: a corner can fold less than 180 degrees." / "… bends across a corner of the tube: its walls must be parallel to the bend." / "{1} does not continue {0} across the fold: give both the same anchor, offsets and rotation." | `folded_chain._corner` | same |
+| Open corner | "Only a closed frame has an open corner: …" / "{} and {} do not meet at a corner." / "The open corner must be at one end of the first selected profile ({})." | `build_chain` | same |
+| Cut at a fold | "{} cuts {} at its folded corner with {}: delete it." (closed frame: "… or make that corner the open one.") | `cut_at_fold_message` | panel only |
+| Radius | "The outer radius of the corner between {} and {} must be between {min} and {max} mm." | `_Bend.check_radius` | panel, bar in error |
+| K-factor | "The K-factor of the corner between {} and {} must be between 0 and 1." | `_Bend.check_k_factor` | same |
+| Step | "The step depth of the corner between {} and {} must be between {min} and {max} mm." / "The step of the corner between {} and {} does not fit at this angle: make the step depth smaller." | `_check_step_depth`, `_step_misfit` | same |
+| Key | "The key does not fit in the notch between {} and {}: make it smaller." / "… with this radius: make the radius smaller or turn the key off." | `_Bend.check_key` | same |
+| Tube length | "{} is too short for the radius of its corners." / "{} is too short for the stepped joint of the open corner." | `_check_lengths`, `_check_open_lengths` | same |
+| Corner object | "The corner between {} and {} has no Folded Corner object." | `bar_settings` | bar in error |
+| Interlock | "The interlock between {} and {} is not on a folded corner of {}." / "The corner between {} and {} has two interlocks: {} and {}." | `corner_interlocks` | bar in error |
+| Solid | "{} does not fold into one solid: change its bend settings." / "{} does not fold into a valid solid: check the cuts on its tubes (…)." | `FoldedBar.execute`, `_sound` | bar in error |
+| Extend refusals | "{} is another Folded Bar: a tube folds into one bar only." / "{} is a closed frame: it takes no more tubes." / "{} is folded by {}: a tube folds into one bar only." / "{} meets neither end of the bar." | `_extend`, `add_member` | panel notice |
+| Stock length | "{}: its developed length ({:.1f} mm) is longer than the stock length of the cut list ({:.1f} mm)." | `warn_if_longer_than_stock` | Report view warning |
+
+There are no retries. A refused state stays until the user changes the pieces or the settings; the next recompute
+or panel refresh checks again.

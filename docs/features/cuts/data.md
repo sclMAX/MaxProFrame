@@ -1,0 +1,146 @@
+---
+title: Cuts — data model
+owner: sclMAX
+sources:
+  - freecad/maxproframe/trimmed_profile.py
+  - freecad/maxproframe/create_end_miter_tool.py
+  - freecad/maxproframe/create_extend_cut_tool.py
+  - freecad/maxproframe/create_notch_tool.py
+  - freecad/maxproframe/_utils.py
+verified: 0e7f30c
+status: current
+---
+
+# Cuts — data model
+
+A trim is a `Part::FeaturePython` object with a `TrimmedProfile` proxy, saved in the `.FCStd` document like any
+FreeCAD object. It links the piece it wraps (`TrimmedBody`) and the target or targets it is cut against
+(`TrimmingBoundary`). The piece it wraps may itself be a trim or a cutout, so one profile can carry a chain of
+trims: `_utils.py:get_childrens_from_trimmedbody` walks that chain and `_utils.py:get_profile_from_trimmedbody` finds
+the profile at its bottom.
+
+```mermaid
+erDiagram
+    CONTAINER ||--o{ TRIMMED_PROFILE : "holds (place_in_container_of)"
+    TRIMMED_PROFILE }o--|| TRIMMED_BODY : "TrimmedBody"
+    TRIMMED_PROFILE ||--|{ BOUNDARY_ITEM : "TrimmingBoundary"
+    BOUNDARY_ITEM }o--|| TARGET : "links object"
+    BOUNDARY_ITEM |o--o| FLAT_FACE : "names face (Extend Cut only)"
+    TRIMMED_BODY }o--|| PROFILE : "built on"
+    PROFILE }o--|| PATH_EDGE : "Target"
+    TRIMMED_PROFILE }o--o| CUSTOM_SECTION : "CustomProfile (global link)"
+    TRIMMED_PROFILE ||--o| FACE_MEMORY : "remembers (runtime only)"
+    TRIMMED_PROFILE {
+        string Name "Name_Mt or Name_Tr"
+        enum TrimmedProfileType
+        enum KeepEnd
+        length MiterGap
+        length TrimGap
+        bool MiterExtend
+    }
+    TRIMMED_BODY {
+        string kind "Profile, TrimmedProfile or ExtrudedCutout"
+    }
+    BOUNDARY_ITEM {
+        link object
+        string sub "FaceN, ?FaceN or empty"
+    }
+    FACE_MEMORY {
+        string target_name
+        string face_name
+        vector point
+        vector normal
+    }
+```
+
+- **CONTAINER**: the closest folder, `App::Part` or Body that holds the wrapped piece. The factories call
+  `ff_tools.py:place_in_container_of` before linking anything (`create_end_miter_tool.py:make_end_miter_profile`,
+  `create_extend_cut_tool.py:make_target_joint`). Targets may sit in another container. The geometry brings them into
+  the frame of the body's container (`trimmed_profile.py:in_frame_of`), and `TrimPlacementObserver` touches the trim
+  when one of the containers moves (see [flows](flows.md#part-moved)).
+- **TRIMMED_BODY**: `create_extend_cut_tool.py:trimmed_body_problem` accepts a profile, a trim or an extruded
+  cutout, and refuses a trim that would wrap itself (`"{} cannot trim itself"`).
+- **BOUNDARY_ITEM** by joint:
+  - End Miter: one item per partner profile, as whole objects (`EndMiterTaskPanel._plan`: "a miter boundary is the
+    partner profile, not one of its faces"). `TrimmedProfile.miter_planes` builds one plane per item.
+  - Extend Cut: one item, `(target, ("FaceN",))` for a planar face, or `(target, ("",))` for a whole profile
+    (`make_target_joint`). Only item `[0]` is read (`TrimmedProfile._extend_cut`).
+  - Notch: one item, `(target, ("",))` (`create_notch_tool.py:make_notch_profile`). Only item `[0]` is read
+    (`TrimmedProfile._notch`).
+- **FACE_MEMORY** and the target moves are module dictionaries, not properties, so they are never saved:
+  `trimmed_profile.py:_TARGET_FACES` and `_TRIM_MOVES`, keyed by `(document name, trim name)`. They are rebuilt on
+  open (`TrimmedProfile.onDocumentRestored` → `take_target_face`), after Undo / Redo
+  (`TrimPlacementObserver.slotUndoDocument` → `remember_target_faces`), and on every recompute (`execute`,
+  `_remember_target_face`). The point and normal are stored in the frame of the path of the profile that the target is
+  built on (`_face_snapshot`, `_target_frame`), so they survive a resize of the sketch. See
+  [states](states.md#extend-cut-target-face).
+
+## Data dictionary
+
+All properties come from `trimmed_profile.py:TrimmedProfile.__init__` unless noted. None is read-only unless
+"read-only" says so (`setEditorMode(..., 1)`). Lengths are FreeCAD `PropertyLength` values in mm.
+
+| Entity.field | Type | Meaning | Valid values | Units / precision | Written by |
+|---|---|---|---|---|---|
+| trim.MaxProFrameVersion | String | MaxProFrame version that created the object | `version.py:__version__` | — | `__init__` |
+| trim.PID | String, read-only | Profile ID of the profile underneath | copied | — | `_update_structure_data` (`str(prof.PID)`) |
+| trim.TrimmedBody | Link | Piece to be trimmed | profile, trim or cutout, not a trim in its own chain | — | factories (`make_end_miter_profile`, `make_target_joint`) |
+| trim.TrimmingBoundary | LinkSubList | Targets (see BOUNDARY_ITEM above) | End Miter: ≥ 1 whole object. Extend Cut / Notch: 1 item | — | factories, `EndMiterTaskPanel._rebuild_preview`, `ExtendCutTaskPanel._retarget` / `_put_back_edit`, and `TrimmedProfile._extend_cut` when it re-links a face it found again |
+| trim.TrimmedProfileType | Enumeration | Joint kind, see [states](states.md#trimmedprofiletype) | `Notch`, `End Miter`, `Extend Cut` | — | `make_end_miter_profile`, `make_target_joint` |
+| trim.MiterExtend | Bool | End Miter: extend the profile up to the miter plane | default `True` | — | `make_end_miter_profile`, `EndMiterTaskPanel._rebuild_preview`, `accept_edit` |
+| trim.MiterGap | Length | End Miter: distance left between the two miter cut faces. Each plane is shifted by half of it (`_end_miter`: `MiterGap.Value / 2.0`) | ≥ 0, default 0 | mm | `make_end_miter_profile`, End Miter panel (`accept_edit` writes the same gap to the partner miters) |
+| trim.TrimGap | Length | Extend Cut: distance between the profile end and the target plane (`extend_cut_plane`: `plane.shifted(TrimGap)`). Notch: clearance all around the target (`_notch_cutter`) | ≥ 0, default 0. While editing it can be an expression (`expression_fields.bind`) | mm | `make_extend_cut_profile`, `make_notch_profile`, `ExtendCutTaskPanel._retarget` (not when an expression drives it) |
+| trim.KeepEnd | Enumeration | Piece kept when the target crosses the profile, see [states](states.md#keepend) | `Auto`, `Start`, `End` (`KEEP_ENDS`). Missing on old trims means `Auto` | — | `TrimmedProfile.add_keep_end`, `ExtendCutTaskPanel._rebuild_preview` / `_retarget` / `_put_back_edit` |
+| trim.Family | String, read-only | Family of the profile | copied | — | `_update_structure_data` |
+| trim.CatalogFamily | String, read-only | Catalog family, else Family | copied | — | `_update_structure_data` (adds the property to old trims) |
+| trim.CustomProfile | LinkGlobal, read-only | Custom section of the profile | copied | — | `_utils.py:add_custom_profile_link`, `_update_structure_data`, `restore_custom_profile_link` on open |
+| trim.SizeName | String, read-only | Size name of the profile | copied | — | `_update_structure_data` |
+| trim.Material | String, read-only | Material of the profile | copied | — | `_update_structure_data` |
+| trim.ApproxWeight | Float, read-only | "Approximate weight in Kilogram" of the **untrimmed** profile | copied | kg | `_update_structure_data` (`prof.ApproxWeight`) |
+| trim.Price | Float, read-only | "Profile Price" of the **untrimmed** profile | copied | currency TBD (owner: sclMAX) | `_update_structure_data` (`prof.Price`) |
+| trim.Width / trim.Height | Length, read-only | Section size | copied from `ProfileWidth` / `ProfileHeight` | mm | `_update_structure_data` |
+| trim.Length | Length, read-only | Tape length: longest straight side along the path axis, else extent along the axis | > 0 | mm | `_update_structure_data` via `_utils.py:length_along_normal`; `restore_length` on open |
+| trim.Cutout | Bool, read-only | "Has Cutout" | `False` | — | `__init__` only |
+| trim.CuttingAngleA / B | String, read-only | Readable cut angle of each end | e.g. `"45.0"`, `"P"` for a Notch | degrees, 1 decimal | `_update_structure_data` via `_utils.py:get_readable_cutting_angles` and `get_trimmed_profile_all_cutting_angles` |
+| trim.Shape | Part shape | Finished solid: body (extended when needed) minus the cut shapes | — | mm | `TrimmedProfile.makeShape` |
+
+Labels are not properties, but the factories set them: `<body Label>_Mt` for End Miter, and `<body Label>_Tr` for
+Extend Cut and Notch (`make_end_miter_profile`, `make_target_joint`).
+
+### Cut angles
+
+`_utils.py:get_trimmed_profile_all_cutting_angles` gathers one value per trim in the chain:
+
+- Notch: `"P"` (the notch copies the target, so it has no single angle).
+- End Miter: `round(MiterPlane.cut_angle(), 1)` for each plane.
+- Extend Cut: `round(extend_cut_plane(...).cut_angle(), 1)`.
+
+`miter_geometry.py:MiterPlane.cut_angle` is the angle between the cut and a square cut. For the BOM and the piece
+table, `cut_ends.py:cut_ends` re-reads the angles from the finished solid. It returns e.g. `45.0 <80`, and the Ends
+symbols `\_/`, `/_/` or `|_/`. When an end is not one flat cut (a notch), it falls back to `CuttingAngleA/B` and
+gives no Ends symbol.
+
+## Money rules
+
+`Price` is copied unchanged from the profile. `profile.py:Profile.execute` computes it as
+`UnitPrice * L / 1000`, with `L` the path length plus `OffsetA + OffsetB`. The trim does no rounding and no
+currency conversion. Currency: TBD (owner: sclMAX).
+
+## Retention
+
+Not applicable: trims exist only inside the user's `.FCStd` document and are deleted with it or by the user. The
+in-memory dictionaries are dropped when the trim or its document is deleted
+(`TrimPlacementObserver.slotDeletedObject`, `slotDeletedDocument`).
+
+## Findings
+
+- **Weight and price ignore the trim.** `ApproxWeight` and `Price` are the values of the untrimmed profile
+  (`_update_structure_data`), while `Length` is the trimmed tape length. An Extend Cut that extends or shortens a
+  profile, or a Notch, does not change them. Open question below.
+- **Extra boundary items are ignored.** Extend Cut and Notch read only `TrimmingBoundary[0]`. Items added in the
+  property editor have no effect and no warning.
+
+## Open questions
+
+- Should `ApproxWeight` / `Price` of a trim follow its trimmed `Length`? TBD (owner: sclMAX)
+- What currency is `Price` in? TBD (owner: sclMAX)

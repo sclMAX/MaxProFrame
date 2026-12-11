@@ -1,0 +1,224 @@
+---
+title: Recompute and observers — flows
+owner: sclMAX
+sources:
+  - freecad/maxproframe/recompute_gate.py
+  - freecad/maxproframe/observers.py
+  - freecad/maxproframe/qt_lifetime.py
+  - freecad/maxproframe/init_gui.py
+  - freecad/maxproframe/utilities.py
+  - freecad/maxproframe/_utils.py
+  - freecad/maxproframe/folded_bar.py
+  - freecad/maxproframe/create_extend_cut_tool.py
+  - freecad/maxproframe/create_end_miter_tool.py
+verified: 0e7f30c
+status: current
+---
+
+# Recompute and observers — flows
+
+States and their code are in [states](states.md); components are in the [README](README.md).
+
+## Panel change triggers a preview recompute through the gate
+
+The example is the Extend / Cut panel. End Miter, Notch and Drill Hole follow the same pattern
+(`create_end_miter_tool.py:_update_preview`, `create_drill_hole_tool.py` `_update_preview`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant P as ExtendCutTaskPanel
+    participant G as RecomputeGate
+    participant D as Document
+    participant Q as Qt event loop
+    U->>P: types a Gap (preview timer started)
+    Q->>P: timer fires: _update_preview()
+    P->>G: wait(_update_preview)
+    G-->>P: False (gate free)
+    P->>G: hold() (depth 1)
+    P->>D: recompute()
+    D->>Q: progress bar pumps events
+    Q->>P: timer fires again: _update_preview()
+    P->>G: wait(_update_preview)
+    G-->>P: True (queued once)
+    U->>P: presses OK: accept()
+    P->>G: defer(accept)
+    G-->>P: True, FreeCAD gets False
+    D-->>P: recompute returns
+    P->>G: hold ends (depth 0): _release()
+    G->>P: _update_preview() with the latest values
+    G->>P: accept() via _press
+    P-->>G: True
+    G->>Q: Gui.Control.closeDialog()
+```
+
+- **Re-entrancy.** If a queued work holds the gate again (step 16 recomputes), whatever it queues runs in the same
+  release loop, before the button. Its own hold returns at once because `_releasing` is set
+  (`RecomputeGate._release` docstring; `tests/test_recompute_gate_order.py`).
+- **Clicks during the recompute.** A click is queued as `partial(self.addSelection, doc, obj, sub, other)`
+  (`ExtendCutTaskPanel.addSelection`). Each click is a new `partial` object, so each one is queued in its own turn.
+  The same bound method (`_update_preview`) is queued only once (`RecomputeGate.wait`).
+- **OK while editing** runs its recompute inside `hold()` too (`ExtendCutTaskPanel.accept`,
+  `EndMiterTaskPanel.accept`).
+
+### Failure paths
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Panel
+    participant G as RecomputeGate
+    participant F as FreeCAD
+    alt a queued work raises
+        G->>P: work 1 raises (error kept)
+        G->>P: work 2 and the button still run
+        G-->>P: first error raised after the loop
+    else panel closed during the recompute
+        F->>P: closed() (document closed, other dialog)
+        P->>G: clean(): clear()
+        G->>G: release: nothing left, or work skipped as _active() is False
+    else exception inside the outermost hold
+        P-->>G: hold exits by exception (depth 0)
+        Note over G: queue and button kept, run at the end of the next hold()
+    end
+```
+
+- In the panels, a trim that fails to recompute does not raise; its status says so. The panel reads it back
+  (`create_extend_cut_tool.py:_rebuild_preview`, `_failures`) and discards the preview. The messages the user sees
+  are in the [error catalog](../../operations/errors.md).
+- The stranded-queue case is [states finding 3](states.md#findings).
+
+## A Folded Bar follows a new piece
+
+`NewestPieceObserver` (patterns) runs the same `PieceFollower` flow. The relinking itself is described in
+[folded bars](../folded-bars/flows.md) and [profile pattern](../profile-pattern/flows.md).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant B as FoldedBar proxy
+    participant R as observers.ensure
+    participant O as NewPieceObserver
+    participant C as Cut command
+    participant D as Document
+    U->>B: creates or opens a Folded Bar
+    B->>R: ensure_observer()
+    R->>D: App.addDocumentObserver(O), then Teardown last
+    R-->>B: O
+    B->>O: wait(doc)
+    U->>C: makes a trim on a tube of the bar
+    C->>D: sets TrimmedBody
+    D->>O: slotChangedObject(TrimmedBody)
+    O->>O: wait(doc) (not Restoring)
+    C->>D: recompute()
+    D->>O: slotBeforeRecomputeDocument(doc)
+    alt document holds a Folded Bar
+        O->>D: follow_new_pieces(doc)
+        alt follow raises
+            O->>O: wait(doc) again
+            O-->>D: exception shown in the Report view
+        end
+    else no Folded Bar left
+        O->>O: mark dropped, nothing done
+    end
+    D-->>C: recompute continues with the relinked bar
+```
+
+A command that makes a piece and recomputes within its own Undo step gets the relink in that same step, so one Undo
+takes back both (`observers.py:PieceFollower` docstring). While `follow` runs, `_following` is set, so the links it
+writes do not mark the document again.
+
+## Last document closes, or the workbench changes
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant F as FreeCAD
+    participant T as Teardown
+    participant Q as Qt event loop
+    participant R as observers
+    Note over U,R: Workbench switch: no hook runs (init_gui.py has no Activated or Deactivated)
+    U->>F: closes the last open document
+    F->>R: each installed observer: slotDeletedDocument (per-document state dropped)
+    F->>T: slotDeletedDocument(doc), called last
+    alt GUI
+        T->>Q: QTimer.singleShot(0, _remove_all_without_documents)
+        Q->>R: _remove_all_without_documents()
+        alt a document was opened meanwhile
+            R-->>Q: nothing removed
+        else no document
+            R->>F: remove_all(): removeDocumentObserver, Selection.removeObserver
+        end
+    else no GUI
+        T->>R: _remove_installed() (Teardown itself stays)
+    end
+```
+
+- Closing a document that is not the last one removes nothing. Each observer only drops what it kept for that
+  document: `PieceFollower.slotDeletedDocument`, `NewestPieceObserver.slotDeletedDocument`,
+  `TrimPlacementObserver.slotDeletedDocument`.
+- A removal that fails is logged as "MaxProFrame: observer not removed: …" and the rest still run
+  (`observers.py:_quietly`). See [states finding 5](states.md#findings).
+
+## Task panel closes: panel-scoped observers and Qt wrappers
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant F as FreeCAD task view
+    participant P as Gated panel
+    participant G as RecomputeGate
+    participant S as Gui.Selection
+    participant L as qt_lifetime
+    F->>P: accept() / reject() / closed()
+    P->>P: clean(): _closed = True, timers stopped
+    P->>G: clear()
+    P->>S: removeObserver(panel) (errors ignored)
+    F->>F: deletes the form with the dialog
+    F->>P: form.destroyed: _form_gone (closed() if not yet closed)
+    F->>L: form.destroyed: release()
+    L->>L: _pinned.pop, shiboken6.invalidate(wrapper)
+```
+
+The form is created as `keep_alive_until_destroyed(load_form(...))`, and `destroyed` is connected to `_form_gone`
+because FreeCAD may close the dialog without OK, Cancel or `closed()` (`ExtendCutTaskPanel.__init__`). Once
+invalidated, the wrapper cannot resolve to a new `QObject` that Qt later allocates at the same address
+(`qt_lifetime.py:invalidate_wrapper_on_destroy`, `keep_alive_until_destroyed`).
+
+## Recompute MaxProFrame objects command
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant C as RecomputeFrameForgeObjectsCommand
+    participant D as ActiveDocument
+    participant V as Report view
+    U->>C: menu, toolbar or M, R
+    loop every object in ActiveDocument.Objects
+        alt profile, trim or cutout / drill hole
+            C->>C: recurse into obj.OutList first
+            C->>V: "<Label> ..."
+            C->>D: obj.recompute()
+            C->>V: "ok"
+        end
+    end
+    C->>V: "<Label> = <count>" per label
+```
+
+Code: `utilities.py:RecomputeFrameForgeObjectsCommand.Activated`. The type tests are in `_utils.py`: `is_profile`
+(`ProfileWidth`, `ProfileHeight`, `ProfileLength`), `is_trimmedbody` (`TrimmedBody`) and `is_extrudedcutout`
+(`baseObject`). The command is active while a document is open (`IsActive`).
+
+Findings:
+
+- No visited set. An object reached through several paths is recomputed once per path; the final count per label
+  shows how many times.
+- "ok" is printed whatever `obj.recompute()` returns. Nothing is caught, so an exception stops the walk.
+- No transaction, no gate, and no `doc.recompute()` (the call is commented out).
+  > Inferred: per-object `recompute()` does not emit the document's before-recompute signal, so the
+  > `PieceFollower` relinks (`slotBeforeRecomputeDocument`) do not run. Folded Bars, patterns, interlocks and
+  > parametric lines are not recomputed by this command. See [README open question 2](README.md#open-questions).

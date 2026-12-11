@@ -1,0 +1,160 @@
+---
+title: Error catalog
+owner: sclMAX
+sources:
+  - freecad/maxproframe/frameforge_exceptions.py
+  - freecad/maxproframe/miter_geometry.py
+  - freecad/maxproframe/trimmed_profile.py
+  - freecad/maxproframe/folded_chain.py
+  - freecad/maxproframe/unfolded_geometry.py
+  - freecad/maxproframe/folded_bar.py
+  - freecad/maxproframe/interlock_geometry.py
+  - freecad/maxproframe/miter_finger_interlock.py
+  - freecad/maxproframe/drill_hole.py
+  - freecad/maxproframe/extruded_cutout.py
+  - freecad/maxproframe/parametric_line.py
+  - freecad/maxproframe/library_archive.py
+  - freecad/maxproframe/library_manager.py
+  - freecad/maxproframe/library_manager_dialog.py
+  - freecad/maxproframe/dxf_section_import.py
+  - freecad/maxproframe/section_capture.py
+  - freecad/maxproframe/safe_xml.py
+  - freecad/maxproframe/create_*_tool.py
+  - freecad/maxproframe/populate_ids_tool.py
+  - freecad/maxproframe/init_gui.py
+  - freecad/maxproframe/ff_tools.py
+verified: 0e7f30c
+status: current
+---
+
+# Error catalog
+
+MaxProFrame has no error codes. An error is an exception class plus a translated message, and what the user sees
+depends on where it is caught. This page lists the classes, the five ways errors reach the user, and the main messages
+by area. The exact text of every message is in the source (and in the `.ts` catalogs); the tables quote the main ones.
+
+## Exception classes
+
+| Class | Base | Raised in | Meaning |
+|---|---|---|---|
+| `FrameForgeException` | `BaseException` | `frameforge_exceptions.py`; raised by `drill_hole.py`, `extruded_cutout.py`, `create_extruded_cutout_tool.py` | Invalid input of a Cutout / Hole or Drill Hole (no face, face square to the axis, too many holes). |
+| `MiterError` | `RuntimeError` | `miter_geometry.py`; raised by `miter_geometry.py` and `trimmed_profile.py` | An End Miter, Extend / Cut or Notch cannot be built. |
+| `ChainError` | `ValueError` | `folded_chain.py` | The selected profiles do not form a foldable chain. |
+| `UnfoldError` | `ValueError` | `unfolded_geometry.py`; raised by `unfolded_geometry.py`, `folded_bar.py` | A folded corner cannot unfold with its settings. |
+| `InterlockError` | `ValueError` | `interlock_geometry.py`; built by `miter_finger_geometry.py`, `miter_finger_interlock.py` | Fingers or tabs do not fit, or the faces make no joint. |
+| `ValueError`, `FileExistsError`, `FileNotFoundError` | built-in | `library_manager.py`, `section_library.py`, `library_archive.py`, `dxf_section_import.py`, `section_capture.py`, `safe_xml.py`, `profile.py`, `populate_ids.py` | Invalid library data, files or parameters. |
+
+`FrameForgeException` derives from `BaseException`, not `Exception`, so handlers written as `except Exception`
+(for example `create_edit_balloons_tool.py:apply_in_transaction`, `create_profiles_tool.py:CreateProfileTaskPanel.accept`)
+do not catch it. `extruded_cutout.py:ExtrudedCutout.execute` and `create_extruded_cutout_tool.py` catch it by name.
+
+> Inferred: the `BaseException` base is inherited from FrameForge (the class name says so) rather than chosen; see
+> Open questions.
+
+## How errors reach the user
+
+| Channel | Mechanism | Example |
+|---|---|---|
+| Object in error | An exception in a FeaturePython `execute` leaves the object invalid; FreeCAD shows it in the tree and its status string holds the message. Panels read it back with `obj.isValid()` and `obj.getStatusString()` (`create_end_miter_tool.py:_failures`: "A miter that fails to recompute does not raise: its status tells"). | `MiterError` in `TrimmedProfile.execute` |
+| Panel message, OK disabled | Task panels collect problems and show them in the panel; OK stays disabled until they are fixed. | `create_folded_bar_tool.py` `_check` / `problems`; `create_interlock_tool.py` `_refusal`; `populate_ids_tool.py:_show_message` |
+| Modal dialog | `QMessageBox` with a title such as "Error", "Warning", "Import DXF", "Security Warning". | `library_manager_dialog.py` (about 40 call sites), `create_profiles_tool.py`, `custom_profile_editor.py` |
+| Report view | `App.Console.PrintError` / `PrintWarning`. | `parametric_line.py:ParametricLine.execute`, `trimmed_profile.py`, `folded_bar.py` |
+| Status bar | `show_status`, 10 s (`STATUS_TIMEOUT_MS = 10000`). | `create_edit_balloons_tool.py:apply_in_transaction` |
+
+Commands run their change inside one document transaction and abort it on failure, so a refused operation leaves the
+document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` calls `abortTransaction`;
+`create_edit_balloons_tool.py:apply_in_transaction`: "a failure leaves `doc` as it was").
+
+## Catalog
+
+"Recoverable" means the user can fix the input and retry in the same session without losing work.
+
+### Workbench start and preferences
+
+| Message | Raised in | Cause | What the user sees | Recoverable |
+|---|---|---|---|---|
+| `MaxProFrame: <module> is not available: <error>` | `init_gui.py:MaxProFrame.Initialize` | `PartGui`, `SketcherGui` or `PartDesignGui` failed to import. | Report view warning; the workbench opens without that module's borrowed commands. | yes (FreeCAD install issue) |
+| `MaxProFrame: could not migrate the legacy preferences: <error>` | `ff_tools.py:_migrate_legacy_preferences` | Copy from `Preferences/MaxProFrame` failed. | Report view warning; preferences keep working; retried next session. | yes |
+
+### Profiles ([profiles](../features/profiles/README.md))
+
+| Message | Raised in | Cause | What the user sees | Recoverable |
+|---|---|---|---|---|
+| `Failed to create profile: <error>` | `create_profiles_tool.py:CreateProfileTaskPanel.accept` | Any exception while creating profiles. | Critical dialog "Create Profile" and `Create Profile error: …` in the Report view; the transaction is aborted and imported sketches of the session are removed. | yes |
+| `RadiusLarge …`, `RadiusSmall … cannot exceed Thickness …`, `Unknown V-Slot H/W`, `LipLength property missing for C profile` | `profile.py` (section builders) | Profile parameters out of range or unknown size. | Profile in error after recompute. | yes, fix the property |
+| `<label>: its CustomProfile link could not be turned into a global one.` | `_utils.py:restore_custom_profile_link` | A document saved with a local `CustomProfile` link could not be migrated on open. | Report view warning; the document still opens. | yes |
+
+### Cuts ([cuts](../features/cuts/README.md))
+
+| Message | Raised in | Cause | What the user sees | Recoverable |
+|---|---|---|---|---|
+| `<tool>: the profile section is not a closed face and cannot be extended.` | `miter_geometry.py` | Open section. | Object in error; panel shows it. | yes |
+| `<tool>: the joint is too far to extend the profile (<n> mm, limit <m> mm).` | `miter_geometry.py` | Extension longer than `EXTENSION_LIMIT` (10) section diagonals. | Object in error; panel shows it. | yes |
+| `End Miter: profiles overlap in the same direction.`, `End Miter: the profile does not cross its own path.` | `miter_geometry.py` | Degenerate joint. | Object in error. | yes |
+| `Extend / Cut: the target plane is parallel to the profile axis.` | `trimmed_profile.py` | Target face parallel to the profile. | Object in error; panel message. | yes |
+| `Notch: the gap of <g> mm cannot be applied to <target>.` | `trimmed_profile.py` | OCC offset of the target failed at every tolerance. | Object in error. | yes, change the gap |
+| `<label>: no trimming face cuts the profile, it is left uncut.` | `trimmed_profile.py` | Boundary does not reach the profile. | Report view warning; shape left uncut. | yes |
+| `<label>: the target does not cross the profile, there is no side to choose.` | `create_extend_cut_tool.py` | Keep-end choice impossible. | Panel message. | yes |
+
+### Cutouts and holes ([cutouts and holes](../features/cutouts-and-holes/README.md))
+
+| Message | Raised in | Cause | What the user sees | Recoverable |
+|---|---|---|---|---|
+| `Cutout / Hole: no face to cut.` / `… <body> no longer has the face <face>.` | `extruded_cutout.py:cut_face` | Face missing after the body changed. | Panel warning; on recompute `cut_face` runs before the `try` of `ExtrudedCutout.execute`, so the cutout fails its recompute (error mark on the object). | yes, pick the face again |
+| `Cutout / Hole: the pattern makes <n> cutouts, at most 1000.` | `extruded_cutout.py:pattern_offsets` | Pattern too large (`MAX_CUTOUTS`). | Report view error; panel message. | yes |
+| `Cutout / Hole: the face is square to the profile axis, the pattern has no direction.` | `extruded_cutout.py:path_direction` | Pattern on an end face. | Panel warning when copies are asked for. | yes |
+| `No face selected. Please select a face.`, `Both a valid sketch and an object with a shape must be selected.` | `create_extruded_cutout_tool.py` (direct creation from a selection) | Wrong preselection. | Uncaught by the command. | yes |
+| `Drill Hole: no face to drill.`, `… the face is square to the profile axis.`, `… <face> of <body> is not planar.` | `drill_hole.py` | Missing, end or curved face. | Object in error. | yes |
+| `Drill Hole: no hole to drill. …`, `Drill Hole: the pattern makes <n> holes, at most 1000.` | `drill_hole.py:pattern_positions` | Empty or too large pattern (`MAX_HOLES`). | Object in error; panel message. | yes |
+| Reference warning (`fp.ReferenceWarning`), for example "The reference vertex changed: check the hole." | `drill_hole.py:DrillHole` | Reference corner gone after a section change (CHANGELOG v1.15.1). | Report view warning and the `ReferenceWarning` property. | yes |
+
+### Joints and folded bars ([joints](../features/joints/README.md), [folded bars](../features/folded-bars/README.md))
+
+| Message | Raised in | Cause | What the user sees | Recoverable |
+|---|---|---|---|---|
+| `Select at least two profiles that meet end to end.`, `More than two of the selected profiles meet at one point.`, `<p> is a <family> profile: only Square Hollow and Rectangular Hollow tubes can be folded.`, `<p> follows a curved path …` | `folded_chain.py` (`ChainError`) | Selection is not a foldable chain. | Folded Bar panel message, OK disabled. | yes |
+| `UnfoldError` messages (corner cannot unfold with its settings, interlock on no folded corner, corner without its object) | `unfolded_geometry.py`, `folded_bar.py` | Radius, clearance or joint settings impossible. | Panel message; bar in error on recompute. | yes |
+| `<bar>: its developed length (<l> mm) is longer than the stock length of the cut list (<s> mm).` | `folded_bar.py` | Developed length over `Stock Length` ([config](config.md)). | Report view warning. | yes |
+| `MaxProFrame: <bar> does not follow its pieces: <error>` | `folded_bar.py` | Observer could not relink a new piece. | Report view warning. | yes, recompute |
+| `The tabs of the T joint between <a> and <b> do not fit: make them fewer or narrower.`, `The faces of <a> and <b> are not the inner walls of an End Miter corner between them.` | `interlock_geometry.py`, `miter_finger_interlock.py` (`InterlockError`) | Fingers or tabs do not fit, wrong faces. | Interlock panel refusal; transaction aborted; or piece in error with the message (`miter_finger_interlock.py` docstring). | yes |
+
+### Parametric line ([parametric line](../features/parametric-line/README.md))
+
+| Message | Raised in | Cause | What the user sees | Recoverable |
+|---|---|---|---|---|
+| `<label>: the custom direction is a zero vector.`, `<label>: the length must be greater than zero.`, `<label> broken !` | `parametric_line.py:ParametricLine.execute` | Invalid direction, length or vertices. | Report view error. A zero vector or a length of 0 or less empties the line's shape; `<label> broken !` (a vertex that no longer resolves) keeps the old shape. | yes |
+| `Close the open task panel before creating or editing a parametric line.` | `parametric_line.py` | Another task panel is open. | Report view warning; nothing opens. | yes |
+
+### Libraries, DXF and ZIP ([libraries](../features/libraries/README.md), [threat model](../security/threat-model.md))
+
+| Message | Raised in | Cause | What the user sees | Recoverable |
+|---|---|---|---|---|
+| `Failed to load libraries: <error>`, `Error loading library '<name>': <error>` | `library_manager_dialog.py` | Unreadable or invalid catalog (`library_manager.py` validation `ValueError`s). | Dialog "Error". | yes |
+| `Could not create / import / export / register / duplicate / unregister / delete library …: <error>` | `library_manager_dialog.py` | The matching `library_manager.py` or `library_archive.py` operation failed. | Dialog "Error"; the operation is not applied. | yes |
+| `Error saving library: <error>` | `library_manager_dialog.py` | Write failed. | Dialog "Error"; unsaved edits stay in the dialog. | yes |
+| ZIP refusals: `Unsafe archive path`, `Archive member count exceeds limit.`, `Archive expanded size exceeds limit.`, `ZIP root must contain library.json.`, `Duplicate, special, encrypted or unsupported ZIP member.` | `library_archive.py` | Hostile or malformed ZIP. | Dialog `Could not import library: …`; nothing is written. | no (fix the file) |
+| DXF refusals: `Unsupported binary DXF; export an ASCII DXF`, `DXF requires closed 2D polylines`, `Unknown DXF units; explicit unit override required`, `Native DXF API unsupported in this FreeCAD runtime` | `dxf_section_import.py` | Unsupported or malformed DXF, or FreeCAD without the API. | Dialog "Import DXF": `Could not import DXF: …`. | yes for units, else fix the file |
+| `XML with a DTD or entity declarations is not read`, `XML not read: …` | `safe_xml.py` | Library `.FCStd` `Document.xml` with DTD or entities, or malformed. | Dialog from the calling operation. | no (fix the file) |
+| `Invalid asset path: <error>` | `library_manager_dialog.py` (from `section_library.py:resolve_and_validate_asset_path`) | Section asset path escapes the library root. | Dialog "Security Warning". | no |
+| Section capture refusals, for example `Source sketch has conflicting or malformed constraints`, `Captured sketch still has external geometry links`, `Asset file already exists` | `section_capture.py` (`capture_section_sketch`, `save_section_asset`) | Sketch not usable as a section, or asset path conflict. | The section is not saved; after a DXF import the dialog "Import DXF" shows `Could not add section: …` (`library_manager_dialog.py`). | yes, fix the sketch |
+
+### Output ([output](../features/output/README.md))
+
+| Message | Raised in | Cause | What the user sees | Recoverable |
+|---|---|---|---|---|
+| `Enter a first letter: A to Z only.` and other ID option checks | `populate_ids_tool.py` | Invalid numbering options. | Panel message; nothing written. | yes |
+| `Invalid letter ID`, `Numeric IDs must be >= 1`, `Wrong numbering_scheme` | `populate_ids.py` | Invalid ID parameters. | Exception from the command. | yes |
+| `<title>: <error>` | `create_edit_balloons_tool.py:apply_in_transaction` | Balloon or Piece Table creation or refresh failed. | Report view error and 10 s status-bar message; transaction aborted. | yes |
+| `No active document` | `utilities.py:ExportTechDrawCommand.Activated` | Export without a document. | Exception (the command is inactive without a document, `IsActive`). | yes |
+
+The remaining Output messages (Piece Table, balloons, Reset IDs and the uncaught `Can't fit` of the cut list) are catalogued in [output flows](../features/output/flows.md#messages).
+
+### Profile pattern ([profile pattern](../features/profile-pattern/README.md))
+
+Catalogued with the flow that raises each message in [profile pattern flows](../features/profile-pattern/flows.md#error-messages).
+
+## Open questions
+
+- Should `FrameForgeException` derive from `Exception` like the other domain errors, so generic handlers catch it?
+  (owner: sclMAX)
+- Should errors get stable codes (for support and translations), or are messages enough? (owner: sclMAX)
