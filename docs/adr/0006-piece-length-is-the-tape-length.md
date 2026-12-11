@@ -16,7 +16,7 @@ status: current
 
 # 0006. The length of a piece is its tape length
 
-- **Status:** proposed
+- **Status:** accepted (confirmed by sclMAX, 2026-12-11)
 - **Date:** 2026-11-10 (commits `815b883` and `fc170fd`)
 - **Deciders:** the user, in `odd/tasks/piece-table.md` L8-L10 and L15
 - **Affects:** [profiles](../features/profiles/README.md), [cuts](../features/cuts/README.md),

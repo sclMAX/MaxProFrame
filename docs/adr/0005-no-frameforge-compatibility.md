@@ -14,7 +14,7 @@ status: current
 
 # 0005. No FrameForge compatibility from 1.0.0
 
-- **Status:** proposed
+- **Status:** accepted (confirmed by sclMAX, 2026-12-11)
 - **Date:** 2026-10-31 (commit `20ebcd9`, "stop aliasing FrameForge modules, commands and preferences")
 - **Deciders:** the user, in `odd/tasks/release-1.0.md` L2-L3
 - **Affects:** every feature (documents, commands, preferences, [libraries](../features/libraries/README.md));

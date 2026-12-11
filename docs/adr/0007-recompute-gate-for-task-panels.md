@@ -18,7 +18,7 @@ status: current
 
 # 0007. Task panels do no geometry while their own recompute runs
 
-- **Status:** proposed
+- **Status:** accepted (confirmed by sclMAX, 2026-12-11)
 - **Date:** 2026-11-15 (commit `ad59336`; the rule comes from the Folded Bar fix `9b9d537`)
 - **Deciders:** the user, in `odd/tasks/panel-recompute-deadlock.md` L3
 - **Affects:** [cuts](../features/cuts/README.md) (Extend / Cut, Notch, End Miter),

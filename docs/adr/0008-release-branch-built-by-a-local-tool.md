@@ -13,7 +13,7 @@ status: current
 
 # 0008. The release branch holds only the addon and is built by a local tool
 
-- **Status:** proposed
+- **Status:** accepted (confirmed by sclMAX, 2026-12-11)
 - **Date:** 2026-12-10 (commit `2f4fdf1`, "build a pruned release branch with a local tool")
 - **Deciders:** the user ("Todo el review", `odd/tasks/addons-220-review.md` L3), within the CI policy of
   [0003](0003-reproducible-ci-with-pinned-freecad.md)

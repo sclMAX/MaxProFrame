@@ -12,7 +12,7 @@ status: current
 
 # 0003. Reproducible CI on pinned FreeCAD builds, no automatic releases
 
-- **Status:** proposed
+- **Status:** accepted (confirmed by sclMAX, 2026-12-11)
 - **Date:** 2026-10-18 (commit `7b87695`, "wire pinned native checks and document validation evidence")
 - **Deciders:** the user, accepting each rule in `odd/tasks/ci-policy.md` S1-S7
 - **Affects:** CI and delivery: [deployment](../architecture/deployment.md),

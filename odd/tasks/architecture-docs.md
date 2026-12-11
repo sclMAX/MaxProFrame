@@ -107,3 +107,6 @@ system architecture, operations, threat model for imports, one folder per featur
 - L19 T13 committed 6def1ba: glossary (146 entries, corrected Identical pieces / Reference marker / Clearance against code),
   docs/README.md, errors.md links, folded-bars README grouping line fixed. docs-check: only the 13 pre-existing flat
   guides lack front matter (kept as-is by S2); anchors checked by script (2 false positives from linked headings).
+- L20 User: "acepto todas" -> ADRs 0001-0008 set to `accepted (confirmed by sclMAX, 2026-12-11)`; docs/README.md ADR
+  table and note updated. 0002 and 0005 both stay in force (no supersede); 0007 accepted as written (gate used by
+  End Miter, Extend Cut, Notch, Drill Hole; other panels keep their own guards).

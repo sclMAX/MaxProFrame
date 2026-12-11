@@ -41,18 +41,18 @@ Each feature folder holds its components (`README.md`), its document objects and
 
 ## Decisions
 
-All ADRs were recovered from the ODD task logs (`odd/tasks/`) and the code; they stay `proposed` until the owner confirms them.
+All ADRs were recovered from the ODD task logs (`odd/tasks/`) and the code; the owner (sclMAX) confirmed all eight as accepted on 2026-12-11.
 
 | ADR | Status | Decision |
 |---|---|---|
-| [0001](adr/0001-portable-folder-libraries-with-autonomous-sections.md) | proposed | Portable folder libraries with self-contained section sketches. |
-| [0002](adr/0002-rename-workbench-to-maxproframe.md) | proposed | Rename the workbench, package and commands to MaxProFrame. |
-| [0003](adr/0003-reproducible-ci-with-pinned-freecad.md) | proposed | CI on pinned FreeCAD builds, no retries, no automatic releases. |
-| [0004](adr/0004-folder-only-custom-libraries-and-zip-exchange.md) | proposed | Custom libraries always live in their own folder and are shared as a validated ZIP. |
-| [0005](adr/0005-no-frameforge-compatibility.md) | proposed | No FrameForge aliases or migration from 1.0.0. |
-| [0006](adr/0006-piece-length-is-the-tape-length.md) | proposed | A piece's length is its tape length, the longest straight side along its axis. |
-| [0007](adr/0007-recompute-gate-for-task-panels.md) | proposed | Task panels do no geometry while their own recompute runs. |
-| [0008](adr/0008-release-branch-built-by-a-local-tool.md) | proposed | The `release` branch holds only the add-on and is built by a local tool. |
+| [0001](adr/0001-portable-folder-libraries-with-autonomous-sections.md) | accepted | Portable folder libraries with self-contained section sketches. |
+| [0002](adr/0002-rename-workbench-to-maxproframe.md) | accepted | Rename the workbench, package and commands to MaxProFrame. |
+| [0003](adr/0003-reproducible-ci-with-pinned-freecad.md) | accepted | CI on pinned FreeCAD builds, no retries, no automatic releases. |
+| [0004](adr/0004-folder-only-custom-libraries-and-zip-exchange.md) | accepted | Custom libraries always live in their own folder and are shared as a validated ZIP. |
+| [0005](adr/0005-no-frameforge-compatibility.md) | accepted | No FrameForge aliases or migration from 1.0.0. |
+| [0006](adr/0006-piece-length-is-the-tape-length.md) | accepted | A piece's length is its tape length, the longest straight side along its axis. |
+| [0007](adr/0007-recompute-gate-for-task-panels.md) | accepted | Task panels do no geometry while their own recompute runs. |
+| [0008](adr/0008-release-branch-built-by-a-local-tool.md) | accepted | The `release` branch holds only the add-on and is built by a local tool. |
 
 ## Operations and security
 

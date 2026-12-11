@@ -12,7 +12,7 @@ status: current
 
 # 0004. Custom libraries always in their own folder, shared as ZIP
 
-- **Status:** proposed
+- **Status:** accepted (confirmed by sclMAX, 2026-12-11)
 - **Date:** 2026-10-22 (commits `8351357` and `85862c3`)
 - **Deciders:** the user, in `odd/tasks/folder-libraries-zip.md` L1-L3
 - **Affects:** [libraries](../features/libraries/README.md)

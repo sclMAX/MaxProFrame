@@ -14,7 +14,7 @@ status: current
 
 # 0002. Rename the workbench to MaxProFrame
 
-- **Status:** proposed
+- **Status:** accepted (confirmed by sclMAX, 2026-12-11)
 - **Date:** 2026-10-17 (commit `bb2ce5c`, "migrate workbench identity from FrameForge to MaxProFrame")
 - **Deciders:** the user, in `odd/tasks/rename-to-maxproframe.md` L1-L4
 - **Affects:** every feature (package, command and preference names); see

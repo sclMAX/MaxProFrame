@@ -14,7 +14,7 @@ status: current
 
 # 0001. Portable folder libraries with autonomous section sketches
 
-- **Status:** proposed
+- **Status:** accepted (confirmed by sclMAX, 2026-12-11)
 - **Date:** 2026-10-16 (first implementing commit `c01434d`)
 - **Deciders:** the user, in `odd/tasks/portable-custom-libraries.md` L2-L6
 - **Affects:** [libraries](../features/libraries/README.md), [profiles](../features/profiles/README.md)
