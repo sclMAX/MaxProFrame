@@ -39,9 +39,9 @@ class TestRussianTranslation(unittest.TestCase):
         self.assertEqual(Gui.supportedLocales().get("Russian"), "ru")
         use_language(self, "Russian", "ru_RU")
 
-        self.assertEqual(translate("frameforge", "Create Profile"), "Создать профиль")
+        self.assertEqual(translate("MaxProFrame", "Create Profile"), "Создать профиль")
         self.assertEqual(
-            translate("frameforge", "Select Edges or set Length to create a profile"),
+            translate("MaxProFrame", "Select Edges or set Length to create a profile"),
             "Выберите ребра или задайте длину для создания профиля",
         )
         self.assertEqual(
@@ -56,7 +56,7 @@ class TestRussianTranslation(unittest.TestCase):
         self.assertEqual(translate("MaxProFrame_ProfilePattern", "Profile Pattern"), "Шаблон профиля")
         # These showed in Spanish with FreeCAD in Russian up to v1.13.0.
         self.assertEqual(translate("MaxProFrame_ResetIDs", "Reset IDs"), "Сбросить идентификаторы")
-        self.assertEqual(translate("frameforge", "IDs cleared: {}."), "Идентификаторы очищены: {}.")
+        self.assertEqual(translate("MaxProFrame", "IDs cleared: {}."), "Идентификаторы очищены: {}.")
 
     def test_folded_miter_texts_show_in_russian(self):
         use_language(self, "Russian", "ru_RU")
@@ -70,7 +70,7 @@ class TestRussianTranslation(unittest.TestCase):
             "K-фактор угла между {} и {} должен быть в пределах от 0 до 1.",
         )
         self.assertEqual(
-            translate("frameforge", "Click a face of the folded bar."), "Щелкните по грани гнутой заготовки."
+            translate("MaxProFrame", "Click a face of the folded bar."), "Щелкните по грани гнутой заготовки."
         )
 
     def test_interlock_texts_show_in_russian(self):
@@ -99,10 +99,8 @@ class TestRussianTranslation(unittest.TestCase):
     def test_obsolete_messages_stay_in_english(self):
         use_language(self, "Russian", "ru_RU")
 
-        # "Count" left the frameforge context after v1.11.1: its old translation is kept as vanished.
-        self.assertEqual(translate("frameforge", "Count"), "Count")
         # The Profile Pattern panel shows its references on Change buttons since v1.13.0.
-        self.assertEqual(translate("frameforge", "Piece: {}"), "Piece: {}")
+        self.assertEqual(translate("MaxProFrame", "Piece: {}"), "Piece: {}")
 
 
 if __name__ == "__main__":

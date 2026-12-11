@@ -490,7 +490,7 @@ class InterlockTaskPanel:
         settings.addRow(form.label_finger_width, form.spin_finger_width)
         form.combo_tip = QtWidgets.QComboBox()
         for tip, text in (
-            (SQUARE, translate("MaxProFrame", "Square")),
+            (SQUARE, translate("MaxProFrame", "Square", "interlock tip")),
             (CHAMFER, translate("MaxProFrame", "Chamfer")),
             (ROUND, translate("MaxProFrame", "Round")),
         ):
@@ -971,7 +971,7 @@ class InterlockTaskPanel:
         button = box.button(QtGui.QDialogButtonBox.Apply)
         if button is not None:
             invalidate_wrapper_on_destroy(button)
-            button.setText(translate("frameforge", "Apply and continue"))
+            button.setText(translate("MaxProFrame", "Apply and continue"))
             button.setToolTip(
                 translate(
                     "MaxProFrame",

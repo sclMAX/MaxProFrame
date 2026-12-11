@@ -85,8 +85,8 @@ class TestFolderLibraryDialog(unittest.TestCase):
         self.assertEqual(
             [a.text() for a in menu.actions()],
             [
-                translate("frameforge", "Import ZIP…"),
-                translate("frameforge", "Register Folder Library"),
+                translate("MaxProFrame", "Import ZIP…"),
+                translate("MaxProFrame", "Register Folder Library"),
             ],
         )
         selection = dialog.list_libraries.currentItem()
@@ -216,8 +216,8 @@ class TestFolderLibraryDialog(unittest.TestCase):
         warning.assert_called_once()
         warning.assert_called_once_with(
             dialog,
-            translate("frameforge", "Error"),
-            translate("frameforge", "Error saving library: %s") % "disk full",
+            translate("MaxProFrame", "Error"),
+            translate("MaxProFrame", "Error saving library: %s") % "disk full",
         )
         picker.assert_not_called()
         export.assert_not_called()
@@ -293,8 +293,8 @@ class TestFolderLibraryDialog(unittest.TestCase):
             self.assertEqual(button.text(), "")
             self.assertTrue(button.toolTip())
             self.assertFalse(button.icon().isNull())
-        self.assertEqual(dialog.btn_import_lib.toolTip(), translate("frameforge", "Import Library"))
-        self.assertEqual(dialog.btn_export_lib.toolTip(), translate("frameforge", "Export Library"))
+        self.assertEqual(dialog.btn_import_lib.toolTip(), translate("MaxProFrame", "Import Library"))
+        self.assertEqual(dialog.btn_export_lib.toolTip(), translate("MaxProFrame", "Export Library"))
         self.assertNotEqual(dialog.btn_import_lib.icon().cacheKey(), dialog.btn_export_lib.icon().cacheKey())
 
     def test_r2_new_folder_library_create_flow_and_persistence(self):
@@ -323,7 +323,7 @@ class TestFolderLibraryDialog(unittest.TestCase):
 
         current_item = dialog.list_libraries.currentItem()
         self.assertIsNotNone(current_item)
-        self.assertTrue(current_item.text().startswith(translate("frameforge", "[Folder] ")))
+        self.assertTrue(current_item.text().startswith(translate("MaxProFrame", "[Folder] ")))
         self.assertIn("Alu Folder", current_item.text())
         self.assertEqual(current_item.data(QtCore.Qt.UserRole)["name"], "Alu Folder")
         self.assertEqual(current_item.toolTip(), new_dir)
@@ -357,7 +357,7 @@ class TestFolderLibraryDialog(unittest.TestCase):
 
         current_item = dialog.list_libraries.currentItem()
         self.assertEqual(current_item.data(QtCore.Qt.UserRole)["name"], "Workshop Existing")
-        self.assertTrue(current_item.text().startswith(translate("frameforge", "[Folder] ")))
+        self.assertTrue(current_item.text().startswith(translate("MaxProFrame", "[Folder] ")))
 
         with open(manifest_path, "r", encoding="utf-8") as f:
             self.assertEqual(f.read(), initial_content)
@@ -376,14 +376,14 @@ class TestFolderLibraryDialog(unittest.TestCase):
         self.addCleanup(self._close_manager_dialog, dialog)
         dialog.refresh_libraries(select_name="Timber Lib")
 
-        compact_text = f"Timber Lib | {translate('frameforge', 'Wood')}"
+        compact_text = f"Timber Lib | {translate('MaxProFrame', 'Wood')}"
         self.assertEqual(dialog.lbl_lib_banner.text(), compact_text)
         self.assertEqual(
             dialog.lbl_lib_banner.toolTip(),
             f"{compact_text}\n0.7 g/cm³\n{folder_dir}",
         )
         current_item = dialog.list_libraries.currentItem()
-        self.assertTrue(current_item.text().startswith(translate("frameforge", "[Folder] ")))
+        self.assertTrue(current_item.text().startswith(translate("MaxProFrame", "[Folder] ")))
         self.assertEqual(current_item.data(QtCore.Qt.UserRole)["name"], "Timber Lib")
         self.assertEqual(current_item.toolTip(), folder_dir)
 
@@ -391,12 +391,12 @@ class TestFolderLibraryDialog(unittest.TestCase):
         self.assertTrue(dialog.btn_del_lib.isEnabled())
         self.assertEqual(
             dialog.btn_del_lib.toolTip(),
-            translate("frameforge", "Unregister Folder Library"),
+            translate("MaxProFrame", "Unregister Folder Library"),
         )
 
         # T6 duplicate button enabled for folder libraries
         self.assertTrue(dialog.btn_dup_lib.isEnabled())
-        self.assertEqual(dialog.btn_dup_lib.toolTip(), translate("frameforge", "Duplicate Library"))
+        self.assertEqual(dialog.btn_dup_lib.toolTip(), translate("MaxProFrame", "Duplicate Library"))
 
         # When clicked with directory picker canceled, retains current library without throwing
         with patch.object(NewLibraryDialog, "exec_", return_value=QtWidgets.QDialog.Rejected):
@@ -592,5 +592,5 @@ class TestFolderLibraryDialog(unittest.TestCase):
         self.assertFalse(dialog.btn_del_lib.isEnabled())
         self.assertFalse(dialog.btn_save.isEnabled())
         self.assertTrue(dialog.btn_dup_lib.isEnabled())
-        self.assertEqual(dialog.btn_dup_lib.toolTip(), translate("frameforge", "Duplicate Library"))
-        self.assertEqual(dialog.btn_del_lib.toolTip(), translate("frameforge", "Delete Library"))
+        self.assertEqual(dialog.btn_dup_lib.toolTip(), translate("MaxProFrame", "Duplicate Library"))
+        self.assertEqual(dialog.btn_del_lib.toolTip(), translate("MaxProFrame", "Delete Library"))

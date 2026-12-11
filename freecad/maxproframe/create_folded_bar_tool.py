@@ -764,7 +764,7 @@ class FoldedBarTaskPanel:
         if box.isChecked() != checked:
             box.setChecked(checked)
         box.setProperty("mixedValues", mixed)
-        box.setText(f"{text} — {translate('frameforge', 'Mixed values')}" if mixed else text)
+        box.setText(f"{text} — {translate('MaxProFrame', 'Mixed values')}" if mixed else text)
         return checked, mixed
 
     def _present_fields(self):

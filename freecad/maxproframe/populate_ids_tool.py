@@ -104,49 +104,49 @@ class PopulateIDsTaskPanel:
         """Designer strings are not in the catalog: set their translations here."""
         form = self.form
         for setter, text in (
-            (form.setWindowTitle, translate("frameforge", "Populate IDs")),
-            (form.label.setText, translate("frameforge", "Numbering Type")),
-            (form.cb_allow_duplicated.setText, translate("frameforge", "Allow duplicated")),
-            (form.cb_group_ids_for_identical.setText, translate("frameforge", "Group profiles ID if identical")),
+            (form.setWindowTitle, translate("MaxProFrame", "Populate IDs")),
+            (form.label.setText, translate("MaxProFrame", "Numbering Type")),
+            (form.cb_allow_duplicated.setText, translate("MaxProFrame", "Allow duplicated")),
+            (form.cb_group_ids_for_identical.setText, translate("MaxProFrame", "Group profiles ID if identical")),
             (
                 form.cb_group_ids_for_identical.setToolTip,
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "Profiles of the same material, size and finished shape share one ID, wherever they are; "
                     "identical links too",
                 ),
             ),
-            (form.cb_include_part_count_in_pid.setText, translate("frameforge", "Include Part count in PID")),
-            (form.cb_keep_existing.setText, translate("frameforge", "Keep existing IDs")),
+            (form.cb_include_part_count_in_pid.setText, translate("MaxProFrame", "Include Part count in PID")),
+            (form.cb_keep_existing.setText, translate("MaxProFrame", "Keep existing IDs")),
             (
                 form.cb_keep_existing.setToolTip,
-                translate("frameforge", "Pieces that already have an ID keep it: only the others are numbered"),
+                translate("MaxProFrame", "Pieces that already have an ID keep it: only the others are numbered"),
             ),
-            (form.label_2.setText, translate("frameforge", "Numbering Scheme")),
-            (form.groupBox.setTitle, translate("frameforge", "First indexes")),
-            (form.label_3.setText, translate("frameforge", "Start at specific number")),
-            (form.label_4.setText, translate("frameforge", "Start at specific letter")),
-            (form.label_5.setText, translate("frameforge", "Profiles Prefix")),
-            (form.label_6.setText, translate("frameforge", "Links Prefix")),
+            (form.label_2.setText, translate("MaxProFrame", "Numbering Scheme")),
+            (form.groupBox.setTitle, translate("MaxProFrame", "First indexes")),
+            (form.label_3.setText, translate("MaxProFrame", "Start at specific number")),
+            (form.label_4.setText, translate("MaxProFrame", "Start at specific letter")),
+            (form.label_5.setText, translate("MaxProFrame", "Profiles Prefix")),
+            (form.label_6.setText, translate("MaxProFrame", "Links Prefix")),
         ):
             setter(text)
         for combo, texts in (
             (
                 form.cb_numbering_type,
                 (
-                    translate("frameforge", "All Numbers"),
-                    translate("frameforge", "All Letters"),
-                    translate("frameforge", "Numbers for Profiles, Letters for Links"),
-                    translate("frameforge", "Numbers for Links, Letters for Profiles"),
+                    translate("MaxProFrame", "All Numbers"),
+                    translate("MaxProFrame", "All Letters"),
+                    translate("MaxProFrame", "Numbers for Profiles, Letters for Links"),
+                    translate("MaxProFrame", "Numbers for Links, Letters for Profiles"),
                 ),
             ),
             (
                 form.cb_numbering_scheme,
                 (
-                    translate("frameforge", "Fill when available (inside selection)"),
-                    translate("frameforge", "Fill when available (whole document)"),
-                    translate("frameforge", "Start at current document numbering"),
-                    translate("frameforge", "Start at specific number/letter"),
+                    translate("MaxProFrame", "Fill when available (inside selection)"),
+                    translate("MaxProFrame", "Fill when available (whole document)"),
+                    translate("MaxProFrame", "Start at current document numbering"),
+                    translate("MaxProFrame", "Start at specific number/letter"),
                 ),
             ),
         ):
@@ -154,13 +154,13 @@ class PopulateIDsTaskPanel:
                 combo.setItemText(index, text)
 
     def open(self):
-        App.Console.PrintMessage(translate("frameforge", "Opening Populate IDs\n"))
+        App.Console.PrintMessage(translate("MaxProFrame", "Opening Populate IDs\n"))
 
         # create a TrimmedProfile object
         App.ActiveDocument.openTransaction("Populate IDs")
 
     def reject(self):
-        App.Console.PrintMessage(translate("frameforge", "Rejecting Populate IDs\n"))
+        App.Console.PrintMessage(translate("MaxProFrame", "Rejecting Populate IDs\n"))
 
         self.clean()
         App.ActiveDocument.abortTransaction()
@@ -173,7 +173,7 @@ class PopulateIDsTaskPanel:
         uses_letters = self.form.cb_numbering_type.currentIndex() != 0
         starts_at = self.form.cb_numbering_scheme.currentIndex() == 3
         if starts_at and uses_letters and not re.fullmatch("[A-Za-z]+", start_letter):
-            self._show_message(translate("frameforge", "Enter a first letter: A to Z only."))
+            self._show_message(translate("MaxProFrame", "Enter a first letter: A to Z only."))
             return False
         # "1" + "2" or "P" + "A" would read back as another ID when gaps and the last ID are looked for.
         numbering_type = list(NUMBERING_MODES)[self.form.cb_numbering_type.currentIndex()]
@@ -181,7 +181,7 @@ class PopulateIDsTaskPanel:
         if any(map(ambiguous_prefix, prefixes, NUMBERING_MODES[numbering_type])):
             self._show_message(
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "A prefix cannot end in a letter when its IDs use letters, or in a digit when they use numbers.",
                 )
             )
@@ -189,7 +189,7 @@ class PopulateIDsTaskPanel:
         if any(map(count_like_prefix, prefixes, NUMBERING_MODES[numbering_type])):
             self._show_message(
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     'A prefix cannot end in " x" when its IDs use numbers: "P x" + "3" reads back as P with a count of 3.',
                 )
             )
@@ -357,9 +357,9 @@ class ResetIDsCommand:
                 get_profiles_and_links_from_object(sel_profiles, sel_links, s)
 
             cleared = ids_to_clear(sel_profiles, sel_links)
-            title = translate("frameforge", "Reset IDs")
+            title = translate("MaxProFrame", "Reset IDs")
             if not cleared:
-                message = translate("frameforge", "The selection has no IDs to reset.")
+                message = translate("MaxProFrame", "The selection has no IDs to reset.")
                 App.Console.PrintMessage("{}: {}\n".format(title, message[:1].lower() + message[1:]))
                 Gui.getMainWindow().statusBar().showMessage(message, STATUS_TIMEOUT_MS)
                 return
@@ -367,9 +367,9 @@ class ResetIDsCommand:
             answer = QtGui.QMessageBox.question(
                 Gui.getMainWindow(),
                 title,
-                translate("frameforge", "Reset the IDs of the selection?")
+                translate("MaxProFrame", "Reset the IDs of the selection?")
                 + "\n\n"
-                + translate("frameforge", "IDs to clear: {}. Undo (Ctrl+Z) restores them.").format(len(cleared)),
+                + translate("MaxProFrame", "IDs to clear: {}. Undo (Ctrl+Z) restores them.").format(len(cleared)),
                 QtGui.QMessageBox.Yes | QtGui.QMessageBox.No,
                 QtGui.QMessageBox.No,
             )
@@ -387,11 +387,11 @@ class ResetIDsCommand:
             App.ActiveDocument.commitTransaction()
             # App.ActiveDocument.recompute()
 
-            lines = ["{}: {}\n".format(title, translate("frameforge", "IDs cleared: {}.").format(len(cleared)))]
+            lines = ["{}: {}\n".format(title, translate("MaxProFrame", "IDs cleared: {}.").format(len(cleared)))]
             lines += ["  {}: {}\n".format(obj.Label, pid) for obj, pid in cleared]
             App.Console.PrintMessage("".join(lines))
             Gui.getMainWindow().statusBar().showMessage(
-                translate("frameforge", "IDs cleared: {} (Ctrl+Z to undo)").format(len(cleared)), STATUS_TIMEOUT_MS
+                translate("MaxProFrame", "IDs cleared: {} (Ctrl+Z to undo)").format(len(cleared)), STATUS_TIMEOUT_MS
             )
 
 

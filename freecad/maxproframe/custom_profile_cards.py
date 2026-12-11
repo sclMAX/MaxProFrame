@@ -82,7 +82,7 @@ def discretize_wire(wire):
 def create_placeholder_pixmap(width=160, height=100, text=None):
     """Creates a clean placeholder pixmap for unavailable or corrupt previews."""
     if text is None:
-        text = translate("frameforge", "No Preview")
+        text = translate("MaxProFrame", "No Preview")
     pm = QtGui.QPixmap(width, height)
     pm.fill(QtCore.Qt.transparent)
     painter = QtGui.QPainter(pm)
@@ -605,7 +605,7 @@ class CustomProfileCard(QtWidgets.QFrame):
 
         self.btn_edit_properties = _EditButton(self.thumbnail_label)
         self.btn_edit_properties.setObjectName("card_edit_properties")
-        self.btn_edit_properties.setToolTip(translate("frameforge", "Edit Properties"))
+        self.btn_edit_properties.setToolTip(translate("MaxProFrame", "Edit Properties"))
         self.btn_edit_properties.setAccessibleName(self.btn_edit_properties.toolTip())
         self.btn_edit_properties.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
         self.btn_edit_properties.setIconSize(QtCore.QSize(18, 18))

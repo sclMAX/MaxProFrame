@@ -9,20 +9,20 @@ from freecad.maxproframe.ff_tools import translate
 class DXFUnitsDialog(QtWidgets.QDialog):
     def __init__(self, metadata, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(translate("frameforge", "Confirm DXF Units"))
+        self.setWindowTitle(translate("MaxProFrame", "Confirm DXF Units"))
         layout = QtWidgets.QVBoxLayout(self)
         self.lbl_declared = QtWidgets.QLabel(
-            translate("frameforge", "Declared INSUNITS: %s; millimeters per drawing unit: %s")
+            translate("MaxProFrame", "Declared INSUNITS: %s; millimeters per drawing unit: %s")
             % (metadata.get("insunits"), metadata.get("unit_mm"))
         )
         layout.addWidget(self.lbl_declared)
         instruction = QtWidgets.QLabel(
-            translate("frameforge", "Confirm the drawing units. Override incorrect metadata before importing.")
+            translate("MaxProFrame", "Confirm the drawing units. Override incorrect metadata before importing.")
         )
         instruction.setWordWrap(True)
         layout.addWidget(instruction)
         self.combo_units = QtWidgets.QComboBox()
-        self.combo_units.addItem(translate("frameforge", "Select confirmed units"), None)
+        self.combo_units.addItem(translate("MaxProFrame", "Select confirmed units"), None)
         for unit in ("mm", "cm", "m", "inch", "ft"):
             self.combo_units.addItem(unit, unit)
         known = {1.0: "mm", 10.0: "cm", 1000.0: "m", 25.4: "inch", 304.8: "ft"}
@@ -55,16 +55,16 @@ class DXFSectionReview(QtWidgets.QDialog):
         self.sketch = sketch
         self.document_name = sketch.Document.Name
         self.add_callback = add_callback
-        self.setWindowTitle(translate("frameforge", "Review DXF Section"))
+        self.setWindowTitle(translate("MaxProFrame", "Review DXF Section"))
         self.setModal(False)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(12)
-        destination = QtWidgets.QGroupBox(translate("frameforge", "Destination"))
+        destination = QtWidgets.QGroupBox(translate("MaxProFrame", "Destination"))
         destination_layout = QtWidgets.QVBoxLayout(destination)
         self.lbl_destination = QtWidgets.QLabel(
-            translate("frameforge", "Library: %s\nMaterial: %s (%s g/cm³)")
-            % (library_name, translate("frameforge", material), density)
+            translate("MaxProFrame", "Library: %s\nMaterial: %s (%s g/cm³)")
+            % (library_name, translate("MaxProFrame", material), density)
         )
         self.lbl_destination.setTextFormat(QtCore.Qt.PlainText)
         self.lbl_destination.setWordWrap(True)
@@ -72,25 +72,25 @@ class DXFSectionReview(QtWidgets.QDialog):
         layout.addWidget(destination)
         label = QtWidgets.QLabel(
             translate(
-                "frameforge", "Review the fixed XY sketch in FreeCAD. Adding stages it; Save Changes publishes it."
+                "MaxProFrame", "Review the fixed XY sketch in FreeCAD. Adding stages it; Save Changes publishes it."
             )
         )
         label.setWordWrap(True)
         layout.addWidget(label)
-        profile = QtWidgets.QGroupBox(translate("frameforge", "Profile data"))
+        profile = QtWidgets.QGroupBox(translate("MaxProFrame", "Profile data"))
         form = QtWidgets.QFormLayout(profile)
         form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         self.le_code = QtWidgets.QLineEdit()
-        form.addRow(translate("frameforge", "Code:"), self.le_code)
+        form.addRow(translate("MaxProFrame", "Code:"), self.le_code)
         self.le_description = QtWidgets.QLineEdit()
-        form.addRow(translate("frameforge", "Description (optional):"), self.le_description)
+        form.addRow(translate("MaxProFrame", "Description (optional):"), self.le_description)
         layout.addWidget(profile)
         buttons = QtWidgets.QHBoxLayout()
         buttons.addStretch()
-        self.btn_add = QtWidgets.QPushButton(translate("frameforge", "Add as Custom"))
+        self.btn_add = QtWidgets.QPushButton(translate("MaxProFrame", "Add as Custom"))
         self.btn_add.clicked.connect(lambda: self.add_callback(self.le_code.text().strip()))
         self.btn_add.setDefault(True)
-        cancel = QtWidgets.QPushButton(translate("frameforge", "Cancel"))
+        cancel = QtWidgets.QPushButton(translate("MaxProFrame", "Cancel"))
         cancel.clicked.connect(self.reject)
         cancel.setAutoDefault(False)
         buttons.addWidget(cancel)

@@ -380,16 +380,16 @@ class DrillHoleTaskPanel:
 
     def _build_form(self):
         form = QtGui.QWidget()
-        form.setWindowTitle(translate("frameforge", "Drill Hole"))
+        form.setWindowTitle(translate("MaxProFrame", "Drill Hole"))
         layout = QtGui.QVBoxLayout(form)
 
-        form.groupBox_reference = QtGui.QGroupBox(translate("frameforge", "Reference"))
+        form.groupBox_reference = QtGui.QGroupBox(translate("MaxProFrame", "Reference"))
         reference = QtGui.QVBoxLayout(form.groupBox_reference)
         form.face_label = QtGui.QLabel()
         form.vertex_label = QtGui.QLabel()
         form.hint_label = QtGui.QLabel(
             translate(
-                "frameforge",
+                "MaxProFrame",
                 "Click a circle on the face to place the holes from it: a corner, the middle of an edge or the center. "
                 "A click on the face takes the nearest circle.",
             )
@@ -399,7 +399,7 @@ class DrillHoleTaskPanel:
             reference.addWidget(label)
         layout.addWidget(form.groupBox_reference)
 
-        form.groupBox_holes = QtGui.QGroupBox(translate("frameforge", "Holes"))
+        form.groupBox_holes = QtGui.QGroupBox(translate("MaxProFrame", "Holes"))
         fields = QtGui.QFormLayout(form.groupBox_holes)
         obj = self.edited
         form.spin_offset_along = self._length_spin(
@@ -416,18 +416,18 @@ class DrillHoleTaskPanel:
         self._build_pattern(form, obj)
         form.combo_cut_type = QtGui.QComboBox()
         for cut_type in CUT_TYPES:
-            form.combo_cut_type.addItem(translate("frameforge", CUT_TYPE_LABELS[cut_type]), cut_type)
+            form.combo_cut_type.addItem(translate("MaxProFrame", CUT_TYPE_LABELS[cut_type]), cut_type)
         form.combo_cut_type.setCurrentIndex(
             max(form.combo_cut_type.findData(obj.CutType if obj else DEFAULT_CUT_TYPE), 0)
         )
         form.spin_depth = self._length_spin(MIN_DEPTH, MAX_DEPTH, obj.ExtrusionLength.Value if obj else MIN_DEPTH)
         for name, label, widget in (
-            ("offset_along", translate("frameforge", "Offset along"), form.spin_offset_along),
-            ("offset_across", translate("frameforge", "Offset across"), form.spin_offset_across),
-            ("diameter", translate("frameforge", "Diameter"), form.spin_diameter),
+            ("offset_along", translate("MaxProFrame", "Offset along"), form.spin_offset_along),
+            ("offset_across", translate("MaxProFrame", "Offset across"), form.spin_offset_across),
+            ("diameter", translate("MaxProFrame", "Diameter"), form.spin_diameter),
             ("pattern", None, form.groupBox_pattern),
-            ("cut_type", translate("frameforge", "Cut type"), form.combo_cut_type),
-            ("depth", translate("frameforge", "Depth"), form.spin_depth),
+            ("cut_type", translate("MaxProFrame", "Cut type"), form.combo_cut_type),
+            ("depth", translate("MaxProFrame", "Depth"), form.spin_depth),
         ):
             if label is None:
                 fields.addRow(widget)
@@ -436,9 +436,9 @@ class DrillHoleTaskPanel:
             fields.addRow(getattr(form, f"label_{name}"), widget)
         layout.addWidget(form.groupBox_holes)
 
-        form.groupBox_preview = QtGui.QGroupBox(translate("frameforge", "Preview"))
+        form.groupBox_preview = QtGui.QGroupBox(translate("MaxProFrame", "Preview"))
         preview = QtGui.QVBoxLayout(form.groupBox_preview)
-        form.cb_auto_update = QtGui.QCheckBox(translate("frameforge", "Update automatically"))
+        form.cb_auto_update = QtGui.QCheckBox(translate("MaxProFrame", "Update automatically"))
         form.cb_auto_update.setChecked(get_param_group().GetBool(self.auto_preview_param, self.auto_preview_default))
         form.status_label = QtGui.QLabel()
         preview.addWidget(form.cb_auto_update)
@@ -477,7 +477,7 @@ class DrillHoleTaskPanel:
 
         The fields sit in ``form.pattern_fields``, hidden while the group is unchecked.
         """
-        form.groupBox_pattern = QtGui.QGroupBox(translate("frameforge", "Pattern"))
+        form.groupBox_pattern = QtGui.QGroupBox(translate("MaxProFrame", "Pattern"))
         form.groupBox_pattern.setCheckable(True)
         form.pattern_fields = QtGui.QWidget()
         QtGui.QVBoxLayout(form.groupBox_pattern).addWidget(form.pattern_fields)
@@ -485,18 +485,18 @@ class DrillHoleTaskPanel:
         grid.setContentsMargins(0, 0, 0, 0)
         # The fields keep their width: the labels take the room left.
         grid.setColumnStretch(0, 1)
-        form.cb_hole_at_point = QtGui.QCheckBox(translate("frameforge", "Hole at the point"))
+        form.cb_hole_at_point = QtGui.QCheckBox(translate("MaxProFrame", "Hole at the point"))
         form.cb_hole_at_point.setChecked(bool(obj.HoleAtPoint) if obj else True)
         grid.addWidget(form.cb_hole_at_point, 0, 0, 1, 3)
-        form.label_pattern_count = QtGui.QLabel(translate("frameforge", "Holes per side"))
-        form.label_pattern_pitch = QtGui.QLabel(translate("frameforge", "Pitch"))
+        form.label_pattern_count = QtGui.QLabel(translate("MaxProFrame", "Holes per side"))
+        form.label_pattern_pitch = QtGui.QLabel(translate("MaxProFrame", "Pitch"))
         grid.addWidget(form.label_pattern_count, 1, 1)
         grid.addWidget(form.label_pattern_pitch, 1, 2)
         labels = (
-            translate("frameforge", "Along ← backward"),
-            translate("frameforge", "Along → forward"),
-            translate("frameforge", "Across ← backward"),
-            translate("frameforge", "Across → forward"),
+            translate("MaxProFrame", "Along ← backward"),
+            translate("MaxProFrame", "Along → forward"),
+            translate("MaxProFrame", "Across ← backward"),
+            translate("MaxProFrame", "Across → forward"),
         )
         for line, ((row, prop), label) in enumerate(zip(PATTERN_ROWS, labels), start=2):
             count = count_field(0, MAX_COUNT, getattr(obj, f"{prop}Count") if obj else 0)
@@ -535,12 +535,12 @@ class DrillHoleTaskPanel:
         For example "Pattern: 9 holes" ("1 hole"); the fields below show each side.
         """
         form = self.form
-        title = translate("frameforge", "Pattern")
+        title = translate("MaxProFrame", "Pattern")
         if not form.groupBox_pattern.isChecked():
             return title
         total = pattern_count(*self._pattern_sides())
-        text = translate("frameforge", "{} hole") if total == 1 else translate("frameforge", "{} holes")
-        return translate("frameforge", "Pattern: {}").format(text.format(total))
+        text = translate("MaxProFrame", "{} hole") if total == 1 else translate("MaxProFrame", "{} holes")
+        return translate("MaxProFrame", "Pattern: {}").format(text.format(total))
 
     def _show_pattern_title(self):
         self.form.groupBox_pattern.setTitle(self._pattern_title())
@@ -561,18 +561,18 @@ class DrillHoleTaskPanel:
         for prefix, pitch_text, pair_text in (
             (
                 "Along",
-                translate("frameforge", "The holes overlap: the pitch along ({}) is smaller than the diameter ({})."),
+                translate("MaxProFrame", "The holes overlap: the pitch along ({}) is smaller than the diameter ({})."),
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "The holes overlap: with no hole at the point, the holes along on each side of the point are {} "
                     "apart, less than the diameter ({}).",
                 ),
             ),
             (
                 "Across",
-                translate("frameforge", "The holes overlap: the pitch across ({}) is smaller than the diameter ({})."),
+                translate("MaxProFrame", "The holes overlap: the pitch across ({}) is smaller than the diameter ({})."),
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "The holes overlap: with no hole at the point, the holes across on each side of the point are {} "
                     "apart, less than the diameter ({}).",
                 ),
@@ -787,7 +787,7 @@ class DrillHoleTaskPanel:
                     self.face = (obj, sub)
                 else:
                     messages.append(
-                        translate("frameforge", "{}: {} is not used, a drill hole takes one face").format(
+                        translate("MaxProFrame", "{}: {} is not used, a drill hole takes one face").format(
                             obj.Label, sub
                         )
                     )
@@ -799,7 +799,7 @@ class DrillHoleTaskPanel:
                 self.vertex = sub
             else:
                 messages.append(
-                    translate("frameforge", "{}: {} is not used, a drill hole takes one vertex").format(obj.Label, sub)
+                    translate("MaxProFrame", "{}: {} is not used, a drill hole takes one vertex").format(obj.Label, sub)
                 )
         self._set_depth()
         return messages
@@ -830,7 +830,7 @@ class DrillHoleTaskPanel:
         single tube, gives no tip and the reason: "Click a straight part of the folded bar."
         """
         if not sub:
-            return None, None, point, translate("frameforge", "{}: pick one of its faces").format(bar.Label)
+            return None, None, point, translate("MaxProFrame", "{}: pick one of its faces").format(bar.Label)
         element = _element(bar, sub)
         if isinstance(element, Part.Vertex):
             corner = _container_placement(bar).multVec(element.Point)
@@ -850,10 +850,10 @@ class DrillHoleTaskPanel:
     def _vertex_problem(self, obj, sub):
         """Why the vertex ``sub`` of ``obj`` cannot be the vertex of the face, or None when it can."""
         if self.face is None:
-            return translate("frameforge", "Click a face first, then one of its vertices.")
+            return translate("MaxProFrame", "Click a face first, then one of its vertices.")
         base, face = self.face
         if obj != base or not _on_face(base, face, sub):
-            return translate("frameforge", "{}: {} is not a vertex of {}").format(obj.Label, sub, face)
+            return translate("MaxProFrame", "{}: {} is not a vertex of {}").format(obj.Label, sub, face)
         return None
 
     def _pick(self, obj, sub, point=None):
@@ -924,7 +924,7 @@ class DrillHoleTaskPanel:
             self._forget_reference()
         if self.face is None:
             text = translate(
-                "frameforge", "Click a planar face of a profile, a trimmed profile, a cutout or a folded bar."
+                "MaxProFrame", "Click a planar face of a profile, a trimmed profile, a cutout or a folded bar."
             )
         else:
             obj, face = self.face
@@ -941,9 +941,9 @@ class DrillHoleTaskPanel:
     def _vertex_text(self):
         """The point the offsets are measured from: the reference vertex, the middle of an edge or the face center."""
         if self.vertex is None:
-            return translate("frameforge", "Click a vertex of the face.")
+            return translate("MaxProFrame", "Click a vertex of the face.")
         if self.center_along and self.center_across:
-            return translate("frameforge", "Center of the face")
+            return translate("MaxProFrame", "Center of the face")
         if self._centered():
             # The middle of the edge of that kind the reference corner is an end of.
             kind = "along" if self.center_along else "across"
@@ -952,7 +952,7 @@ class DrillHoleTaskPanel:
                 None,
             )
             if edge is not None:
-                return translate("frameforge", "Middle of {}").format(edge)
+                return translate("MaxProFrame", "Middle of {}").format(edge)
         return self.vertex
 
     def corner_marker(self):
@@ -1213,11 +1213,11 @@ class DrillHoleTaskPanel:
 
     def _show_status(self):
         if self._previewed != self._wanted():
-            text = translate("frameforge", "Pending changes")
+            text = translate("MaxProFrame", "Pending changes")
         elif self.obj is not None and _in_document(self.obj):
-            text = translate("frameforge", "Preview updated")
+            text = translate("MaxProFrame", "Preview updated")
         else:
-            text = translate("frameforge", "No preview")
+            text = translate("MaxProFrame", "No preview")
         self.form.status_label.setText(text)
 
     def _show_warning(self):
@@ -1427,10 +1427,10 @@ class DrillHoleTaskPanel:
         if button is None:
             return
         invalidate_wrapper_on_destroy(button)
-        button.setText(translate("frameforge", "Apply and continue"))
+        button.setText(translate("MaxProFrame", "Apply and continue"))
         button.setToolTip(
             translate(
-                "frameforge",
+                "MaxProFrame",
                 "Create this drill hole in its own Undo step and keep the panel open: click a face for the next "
                 "hole, on another profile or on this one, with the same values.",
             )
@@ -1515,10 +1515,10 @@ class DrillHoleTaskPanel:
     def _missing(self):
         if self.face is None:
             return translate(
-                "frameforge", "Select a planar face of a profile, a trimmed profile, a cutout or a folded bar."
+                "MaxProFrame", "Select a planar face of a profile, a trimmed profile, a cutout or a folded bar."
             )
         if self.vertex is None:
-            return translate("frameforge", "Select a vertex of the face.")
+            return translate("MaxProFrame", "Select a vertex of the face.")
         return ""
 
     def accept(self):

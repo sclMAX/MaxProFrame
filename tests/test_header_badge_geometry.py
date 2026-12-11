@@ -2,9 +2,9 @@
 
 import json
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 try:
     from PySide import QtCore, QtGui, QtWidgets
@@ -70,18 +70,11 @@ class TestHeaderBadgeGeometry(unittest.TestCase):
         rect = badge.rect().adjusted(9, 6, -9, -6)
         ratio = image.devicePixelRatio()
         text_rect = QtCore.QRectF(rect)
-        rows = [
-            y
-            for y in range(image.height())
-            if rect.top() <= (y + 0.5) / ratio < rect.y() + rect.height()
-        ]
+        rows = [y for y in range(image.height()) if rect.top() <= (y + 0.5) / ratio < rect.y() + rect.height()]
         # Sample the blank left padding, away from both the rounded border and
         # text. Verify its uniformity instead of assuming a palette/QSS color.
         blank = {
-            image.pixelColor(x, y).rgba()
-            for y in rows
-            for x in range(image.width())
-            if 4 <= (x + 0.5) / ratio < 7
+            image.pixelColor(x, y).rgba() for y in rows for x in range(image.width()) if 4 <= (x + 0.5) / ratio < 7
         }
         self.assertEqual(len(blank), 1, "Blank badge interior must have a uniform background")
         background = next(iter(blank))
@@ -100,13 +93,9 @@ class TestHeaderBadgeGeometry(unittest.TestCase):
         # Only demand empty edge rows when measured glyph bounds leave room
         # for them, including one logical pixel of rasterization/rounding slack.
         if baseline + glyphs.top() > rect.top() + 1:
-            self.assertGreater(
-                min(y for _, y in actual), min(rows), "Text touches the top clipping edge"
-            )
+            self.assertGreater(min(y for _, y in actual), min(rows), "Text touches the top clipping edge")
         if baseline + glyphs.y() + glyphs.height() < rect.y() + rect.height() - 1:
-            self.assertLess(
-                max(y for _, y in actual), max(rows), "Text touches the bottom clipping edge"
-            )
+            self.assertLess(max(y for _, y in actual), max(rows), "Text touches the bottom clipping edge")
         # This is a functional clipping check, not proof of every interior
         # stroke. Saved widget captures support the separate visual review.
 
@@ -149,9 +138,8 @@ class TestHeaderBadgeGeometry(unittest.TestCase):
             family_rect = QtCore.QRect(family.mapTo(dialog, QtCore.QPoint()), family.size())
             self.assertEqual(library_rect.center().y(), family_rect.center().y())
             self.assertLess(library_rect.right(), family_rect.left())
-            self.assertIn("Stock | " + translate("frameforge", "Steel"), library.text())
-            separators = [label for label in dialog.findChildren(QtWidgets.QLabel)
-                          if label.text() == "-"]
+            self.assertIn("Stock | " + translate("MaxProFrame", "Steel"), library.text())
+            separators = [label for label in dialog.findChildren(QtWidgets.QLabel) if label.text() == "-"]
             self.assertEqual(len(separators), 1)
             separator = separators[0]
             position = separator.mapTo(dialog, QtCore.QPoint())
@@ -167,10 +155,10 @@ class TestHeaderBadgeGeometry(unittest.TestCase):
                 library = dialog.lbl_lib_banner
                 family = dialog.lbl_family_name
                 gap = family.x() - (library.x() + library.width())
-                separator = next(label for label in dialog.findChildren(QtWidgets.QLabel)
-                                 if label.text() == "-")
-                self.assertLessEqual(gap, separator.sizeHint().width() + 8,
-                                     "Extra width must follow the family, not separate the badges")
+                separator = next(label for label in dialog.findChildren(QtWidgets.QLabel) if label.text() == "-")
+                self.assertLessEqual(
+                    gap, separator.sizeHint().width() + 8, "Extra width must follow the family, not separate the badges"
+                )
                 self.assertEqual(library.geometry().center().y(), family.geometry().center().y())
 
     def test_narrow_badges_elide_without_losing_full_public_text(self):

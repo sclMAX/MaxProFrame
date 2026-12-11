@@ -50,9 +50,9 @@ GUIDED_CUT_TYPE = "One wall"
 END_FACE_TOLERANCE = 1e-6
 # Shown names of the cut types, in CUT_TYPES order.
 CUT_TYPE_LABELS = {
-    "Through All": QT_TRANSLATE_NOOP("frameforge", "Through All"),
-    "Distance": QT_TRANSLATE_NOOP("frameforge", "Distance"),
-    "One wall": QT_TRANSLATE_NOOP("frameforge", "One wall"),
+    "Through All": QT_TRANSLATE_NOOP("MaxProFrame", "Through All"),
+    "Distance": QT_TRANSLATE_NOOP("MaxProFrame", "Distance"),
+    "One wall": QT_TRANSLATE_NOOP("MaxProFrame", "One wall"),
 }
 # Depth range of a Distance cut, in mm.
 MIN_DEPTH = 0.01
@@ -116,18 +116,18 @@ def face_problem(obj, sub):
     if problem is not None:
         return problem
     if not sub:
-        return translate("frameforge", "{}: pick one of its faces").format(obj.Label)
+        return translate("MaxProFrame", "{}: pick one of its faces").format(obj.Label)
     face = obj.getSubObject(sub)
     if not isinstance(face, Part.Face):
-        return translate("frameforge", "{}: {} is not a face").format(obj.Label, sub)
+        return translate("MaxProFrame", "{}: {} is not a face").format(obj.Label, sub)
     if not isinstance(face.Surface, Part.Plane):
-        return translate("frameforge", "{}: {} is not planar").format(obj.Label, sub)
+        return translate("MaxProFrame", "{}: {} is not planar").format(obj.Label, sub)
     profile = _base_profile(obj)
     if profile is not None:
         # Profiles are extruded along their local Z: a wall face lies along it.
         axis = profile.Placement.Rotation.multVec(App.Vector(0, 0, 1))
         if abs(face.normalAt(0, 0).dot(axis)) > END_FACE_TOLERANCE:
-            return translate("frameforge", "{}: {} is an end face (wall thickness)").format(obj.Label, sub)
+            return translate("MaxProFrame", "{}: {} is an end face (wall thickness)").format(obj.Label, sub)
     return None
 
 
@@ -140,7 +140,7 @@ def face_at(obj, sub, point=None):
     """
     if is_foldedbar(obj):
         if not sub:
-            return obj, sub, translate("frameforge", "{}: pick one of its faces").format(obj.Label)
+            return obj, sub, translate("MaxProFrame", "{}: pick one of its faces").format(obj.Label)
         pick = segment_at(obj, sub, point)
         if pick.reason:
             return obj, sub, pick.reason
@@ -244,12 +244,12 @@ class CutoutTaskPanel:
         """Designer strings are not in the catalog: set their translations here."""
         form = self.form
         for setter, text in (
-            (form.setWindowTitle, translate("frameforge", "Cutout / Hole")),
-            (form.groupBox_face.setTitle, translate("frameforge", "Face")),
+            (form.setWindowTitle, translate("MaxProFrame", "Cutout / Hole")),
+            (form.groupBox_face.setTitle, translate("MaxProFrame", "Face")),
             (
                 form.hint_label.setText,
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "Click another face to change it. OK creates a sketch on the face and opens it to draw the cutout.",
                 ),
             ),
@@ -271,7 +271,7 @@ class CutoutTaskPanel:
                 self.face = (source, face)
             else:
                 messages.append(
-                    translate("frameforge", "{}: {} is not used, a cutout takes one face").format(obj.Label, sub)
+                    translate("MaxProFrame", "{}: {} is not used, a cutout takes one face").format(obj.Label, sub)
                 )
         return messages
 
@@ -280,7 +280,7 @@ class CutoutTaskPanel:
             self.face = None
         if self.face is None:
             text = translate(
-                "frameforge", "Click a planar face of a profile, a trimmed profile, a cutout or a folded bar."
+                "MaxProFrame", "Click a planar face of a profile, a trimmed profile, a cutout or a folded bar."
             )
         else:
             obj, sub = self.face
@@ -308,7 +308,7 @@ class CutoutTaskPanel:
             for element in item.SubObjects
         )
         self._show(
-            [translate("frameforge", "Only the last face clicked is used: a cutout takes one face.")]
+            [translate("MaxProFrame", "Only the last face clicked is used: a cutout takes one face.")]
             if faces > 1
             else []
         )
@@ -343,7 +343,7 @@ class CutoutTaskPanel:
             self._show(
                 [
                     translate(
-                        "frameforge", "Select a planar face of a profile, a trimmed profile, a cutout or a folded bar."
+                        "MaxProFrame", "Select a planar face of a profile, a trimmed profile, a cutout or a folded bar."
                     )
                 ]
             )
@@ -398,17 +398,17 @@ class CreateExtrudedCutoutTaskPanel:
 
     def _build_form(self):
         form = QtGui.QWidget()
-        form.setWindowTitle(translate("frameforge", "Cutout / Hole"))
+        form.setWindowTitle(translate("MaxProFrame", "Cutout / Hole"))
         layout = QtGui.QFormLayout(form)
-        form.label_cut_type = QtGui.QLabel(translate("frameforge", "Cut type"))
+        form.label_cut_type = QtGui.QLabel(translate("MaxProFrame", "Cut type"))
         form.combo_cut_type = QtGui.QComboBox()
         for cut_type in CUT_TYPES:
-            form.combo_cut_type.addItem(translate("frameforge", CUT_TYPE_LABELS[cut_type]), cut_type)
+            form.combo_cut_type.addItem(translate("MaxProFrame", CUT_TYPE_LABELS[cut_type]), cut_type)
         form.combo_cut_type.setCurrentIndex(max(form.combo_cut_type.findData(self.obj.CutType), 0))
-        form.label_depth = QtGui.QLabel(translate("frameforge", "Depth"))
+        form.label_depth = QtGui.QLabel(translate("MaxProFrame", "Depth"))
         form.spin_depth = length_field(MIN_DEPTH, MAX_DEPTH, self._initial_depth())
         bind(form.spin_depth, self.obj, "ExtrusionLength")
-        form.button_edit_sketch = QtGui.QPushButton(translate("frameforge", "Edit sketch"))
+        form.button_edit_sketch = QtGui.QPushButton(translate("MaxProFrame", "Edit sketch"))
         form.button_edit_sketch.setEnabled(self.obj.Sketch is not None)
         if self.obj.Sketch is not None and getattr(self.obj.Sketch, "ViewObject", None) is not None:
             form.button_edit_sketch.setIcon(self.obj.Sketch.ViewObject.Icon)
@@ -442,7 +442,7 @@ class CreateExtrudedCutoutTaskPanel:
         The fields sit in ``form.pattern_fields``, hidden while the group is unchecked; it opens checked when
         the cutout has a cutout on either side.
         """
-        form.groupBox_pattern = QtGui.QGroupBox(translate("frameforge", "Pattern"))
+        form.groupBox_pattern = QtGui.QGroupBox(translate("MaxProFrame", "Pattern"))
         form.groupBox_pattern.setCheckable(True)
         form.pattern_fields = QtGui.QWidget()
         QtGui.QVBoxLayout(form.groupBox_pattern).addWidget(form.pattern_fields)
@@ -450,11 +450,11 @@ class CreateExtrudedCutoutTaskPanel:
         grid.setContentsMargins(0, 0, 0, 0)
         # The fields keep their width: the labels take the room left.
         grid.setColumnStretch(0, 1)
-        form.label_pattern_count = QtGui.QLabel(translate("frameforge", "Cutouts per side"))
-        form.label_pattern_pitch = QtGui.QLabel(translate("frameforge", "Pitch"))
+        form.label_pattern_count = QtGui.QLabel(translate("MaxProFrame", "Cutouts per side"))
+        form.label_pattern_pitch = QtGui.QLabel(translate("MaxProFrame", "Pitch"))
         grid.addWidget(form.label_pattern_count, 0, 1)
         grid.addWidget(form.label_pattern_pitch, 0, 2)
-        labels = (translate("frameforge", "← Backward"), translate("frameforge", "Forward →"))
+        labels = (translate("MaxProFrame", "← Backward"), translate("MaxProFrame", "Forward →"))
         for line, ((row, prop), label) in enumerate(zip(PATTERN_ROWS, labels), start=1):
             count = count_field(0, MAX_COUNT, getattr(self.obj, f"{prop}Count"))
             pitch = length_field(MIN_DEPTH, MAX_DEPTH, getattr(self.obj, f"{prop}Pitch").Value)
@@ -494,10 +494,10 @@ class CreateExtrudedCutoutTaskPanel:
     def _pattern_title(self, form):
         """ "Pattern", followed by the number of cutouts, the sketch included, when checked: "Pattern: 4 cutouts"."""
         if not form.groupBox_pattern.isChecked():
-            return translate("frameforge", "Pattern")
+            return translate("MaxProFrame", "Pattern")
         total = 1 + sum(count for count, _ in self._pattern_wanted(form))
-        text = translate("frameforge", "{} cutout") if total == 1 else translate("frameforge", "{} cutouts")
-        return translate("frameforge", "Pattern: {}").format(text.format(total))
+        text = translate("MaxProFrame", "{} cutout") if total == 1 else translate("MaxProFrame", "{} cutouts")
+        return translate("MaxProFrame", "Pattern: {}").format(text.format(total))
 
     def _pattern_warnings(self, form):
         """Lines on the pattern while checked: a cutout past the end of the face, copies on an end face.
@@ -521,7 +521,7 @@ class CreateExtrudedCutoutTaskPanel:
             sketch_min + offsets[0] < face_min - LENGTH_TOLERANCE
             or sketch_max + offsets[-1] > face_max + LENGTH_TOLERANCE
         ):
-            lines.append(translate("frameforge", "A cutout reaches past the end of the face."))
+            lines.append(translate("MaxProFrame", "A cutout reaches past the end of the face."))
         return lines
 
     def _show_pattern(self, form):
@@ -652,8 +652,8 @@ class CreateExtrudedCutoutTaskPanel:
         if self.created:
             answer = QtGui.QMessageBox.question(
                 Gui.getMainWindow(),
-                translate("frameforge", "Cutout / Hole"),
-                translate("frameforge", "Delete the cutout and its sketch?"),
+                translate("MaxProFrame", "Cutout / Hole"),
+                translate("MaxProFrame", "Delete the cutout and its sketch?"),
                 QtGui.QMessageBox.Yes | QtGui.QMessageBox.No,
                 QtGui.QMessageBox.No,
             )

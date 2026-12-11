@@ -45,12 +45,12 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
 - T4 [S4] Release-branch build tool (local, no push, no workflow: ci-policy S6), compile_translations.py to tools/,
   README links that work on the pruned branch, docs. Risk item 5. route=gentle-ai-worker (worktree); 2f4fdf1 + a35cb6b on
   fix/addons-220-release-branch, see L7-L9 [x]
-- T5 [S7] Untranslated prefixed toolbar/menu identifiers; one translation context; .ts/.qm updated. route=inline,
-  after T1-T4 and T8 are merged (touches most modules) [ ]
+- T5 [S7] Untranslated prefixed toolbar/menu identifiers; one translation context; .ts/.qm updated. route=gentle-ai-worker,
+  after T1-T4 and T8 are merged (touches most modules); f90292c + 209132e [x]
 - T6 [S10] Preferences path Mod/MaxProFrame with one-time migration. Risk item 1. route=gentle-ai-worker (worktree ../MaxProFrame-prefs); 02ebff9 + 8567883 [x]
 - T7 [S11] CmdType on the 21 commands (AlterDoc / ForEdit). route=gentle-ai-worker (worktree ../MaxProFrame-prefs); 784309b [x]
 - T8 [S2] Observer lifetime: no import-time install, owner-tied removal, Folded Bar folding not a cross-document
-  side effect of recompute. Risk item 4. route=gentle-ai-worker (worktree) [ ]
+  side effect of recompute. Risk item 4. route=gentle-ai-worker (worktree); e5de79a, 7b729df, b7cb8c1 + PR4 follow-ups 27e59d7, ccaf0fc [x]
 - T10 [S4] Review advisory follow-ups of the merge (L11, L12): R2-001 tool module load visible, R2-002/R3-001 scope
   regex documented + compile_translations reference check, R3-002 README main URLs map to existing files, R3-003
   subprocess test of `python3 tools/compile_translations.py`. route=gentle-ai-worker (main worktree); 2cf4396 [x]
@@ -119,3 +119,57 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   reliability/resilience warnings to fix before merge: bar/pattern not armed on creation (R3-001), undo/redo/create not
   arming (R4-001), waiting mark dropped when follow raises (R4-002), untested visibility/deletion/undo paths (R3-002),
   self-removal inside slotDeletedDocument (R1-001), readability R2-001..003.
+- L18 2026-12-10 Coordination with session 01a2618e (feat/folded-tangent-hinge, release 1.17.0): they merge and release
+  1.17.0 first (their feature only, manual release); we then merge origin/main, move their 3 new .ts messages into
+  the unified MaxProFrame context and regenerate every .qm. Our publishing stays the user's decision.
+- L19 2026-12-10 Session 01a2618e merged #201 (cf50db0) and released 1.17.0 (#202, 9f1bbb7, tag v1.17.0, origin/release
+  fast-forwarded to it). Main is ours: merge origin/main after T5, add a CHANGELOG '* Unreleased' section, regenerate
+  .qm. Our fixes ship in the next release (1.17.1 or 1.18.0, user decides).
+- L20 2026-12-10 T5 f90292c (worker: 78 native modules, 75 first-run OK, 2 updated to new names, folded_bar_panel OK
+  with --timeout 900; ci/tests 256 OK; .qm checked against lrelease6, 0 mismatches). T8 merged; observer modules
+  renamed to MaxProFrame and temporary frameforge catalog copies removed (209132e). origin/main (1.17.0) merged as
+  e4e066e: README hinge text kept with main link, hinge messages added to MaxProFrame/App::Property, .qm recompiled;
+  ci/tests OK, ruff and bandit clean. CHANGELOG '* Unreleased' written (T9).
+- L21 2026-12-10 Native review of T5 unavailable: lens_context_budget_exceeded both on bae7ef5..HEAD and on T5 alone
+  (f90292c, 66 files, +1683/-1203 incl. .ts/.qm); terminal per the contract (smaller candidates or disable). Rely on
+  the independent verifier (mxi418tf) for item 3. Full native suite running (job-2, /tmp/mpf-full).
+- L22 2026-12-10 T5 verifier (mxi418tf): S7 met (ids English in en/es/ru/es-AR, titles translated, hidden toolbar
+  survives a language switch, same pattern as CAM); no translation lost (es/ru, .qm vs base); compiler matches
+  lrelease6 (889 entries, 0 differences). Defect: our Workbench/"Utilities" ru "Утилиты" retitles FEM's "Utilities"
+  toolbar (FEM: "Вспомогательные"); fix after the running suite: match FEM's translation + verifier's 2 tests.
+  Full suite run 1: SIGSEGV in GC at test 614 (test_end_miter_preview), not reproduced alone; run 2 (job-3) running.
+- L23 2026-12-10 79449dc: Workbench/"Utilities" ru -> "Вспомогательные" (FEM's), test compares every shared Workbench
+  name with FreeCAD's Fem catalogs (RED 'Утилиты' != 'Вспомогательные'; GREEN toolbar_translations 7,
+  russian_translation 7, workbench_translation_loading 3). Assessed medium, not due. Full suite run 2: SIGSEGV in GC
+  at test 799 (test_extend_cut_target_frame), again a different test, not reproduced alone; base origin/main full
+  suite running (job-4) to compare.
+- L24 2026-12-10 Base comparison: the local base full run (job-4) was lost with a session restart. GitHub evidence:
+  the base nightly "Native flakiness" job crashed the same way (SIGSEGV, a different test each time, not reproduced
+  under gdb) on 2026-12-06/07/08 (e.g. run 48095870698, test_folded_bar_panel); main CI green. Our 2 full single-process
+  runs crashed likewise (613 and 798 ok, 0 failures). Now running the branch in 4 shards as CI does.
+- L25 2026-12-10 User: delivery "Cadena directa a main (Recomendado)" (chain_strategy=stacked-to-main); publishing
+  "Push y abrir PRs cuando pase la suite". Chain built by cherry-pick in ../MaxProFrame-chain from origin/main 9f1bbb7:
+  addons-220/1-security-lint-packaging, /2-release-branch-tool, /3-preferences-cmdtype, /4-observer-lifetime,
+  /5-i18n-changelog (tip tree == fix/addons-220-review before the follow-ups). Native review per PR: PR1 approved
+  (review-2b0672d51fc61671; follow-up 1bdd4fc: malformed XML -> ValueError, discriminating test, RED shown), PR2
+  approved (review-9fb19bdeb79440f1; 22f30aa + 84b297b: @{-1} refused, README files must be tracked, RED shown), PR3
+  approved (review-dc9e3eaa874761c8; 14242e2: slot invoke asserted, docstring), PR4 approved
+  (review-72c2255240f50c7d) with baseline regressions (own-link changes and paste/duplicate do not mark, headless
+  teardown self-removal, untested redo/pattern/interlock paths, global-state tests) -> worker mxi5o5wa. PR5 next.
+- L26 2026-12-10 Native suite in 4 shards as CI (fix/addons-220-review tree == PR chain tip before the review
+  follow-ups): 601 + 600 + 600 + 600 = 2401 tests, 0 failures, 0 errors, no crash; 2319 s. The single-process crashes
+  match main's nightly flakiness. Waiting on the PR4 worker; then rebase PR5, re-review PR4, push and open the chain.
+- L27 2026-12-10 PR4 follow-ups 27e59d7 (worker mxi5o5wa: own links Segments/BaseTubes/Piece and pieces restored by
+  paste/duplicate/import mark the document; headless teardown stays idle instead of removing itself during dispatch;
+  tests for redo, pattern arming, Interlock highlight after reopen, registry restored; RED observed for the fixes,
+  13 modules green) and ccaf0fc (ensure() removes the document observer if the selection one fails, RED/GREEN;
+  trims' observer checked on reopen). PR4 re-review approved (review-126bcfb290e6ade2). PR5 rebased; PR5 tip: ci/tests
+  OK, ruff clean, native observer_lifetime 11, folded_bar_tools 29, profile_pattern_observers 9, toolbar_translations
+  7, interlock_highlight 20. fix/addons-220-review is frozen as an archive (its whole-branch review exceeds the budget
+  and every new commit re-triggered it); this document now lives on the PR chain.
+- L28 2026-12-10 User: PR5 "Partirlo en commits revisables". PR5 rebuilt from ccaf0fc as catalogs (46e0163, review
+  approved review-09c5b447f5d1bb09), toolbar ids + tests/docs (cc406e1, approved review-92f7459a2d48bc70), command
+  tools rename, remaining modules rename, CHANGELOG, and test fixups 364de79 (FEM check skips without FEM and must
+  compare Utilities; English titles activate the workbench; non-literal translate contexts fail, RED shown);
+  cc406e1..tip assessed medium, not due. PRs #203-#206 opened (1-4); PR5 pushed next. Native suite 4 shards green
+  (L26). Publishing done per the user's choice; merge, release and the Addons#220 reply stay the user's.

@@ -106,13 +106,23 @@ class myWorkbench(Workbench):
         return "Gui::PythonWorkbench"
 
     def Initialize(self):
-        self.appendToolbar("Gear", ["MyCommand"])
-        self.appendMenu("Gear", ["MyCommand"])
+        from FreeCAD.Qt import QT_TRANSLATE_NOOP
+
+        # The names are identifiers: pass them untranslated, marked for the Workbench context.
+        self.appendToolbar(QT_TRANSLATE_NOOP("Workbench", "Gear Tools"), ["MyCommand"])
+        self.appendMenu(QT_TRANSLATE_NOOP("Workbench", "Gear"), ["MyCommand"])
         # A list is a path: the commands go in the submenu "Tools" of the menu "Gear".
-        self.appendMenu(["Gear", "Tools"], ["MyCommand", "Separator", "MyOtherCommand"])
+        self.appendMenu(
+            [QT_TRANSLATE_NOOP("Workbench", "Gear"), QT_TRANSLATE_NOOP("Workbench", "Tools")],
+            ["MyCommand", "Separator", "MyOtherCommand"],
+        )
 ```
 
-MaxProFrame uses that path form: one **MaxProFrame** menu with a submenu per group of commands, while every group keeps its own toolbar.
+FreeCAD keeps the user's toolbar placement and customizations under the toolbar name and translates it for display
+with the `Workbench` context, so `translate()` there would tie them to the language. Toolbar names are global: start
+them with the workbench name (`Gear Tools`, not `Tools`).
+
+MaxProFrame uses that path form: one **MaxProFrame** menu with a submenu per group of commands, while every group keeps its own toolbar, named **MaxProFrame …**. Its own texts use one translation context, `MaxProFrame` (`translate("MaxProFrame", ...)`), except the command texts (the command name, as FreeCAD does), property tooltips (`App::Property`) and toolbar and menu names (`Workbench`). A source with two meanings gets a disambiguation, like `translate("MaxProFrame", "Square", "interlock tip")` beside the profile family `Square`.
 
 ### 2. C++
 

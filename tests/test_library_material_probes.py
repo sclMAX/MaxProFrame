@@ -73,12 +73,12 @@ class MaterialProbes(unittest.TestCase):
 
         self.create(family="Rectangular Hollow")
         dialog = self.dialog()
-        self.assertIn(translate("frameforge", "Aluminium"), dialog.lbl_lib_banner.text())
+        self.assertIn(translate("MaxProFrame", "Aluminium"), dialog.lbl_lib_banner.text())
         self.assertIn("2.7 g/cm³", dialog.lbl_lib_banner.toolTip())
         self.assertFalse(hasattr(dialog, "btn_calc_weight"))
         self.assertFalse(
             any(
-                button.text() == translate("frameforge", "Calculate Theoretical Weight")
+                button.text() == translate("MaxProFrame", "Calculate Theoretical Weight")
                 for button in dialog.findChildren(QtWidgets.QPushButton)
             )
         )

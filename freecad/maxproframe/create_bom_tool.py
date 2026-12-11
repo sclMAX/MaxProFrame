@@ -55,27 +55,27 @@ class CreateBOMTaskPanel:
         """Designer strings are not in the catalog: set their translations here."""
         form = self.form
         for setter, text in (
-            (form.setWindowTitle, translate("frameforge", "Create BOM")),
-            (form.groupBox.setTitle, translate("frameforge", "BOM")),
-            (form.label.setText, translate("frameforge", "BOM Name")),
-            (form.full_parent_path.setText, translate("frameforge", "Full Parent Path")),
-            (form.include_links_cb.setText, translate("frameforge", "Include Links")),
-            (form.group_profiles_cb.setText, translate("frameforge", "Group Profiles / Links")),
-            (form.groupBox_2.setTitle, translate("frameforge", "Cut List")),
-            (form.cut_list_cb.setText, translate("frameforge", "Generate Cut List")),
-            (form.label_2.setText, translate("frameforge", "Stock Material Length")),
-            (form.label_3.setText, translate("frameforge", "Kerf")),
+            (form.setWindowTitle, translate("MaxProFrame", "Create BOM")),
+            (form.groupBox.setTitle, translate("MaxProFrame", "BOM")),
+            (form.label.setText, translate("MaxProFrame", "BOM Name")),
+            (form.full_parent_path.setText, translate("MaxProFrame", "Full Parent Path")),
+            (form.include_links_cb.setText, translate("MaxProFrame", "Include Links")),
+            (form.group_profiles_cb.setText, translate("MaxProFrame", "Group Profiles / Links")),
+            (form.groupBox_2.setTitle, translate("MaxProFrame", "Cut List")),
+            (form.cut_list_cb.setText, translate("MaxProFrame", "Generate Cut List")),
+            (form.label_2.setText, translate("MaxProFrame", "Stock Material Length")),
+            (form.label_3.setText, translate("MaxProFrame", "Kerf")),
         ):
             setter(text)
 
     def open(self):
-        App.Console.PrintMessage(translate("frameforge", "Opening CreateBOM\n"))
+        App.Console.PrintMessage(translate("MaxProFrame", "Opening CreateBOM\n"))
 
         # create a TrimmedProfile object
         App.ActiveDocument.openTransaction("Make BOM")
 
     def reject(self):
-        App.Console.PrintMessage(translate("frameforge", "Rejecting CreateBOM\n"))
+        App.Console.PrintMessage(translate("MaxProFrame", "Rejecting CreateBOM\n"))
 
         self.clean()
         App.ActiveDocument.abortTransaction()

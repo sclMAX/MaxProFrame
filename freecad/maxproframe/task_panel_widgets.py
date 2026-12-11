@@ -233,13 +233,13 @@ class ModeSwitchWidget(QtWidgets.QWidget):
         layout.setSpacing(2)
 
         self.btn_uniform = QtWidgets.QToolButton(self)
-        self.btn_uniform.setText(translate("frameforge", "Uniform"))
+        self.btn_uniform.setText(translate("MaxProFrame", "Uniform"))
         self.btn_uniform.setCheckable(True)
         self.btn_uniform.setChecked(True)
         self.btn_uniform.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
 
         self.btn_per_edge = QtWidgets.QToolButton(self)
-        self.btn_per_edge.setText(translate("frameforge", "Per edge"))
+        self.btn_per_edge.setText(translate("MaxProFrame", "Per edge"))
         self.btn_per_edge.setCheckable(True)
         self.btn_per_edge.setChecked(False)
         self.btn_per_edge.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
@@ -295,7 +295,7 @@ class EdgeItemWidget(QtWidgets.QWidget):
 
         self.btn_remove = QtWidgets.QToolButton(self)
         self.btn_remove.setText("×")
-        self.btn_remove.setToolTip(translate("frameforge", "Remove edge"))
+        self.btn_remove.setToolTip(translate("MaxProFrame", "Remove edge"))
         self.btn_remove.setFixedSize(18, 18)
         self.btn_remove.clicked.connect(lambda: self.removeClicked.emit(self.edge_key))
         layout.addWidget(self.btn_remove)
@@ -303,9 +303,9 @@ class EdgeItemWidget(QtWidgets.QWidget):
     def update_badge(self, rotation, mirror_h, mirror_v):
         parts = [f"{float(rotation):g}°"]
         if mirror_h:
-            parts.append(translate("frameforge", "Mirror H"))
+            parts.append(translate("MaxProFrame", "Mirror H"))
         if mirror_v:
-            parts.append(translate("frameforge", "Mirror V"))
+            parts.append(translate("MaxProFrame", "Mirror V"))
         self.lbl_badge.setText(" · ".join(parts))
 
 
@@ -327,7 +327,7 @@ class EdgeListWidget(QtWidgets.QWidget):
         # Toolbar row
         tb_layout = QtWidgets.QHBoxLayout()
         tb_layout.setContentsMargins(0, 0, 0, 0)
-        self.lbl_title = QtWidgets.QLabel(translate("frameforge", "Selected edges:"), self)
+        self.lbl_title = QtWidgets.QLabel(translate("MaxProFrame", "Selected edges:"), self)
         f_title = self.lbl_title.font()
         f_title.setBold(True)
         self.lbl_title.setFont(f_title)
@@ -367,7 +367,7 @@ class EdgeListWidget(QtWidgets.QWidget):
                 self.list_widget.setItemWidget(item, widget)
                 self._items[edge_key] = (item, widget)
 
-        self.lbl_title.setText(f"{translate('frameforge', 'Selected edges')} ({len(edges_list)}):")
+        self.lbl_title.setText(f"{translate('MaxProFrame', 'Selected edges')} ({len(edges_list)}):")
         if self._items and self.list_widget.currentItem() is None:
             self.list_widget.setCurrentRow(0)
 

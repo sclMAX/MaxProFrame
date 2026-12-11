@@ -168,7 +168,7 @@ def pieces_of(sources):
 
 def create_balloons(view, selected_pieces=None):
     """Mark the pieces of ``view``, or only ``selected_pieces``, that have no balloon in it yet."""
-    title = translate("frameforge", "Create Balloons")
+    title = translate("MaxProFrame", "Create Balloons")
     page = find_page(view)
     sources = view_sources(view) if selected_pieces is None else [o for o in selected_pieces if is_alive(o)]
 
@@ -189,13 +189,13 @@ def create_balloons(view, selected_pieces=None):
         if not apply_in_transaction(view.Document, "Create Balloons", title, apply):
             return
 
-    message = translate("frameforge", "Balloons created: {}.").format(len(with_id))
+    message = translate("MaxProFrame", "Balloons created: {}.").format(len(with_id))
     if already:
-        message += " " + translate("frameforge", "Already had a balloon: {}.").format(len(already))
+        message += " " + translate("MaxProFrame", "Already had a balloon: {}.").format(len(already))
     if without_id:
-        message += " " + translate("frameforge", "Without ID: {} (run Populate IDs).").format(len(without_id))
+        message += " " + translate("MaxProFrame", "Without ID: {} (run Populate IDs).").format(len(without_id))
         App.Console.PrintMessage(
-            "{}: {}: {}\n".format(title, translate("frameforge", "without ID"), ", ".join(o.Label for o in without_id))
+            "{}: {}: {}\n".format(title, translate("MaxProFrame", "without ID"), ", ".join(o.Label for o in without_id))
         )
     show_status(message)
 
@@ -211,13 +211,13 @@ def refresh_balloons(balloons):
             for b, o in found:
                 place_balloon(b, o)
 
-        title = translate("frameforge", "Refresh Balloons")
+        title = translate("MaxProFrame", "Refresh Balloons")
         if not apply_in_transaction(found[0][0].Document, "Refresh Balloons", title, apply):
             return
 
-    message = translate("frameforge", "Balloons refreshed: {}.").format(len(found))
+    message = translate("MaxProFrame", "Balloons refreshed: {}.").format(len(found))
     if missing:
-        message += " " + translate("frameforge", "Piece not found: {}.").format(missing)
+        message += " " + translate("MaxProFrame", "Piece not found: {}.").format(missing)
     show_status(message)
 
 
@@ -245,7 +245,7 @@ class ViewPicker(QtCore.QObject):
         self.attached = True
         self.waiting = True
         # No timeout: the prompt stays while the pick waits.
-        show_status("{}: {}".format(self.title, translate("frameforge", "Click a TechDraw view (Esc to cancel).")), 0)
+        show_status("{}: {}".format(self.title, translate("MaxProFrame", "Click a TechDraw view (Esc to cancel).")), 0)
 
     def detach(self):
         if self.attached:
@@ -266,7 +266,7 @@ class ViewPicker(QtCore.QObject):
     def cancel(self):
         if self.stop():
             self.detach()
-            show_status("{}: {}".format(self.title, translate("frameforge", "Cancelled.")))
+            show_status("{}: {}".format(self.title, translate("MaxProFrame", "Cancelled.")))
 
     def resolve_view(self, obj, sub):
         """The view clicked: ``obj`` itself, or the view named in a sub-object path such as "Front.Edge3"."""
@@ -287,7 +287,7 @@ class ViewPicker(QtCore.QObject):
         if view is None and obj is not None and obj.TypeId.startswith("TechDraw::"):
             if obj.isDerivedFrom("TechDraw::DrawViewDetail"):
                 message = self.detail_message or translate(
-                    "frameforge", "A detail view gets no balloons: click another view (Esc to cancel)."
+                    "MaxProFrame", "A detail view gets no balloons: click another view (Esc to cancel)."
                 )
                 show_status("{}: {}".format(self.title, message), 0)
             return
@@ -298,7 +298,7 @@ class ViewPicker(QtCore.QObject):
     def finish(self, view):
         self.detach()
         if view is None or not is_alive(view):
-            show_status("{}: {}".format(self.title, translate("frameforge", "Cancelled.")))
+            show_status("{}: {}".format(self.title, translate("MaxProFrame", "Cancelled.")))
             return
         self.action(view)
 
@@ -362,13 +362,13 @@ class CreateBalloonsCommand:
         pieces = [s for s in selection if is_balloon_piece(s)] or None
 
         if len(views) > 1:
-            show_status(translate("frameforge", "More than one TechDraw view is selected: select one."))
+            show_status(translate("MaxProFrame", "More than one TechDraw view is selected: select one."))
         elif views:
             create_balloons(views[0], pieces)
         else:
             pick_view(
                 CREATE_COMMAND,
-                translate("frameforge", "Create Balloons"),
+                translate("MaxProFrame", "Create Balloons"),
                 lambda view: create_balloons(view, pieces),
             )
 
@@ -405,7 +405,7 @@ class RefreshBalloonsCommand:
         else:
             pick_view(
                 REFRESH_COMMAND,
-                translate("frameforge", "Refresh Balloons"),
+                translate("MaxProFrame", "Refresh Balloons"),
                 lambda view: refresh_balloons(view_balloons(view)),
             )
 

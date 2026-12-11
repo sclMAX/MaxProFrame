@@ -3,7 +3,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.maxproframe.ff_tools import ICONPATH, TRANSLATIONSPATH, translate
+from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, TRANSLATIONSPATH
 
 # Add translations path
 Gui.addLanguagePath(TRANSLATIONSPATH)
@@ -91,20 +91,23 @@ class MaxProFrame(Gui.Workbench):
 
         # Every group keeps its toolbar; the menu bar gets one MaxProFrame menu with a submenu per group of its own
         # commands. The Sketcher, Part and PartDesign commands stay on their toolbars only.
-        self.appendToolbar(translate("frameforge", "Drawing Primitives"), self.toolbox_drawing)
-        self.appendToolbar(translate("frameforge", "MaxProFrame"), self.toolbox_maxproframe)
-        self.appendToolbar(translate("MaxProFrame", "Folded Miters"), self.toolbox_folded)
-        self.appendToolbar(translate("frameforge", "Profiles Group"), self.toolbox_group)
-        self.appendToolbar(translate("frameforge", "Part Primitives"), self.toolbox_part)
-        self.appendToolbar(translate("frameforge", "MaxProFrame Output"), self.toolbox_output)
-        self.appendToolbar(translate("frameforge", "MaxProFrame Utilities"), self.toolbox_utilities)
+        # The names are identifiers: FreeCAD keeps the user's toolbar placement and customizations under them and
+        # translates them only for display, with the Workbench context. Translated here they would change with the
+        # language and lose those customizations (Addons#220 L3).
+        self.appendToolbar(QT_TRANSLATE_NOOP("Workbench", "MaxProFrame Drawing Primitives"), self.toolbox_drawing)
+        self.appendToolbar(QT_TRANSLATE_NOOP("Workbench", "MaxProFrame"), self.toolbox_maxproframe)
+        self.appendToolbar(QT_TRANSLATE_NOOP("Workbench", "MaxProFrame Folded Miters"), self.toolbox_folded)
+        self.appendToolbar(QT_TRANSLATE_NOOP("Workbench", "MaxProFrame Profiles Group"), self.toolbox_group)
+        self.appendToolbar(QT_TRANSLATE_NOOP("Workbench", "MaxProFrame Part Primitives"), self.toolbox_part)
+        self.appendToolbar(QT_TRANSLATE_NOOP("Workbench", "MaxProFrame Output"), self.toolbox_output)
+        self.appendToolbar(QT_TRANSLATE_NOOP("Workbench", "MaxProFrame Utilities"), self.toolbox_utilities)
 
-        menu = translate("frameforge", "MaxProFrame")
-        self.appendMenu([menu, translate("frameforge", "Profiles and Cuts")], self.toolbox_maxproframe)
-        self.appendMenu([menu, translate("MaxProFrame", "Folded Miters")], self.toolbox_folded)
-        self.appendMenu([menu, translate("frameforge", "Profiles Group")], self.toolbox_group)
-        self.appendMenu([menu, translate("frameforge", "Output")], self.toolbox_output)
-        self.appendMenu([menu, translate("frameforge", "Utilities")], self.toolbox_utilities)
+        menu = QT_TRANSLATE_NOOP("Workbench", "MaxProFrame")
+        self.appendMenu([menu, QT_TRANSLATE_NOOP("Workbench", "Profiles and Cuts")], self.toolbox_maxproframe)
+        self.appendMenu([menu, QT_TRANSLATE_NOOP("Workbench", "Folded Miters")], self.toolbox_folded)
+        self.appendMenu([menu, QT_TRANSLATE_NOOP("Workbench", "Profiles Group")], self.toolbox_group)
+        self.appendMenu([menu, QT_TRANSLATE_NOOP("Workbench", "Output")], self.toolbox_output)
+        self.appendMenu([menu, QT_TRANSLATE_NOOP("Workbench", "Utilities")], self.toolbox_utilities)
 
 
 Gui.addWorkbench(MaxProFrame())

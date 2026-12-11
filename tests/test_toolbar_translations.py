@@ -1,4 +1,8 @@
-"""The MaxProFrame toolbar buttons show Spanish menu text and tool tips when FreeCAD runs in Spanish."""
+"""The MaxProFrame toolbars, menus and buttons show Spanish texts when FreeCAD runs in Spanish.
+
+The toolbar and menu names stay English whatever the language: FreeCAD keeps the user's toolbar placement and
+customizations under them (Addons#220 L3) and translates them only for display.
+"""
 
 import unittest
 
@@ -138,6 +142,50 @@ EXPECTED = {
 }
 
 
+# Toolbar identifier, the name user customizations refer to -> its Spanish title.
+TOOLBARS = {
+    "MaxProFrame Drawing Primitives": "MaxProFrame Primitivas de dibujo",
+    "MaxProFrame": "MaxProFrame",
+    "MaxProFrame Folded Miters": "MaxProFrame Ingletes plegados",
+    "MaxProFrame Profiles Group": "MaxProFrame Grupos de perfiles",
+    "MaxProFrame Part Primitives": "MaxProFrame Primitivas de pieza",
+    "MaxProFrame Output": "MaxProFrame Salida",
+    "MaxProFrame Utilities": "MaxProFrame Utilidades",
+}
+
+# Submenu of the MaxProFrame menu -> its Spanish title.
+SUBMENUS = {
+    "Profiles and Cuts": "Perfiles y cortes",
+    "Folded Miters": "Ingletes plegados",
+    "Profiles Group": "Grupos de perfiles",
+    "Output": "Salida",
+    "Utilities": "Utilidades",
+}
+
+
+class SpanishProbe(MaxProFrame):
+    """A second MaxProFrame workbench, so that its toolbars and menus are built while FreeCAD runs in Spanish."""
+
+
+def toolbar_titles():
+    """{identifier: shown title} of the MaxProFrame toolbars of the main window."""
+    QtWidgets.QApplication.processEvents()
+    return {
+        bar.objectName(): bar.windowTitle()
+        for bar in Gui.getMainWindow().findChildren(QtWidgets.QToolBar)
+        if bar.objectName().startswith("MaxProFrame") or bar.windowTitle().startswith("MaxProFrame")
+    }
+
+
+def submenu_titles():
+    """{identifier: shown title} of the submenus of the MaxProFrame menu of the menu bar."""
+    QtWidgets.QApplication.processEvents()
+    for item in Gui.getMainWindow().menuBar().actions():
+        if item.objectName() == "MaxProFrame" and item.menu() is not None:
+            return {entry.objectName(): entry.text() for entry in item.menu().actions() if entry.menu() is not None}
+    return {"menu bar": [item.objectName() for item in Gui.getMainWindow().menuBar().actions()]}
+
+
 def toolbar_commands():
     """Every MaxProFrame-owned command placed on a workbench toolbar."""
     toolboxes = (
@@ -188,8 +236,76 @@ class TestToolbarTranslations(unittest.TestCase):
         self.assertEqual(action("MaxProFrame_ParametricLine").text(), "Crear línea paramétrica")
         self.assertEqual(action("MaxProFrame_CreateBOM").text(), "Crear lista de materiales")
 
+    def test_toolbars_and_menus_keep_english_identifiers_and_show_spanish_titles(self):
+        use_language(self, "Spanish", "es_ES")
+        previous = Gui.activeWorkbench().name()
+        Gui.addWorkbench(SpanishProbe())
+        self.addCleanup(Gui.removeWorkbench, "SpanishProbe")
+        self.addCleanup(Gui.activateWorkbench, previous)
+        # Initialize() runs now, in Spanish: what it names the toolbars and menus with must still be English.
+        Gui.activateWorkbench("SpanishProbe")
+        probe = Gui.getWorkbench("SpanishProbe")
+
+        # FreeCAD's own toolbars and menus come first.
+        self.assertEqual(probe.listToolbars()[-len(TOOLBARS) :], list(TOOLBARS))
+        self.assertIn("MaxProFrame", probe.listMenus())
+        self.assertEqual(toolbar_titles(), TOOLBARS)
+        self.assertEqual(submenu_titles(), SUBMENUS)
+
+    def test_toolbar_titles_stay_english_in_english(self):
+        Gui.activateWorkbench("MaxProFrame")  # whatever an earlier test left active
+        use_language(self, "English", "en_US")
+        self.assertEqual(toolbar_titles(), {name: name for name in TOOLBARS})
+        self.assertEqual(submenu_titles(), {name: name for name in SUBMENUS})
+
     def test_toolbar_buttons_stay_english_in_english(self):
         use_language(self, "English", "en_US")
         for name, (menu_text, _, _) in EXPECTED.items():
             with self.subTest(command=name):
                 self.assertEqual(action(name).text(), menu_text)
+
+
+class TestSharedWorkbenchNames(unittest.TestCase):
+    """FreeCAD installs addon translators for the whole application: a generic Workbench-context name we translate
+    ("Utilities", "Output"...) also retitles another workbench's toolbar or menu of that name, so our translation
+    must be the one FreeCAD itself uses."""
+
+    def test_our_workbench_names_translate_as_freecad_does(self):
+        import os
+        import xml.etree.ElementTree as ET  # nosec B405 - the catalogs of this repository
+
+        from PySide import QtCore
+
+        from freecad.maxproframe.ff_tools import TRANSLATIONSPATH
+
+        if "FemWorkbench" not in Gui.listWorkbenches():
+            self.skipTest("this FreeCAD has no FEM workbench")
+        previous = Gui.activeWorkbench().name() if Gui.activeWorkbench() else None
+        Gui.activateWorkbench("FemWorkbench")  # loads FemGui, whose resources hold its catalogs
+        if previous:
+            self.addCleanup(Gui.activateWorkbench, previous)
+        names = sorted(
+            {
+                message.findtext("source")
+                for catalog in ("maxproframe_es.ts", "maxproframe_ru.ts")
+                for context in ET.parse(os.path.join(TRANSLATIONSPATH, catalog)).getroot().iter("context")  # nosec B314
+                if context.findtext("name") == "Workbench"
+                for message in context.iter("message")
+            }
+        )
+        self.assertIn("Utilities", names)
+        checked = []
+        for language in ("ru", "es-ES"):
+            ours, fem = QtCore.QTranslator(), QtCore.QTranslator()
+            self.assertTrue(ours.load(os.path.join(TRANSLATIONSPATH, f"maxproframe_{language}.qm")))
+            if not fem.load(f":/translations/Fem_{language}.qm"):
+                self.skipTest(f"FEM ships no {language} catalog under this resource name")
+            for name in names:
+                theirs = fem.translate("Workbench", name)
+                if theirs:
+                    checked.append((language, name))
+                    with self.subTest(language=language, name=name):
+                        self.assertEqual(ours.translate("Workbench", name), theirs)
+        # FEM names a toolbar Utilities in both languages: the test compares at least those.
+        self.assertIn(("ru", "Utilities"), checked)
+        self.assertIn(("es-ES", "Utilities"), checked)

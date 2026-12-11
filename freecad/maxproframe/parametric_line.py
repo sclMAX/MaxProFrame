@@ -244,7 +244,7 @@ def _task_dialog_open():
     if not Gui.Control.activeDialog():
         return False
     App.Console.PrintWarning(
-        translate("frameforge", "Close the open task panel before creating or editing a parametric line.") + "\n"
+        translate("MaxProFrame", "Close the open task panel before creating or editing a parametric line.") + "\n"
     )
     return True
 

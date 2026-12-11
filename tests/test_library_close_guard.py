@@ -133,14 +133,14 @@ class TestLibraryCloseGuard(unittest.TestCase):
             [
                 (m.findtext("source"), m.findtext("translation"))
                 for c in tree.findall("context")
-                if c.findtext("name") == "frameforge"
+                if c.findtext("name") == "MaxProFrame"
                 for m in c.findall("message")
             ],
         )
         for locale in ("es", "es-ES", "es-CO", "es-AR"):
             translator = QtCore.QTranslator()
             self.assertTrue(translator.load(os.path.join(TRANSLATIONSPATH, f"maxproframe_{locale}.qm")))
-            self.assertEqual(translator.translate("frameforge", source), expected)
+            self.assertEqual(translator.translate("MaxProFrame", source), expected)
 
     def test_clean_close_has_no_prompt(self):
         with patch.object(QtWidgets.QMessageBox, "question") as question:

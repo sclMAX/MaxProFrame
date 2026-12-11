@@ -128,11 +128,11 @@ class TestLibraryManagerDialog(unittest.TestCase):
         dialog.combo_family.setCurrentText("Pipe")
         from freecad.maxproframe.ff_tools import translate
 
-        self.assertEqual(dialog.table_sizes.horizontalHeaderItem(1).text(), translate("frameforge", "Diameter [mm]"))
+        self.assertEqual(dialog.table_sizes.horizontalHeaderItem(1).text(), translate("MaxProFrame", "Diameter [mm]"))
         dialog.combo_family.setCurrentText("Square")
-        self.assertEqual(dialog.table_sizes.horizontalHeaderItem(1).text(), translate("frameforge", "Side [mm]"))
+        self.assertEqual(dialog.table_sizes.horizontalHeaderItem(1).text(), translate("MaxProFrame", "Side [mm]"))
         dialog.combo_family.setCurrentText("Rectangular Hollow")
-        self.assertEqual(dialog.table_sizes.horizontalHeaderItem(1).text(), translate("frameforge", "Height [mm]"))
+        self.assertEqual(dialog.table_sizes.horizontalHeaderItem(1).text(), translate("MaxProFrame", "Height [mm]"))
 
     def _equal_side_dialog(self, families):
         from freecad.maxproframe.library_manager_dialog import ProfileLibraryManagerDialog, QtWidgets
@@ -168,7 +168,7 @@ class TestLibraryManagerDialog(unittest.TestCase):
                 dialog.combo_family.setCurrentText(name)
                 self.assertTrue(dialog.table_sizes.isColumnHidden(2))
                 header = dialog.table_sizes.horizontalHeaderItem(1).text()
-                self.assertEqual(header, translate("frameforge", "Side [mm]"))
+                self.assertEqual(header, translate("MaxProFrame", "Side [mm]"))
                 dialog.table_sizes.item(0, 1).setText("60")
                 self.assertEqual(dialog.table_sizes.item(0, 2).text(), "60")
                 expected = calculate_linear_weight(
@@ -203,9 +203,9 @@ class TestLibraryManagerDialog(unittest.TestCase):
         )
         dialog.combo_family.setCurrentText("Square Hollow")
         self.assertFalse(dialog.table_sizes.isColumnHidden(2))
-        self.assertEqual(dialog.table_sizes.horizontalHeaderItem(1).text(), translate("frameforge", "Height [mm]"))
+        self.assertEqual(dialog.table_sizes.horizontalHeaderItem(1).text(), translate("MaxProFrame", "Height [mm]"))
         rows = {dialog.table_sizes.item(r, 0).text(): r for r in range(dialog.table_sizes.rowCount())}
-        warning = translate("frameforge", "Height and width differ in an equal-sided family.")
+        warning = translate("MaxProFrame", "Height and width differ in an equal-sided family.")
         self.assertEqual(dialog.table_sizes.item(rows["BAD"], 2).toolTip(), warning)
         self.assertEqual(dialog.table_sizes.item(rows["OK"], 2).toolTip(), "")
 
@@ -255,7 +255,7 @@ class TestLibraryManagerDialog(unittest.TestCase):
         for row in range(families.count()):
             item = families.item(row)
             key = item.data(QtCore.Qt.UserRole)
-            self.assertEqual(item.text(), translate("frameforge", key))
+            self.assertEqual(item.text(), translate("MaxProFrame", key))
             self.assertFalse(item.icon().isNull())
             image = os.path.join(PROFILEIMAGES_PATH, "Metal", key.replace(" ", "_") + ".png")
             if not os.path.isfile(image):
@@ -284,7 +284,7 @@ class TestLibraryManagerDialog(unittest.TestCase):
             self.assertEqual(button.minimumSize(), button.maximumSize())
             self.assertEqual(button.text(), "")
             self.assertFalse(button.icon().isNull())
-            self.assertEqual(button.toolTip(), translate("frameforge", tooltip))
+            self.assertEqual(button.toolTip(), translate("MaxProFrame", tooltip))
             expected_parent = (
                 dialog.list_libraries.parentWidget()
                 if button in (dialog.btn_new_lib, dialog.btn_dup_lib, dialog.btn_del_lib)
@@ -599,7 +599,7 @@ class TestLibraryManagerDialog(unittest.TestCase):
         # Verify banner displays material and density
         from freecad.maxproframe.ff_tools import translate
 
-        self.assertIn(translate("frameforge", "Aluminium"), dialog.lbl_lib_banner.text())
+        self.assertIn(translate("MaxProFrame", "Aluminium"), dialog.lbl_lib_banner.text())
         self.assertIn("2.7", dialog.lbl_lib_banner.toolTip())
 
         # Change the side (col 1) from 50 to 100; the width follows it
@@ -859,8 +859,8 @@ class TestLibraryManagerDialog(unittest.TestCase):
                 **{key: key for key in ("HEA", "HEB", "HEM", "IPE", "IPN", "UPE", "UPN")},
             }
             for source, expected in expected_families.items():
-                self.assertEqual(translator.translate("frameforge", source), expected)
-            self.assertEqual(translator.translate("frameforge", "Library Families"), "Familias en la biblioteca")
+                self.assertEqual(translator.translate("MaxProFrame", source), expected)
+            self.assertEqual(translator.translate("MaxProFrame", "Library Families"), "Familias en la biblioteca")
             self.assertIn(
                 "<b>Familias en la biblioteca:</b>", [label.text() for label in dialog.findChildren(QtWidgets.QLabel)]
             )

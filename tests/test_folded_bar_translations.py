@@ -1,7 +1,7 @@
 """The Folded Bar panel shows Spanish text when FreeCAD runs in Spanish.
 
 odd/tasks/folded-miter.md, T7, with the corner list of odd/tasks/folded-corners.md, T4. The texts are in the
-MaxProFrame context of the Spanish catalog; the mixed state is Create Profile's ("Mixed values" of frameforge).
+MaxProFrame context of the Spanish catalog; the mixed state is Create Profile's ("Mixed values").
 """
 
 import unittest
@@ -250,7 +250,7 @@ class TestFoldedBarToolMessagesSpanish(unittest.TestCase):
         )
         self.assertEqual(
             "Profile001 no se puede cortar en su esquina plegada con Profile002.",
-            translate("frameforge", "{} cannot be cut at its folded corner with {}.").format(
+            translate("MaxProFrame", "{} cannot be cut at its folded corner with {}.").format(
                 "Profile001", "Profile002"
             ),
         )
