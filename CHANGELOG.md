@@ -1,6 +1,6 @@
 ## Changelog
 
-* Unreleased
+* v1.17.1 (2026-12-10)
 
   Answers the [FreeCAD/Addons#220](https://github.com/FreeCAD/Addons/issues/220) review of the addon.
 
