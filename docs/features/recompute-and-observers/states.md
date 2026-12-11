@@ -160,7 +160,7 @@ stateDiagram-v2
 
 ## Findings
 
-1. **No workbench hooks.** The task brief expected activation and deactivation hooks, but `init_gui.py` has none.
+1. **No workbench hooks.** Observers are not tied to workbench activation: `init_gui.py` defines no `Activated` or `Deactivated`.
    Switching workbenches does not change the observers: they live from first use until the last document closes.
    This matches the documented design (`observers.py` module docstring) and is not a leak.
 2. **The gate covers only the panel's own recompute.** `RecomputeGate.held` is true only inside the panel's

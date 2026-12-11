@@ -144,8 +144,14 @@ document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` call
 |---|---|---|---|---|
 | `Enter a first letter: A to Z only.` and other ID option checks | `populate_ids_tool.py` | Invalid numbering options. | Panel message; nothing written. | yes |
 | `Invalid letter ID`, `Numeric IDs must be >= 1`, `Wrong numbering_scheme` | `populate_ids.py` | Invalid ID parameters. | Exception from the command. | yes |
-| `<title>: <error>` | `create_edit_balloons_tool.py:apply_in_transaction` | Balloon creation or refresh failed. | Report view error and 10 s status-bar message; transaction aborted. | yes |
+| `<title>: <error>` | `create_edit_balloons_tool.py:apply_in_transaction` | Balloon or Piece Table creation or refresh failed. | Report view error and 10 s status-bar message; transaction aborted. | yes |
 | `No active document` | `utilities.py:ExportTechDrawCommand.Activated` | Export without a document. | Exception (the command is inactive without a document, `IsActive`). | yes |
+
+The remaining Output messages (Piece Table, balloons, Reset IDs and the uncaught `Can't fit` of the cut list) are catalogued in [output flows](../features/output/flows.md#messages).
+
+### Profile pattern ([profile pattern](../features/profile-pattern/README.md))
+
+Catalogued with the flow that raises each message in [profile pattern flows](../features/profile-pattern/flows.md#error-messages).
 
 ## Open questions
 

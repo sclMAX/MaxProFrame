@@ -114,7 +114,7 @@ A press taken by the drag sets `ViewDrag.click_taken`, so `addSelection` ignores
 
 ## Findings
 
-1. **Broken vertices keep the old shape.** `execute` empties the shape for a zero vector or a non-positive length. When a vertex does not resolve it only prints `<label> broken !` and leaves `Shape` as it was. [errors.md](../../operations/errors.md) lists all three messages in one row with "the line's shape is emptied", which is true only for the first two.
+1. **Broken vertices keep the old shape.** `execute` empties the shape for a zero vector or a non-positive length. When a vertex does not resolve it only prints `<label> broken !` and leaves `Shape` as it was, so the line still shows where it was last drawn. [errors.md](../../operations/errors.md) describes both behaviours.
 2. **The property editor can set `Vertex2` on a line from a vertex.** The panel offers no `Vertex2` (`_build_form`), but the enumeration allows it. Such a line has an empty `Vertex2`, so `execute` reports "broken" and keeps its old shape. From then on `setEdit` returns `None`, so the line no longer opens its panel.
 3. **The fast path opens no transaction of its own.** `make_parametric_line` calls `addObject` and `recompute` without `openTransaction`. The panel paths always open one.
    > Inferred: FreeCAD's command framework may wrap `AlterDoc` commands in an Undo step; this repository does not show it.
@@ -123,7 +123,7 @@ A press taken by the drag sets `ViewDrag.click_taken`, so `addSelection` ignores
 
 ## Open questions
 
-- Finding 1: should a broken line empty its shape like the other invalid cases, or should errors.md be corrected? TBD (owner: sclMAX)
+- Finding 1: should a broken line empty its shape like the other invalid cases? TBD (owner: sclMAX)
 - Finding 2: should `Vertex2` be refused for a line without a `Vertex2` link? TBD (owner: sclMAX)
 - Finding 3: is joining two vertices one Undo step? TBD (owner: sclMAX)
 - Finding 4: is the open transaction after an external close intended? TBD (owner: sclMAX)

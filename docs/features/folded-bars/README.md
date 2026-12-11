@@ -139,7 +139,8 @@ flowchart TB
 - **Used by**
   - [Output](../output/README.md): `create_bom.py` counts a Folded Bar as one piece (`DevelopedLength`, `PID`) and
     skips its segments and its Unfolded Bar (`_utils.py:folded_into_bar`, `is_unfoldedbar`). `populate_ids.py`
-    groups identical bars by developed length (`group_identical_profiles`).
+    groups identical bars like any piece, by family, material, size and the measures of the finished solid; only a
+    bar without a solid falls back to its developed length (`group_identical_profiles`, `shape_measures`).
   - [Cuts](../cuts/README.md) and [cutouts and holes](../cutouts-and-holes/README.md):
     `create_drill_hole_tool.py`, `create_extruded_cutout_tool.py`, `create_end_miter_tool.py` and
     `create_extend_cut_tool.py` call `segment_at` and `release_piece`. Extend Cut refuses a cut at a folded corner

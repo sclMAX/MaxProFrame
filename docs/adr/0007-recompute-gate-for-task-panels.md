@@ -59,7 +59,9 @@ panels create a gate (`create_extend_cut_tool.py`, `create_end_miter_tool.py`, `
   guards its recompute but drops OK / Cancel / Apply instead of deferring them; Cutout / Hole and Profile Pattern
   defer OK / Cancel but still read shapes or pick elements inside a recompute; the Parametric Line panel recomputes on every
   field change with no guard (`parametric_line_panel.py`). Folded Bar and Profile Pattern keep their own guards
-  (`_recomputing` in `create_folded_bar_tool.py`, `create_profile_pattern_tool.py`) instead of `RecomputeGate`.
+  instead of `RecomputeGate`: Folded Bar sets `_recomputing` and queues work through `_busy` / `_wait`
+  (`create_folded_bar_tool.py`); Profile Pattern has its own `_recomputing` / `_pending` / `_deferred`
+  (`create_profile_pattern_tool.py`).
 - **Follow-ups:** advisories left open by the independent verification (L9): a value typed during a deferred OK's
   own recompute is dropped; Cancel pressed during a direct OK's recompute wins; a work that re-queues itself every
   time would loop (not reachable from the panels).

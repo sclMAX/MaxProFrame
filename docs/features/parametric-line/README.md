@@ -81,12 +81,12 @@ flowchart TB
 
 - **Uses**
   - FreeCAD preferences `User parameter:BaseApp/Preferences/Mod/MaxProFrame` (`ff_tools.py:get_param_group`). The panel reads its starting values there and stores them on OK and on Apply and continue (`remembered_values`, `_remember`). The keys and defaults are listed in [config](../../operations/config.md#parametric-line-parametric_line_panelpy).
-  - FreeCAD's selection observer API (`Gui.Selection.addObserver` in `show_panel`) and the Coin event callbacks of the active 3D view (`ViewDrag.listen`). The panel uses none of the shared helpers of [Recompute and observers](../recompute-and-observers/README.md). It recomputes the document itself on each field change (`ParametricLineTaskPanel._update`).
+  - FreeCAD's selection observer API (`Gui.Selection.addObserver` in `show_panel`) and the Coin event callbacks of the active 3D view (`ViewDrag.listen`). Of the shared helpers of [Recompute and observers](../recompute-and-observers/README.md) the panel uses only the Qt lifetime guards (`qt_lifetime`); it uses neither the recompute gate nor the shared observer registry. It recomputes the document itself on each field change (`ParametricLineTaskPanel._update`).
 - **Used by**
   - [Profiles](../profiles/README.md): a `ParametricLine` object picked whole counts as a path source (`create_profiles_tool.py:_is_path_source`). A profile then links one of its edges through `Target` (see [profiles data](../profiles/data.md)).
   - The workbench toolbar "MaxProFrame Drawing Primitives" (`init_gui.py`, `toolbox_drawing`).
 
-Report view errors and warnings are catalogued in [errors](../../operations/errors.md#parametric-line-parametric-line); see the finding in [states](states.md#findings) about the "broken" message.
+Report view errors and warnings are catalogued in [errors](../../operations/errors.md#parametric-line-parametric-line); a broken line keeps its old shape (see [states](states.md#findings)).
 
 > Inferred: vertex links are global (`App::PropertyLinkSubGlobal`) so that a Part receiving a line does not pull in the profiles whose vertices it measures. The comment on `LINK_TYPE` says this, and CHANGELOG.md describes the same fix for **Create a Part**.
 
