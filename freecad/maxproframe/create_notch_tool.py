@@ -59,6 +59,7 @@ class NotchCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "corner-notch.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_Notch", "Notch"),
             "Accel": "M, N",
             "ToolTip": QT_TRANSLATE_NOOP(

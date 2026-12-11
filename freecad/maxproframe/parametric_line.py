@@ -286,6 +286,7 @@ class CreateParametricLineCommand:
     def GetResources(self):
         return {
             "Pixmap": TOOL_ICON,
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_ParametricLine", "Create a Parametric Line"),
             "Accel": "M, L",
             "ToolTip": QT_TRANSLATE_NOOP(

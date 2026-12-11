@@ -1119,6 +1119,7 @@ class InterlockCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "Interlock.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_Interlock", "Interlock"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_Interlock",

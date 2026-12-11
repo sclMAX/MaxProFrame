@@ -3060,6 +3060,7 @@ class CreateProfilesCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "warehouse_profiles.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_CreateProfiles", "Create Profile"),
             "Accel": "M, P",
             "ToolTip": QT_TRANSLATE_NOOP(

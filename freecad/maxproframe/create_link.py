@@ -50,6 +50,7 @@ class LinkCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "link.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_Link", "Attached Link"),
             "Accel": "M, K",
             "ToolTip": QT_TRANSLATE_NOOP(

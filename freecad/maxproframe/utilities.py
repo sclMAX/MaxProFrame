@@ -24,6 +24,7 @@ class ExportTechDrawCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "gen_techdraw.svg"),
+            "CmdType": "ForEdit",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_ExportTechDraw", "Export all TechDraw Pages as PDF"),
             "Accel": "M, T",
             "ToolTip": QT_TRANSLATE_NOOP(
@@ -66,6 +67,7 @@ class RecomputeFrameForgeObjectsCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "recompute.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP(
                 "MaxProFrame_RecomputeFrameForgeObjects",
                 "Recursively recompute all profiles and related MaxProFrame objects",

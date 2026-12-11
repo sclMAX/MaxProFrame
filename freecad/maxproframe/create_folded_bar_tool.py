@@ -1759,6 +1759,7 @@ class FoldedBarCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "FoldedBar.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_FoldedBar", "Folded Bar"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_FoldedBar",
@@ -1784,6 +1785,7 @@ class UnfoldBarCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "UnfoldedBar.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_UnfoldBar", "Unfold Bar"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_UnfoldBar",

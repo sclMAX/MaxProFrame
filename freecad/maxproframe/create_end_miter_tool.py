@@ -746,6 +746,7 @@ class CreateEndMiterCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "corner-end-miter.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_EndMiter", "Create Miter Ends"),
             "Accel": "M, M",
             "ToolTip": QT_TRANSLATE_NOOP(

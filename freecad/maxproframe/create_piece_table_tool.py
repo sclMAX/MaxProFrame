@@ -80,6 +80,7 @@ class CreatePieceTableCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "piece-table.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_CreatePieceTable", "Piece Table"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_CreatePieceTable",

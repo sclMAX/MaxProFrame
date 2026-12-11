@@ -709,6 +709,7 @@ class AddExtrudedCutoutCommandClass:
         return {
             # The name of a svg file available in the resources.
             "Pixmap": os.path.join(ICONPATH, "cutout-hole.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_AddExtrudeCutout", "Cutout / Hole"),
             "Accel": "M, H",
             "ToolTip": QT_TRANSLATE_NOOP(

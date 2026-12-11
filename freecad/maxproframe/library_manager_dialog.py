@@ -2916,6 +2916,7 @@ class ManageProfileLibrariesCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "manage_profile_libraries.svg"),
+            "CmdType": "ForEdit",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_ManageProfileLibraries", "Manage Profile Libraries"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_ManageProfileLibraries",

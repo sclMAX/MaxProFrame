@@ -47,13 +47,13 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   fix/addons-220-release-branch, see L7-L9 [x]
 - T5 [S7] Untranslated prefixed toolbar/menu identifiers; one translation context; .ts/.qm updated. route=inline,
   after T1-T4 and T8 are merged (touches most modules) [ ]
-- T6 [S10] Preferences path Mod/MaxProFrame with one-time migration. Risk item 1. route=gentle-ai-worker (worktree ../MaxProFrame-prefs) [ ]
-- T7 [S11] CmdType on the 21 commands (AlterDoc / ForEdit). route=gentle-ai-worker (worktree ../MaxProFrame-prefs) [ ]
+- T6 [S10] Preferences path Mod/MaxProFrame with one-time migration. Risk item 1. route=gentle-ai-worker (worktree ../MaxProFrame-prefs); 02ebff9 + 8567883 [x]
+- T7 [S11] CmdType on the 21 commands (AlterDoc / ForEdit). route=gentle-ai-worker (worktree ../MaxProFrame-prefs); 784309b [x]
 - T8 [S2] Observer lifetime: no import-time install, owner-tied removal, Folded Bar folding not a cross-document
   side effect of recompute. Risk item 4. route=gentle-ai-worker (worktree) [ ]
 - T10 [S4] Review advisory follow-ups of the merge (L11, L12): R2-001 tool module load visible, R2-002/R3-001 scope
   regex documented + compile_translations reference check, R3-002 README main URLs map to existing files, R3-003
-  subprocess test of `python3 tools/compile_translations.py`. route=gentle-ai-worker (main worktree) [ ]
+  subprocess test of `python3 tools/compile_translations.py`. route=gentle-ai-worker (main worktree); 2cf4396 [x]
 - T9 [S13] CHANGELOG, full suite, PRs, reply draft for Addons#220 (publishing is the user's call). route=inline [ ]
 
 ## Log
@@ -94,3 +94,19 @@ Review quotes are verbatim from the comment (L2); user decisions from L3.
   (readability, reliability): approved, lineage review-19e5365a4c06a4b0. Advisory follow-ups for T9: test that the
   README main-branch URLs map to existing files; subprocess test for `python3 tools/compile_translations.py`.
 - L12 2026-12-10 user: "agrega todas" (add all five advisory findings of review-19e5365a4c06a4b0) -> T10.
+- L13 2026-12-10 T10 2cf4396: RED shown per finding (scratch copies), ci/tests 253 OK, native compile_translations 4.
+- L14 2026-12-10 T6 02ebff9 on fix/addons-220-prefs: migration 7/7 (RED AttributeError), pinned path tests updated with
+  user-scope approval, 21 caller modules green; test_folded_bar_panel times out on base too under load. Native review
+  (risk, resilience, reliability) approved, lineage review-eb3d77404cb014cb. R3-001 checked: only ff_tools.py names the
+  path, no .ui prefPath. R3-002 (compat test not hermetic) sent to the T7 worker. Independent verifier running.
+- L15 2026-12-10 T6 verifier (mxi0oexr): all checks met on 02ebff9 (isolated user.cfg; every type + nested groups,
+  no overwrite, legacy untouched, once per session, failure warns and retries next session). Advisories: mixed-type
+  duplicate key kept as dead data; retry after a failed migration can restore a key deleted that session (none read
+  today). Its 3 suggested regression tests sent to the T7 worker.
+- L16 2026-12-10 T7 784309b: FreeCAD 1.1.4 treats a Python command without CmdType as AlterDoc|Alter3DView|
+  AlterSelection; 19 commands declare AlterDoc, ManageProfileLibraries and ExportTechDraw declare ForEdit (usable in a
+  task dialog). RED 20 missing CmdType + library manager disabled in a dialog; GREEN test_command_types 3. 8567883:
+  compat test hermetic + 3 migration edge tests (10/10). Merged prefs branch as 915e80d: ruff/bandit clean, ci/tests
+  OK, native command_types 3, preferences_migration 10, compat_regression 9, native_strings 2, library_manager_dialog
+  16, create_profile_confirm_gui 8. Assess bae7ef5..915e80d: medium, not due (under_budget, pending slice).
+  test_folded_bar_panel times out at 120 s on base and branch under machine load: full suite in T9 decides.

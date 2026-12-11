@@ -816,6 +816,7 @@ class ProfilePatternCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "profile-pattern.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_ProfilePattern", "Profile Pattern"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_ProfilePattern",
