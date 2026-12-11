@@ -27,16 +27,22 @@ class SketchSectionReview(DXFSectionReview):
         self._previous_doc = App.ActiveDocument.Name if App.ActiveDocument else None
         # DXF controls need a source only during construction.
         from types import SimpleNamespace
-        super().__init__(SimpleNamespace(Document=SimpleNamespace(Name="")),
-                         library_name, material, density, add_callback)
+
+        super().__init__(
+            SimpleNamespace(Document=SimpleNamespace(Name="")), library_name, material, density, add_callback
+        )
         self.add_callback = lambda code: self._add(add_callback, code)
         self.sketch = None
-        self.setWindowTitle(translate("frameforge", "Capture Section"))
+        self.setWindowTitle(translate("MaxProFrame", "Capture Section"))
         self.combo_sketch = SketchComboBox()
         self.layout().insertWidget(1, self.combo_sketch)
         # Replace the DXF-specific instruction, not its publication controls.
-        self.layout().itemAt(2).widget().setText(translate(
-            "frameforge", "Select a sketch in the list or click it in FreeCAD. Adding stages an independent copy; Save Changes publishes it."))
+        self.layout().itemAt(2).widget().setText(
+            translate(
+                "MaxProFrame",
+                "Select a sketch in the list or click it in FreeCAD. Adding stages an independent copy; Save Changes publishes it.",
+            )
+        )
         # Programmatic edits also count, except our own suggestions.
         self.le_code.textChanged.connect(self._code_edited)
         self.combo_sketch.currentIndexChanged.connect(self._combo_changed)
@@ -69,7 +75,7 @@ class SketchSectionReview(DXFSectionReview):
             return
         self.combo_sketch.blockSignals(True)
         self.combo_sketch.clear()
-        self.combo_sketch.addItem(translate("frameforge", "Select a sketch"), None)
+        self.combo_sketch.addItem(translate("MaxProFrame", "Select a sketch"), None)
         for key in keys:
             self.combo_sketch.addItem("%s#%s" % key, key)
         self.combo_sketch.setCurrentIndex(max(0, self.combo_sketch.findData(self._key)))

@@ -19,7 +19,7 @@ def is_whole_bar(obj, sub="", point=None):
 
 def whole_bar_target_message():
     """What a tool needing a target face says about a whole Folded Bar."""
-    return translate("frameforge", "Click a face of the folded bar.")
+    return translate("MaxProFrame", "Click a face of the folded bar.")
 
 
 def free_end_tubes(bar):
@@ -33,7 +33,7 @@ def free_end_tubes(bar):
     except Exception:
         return [], None
     if chain.closed:
-        return [], translate("frameforge", "{} is closed: click its tubes to add them.").format(bar.Label)
+        return [], translate("MaxProFrame", "{} is closed: click its tubes to add them.").format(bar.Label)
     tubes = []
     for segment in (chain.segments[0], chain.segments[-1]):
         tube = newest_piece(segment.profile)

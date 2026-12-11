@@ -149,24 +149,24 @@ class ParametricLineTaskPanel:
 
     def _build_form(self, values):
         form = QtGui.QWidget()
-        form.setWindowTitle(translate("frameforge", "Parametric Line"))
+        form.setWindowTitle(translate("MaxProFrame", "Parametric Line"))
         layout = QtGui.QVBoxLayout(form)
-        group = QtGui.QGroupBox(translate("frameforge", "From the vertex"))
+        group = QtGui.QGroupBox(translate("MaxProFrame", "From the vertex"))
         rows = QtGui.QFormLayout(group)
         form.combo_direction = QtGui.QComboBox()
         for axis in AXES:
             form.combo_direction.addItem(axis, axis)
-        form.combo_direction.addItem(translate("frameforge", "Angle in a plane"), "Angle")
-        form.combo_direction.addItem(translate("frameforge", "Custom vector"), "Custom")
+        form.combo_direction.addItem(translate("MaxProFrame", "Angle in a plane"), "Angle")
+        form.combo_direction.addItem(translate("MaxProFrame", "Custom vector"), "Custom")
         form.combo_direction.setCurrentIndex(max(0, form.combo_direction.findData(values["direction"])))
         form.combo_direction.setToolTip(
             translate(
-                "frameforge",
+                "MaxProFrame",
                 "Global axis the lines run along, Angle in a plane to give a global plane and an angle, or Custom "
                 "vector to give X, Y and Z.",
             )
         )
-        rows.addRow(QtGui.QLabel(translate("frameforge", "Direction")), form.combo_direction)
+        rows.addRow(QtGui.QLabel(translate("MaxProFrame", "Direction")), form.combo_direction)
         for axis in ("x", "y", "z"):
             spin = QtGui.QDoubleSpinBox()
             spin.setRange(-VECTOR_LIMIT, VECTOR_LIMIT)
@@ -178,29 +178,31 @@ class ParametricLineTaskPanel:
         for plane in PLANES:
             form.combo_plane.addItem(plane, plane)
         form.combo_plane.setCurrentIndex(max(0, form.combo_plane.findData(values["plane"])))
-        form.combo_plane.setToolTip(translate("frameforge", "Global plane the angle is measured in."))
-        rows.addRow(QtGui.QLabel(translate("frameforge", "Plane")), form.combo_plane)
+        form.combo_plane.setToolTip(translate("MaxProFrame", "Global plane the angle is measured in."))
+        rows.addRow(QtGui.QLabel(translate("MaxProFrame", "Plane")), form.combo_plane)
         form.spin_angle = expression_fields.angle_field(-180, 180, values["angle"])
         form.spin_angle.setToolTip(
-            translate("frameforge", "Angle in the plane, counterclockwise from its first axis. Fx takes an expression.")
+            translate(
+                "MaxProFrame", "Angle in the plane, counterclockwise from its first axis. Fx takes an expression."
+            )
         )
-        rows.addRow(QtGui.QLabel(translate("frameforge", "Angle")), form.spin_angle)
+        rows.addRow(QtGui.QLabel(translate("MaxProFrame", "Angle")), form.spin_angle)
         form.angle_hint = QtGui.QLabel()
         rows.addRow(QtGui.QLabel(), form.angle_hint)
         form.spin_length = expression_fields.length_field(0.01, 1e7, values["length"])
-        form.spin_length.setToolTip(translate("frameforge", "Length of each line. Fx takes an expression."))
-        rows.addRow(QtGui.QLabel(translate("frameforge", "Length")), form.spin_length)
+        form.spin_length.setToolTip(translate("MaxProFrame", "Length of each line. Fx takes an expression."))
+        rows.addRow(QtGui.QLabel(translate("MaxProFrame", "Length")), form.spin_length)
         layout.addWidget(group)
         if self.edited is None:
             buttons = QtGui.QHBoxLayout()
-            buttons.addWidget(QtGui.QLabel(translate("frameforge", "Drag in")))
+            buttons.addWidget(QtGui.QLabel(translate("MaxProFrame", "Drag in")))
             form.plane_buttons = {}
             for plane in PLANES:
                 button = QtGui.QPushButton(plane)
                 button.setCheckable(True)
                 button.setToolTip(
                     translate(
-                        "frameforge",
+                        "MaxProFrame",
                         "Drag the lines in this global plane: move the mouse and click to give their direction "
                         "and length.",
                     )
@@ -211,7 +213,7 @@ class ParametricLineTaskPanel:
             layout.addLayout(buttons)
             form.hint_label = QtGui.QLabel(
                 translate(
-                    "frameforge",
+                    "MaxProFrame",
                     "Click a vertex to add a line from it. Click it again to remove its line. To draw by dragging, "
                     "click a plane at the start of the last line, or press P to cycle the planes, then move the "
                     "mouse and click: the angle snaps every 15° and the length to 10 mm (1 mm with Shift). Esc or "
@@ -349,7 +351,7 @@ class ParametricLineTaskPanel:
         form.spin_angle.setEnabled(angle)
         form.angle_hint.setText(_angle_hint(self.plane()) if angle else "")
         zero = custom and self.custom_vector().Length < 1e-9
-        messages = [translate("frameforge", "The custom vector is zero: give X, Y or Z.")] if zero else []
+        messages = [translate("MaxProFrame", "The custom vector is zero: give X, Y or Z.")] if zero else []
         form.status_label.setText("\n".join(messages + ([self._message] if self._message else [])))
         if not self.lines:
             self.drag_plane = None
@@ -411,7 +413,7 @@ class ParametricLineTaskPanel:
             self._add(vertex)
             self._message = ""
         else:
-            self._message = translate("frameforge", "Click a vertex: only a vertex starts a line.")
+            self._message = translate("MaxProFrame", "Click a vertex: only a vertex starts a line.")
         Gui.Selection.clearSelection()
         self._bind_length()
         self._update()
@@ -481,10 +483,10 @@ class ParametricLineTaskPanel:
         if button is None:
             return
         invalidate_wrapper_on_destroy(button)
-        button.setText(translate("frameforge", "Apply and continue"))
+        button.setText(translate("MaxProFrame", "Apply and continue"))
         button.setToolTip(
             translate(
-                "frameforge",
+                "MaxProFrame",
                 "Create these lines in their own Undo step and keep the panel open: click vertices for the next "
                 "lines, with the same values.",
             )

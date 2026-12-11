@@ -10,12 +10,12 @@ from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
 
 # The column titles, in order (translated when written).
 HEADER = (
-    QT_TRANSLATE_NOOP("frameforge", "ID"),
-    QT_TRANSLATE_NOOP("frameforge", "Piece"),
-    QT_TRANSLATE_NOOP("frameforge", "Quantity"),
-    QT_TRANSLATE_NOOP("frameforge", "Length"),
-    QT_TRANSLATE_NOOP("frameforge", "CutAngle1"),
-    QT_TRANSLATE_NOOP("frameforge", "CutAngle2"),
+    QT_TRANSLATE_NOOP("MaxProFrame", "ID"),
+    QT_TRANSLATE_NOOP("MaxProFrame", "Piece"),
+    QT_TRANSLATE_NOOP("MaxProFrame", "Quantity"),
+    QT_TRANSLATE_NOOP("MaxProFrame", "Length"),
+    QT_TRANSLATE_NOOP("MaxProFrame", "CutAngle1"),
+    QT_TRANSLATE_NOOP("MaxProFrame", "CutAngle2"),
 )
 COLUMNS = "ABCDEF"
 
@@ -80,7 +80,7 @@ def write_table(sheet, rows):
 
     The cells are set and cleared one by one: Undo does not bring back what Sheet.clearAll removed.
     """
-    cells = {f"{column}1": translate("frameforge", title) for column, title in zip(COLUMNS, HEADER)}
+    cells = {f"{column}1": translate("MaxProFrame", title) for column, title in zip(COLUMNS, HEADER)}
     for number, row in enumerate(rows, start=2):
         for column, text in zip(COLUMNS, row):
             if text:

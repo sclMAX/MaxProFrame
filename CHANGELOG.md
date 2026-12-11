@@ -1,5 +1,25 @@
 ## Changelog
 
+* v1.17.1 (2026-12-10)
+
+  Answers the [FreeCAD/Addons#220](https://github.com/FreeCAD/Addons/issues/220) review of the addon.
+
+  **Changes**
+  - **Toolbars keep their place when you change the language**: the toolbars and menus are registered under fixed English names, all starting with "MaxProFrame" ("MaxProFrame Drawing Primitives", "MaxProFrame Profiles Group", "MaxProFrame Part Primitives", "MaxProFrame Folded Miters"...), and FreeCAD translates them only to show them. Before, a toolbar was saved under its translated name, so changing the language lost its place and customization. Once, after this update, the MaxProFrame toolbars go back to their default place.
+  - **Preferences move to `Preferences/Mod/MaxProFrame`**, where FreeCAD keeps the settings of its addons. The first time the workbench reads them, it copies every value saved under the old `Preferences/MaxProFrame` that the new place does not have yet; the old values are kept.
+  - **Manage Profile Libraries and Export TechDraw stay usable while a task panel is open**: they do not change the document. Every command now declares what it does to FreeCAD (`CmdType`).
+  - **No messages in the Report view on every workbench switch.**
+
+  **Fixes**
+  - **Folded Bars and Profile Patterns no longer touch every open document before each recompute**: they follow a new piece only in the document where pieces changed, and the document observers are installed when their object is first created or opened and removed when the last document closes, instead of at import. Tools that recompute inside their own step keep the bar's relink in the same Undo.
+  - **Library files are read safely**: the `Document.xml` of a library `.FCStd` is refused when it declares a DTD or entities, whatever its encoding (`defusedxml` is used when it is installed).
+  - **Edit from the tree of a profile or a cutout no longer fails** with `name 'FreeCADGui' is not defined`.
+
+  **Packaging**
+  - The `release` branch the Addon Manager installs holds only the addon (`package.xml`, `freecad/`, `README.md`, `CHANGELOG.md`, licenses), built by `tools/build_release_branch.py`; the demo video and the documentation are linked from `main`.
+  - `package.xml` names its author, Python 3.11, its Sketcher, Part, PartDesign and TechDraw dependencies, and two licenses: `LICENSE-Code` and `LICENSE-Assets` (both LGPL-3.0-only). One `pyproject.toml` replaces `setup.py`, `MANIFEST.in`, `poetry.lock` and `CMakeLists.txt`.
+  - CI lints the runtime package with ruff and scans it with bandit.
+
 * v1.17.0 (2026-12-10)
 
   **Improvements**

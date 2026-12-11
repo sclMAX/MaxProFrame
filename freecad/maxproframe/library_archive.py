@@ -202,7 +202,7 @@ def export_library_zip(manager, name_or_path, archive_path):
                 with output.open("xb") as target:
                     copied = _stream(source, target, [0], size, size)
                     if copied != size:
-                        raise ValueError("Archive size changed during publication.")
+                        raise ValueError("Archive size changed during publication.") from None
     finally:
         os.unlink(temporary)
     return str(output)

@@ -45,7 +45,7 @@ def add_table(page, views):
 
 def create_piece_table(views):
     """List the pieces of ``views`` in their table, made on the page of the first view if they have none yet."""
-    title = translate("frameforge", "Piece Table")
+    title = translate("MaxProFrame", "Piece Table")
     rows, listed, without_id = table_rows(views)
     existing = find_table(views)
 
@@ -61,17 +61,17 @@ def create_piece_table(views):
         if not apply_in_transaction(views[0].Document, "Piece Table", title, apply):
             return
         if existing:
-            message = translate("frameforge", "Piece table refreshed. Rows: {}. Pieces: {}.")
+            message = translate("MaxProFrame", "Piece table refreshed. Rows: {}. Pieces: {}.")
         else:
-            message = translate("frameforge", "Piece table created. Rows: {}. Pieces: {}.")
+            message = translate("MaxProFrame", "Piece table created. Rows: {}. Pieces: {}.")
         message = message.format(len(rows), listed)
     else:
-        message = translate("frameforge", "No piece with ID.")
+        message = translate("MaxProFrame", "No piece with ID.")
 
     if without_id:
-        message += " " + translate("frameforge", "Without ID: {} (run Populate IDs).").format(len(without_id))
+        message += " " + translate("MaxProFrame", "Without ID: {} (run Populate IDs).").format(len(without_id))
         App.Console.PrintMessage(
-            "{}: {}: {}\n".format(title, translate("frameforge", "without ID"), ", ".join(o.Label for o in without_id))
+            "{}: {}: {}\n".format(title, translate("MaxProFrame", "without ID"), ", ".join(o.Label for o in without_id))
         )
     show_status(message)
 
@@ -80,6 +80,7 @@ class CreatePieceTableCommand:
     def GetResources(self):
         return {
             "Pixmap": os.path.join(ICONPATH, "piece-table.svg"),
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_CreatePieceTable", "Piece Table"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_CreatePieceTable",
@@ -102,9 +103,9 @@ class CreatePieceTableCommand:
         else:
             pick_view(
                 COMMAND,
-                translate("frameforge", "Piece Table"),
+                translate("MaxProFrame", "Piece Table"),
                 lambda view: create_piece_table([view]),
-                translate("frameforge", "A detail view gets no table: click another view (Esc to cancel)."),
+                translate("MaxProFrame", "A detail view gets no table: click another view (Esc to cancel)."),
             )
 
 

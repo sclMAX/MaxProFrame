@@ -2,7 +2,7 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru" sourcelanguage="en">
 <context>
-    <name>frameforge</name>
+    <name>MaxProFrame</name>
     <message>
         <source>Uniform</source>
         <translation>Равномерный</translation>
@@ -2557,7 +2557,7 @@ All files and sketches on disk will be kept intact.</source>
     </message>
     <message>
         <source>Count</source>
-        <translation type="vanished">Количество</translation>
+        <translation>Подсчет</translation>
     </message>
     <message>
         <source>Distance from the vertex to the first hole, along the profile</source>
@@ -2586,6 +2586,690 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>Profiles Group</source>
         <translation>Группы профилей</translation>
+    </message>
+    <message>
+        <source>{} has no path to fold.</source>
+        <translation>У {} нет траектории для гибки.</translation>
+    </message>
+    <message>
+        <source>{} follows a curved path: only straight profiles can be folded.</source>
+        <translation>{} идет по криволинейной траектории: гнуть можно только прямые профили.</translation>
+    </message>
+    <message>
+        <source>{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded.</source>
+        <translation>{} — профиль типа {}: гнуть можно только трубы «Квадратный полый профиль» и «Прямоугольный полый профиль».</translation>
+    </message>
+    <message>
+        <source>{} is not the same tube as {}: {} instead of {}.</source>
+        <translation>{} — не та же труба, что {}: {} вместо {}.</translation>
+    </message>
+    <message>
+        <source>More than two of the selected profiles meet at one point.</source>
+        <translation>Более двух выбранных профилей сходятся в одной точке.</translation>
+    </message>
+    <message>
+        <source>The selected profiles do not form one chain: {} meets none of the others.</source>
+        <translation>Выбранные профили не образуют одну цепочку: {} не сходится ни с одним из остальных.</translation>
+    </message>
+    <message>
+        <source>{} and {} are in line: there is nothing to fold.</source>
+        <translation>{} и {} лежат на одной прямой: сгибать нечего.</translation>
+    </message>
+    <message>
+        <source>{1} turns back on {0}: a corner can fold less than 180 degrees.</source>
+        <translation>{1} возвращается назад вдоль {0}: угол можно согнуть только меньше чем на 180 градусов.</translation>
+    </message>
+    <message>
+        <source>The corner between {} and {} bends across a corner of the tube: its walls must be parallel to the bend.</source>
+        <translation>Угол между {} и {} сгибается поперек ребра трубы: ее стенки должны быть параллельны линии гиба.</translation>
+    </message>
+    <message>
+        <source>{1} does not continue {0} across the fold: give both the same anchor, offsets and rotation.</source>
+        <translation>{1} не продолжает {0} через гиб: задайте обоим одинаковые привязку, смещения и вращение.</translation>
+    </message>
+    <message>
+        <source>{} cuts {} at its folded corner with {}: delete it or make that corner the open one.</source>
+        <translation>{} режет {} в гнутом углу, который тот образует с {}: удалите его или сделайте этот угол открытым.</translation>
+    </message>
+    <message>
+        <source>{} cuts {} at its folded corner with {}: delete it.</source>
+        <translation>{} режет {} в гнутом углу, который тот образует с {}: удалите его.</translation>
+    </message>
+    <message>
+        <source>{} is not a profile.</source>
+        <translation>{} не является профилем.</translation>
+    </message>
+    <message>
+        <source>{} is selected more than once.</source>
+        <translation>{} выбран более одного раза.</translation>
+    </message>
+    <message>
+        <source>Select at least two profiles that meet end to end.</source>
+        <translation>Выберите не менее двух профилей, которые стыкуются конец в конец.</translation>
+    </message>
+    <message>
+        <source>Only a closed frame has an open corner: these profiles already have two free ends.</source>
+        <translation>Открытый угол есть только у замкнутой рамы: у этих профилей уже есть два свободных конца.</translation>
+    </message>
+    <message>
+        <source>Select first a profile at one end of the chain: {} is in its middle.</source>
+        <translation>Сначала выберите профиль на одном из концов цепочки: {} находится в ее середине.</translation>
+    </message>
+    <message>
+        <source>{} and {} do not meet at a corner.</source>
+        <translation>{} и {} не сходятся в углу.</translation>
+    </message>
+    <message>
+        <source>The open corner must be at one end of the first selected profile ({}).</source>
+        <translation>Открытый угол должен находиться на одном из концов первого выбранного профиля ({}).</translation>
+    </message>
+    <message>
+        <source>The selected profiles do not form one chain.</source>
+        <translation>Выбранные профили не образуют одну цепочку.</translation>
+    </message>
+    <message>
+        <source>The outer radius of the corner between {} and {} must be between {min:g} and {max:g} mm.</source>
+        <translation>Внешний радиус угла между {} и {} должен быть в пределах от {min:g} до {max:g} мм.</translation>
+    </message>
+    <message>
+        <source>The K-factor of the corner between {} and {} must be between 0 and 1.</source>
+        <translation>K-фактор угла между {} и {} должен быть в пределах от 0 до 1.</translation>
+    </message>
+    <message>
+        <source>The key does not fit in the notch between {} and {} with this radius: make the radius smaller or turn the key off.</source>
+        <translation>Замковый выступ не помещается в вырезе между {} и {} при этом радиусе: уменьшите радиус или отключите выступ.</translation>
+    </message>
+    <message>
+        <source>The corner between {} and {} has no Folded Corner object.</source>
+        <translation>У угла между {} и {} нет объекта «Гнутый угол».</translation>
+    </message>
+    <message>
+        <source>The key does not fit in the notch between {} and {}: make it smaller.</source>
+        <translation>Замковый выступ не помещается в вырезе между {} и {}: уменьшите его.</translation>
+    </message>
+    <message>
+        <source>{} is too short for the radius of its corners.</source>
+        <translation>{} слишком короткий для радиуса своих углов.</translation>
+    </message>
+    <message>
+        <source>{} is too short for the stepped joint of the open corner.</source>
+        <translation>{} слишком короткий для ступенчатого соединения открытого угла.</translation>
+    </message>
+    <message>
+        <source>{}: its developed length ({:.1f} mm) is longer than the stock length of the cut list ({:.1f} mm).
+</source>
+        <translation>{}: длина его развёртки ({:.1f} мм) больше длины исходного материала в списке для раскроя ({:.1f} мм).
+</translation>
+    </message>
+    <message>
+        <source>{} does not fold into one solid: change its bend settings.</source>
+        <translation>{} не сгибается в одно твердое тело: измените параметры гибки.</translation>
+    </message>
+    <message>
+        <source>{} does not unfold into one solid: change its bend settings.</source>
+        <translation>{} не разворачивается в одно твердое тело: измените параметры гибки.</translation>
+    </message>
+    <message>
+        <source>Folded Bar</source>
+        <translation>Гнутая заготовка</translation>
+    </message>
+    <message>
+        <source>Corners</source>
+        <translation>Углы</translation>
+    </message>
+    <message>
+        <source>Gap between the notch flanks and around the key, half on each side</source>
+        <translation>Зазор между сторонами выреза и вокруг выступа, по половине с каждой стороны</translation>
+    </message>
+    <message>
+        <source>Clearance</source>
+        <translation>Зазор</translation>
+    </message>
+    <message>
+        <source>Interlocking key</source>
+        <translation>Замковый выступ</translation>
+    </message>
+    <message>
+        <source>Diameter of the key, a half circle on the miter line; Default: a quarter of the tube depth across the bent wall</source>
+        <translation>Диаметр выступа — полукруга на линии скоса; По умолчанию: четверть размера трубы поперек согнутой стенки</translation>
+    </message>
+    <message>
+        <source>Key diameter</source>
+        <translation>Диаметр выступа</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>По умолчанию</translation>
+    </message>
+    <message>
+        <source>K-factor</source>
+        <translation>K-фактор</translation>
+    </message>
+    <message>
+        <source>Folded Miters</source>
+        <translation>Гнутые соединения под углом</translation>
+    </message>
+    <message>
+        <source>Tube</source>
+        <translation>Труба</translation>
+    </message>
+    <message>
+        <source>Material and wall thickness of the tubes, from their profile</source>
+        <translation>Материал и толщина стенки труб, по их профилю</translation>
+    </message>
+    <message>
+        <source>Corners from the start of the bar: click, Ctrl+click or Shift+click to select the ones to edit</source>
+        <translation>Углы от начала заготовки: щелкните, щелкните с нажатой клавишей Ctrl или Shift, чтобы выбрать углы для редактирования</translation>
+    </message>
+    <message>
+        <source>Open bar: take off the end tube of the first or last corner selected. Closed frame: open the frame at the selected corner.</source>
+        <translation>Незамкнутая заготовка: убрать концевую трубу первого или последнего выбранного угла. Замкнутая рама: разомкнуть раму в выбранном углу.</translation>
+    </message>
+    <message>
+        <source>Corner</source>
+        <translation>Угол</translation>
+    </message>
+    <message>
+        <source>Radius seen outside the bend: the inside radius is it less the wall thickness</source>
+        <translation>Радиус по внешней стороне гиба: внутренний радиус равен ему за вычетом толщины стенки</translation>
+    </message>
+    <message>
+        <source>Outer radius</source>
+        <translation>Внешний радиус</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Автоматически</translation>
+    </message>
+    <message>
+        <source>Where the neutral axis sits in the wall, 0 &lt; K &lt;= 1; Automatic: from DIN 6935, by the inside radius and the wall thickness</source>
+        <translation>Положение нейтрального слоя в стенке, 0 &lt; K &lt;= 1; Автоматически: по DIN 6935, по внутреннему радиусу и толщине стенки</translation>
+    </message>
+    <message>
+        <source>Open · {} → {}</source>
+        <translation>Открытый · {} → {}</translation>
+    </message>
+    <message>
+        <source>key</source>
+        <translation>выступ</translation>
+    </message>
+    <message>
+        <source>no key</source>
+        <translation>без выступа</translation>
+    </message>
+    <message>
+        <source>{} · {} → {} · R {} · {} · clearance {}</source>
+        <translation>{} · {} → {} · R {} · {} · зазор {}</translation>
+    </message>
+    <message>
+        <source>Click the tube where the bar starts.</source>
+        <translation>Щелкните по трубе, с которой начинается заготовка.</translation>
+    </message>
+    <message>
+        <source>Click the next tube, after {}.</source>
+        <translation>Щелкните по следующей трубе, после {}.</translation>
+    </message>
+    <message>
+        <source>Tubes picked: {}</source>
+        <translation>Выбрано труб: {}</translation>
+    </message>
+    <message>
+        <source>Click a straight part of the folded bar.</source>
+        <translation>Щелкните по прямому участку гнутой заготовки.</translation>
+    </message>
+    <message>
+        <source>{} does not fold into a valid solid: check the cuts on its tubes (a hole or cutout touching an edge or another cut).</source>
+        <translation>{} не сгибается в корректное твердое тело: проверьте резы на ее трубах (отверстие или вырез, касающиеся ребра или другого реза).</translation>
+    </message>
+    <message>
+        <source>Joint</source>
+        <translation>Соединение</translation>
+    </message>
+    <message>
+        <source>Stepped</source>
+        <translation>Ступенчатое соединение</translation>
+    </message>
+    <message>
+        <source>How the inner wall is cut: Miter, at half the bend angle (a bevel cut); Stepped, an interlock of straight cuts only, for any tube laser</source>
+        <translation>Как режется внутренняя стенка: соединение под углом — на половине угла гиба (скошенный рез); ступенчатое соединение — замок только из прямых резов, для любого лазера для резки труб</translation>
+    </message>
+    <message>
+        <source>Step depth</source>
+        <translation>Глубина ступени</translation>
+    </message>
+    <message>
+        <source>Depth of the step of a Stepped joint across the bent wall; Automatic: the larger of the wall thickness and the outer corner radius of the tube</source>
+        <translation>Глубина ступени ступенчатого соединения поперек согнутой стенки; Автоматически: большее из толщины стенки и внешнего радиуса скругления ребер трубы</translation>
+    </message>
+    <message>
+        <source>Flip step</source>
+        <translation>Перевернуть ступень</translation>
+    </message>
+    <message>
+        <source>Swap the tubes of a Stepped joint: the other one covers the step</source>
+        <translation>Поменять местами трубы ступенчатого соединения: ступень перекрывает другая труба</translation>
+    </message>
+    <message>
+        <source>{} · stepped</source>
+        <translation>{} · ступенчатое</translation>
+    </message>
+    <message>
+        <source>The step depth of the corner between {} and {} must be between {min:g} and {max:g} mm.</source>
+        <translation>Глубина ступени угла между {} и {} должна быть в пределах от {min:g} до {max:g} мм.</translation>
+    </message>
+    <message>
+        <source>The step of the corner between {} and {} does not fit at this angle: make the step depth smaller.</source>
+        <translation>Ступень угла между {} и {} не помещается при этом угле: уменьшите глубину ступени.</translation>
+    </message>
+    <message>
+        <source>The interlock of the corner between {} and {} needs at least 2 fingers.</source>
+        <translation>Для сцепления угла между {} и {} требуется как минимум 2 пальца.</translation>
+    </message>
+    <message>
+        <source>The fingers of the corner between {} and {} do not fit: make them fewer or narrower.</source>
+        <translation>Элементы в углу между {} и {} не помещаются: уменьшите их количество или сделайте их уже.</translation>
+    </message>
+    <message>
+        <source>The finger tips of the corner between {} and {} must be between 0 and {max:g} mm.</source>
+        <translation>Расстояние от вершины угла, образованного {} и {}, до его крайних точек должно составлять от 0 до {max:g} мм.</translation>
+    </message>
+    <message>
+        <source>The interlock between {} and {} is not on a folded corner of {}.</source>
+        <translation>Взаимосцепление между {} и {} находится не на загнутом уголке {}.</translation>
+    </message>
+    <message>
+        <source>The corner between {} and {} has two interlocks: {} and {}.</source>
+        <translation>Угол между {} и {} имеет два соединения: {} и {}.</translation>
+    </message>
+    <message>
+        <source>Click the inner walls of the two tubes at a folded corner of a Folded Bar or at an End Miter corner for fingers, or a wall of a crossbar and the face of the rail it butts against for tabs.</source>
+        <translation>Для создания «пальцев» (выступов) выберите внутренние стенки двух труб в месте сгиба (в углу гнутого элемента) или в месте углового стыка (под углом); для создания «язычков» (соединительных элементов) выберите стенку поперечины и грань профиля, к которой она примыкает.</translation>
+    </message>
+    <message>
+        <source>Click the inner wall of the other tube at that corner.</source>
+        <translation>Щёлкните по внутренней стенке другой трубы в этом углу.</translation>
+    </message>
+    <message>
+        <source>Click the inner wall of {}: its face on the inside of the folded corner.</source>
+        <translation>Щёлкните по внутренней стенке {}: по той её грани, которая находится с внутренней стороны согнутого угла.</translation>
+    </message>
+    <message>
+        <source>{} is not a Folded Bar: click the inner walls of two tubes of a Folded Bar.</source>
+        <translation>{} не является согнутой заготовкой: щелкните по внутренним стенкам двух труб, составляющих согнутую заготовку.</translation>
+    </message>
+    <message>
+        <source>Click both faces on the same Folded Bar.</source>
+        <translation>Щёлкните по обеим граням на однй и той же согнутой заготовке.</translation>
+    </message>
+    <message>
+        <source>{} and {} meet at the open corner of {}, which does not fold: click the inner walls at a folded corner.</source>
+        <translation>{} и {} сходятся в открытом углу {}, который не сгибается: щелкните по внутренним стенкам в месте сгиба.</translation>
+    </message>
+    <message>
+        <source>{} and {} do not meet at a folded corner of {}: click the inner walls of two tubes that do.</source>
+        <translation>{} и {} не соединяются в месте сгиба {}: щелкните по внутренним стенкам двух труб, которые соединяются.</translation>
+    </message>
+    <message>
+        <source>The corner between {} and {} has an interlock already: double-click {} to edit it.</source>
+        <translation>В углу между {} и {} уже имеется соединение: дважды щелкните {}, чтобы отредактировать его.</translation>
+    </message>
+    <message>
+        <source>Interlock</source>
+        <translation>Сцепление</translation>
+    </message>
+    <message>
+        <source>Corner: {} → {}</source>
+        <translation>Угол: {} → {}</translation>
+    </message>
+    <message>
+        <source>Fingers</source>
+        <translation>Пальцы</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Разновидность</translation>
+    </message>
+    <message>
+        <source>Shape of the interlock: Fingers, at the inner vertex of a folded corner or of an End Miter corner; Tabs, on the end of a crossbar through slots in the rail at a T joint</source>
+        <translation>Форма соединительного элемента: «пальцы» — во внутренней вершине согнутого угла или углового соединения типа «ус»; «выступы» — на конце поперечины, проходящие через прорези в направляющей (в Т-образном соединении)</translation>
+    </message>
+    <message>
+        <source>Number of fingers, at least 2; the tube before the corner owns the first one</source>
+        <translation>Количество пальцев — не менее 2; первый из них находится на трубке перед углом</translation>
+    </message>
+    <message>
+        <source>Finger width</source>
+        <translation>Ширина пальца</translation>
+    </message>
+    <message>
+        <source>Even</source>
+        <translation>Выровнять</translation>
+    </message>
+    <message>
+        <source>Width of every finger but the two outermost, centered; Even: the fingers split the tube evenly</source>
+        <translation>Ширина каждого пальца, за исключением двух крайних, — по центру; равномерное распределение: пальцы делят трубу на равные части</translation>
+    </message>
+    <message>
+        <source>Tip</source>
+        <translation>Конец</translation>
+    </message>
+    <message>
+        <source>Chamfer</source>
+        <translation>Фаска</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation>Круг</translation>
+    </message>
+    <message>
+        <source>Corners of each finger tip: Square, Chamfer or Round, to lead it in</source>
+        <translation>Углы каждого конца пальца: квадратные, со скосом или закругленные — для более плавного вхождения</translation>
+    </message>
+    <message>
+        <source>Tip size</source>
+        <translation>Размер наконечника</translation>
+    </message>
+    <message>
+        <source>Chamfer leg or radius of the finger tip corners, in the inner wall plane</source>
+        <translation>Фаска или радиус скругления углов на кончике пальца, в плоскости внутренней стенки</translation>
+    </message>
+    <message>
+        <source>Depth of the finger band across the bent wall; Automatic: the step depth of a Stepped joint</source>
+        <translation>Глубина пальцевого соединения на изогнутой стенке; автоматический режим: глубина ступени ступенчатого соединения</translation>
+    </message>
+    <message>
+        <source>Gap between every pair of mating finger faces, half on each side</source>
+        <translation>Зазор между каждой парой сопрягаемых поверхностей пальцев, распределенный поровну между обеими сторонами</translation>
+    </message>
+    <message>
+        <source>Flip</source>
+        <translation>Переворот</translation>
+    </message>
+    <message>
+        <source>Swap the tubes: the tube after the corner owns the first finger</source>
+        <translation>Поменяйте трубы местами: за трубой, расположенной после угла, закрепляется первый палец</translation>
+    </message>
+    <message>
+        <source>Create this interlock in its own Undo step and keep the panel open: click the two faces of the next one, with the same settings.</source>
+        <translation>Создайте это соединение как отдельный шаг в истории отмены действий (Undo) и оставьте панель открытой: выберите две грани следующего элемента, используя те же настройки.</translation>
+    </message>
+    <message>
+        <source>{} meets neither end of the bar.</source>
+        <translation>{} не дотягивается ни до одного из концов заготовки.</translation>
+    </message>
+    <message>
+        <source>{} is folded by {}: a tube folds into one bar only.</source>
+        <translation>{} сгибается с помощью {}: труба сгибается в одну заготовку.</translation>
+    </message>
+    <message>
+        <source>{} is another Folded Bar: a tube folds into one bar only.</source>
+        <translation>57
+{} — это ещё один вариант согнутой заготовки: труба складывается в одну-единственную заготовку.</translation>
+    </message>
+    <message>
+        <source>{} is a closed frame: it takes no more tubes.</source>
+        <translation>{} — это замкнутая рама: в неё больше нельзя добавить трубы.</translation>
+    </message>
+    <message>
+        <source>Click the other face of the T joint: the face of the rail the crossbar butts against, or the wall of the crossbar that carries the tabs.</source>
+        <translation>Щёлкните по другой грани Т-образного соединения: по грани направляющей, к которой примыкает поперечина, или по той стороне поперечины, на которой расположены выступы.</translation>
+    </message>
+    <message>
+        <source>T joint</source>
+        <translation>T соединение</translation>
+    </message>
+    <message>
+        <source>T joint: {} → {}</source>
+        <translation>T соединение: {} → {}</translation>
+    </message>
+    <message>
+        <source>Tabs</source>
+        <translation>Выступы</translation>
+    </message>
+    <message>
+        <source>Tab width</source>
+        <translation>Ширина выступа</translation>
+    </message>
+    <message>
+        <source>Number of tabs, at least 1, across the flat part of the crossbar wall</source>
+        <translation>Количество выступов — не менее 1 — вдоль плоской части стенки поперечины</translation>
+    </message>
+    <message>
+        <source>Width of every tab, with equal gaps between them and at both ends; Even: the tabs and the gaps split the flat part of the wall evenly</source>
+        <translation>Ширина каждого выступа, при этом между ними, а также по краям, предусмотрены равные промежутки; «Равномерное распределение»: выступы и промежутки равномерно делят плоскую часть стенки</translation>
+    </message>
+    <message>
+        <source>Corners of each tab tip: Square, Chamfer or Round, to lead it into its slot</source>
+        <translation>Варианты оформления концов выступов: прямоугольные, со скошенными краями или закругленные — для облегчения их вставки в пазы</translation>
+    </message>
+    <message>
+        <source>Chamfer leg or radius of the tab tip corners, in the crossbar wall plane</source>
+        <translation>Фаска или радиус скругления углов конца выступа — в плоскости стенки поперечины</translation>
+    </message>
+    <message>
+        <source>How far the tabs go across the rail wall, along its normal; Automatic: the rail wall thickness, flush with its inside face</source>
+        <translation>На какое расстояние выступы заходят за стенку направляющей (вдоль нормали к ней); «Автоматически»: на толщину стенки направляющей, вровень с её внутренней гранью</translation>
+    </message>
+    <message>
+        <source>Gap around each tab in its slot, half on each side</source>
+        <translation>Зазор вокруг каждого выступа в его пазу, распределённый поровну с обеих сторон</translation>
+    </message>
+    <message>
+        <source>There is no T joint between {} and {}: pick a flat face of each tube.</source>
+        <translation>Между {} и {} нет Т-образного соединения: выберите плоскую грань на каждой из труб.</translation>
+    </message>
+    <message>
+        <source>Both faces are on {}: click a wall of the crossbar and the face of the rail it butts against.</source>
+        <translation>Обе грани находятся на {}: щелкните по грани поперечины и по грани направляющей, к которой она примыкает.</translation>
+    </message>
+    <message>
+        <source>There is no T joint between {} and {}: {crossbar} does not end on the face of {rail}.</source>
+        <translation>Между {} и {} отсутствует Т-образное соединение: {crossbar} не заканчивается на грани {rail}.</translation>
+    </message>
+    <message>
+        <source>There is no T joint between {} and {}: {crossbar} runs along the face of {rail}.</source>
+        <translation>Между {} и {} нет Т-образного соединения: {crossbar} проходит вдоль грани {rail}.</translation>
+    </message>
+    <message>
+        <source>There is no T joint between {} and {}: the face of {crossbar} is not a wall along it.</source>
+        <translation>Между {} и {} нет Т-образного соединения: грань {crossbar} не является стенкой, проходящей вдоль них.</translation>
+    </message>
+    <message>
+        <source>The tabs of the T joint between {} and {} need two tubes: {} is a {} profile.</source>
+        <translation>Для выступов Т-образного соединения между {} и {} требуются две трубы: {} представляет собой профиль типа {}.</translation>
+    </message>
+    <message>
+        <source>The interlock of the T joint between {} and {} needs at least 1 tab.</source>
+        <translation>Для соединения типа «Т» между {} и {} требуется как минимум один выступ (шип).</translation>
+    </message>
+    <message>
+        <source>The tab length of the T joint between {} and {} must be 0 (automatic) or more.</source>
+        <translation>Длина выступа в Т-образном соединении между {} и {} должна составлять 0 (автоматически) или более.</translation>
+    </message>
+    <message>
+        <source>The tabs of the T joint between {} and {} do not fit: make them fewer or narrower.</source>
+        <translation>Выступы Т-образного соединения между {} и {} не подходят: сделайте их меньше по количеству или уже.</translation>
+    </message>
+    <message>
+        <source>The tab tips of the T joint between {} and {} must be between 0 and {max:g} mm.</source>
+        <translation>Кончики выступов в Т-образном соединении между {} и {} должны находиться в диапазоне от 0 до {max:g} мм.</translation>
+    </message>
+    <message>
+        <source>The slots of the T joint between {} and {} do not fall on the flat part of the face of {rail}.</source>
+        <translation>Пазы Т-образного соединения между {} и {} не попадают на плоскую часть грани {rail}.</translation>
+    </message>
+    <message>
+        <source>The T joint between {} and {} already has tabs on that face: {}.</source>
+        <translation>В Т-образном соединении между {} и {} на этой грани уже имеются выступы: {}.</translation>
+    </message>
+    <message>
+        <source>The T joint between {} and {} is at a folded corner of {}: the tabs go on a free end of a Folded Bar.</source>
+        <translation>Т-образное соединение между {} и {} находится в месте сгиба элемента {}: выступы располагаются на свободном конце согнутой заготовки.</translation>
+    </message>
+    <message>
+        <source>The T joint between {} and {} is at the open corner of {}: the tabs go on a free end of a Folded Bar.</source>
+        <translation>Т-образное соединение между {} и {} находится в открытом углу {}: выступы располагаются на свободном конце согнутой заготовки.</translation>
+    </message>
+    <message>
+        <source>The interlock {} lost the face of {} it was made on.</source>
+        <translation>Соединительный элемент {} утратил связь с той гранью {}, на которой он был создан.</translation>
+    </message>
+    <message>
+        <source>Click the inner wall of the other tube at the End Miter corner for fingers, or the other face of the T joint for tabs.</source>
+        <translation>Щёлкните по внутренней стенке другой трубы в месте углового стыка (End Miter), чтобы создать выступы типа «пальцы», либо по другой грани Т-образного соединения, чтобы создать выступы типа «язычки».</translation>
+    </message>
+    <message>
+        <source>Number of fingers, at least 2; the tube of the first face clicked owns the first one</source>
+        <translation>Количество пальцев — не менее 2; труба, прикреплённая к первой грани, относится к первому пальцу</translation>
+    </message>
+    <message>
+        <source>Depth of the finger band across the inner walls; Automatic: the step depth of a Stepped joint</source>
+        <translation>Глубина выступа вдоль внутренних стенок; для автоматического режима: глубина ступени в ступенчатом соединении</translation>
+    </message>
+    <message>
+        <source>Swap the tubes: the tube of the second face clicked owns the first finger</source>
+        <translation>Поменяйте трубы местами: труба, принадлежащая второй грани, защёлкнулась на первом пальце</translation>
+    </message>
+    <message>
+        <source>The faces of {} and {} are not the inner walls of an End Miter corner between them.</source>
+        <translation>Грани {} и {} не являются внутренними стенками углового стыка (соединения «на ус») между ними.</translation>
+    </message>
+    <message>
+        <source>{} and {} are not the same size along their corner: their fingers cannot match.</source>
+        <translation>{} и {} имеют разный размер вдоль своего угла: их «пальцы» не могут состыковаться.</translation>
+    </message>
+    <message>
+        <source>The finger depth of the corner between {} and {} must be between {min:g} and {max:g} mm.</source>
+        <translation>Глубина выступа в углу между {} и {} должна составлять от {min:g} до {max:g} мм.</translation>
+    </message>
+    <message>
+        <source>The fingers of the corner between {} and {} do not fit at this angle: make the depth smaller.</source>
+        <translation>Элементы в углу между {} и {} не стыкуются под таким углом: уменьшите глубину.</translation>
+    </message>
+    <message>
+        <source>The fingers of the corner between {} and {} do not reach across the miter gap: make the gap smaller or the depth larger.</source>
+        <translation>Элементы в углу между {} и {} не перекрывают зазор в стыке: уменьшите зазор или увеличьте глубину.</translation>
+    </message>
+    <message>
+        <source>Both faces are on {}: click the inner wall of each tube of the End Miter corner.</source>
+        <translation>Обе грани находятся на {}: щелкните по внутренней стенке каждой трубы в месте углового стыка.</translation>
+    </message>
+    <message>
+        <source>The fingers of the corner between {} and {} need two tubes: {} is a {} profile.</source>
+        <translation>Для элементов в углу между {} и {} требуются две трубы: {} представляет собой профиль типа {}.</translation>
+    </message>
+    <message>
+        <source>The fingers of the corner between {} and {} need an End Miter of each tube against the other: make them with Miter Ends.</source>
+        <translation>Для элементов в углу между {} и {} требуется торцевой запил каждой трубы относительно другой: выполните их командой «Создать скошенные торцы».</translation>
+    </message>
+    <message>
+        <source>The fingers of the corner between {} and {} need an End Miter of {} against {}: make it with Miter Ends.</source>
+        <translation>Для элементов в углу между {} и {} требуется торцевой запил {} относительно {}: выполните его командой «Создать скошенные торцы».</translation>
+    </message>
+    <message>
+        <source>The End Miters of {} and {} have different gaps: give them the same Gap.</source>
+        <translation>У торцевых стыков {} и {} разные зазоры: установите для них одинаковый зазор.</translation>
+    </message>
+    <message>
+        <source>The corner between {} and {} already has fingers: {}.</source>
+        <translation>В углу между {} и {} уже есть выступы: {}.</translation>
+    </message>
+    <message>
+        <source>The End Miter corner between {} and {} is at a folded corner of {}: the fingers go on a free end of a Folded Bar.</source>
+        <translation>Угловое соединение «на ус» между {} и {} находится в месте сгиба элемента {}: выступы располагаются на свободном конце согнутой заготовки.</translation>
+    </message>
+    <message>
+        <source>The End Miter corner between {} and {} is at the open corner of {}: the fingers go on a free end of a Folded Bar.</source>
+        <translation>Угловое соединение «на ус» между {} и {} расположено в открытом углу {}: выступы (зубцы) находятся на свободном конце согнутой заготовки.</translation>
+    </message>
+    <message>
+        <source>Square</source>
+        <comment>interlock tip</comment>
+        <translation>Квадрат</translation>
+    </message>
+    <message>
+        <source>Length of the extrusion direction 1</source>
+        <translation>Длина выдавливания в направлении 1</translation>
+    </message>
+    <message>
+        <source>The sketch for the cut</source>
+        <translation>Эскиз для выреза</translation>
+    </message>
+    <message>
+        <source>Accepting CreateProfile
+</source>
+        <translation>Принятие функции создания профиля
+</translation>
+    </message>
+    <message>
+        <source>Click a section bounding-box anchor to align profile (or use arrow keys).</source>
+        <translation>Щёлкните по точке привязки габаритного прямоугольника сечения, чтобы выровнять профиль (или используйте клавиши со стрелками).</translation>
+    </message>
+    <message>
+        <source>End of the face along the profile the reference vertex was on: 1, -1 or 0</source>
+        <translation>Конец грани вдоль профиля, на котором находилась опорная вершина: 1, -1 или 0</translation>
+    </message>
+    <message>
+        <source>Failed to create profile</source>
+        <translation>Не удалось создать профиль</translation>
+    </message>
+    <message>
+        <source>Not Accepting CreateProfile
+Select Edges or set Length
+</source>
+        <translation>Создание профиля не принято
+Выберите ребра или задайте длину
+</translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation>Смещение</translation>
+    </message>
+    <message>
+        <source>Opening CreateBOM
+</source>
+        <translation>Открытие функции создания спецификации
+</translation>
+    </message>
+    <message>
+        <source>Rejecting CreateBOM
+</source>
+        <translation>Отклонение создания спецификации
+</translation>
+    </message>
+    <message>
+        <source>Section alignment</source>
+        <translation>Выравнивание сечения</translation>
+    </message>
+    <message>
+        <source>Select Edges or set Length to create a profile
+</source>
+        <translation>Выберите ребра или задайте длину для создания профиля
+</translation>
+    </message>
+    <message>
+        <source>Where the anchor put the section when the reference was taken, local to the profile</source>
+        <translation>Положение сечения от точки привязки в момент взятия опоры, в системе координат профиля</translation>
+    </message>
+    <message>
+        <source>{}: no trimming face cuts the profile, it is left uncut.
+</source>
+        <translation>{}: ни одна обрезающая грань не пересекает профиль, он остается необрезанным.
+</translation>
+    </message>
+    <message>
+        <source>{}: the discarded piece cannot be shown: {}
+</source>
+        <translation>{}: невозможно показать отбрасываемую часть: {}
+</translation>
+    </message>
+    <message>
+        <source>Hinge at tangent</source>
+        <translation>Сгиб от касательной</translation>
+    </message>
+    <message>
+        <source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source>
+        <translation>Начинать вырез там, где заканчиваются скруглённые рёбра трубы: они сгибаются вместе со стенкой, поэтому каждый рез выреза проходит только по плоским граням</translation>
     </message>
 </context>
 <context>
@@ -2811,656 +3495,6 @@ All files and sketches on disk will be kept intact.</source>
     </message>
 </context>
 <context>
-    <name>MaxProFrame</name>
-    <message>
-        <source>{} has no path to fold.</source>
-        <translation>У {} нет траектории для гибки.</translation>
-    </message>
-    <message>
-        <source>{} follows a curved path: only straight profiles can be folded.</source>
-        <translation>{} идет по криволинейной траектории: гнуть можно только прямые профили.</translation>
-    </message>
-    <message>
-        <source>{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded.</source>
-        <translation>{} — профиль типа {}: гнуть можно только трубы «Квадратный полый профиль» и «Прямоугольный полый профиль».</translation>
-    </message>
-    <message>
-        <source>{} is not the same tube as {}: {} instead of {}.</source>
-        <translation>{} — не та же труба, что {}: {} вместо {}.</translation>
-    </message>
-    <message>
-        <source>More than two of the selected profiles meet at one point.</source>
-        <translation>Более двух выбранных профилей сходятся в одной точке.</translation>
-    </message>
-    <message>
-        <source>The selected profiles do not form one chain: {} meets none of the others.</source>
-        <translation>Выбранные профили не образуют одну цепочку: {} не сходится ни с одним из остальных.</translation>
-    </message>
-    <message>
-        <source>{} and {} are in line: there is nothing to fold.</source>
-        <translation>{} и {} лежат на одной прямой: сгибать нечего.</translation>
-    </message>
-    <message>
-        <source>{1} turns back on {0}: a corner can fold less than 180 degrees.</source>
-        <translation>{1} возвращается назад вдоль {0}: угол можно согнуть только меньше чем на 180 градусов.</translation>
-    </message>
-    <message>
-        <source>The corner between {} and {} bends across a corner of the tube: its walls must be parallel to the bend.</source>
-        <translation>Угол между {} и {} сгибается поперек ребра трубы: ее стенки должны быть параллельны линии гиба.</translation>
-    </message>
-    <message>
-        <source>{1} does not continue {0} across the fold: give both the same anchor, offsets and rotation.</source>
-        <translation>{1} не продолжает {0} через гиб: задайте обоим одинаковые привязку, смещения и вращение.</translation>
-    </message>
-    <message>
-        <source>{} cuts {} at its folded corner with {}: delete it or make that corner the open one.</source>
-        <translation>{} режет {} в гнутом углу, который тот образует с {}: удалите его или сделайте этот угол открытым.</translation>
-    </message>
-    <message>
-        <source>{} cuts {} at its folded corner with {}: delete it.</source>
-        <translation>{} режет {} в гнутом углу, который тот образует с {}: удалите его.</translation>
-    </message>
-    <message>
-        <source>{} is not a profile.</source>
-        <translation>{} не является профилем.</translation>
-    </message>
-    <message>
-        <source>{} is selected more than once.</source>
-        <translation>{} выбран более одного раза.</translation>
-    </message>
-    <message>
-        <source>Select at least two profiles that meet end to end.</source>
-        <translation>Выберите не менее двух профилей, которые стыкуются конец в конец.</translation>
-    </message>
-    <message>
-        <source>Only a closed frame has an open corner: these profiles already have two free ends.</source>
-        <translation>Открытый угол есть только у замкнутой рамы: у этих профилей уже есть два свободных конца.</translation>
-    </message>
-    <message>
-        <source>Select first a profile at one end of the chain: {} is in its middle.</source>
-        <translation>Сначала выберите профиль на одном из концов цепочки: {} находится в ее середине.</translation>
-    </message>
-    <message>
-        <source>{} and {} do not meet at a corner.</source>
-        <translation>{} и {} не сходятся в углу.</translation>
-    </message>
-    <message>
-        <source>The open corner must be at one end of the first selected profile ({}).</source>
-        <translation>Открытый угол должен находиться на одном из концов первого выбранного профиля ({}).</translation>
-    </message>
-    <message>
-        <source>The selected profiles do not form one chain.</source>
-        <translation>Выбранные профили не образуют одну цепочку.</translation>
-    </message>
-    <message>
-        <source>The outer radius of the corner between {} and {} must be between {min:g} and {max:g} mm.</source>
-        <translation>Внешний радиус угла между {} и {} должен быть в пределах от {min:g} до {max:g} мм.</translation>
-    </message>
-    <message>
-        <source>The K-factor of the corner between {} and {} must be between 0 and 1.</source>
-        <translation>K-фактор угла между {} и {} должен быть в пределах от 0 до 1.</translation>
-    </message>
-    <message>
-        <source>The key does not fit in the notch between {} and {} with this radius: make the radius smaller or turn the key off.</source>
-        <translation>Замковый выступ не помещается в вырезе между {} и {} при этом радиусе: уменьшите радиус или отключите выступ.</translation>
-    </message>
-    <message>
-        <source>The corner between {} and {} has no Folded Corner object.</source>
-        <translation>У угла между {} и {} нет объекта «Гнутый угол».</translation>
-    </message>
-    <message>
-        <source>The key does not fit in the notch between {} and {}: make it smaller.</source>
-        <translation>Замковый выступ не помещается в вырезе между {} и {}: уменьшите его.</translation>
-    </message>
-    <message>
-        <source>{} is too short for the radius of its corners.</source>
-        <translation>{} слишком короткий для радиуса своих углов.</translation>
-    </message>
-    <message>
-        <source>{} is too short for the stepped joint of the open corner.</source>
-        <translation>{} слишком короткий для ступенчатого соединения открытого угла.</translation>
-    </message>
-    <message>
-        <source>{}: its developed length ({:.1f} mm) is longer than the stock length of the cut list ({:.1f} mm).
-</source>
-        <translation>{}: длина его развёртки ({:.1f} мм) больше длины исходного материала в списке для раскроя ({:.1f} мм).
-</translation>
-    </message>
-    <message>
-        <source>{} does not fold into one solid: change its bend settings.</source>
-        <translation>{} не сгибается в одно твердое тело: измените параметры гибки.</translation>
-    </message>
-    <message>
-        <source>{} does not unfold into one solid: change its bend settings.</source>
-        <translation>{} не разворачивается в одно твердое тело: измените параметры гибки.</translation>
-    </message>
-    <message>
-        <source>Folded Bar</source>
-        <translation>Гнутая заготовка</translation>
-    </message>
-    <message>
-        <source>Corners</source>
-        <translation>Углы</translation>
-    </message>
-    <message>
-        <source>Gap between the notch flanks and around the key, half on each side</source>
-        <translation>Зазор между сторонами выреза и вокруг выступа, по половине с каждой стороны</translation>
-    </message>
-    <message>
-        <source>Clearance</source>
-        <translation>Зазор</translation>
-    </message>
-    <message>
-        <source>Interlocking key</source>
-        <translation>Замковый выступ</translation>
-    </message>
-    <message>
-        <source>Diameter of the key, a half circle on the miter line; Default: a quarter of the tube depth across the bent wall</source>
-        <translation>Диаметр выступа — полукруга на линии скоса; По умолчанию: четверть размера трубы поперек согнутой стенки</translation>
-    </message>
-    <message>
-        <source>Key diameter</source>
-        <translation>Диаметр выступа</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Предварительный просмотр</translation>
-    </message>
-    <message>
-        <source>Update automatically</source>
-        <translation>Обновлять автоматически</translation>
-    </message>
-    <message>
-        <source>Default</source>
-        <translation>По умолчанию</translation>
-    </message>
-    <message>
-        <source>Pending changes</source>
-        <translation>Ожидающие изменения</translation>
-    </message>
-    <message>
-        <source>Preview updated</source>
-        <translation>Предварительный просмотр обновлен</translation>
-    </message>
-    <message>
-        <source>No preview</source>
-        <translation>Предварительный просмотр недоступен</translation>
-    </message>
-    <message>
-        <source>K-factor</source>
-        <translation>K-фактор</translation>
-    </message>
-    <message>
-        <source>Folded Miters</source>
-        <translation>Гнутые соединения под углом</translation>
-    </message>
-    <message>
-        <source>Tube</source>
-        <translation>Труба</translation>
-    </message>
-    <message>
-        <source>Material and wall thickness of the tubes, from their profile</source>
-        <translation>Материал и толщина стенки труб, по их профилю</translation>
-    </message>
-    <message>
-        <source>Corners from the start of the bar: click, Ctrl+click or Shift+click to select the ones to edit</source>
-        <translation>Углы от начала заготовки: щелкните, щелкните с нажатой клавишей Ctrl или Shift, чтобы выбрать углы для редактирования</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Удалить</translation>
-    </message>
-    <message>
-        <source>Open bar: take off the end tube of the first or last corner selected. Closed frame: open the frame at the selected corner.</source>
-        <translation>Незамкнутая заготовка: убрать концевую трубу первого или последнего выбранного угла. Замкнутая рама: разомкнуть раму в выбранном углу.</translation>
-    </message>
-    <message>
-        <source>Corner</source>
-        <translation>Угол</translation>
-    </message>
-    <message>
-        <source>Radius seen outside the bend: the inside radius is it less the wall thickness</source>
-        <translation>Радиус по внешней стороне гиба: внутренний радиус равен ему за вычетом толщины стенки</translation>
-    </message>
-    <message>
-        <source>Outer radius</source>
-        <translation>Внешний радиус</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Автоматически</translation>
-    </message>
-    <message>
-        <source>Where the neutral axis sits in the wall, 0 &lt; K &lt;= 1; Automatic: from DIN 6935, by the inside radius and the wall thickness</source>
-        <translation>Положение нейтрального слоя в стенке, 0 &lt; K &lt;= 1; Автоматически: по DIN 6935, по внутреннему радиусу и толщине стенки</translation>
-    </message>
-    <message>
-        <source>Open · {} → {}</source>
-        <translation>Открытый · {} → {}</translation>
-    </message>
-    <message>
-        <source>key</source>
-        <translation>выступ</translation>
-    </message>
-    <message>
-        <source>no key</source>
-        <translation>без выступа</translation>
-    </message>
-    <message>
-        <source>{} · {} → {} · R {} · {} · clearance {}</source>
-        <translation>{} · {} → {} · R {} · {} · зазор {}</translation>
-    </message>
-    <message>
-        <source>Click the tube where the bar starts.</source>
-        <translation>Щелкните по трубе, с которой начинается заготовка.</translation>
-    </message>
-    <message>
-        <source>Click the next tube, after {}.</source>
-        <translation>Щелкните по следующей трубе, после {}.</translation>
-    </message>
-    <message>
-        <source>Tubes picked: {}</source>
-        <translation>Выбрано труб: {}</translation>
-    </message>
-    <message>
-        <source>Click a straight part of the folded bar.</source>
-        <translation>Щелкните по прямому участку гнутой заготовки.</translation>
-    </message>
-    <message>
-        <source>{} does not fold into a valid solid: check the cuts on its tubes (a hole or cutout touching an edge or another cut).</source>
-        <translation>{} не сгибается в корректное твердое тело: проверьте резы на ее трубах (отверстие или вырез, касающиеся ребра или другого реза).</translation>
-    </message>
-    <message>
-        <source>Joint</source>
-        <translation>Соединение</translation>
-    </message>
-    <message>
-        <source>Miter</source>
-        <translation>Соединение под углом</translation>
-    </message>
-    <message>
-        <source>Stepped</source>
-        <translation>Ступенчатое соединение</translation>
-    </message>
-    <message>
-        <source>How the inner wall is cut: Miter, at half the bend angle (a bevel cut); Stepped, an interlock of straight cuts only, for any tube laser</source>
-        <translation>Как режется внутренняя стенка: соединение под углом — на половине угла гиба (скошенный рез); ступенчатое соединение — замок только из прямых резов, для любого лазера для резки труб</translation>
-    </message>
-    <message>
-        <source>Step depth</source>
-        <translation>Глубина ступени</translation>
-    </message>
-    <message>
-        <source>Depth of the step of a Stepped joint across the bent wall; Automatic: the larger of the wall thickness and the outer corner radius of the tube</source>
-        <translation>Глубина ступени ступенчатого соединения поперек согнутой стенки; Автоматически: большее из толщины стенки и внешнего радиуса скругления ребер трубы</translation>
-    </message>
-    <message>
-        <source>Flip step</source>
-        <translation>Перевернуть ступень</translation>
-    </message>
-    <message>
-        <source>Swap the tubes of a Stepped joint: the other one covers the step</source>
-        <translation>Поменять местами трубы ступенчатого соединения: ступень перекрывает другая труба</translation>
-    </message>
-    <message>
-        <source>Hinge at tangent</source>
-        <translation>Сгиб от касательной</translation>
-    </message>
-    <message>
-        <source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source>
-        <translation>Начинать вырез там, где заканчиваются скруглённые рёбра трубы: они сгибаются вместе со стенкой, поэтому каждый рез выреза проходит только по плоским граням</translation>
-    </message>
-    <message>
-        <source>{} · stepped</source>
-        <translation>{} · ступенчатое</translation>
-    </message>
-    <message>
-        <source>The step depth of the corner between {} and {} must be between {min:g} and {max:g} mm.</source>
-        <translation>Глубина ступени угла между {} и {} должна быть в пределах от {min:g} до {max:g} мм.</translation>
-    </message>
-    <message>
-        <source>The step of the corner between {} and {} does not fit at this angle: make the step depth smaller.</source>
-        <translation>Ступень угла между {} и {} не помещается при этом угле: уменьшите глубину ступени.</translation>
-    </message>
-    <message>
-        <source>The interlock of the corner between {} and {} needs at least 2 fingers.</source>
-        <translation>Для сцепления угла между {} и {} требуется как минимум 2 пальца.</translation>
-    </message>
-    <message>
-        <source>The fingers of the corner between {} and {} do not fit: make them fewer or narrower.</source>
-        <translation>Элементы в углу между {} и {} не помещаются: уменьшите их количество или сделайте их уже.</translation>
-    </message>
-    <message>
-        <source>The finger tips of the corner between {} and {} must be between 0 and {max:g} mm.</source>
-        <translation>Расстояние от вершины угла, образованного {} и {}, до его крайних точек должно составлять от 0 до {max:g} мм.</translation>
-    </message>
-    <message>
-        <source>The interlock between {} and {} is not on a folded corner of {}.</source>
-        <translation>Взаимосцепление между {} и {} находится не на загнутом уголке {}.</translation>
-    </message>
-    <message>
-        <source>The corner between {} and {} has two interlocks: {} and {}.</source>
-        <translation>Угол между {} и {} имеет два соединения: {} и {}.</translation>
-    </message>
-    <message>
-        <source>Click the inner walls of the two tubes at a folded corner of a Folded Bar or at an End Miter corner for fingers, or a wall of a crossbar and the face of the rail it butts against for tabs.</source>
-        <translation>Для создания «пальцев» (выступов) выберите внутренние стенки двух труб в месте сгиба (в углу гнутого элемента) или в месте углового стыка (под углом); для создания «язычков» (соединительных элементов) выберите стенку поперечины и грань профиля, к которой она примыкает.</translation>
-    </message>
-    <message>
-        <source>Click the inner wall of the other tube at that corner.</source>
-        <translation>Щёлкните по внутренней стенке другой трубы в этом углу.</translation>
-    </message>
-    <message>
-        <source>Click the inner wall of {}: its face on the inside of the folded corner.</source>
-        <translation>Щёлкните по внутренней стенке {}: по той её грани, которая находится с внутренней стороны согнутого угла.</translation>
-    </message>
-    <message>
-        <source>{} is not a Folded Bar: click the inner walls of two tubes of a Folded Bar.</source>
-        <translation>{} не является согнутой заготовкой: щелкните по внутренним стенкам двух труб, составляющих согнутую заготовку.</translation>
-    </message>
-    <message>
-        <source>Click both faces on the same Folded Bar.</source>
-        <translation>Щёлкните по обеим граням на однй и той же согнутой заготовке.</translation>
-    </message>
-    <message>
-        <source>{} and {} meet at the open corner of {}, which does not fold: click the inner walls at a folded corner.</source>
-        <translation>{} и {} сходятся в открытом углу {}, который не сгибается: щелкните по внутренним стенкам в месте сгиба.</translation>
-    </message>
-    <message>
-        <source>{} and {} do not meet at a folded corner of {}: click the inner walls of two tubes that do.</source>
-        <translation>{} и {} не соединяются в месте сгиба {}: щелкните по внутренним стенкам двух труб, которые соединяются.</translation>
-    </message>
-    <message>
-        <source>The corner between {} and {} has an interlock already: double-click {} to edit it.</source>
-        <translation>В углу между {} и {} уже имеется соединение: дважды щелкните {}, чтобы отредактировать его.</translation>
-    </message>
-    <message>
-        <source>Interlock</source>
-        <translation>Сцепление</translation>
-    </message>
-    <message>
-        <source>Corner: {} → {}</source>
-        <translation>Угол: {} → {}</translation>
-    </message>
-    <message>
-        <source>Fingers</source>
-        <translation>Пальцы</translation>
-    </message>
-    <message>
-        <source>Kind</source>
-        <translation>Разновидность</translation>
-    </message>
-    <message>
-        <source>Shape of the interlock: Fingers, at the inner vertex of a folded corner or of an End Miter corner; Tabs, on the end of a crossbar through slots in the rail at a T joint</source>
-        <translation>Форма соединительного элемента: «пальцы» — во внутренней вершине согнутого угла или углового соединения типа «ус»; «выступы» — на конце поперечины, проходящие через прорези в направляющей (в Т-образном соединении)</translation>
-    </message>
-    <message>
-        <source>Count</source>
-        <translation>Подсчет</translation>
-    </message>
-    <message>
-        <source>Number of fingers, at least 2; the tube before the corner owns the first one</source>
-        <translation>Количество пальцев — не менее 2; первый из них находится на трубке перед углом</translation>
-    </message>
-    <message>
-        <source>Finger width</source>
-        <translation>Ширина пальца</translation>
-    </message>
-    <message>
-        <source>Even</source>
-        <translation>Выровнять</translation>
-    </message>
-    <message>
-        <source>Width of every finger but the two outermost, centered; Even: the fingers split the tube evenly</source>
-        <translation>Ширина каждого пальца, за исключением двух крайних, — по центру; равномерное распределение: пальцы делят трубу на равные части</translation>
-    </message>
-    <message>
-        <source>Tip</source>
-        <translation>Конец</translation>
-    </message>
-    <message>
-        <source>Square</source>
-        <translation>Квадрат</translation>
-    </message>
-    <message>
-        <source>Chamfer</source>
-        <translation>Фаска</translation>
-    </message>
-    <message>
-        <source>Round</source>
-        <translation>Круг</translation>
-    </message>
-    <message>
-        <source>Corners of each finger tip: Square, Chamfer or Round, to lead it in</source>
-        <translation>Углы каждого конца пальца: квадратные, со скосом или закругленные — для более плавного вхождения</translation>
-    </message>
-    <message>
-        <source>Tip size</source>
-        <translation>Размер наконечника</translation>
-    </message>
-    <message>
-        <source>Chamfer leg or radius of the finger tip corners, in the inner wall plane</source>
-        <translation>Фаска или радиус скругления углов на кончике пальца, в плоскости внутренней стенки</translation>
-    </message>
-    <message>
-        <source>Depth</source>
-        <translation>Глубина</translation>
-    </message>
-    <message>
-        <source>Depth of the finger band across the bent wall; Automatic: the step depth of a Stepped joint</source>
-        <translation>Глубина пальцевого соединения на изогнутой стенке; автоматический режим: глубина ступени ступенчатого соединения</translation>
-    </message>
-    <message>
-        <source>Gap between every pair of mating finger faces, half on each side</source>
-        <translation>Зазор между каждой парой сопрягаемых поверхностей пальцев, распределенный поровну между обеими сторонами</translation>
-    </message>
-    <message>
-        <source>Flip</source>
-        <translation>Переворот</translation>
-    </message>
-    <message>
-        <source>Swap the tubes: the tube after the corner owns the first finger</source>
-        <translation>Поменяйте трубы местами: за трубой, расположенной после угла, закрепляется первый палец</translation>
-    </message>
-    <message>
-        <source>Create this interlock in its own Undo step and keep the panel open: click the two faces of the next one, with the same settings.</source>
-        <translation>Создайте это соединение как отдельный шаг в истории отмены действий (Undo) и оставьте панель открытой: выберите две грани следующего элемента, используя те же настройки.</translation>
-    </message>
-    <message>
-        <source>{} meets neither end of the bar.</source>
-        <translation>{} не дотягивается ни до одного из концов заготовки.</translation>
-    </message>
-    <message>
-        <source>{} is folded by {}: a tube folds into one bar only.</source>
-        <translation>{} сгибается с помощью {}: труба сгибается в одну заготовку.</translation>
-    </message>
-    <message>
-        <source>{} is another Folded Bar: a tube folds into one bar only.</source>
-        <translation>57
-{} — это ещё один вариант согнутой заготовки: труба складывается в одну-единственную заготовку.</translation>
-    </message>
-    <message>
-        <source>{} is a closed frame: it takes no more tubes.</source>
-        <translation>{} — это замкнутая рама: в неё больше нельзя добавить трубы.</translation>
-    </message>
-    <message>
-        <source>Click the other face of the T joint: the face of the rail the crossbar butts against, or the wall of the crossbar that carries the tabs.</source>
-        <translation>Щёлкните по другой грани Т-образного соединения: по грани направляющей, к которой примыкает поперечина, или по той стороне поперечины, на которой расположены выступы.</translation>
-    </message>
-    <message>
-        <source>T joint</source>
-        <translation>T соединение</translation>
-    </message>
-    <message>
-        <source>T joint: {} → {}</source>
-        <translation>T соединение: {} → {}</translation>
-    </message>
-    <message>
-        <source>Tabs</source>
-        <translation>Выступы</translation>
-    </message>
-    <message>
-        <source>Tab width</source>
-        <translation>Ширина выступа</translation>
-    </message>
-    <message>
-        <source>Length</source>
-        <translation>Длина</translation>
-    </message>
-    <message>
-        <source>Number of tabs, at least 1, across the flat part of the crossbar wall</source>
-        <translation>Количество выступов — не менее 1 — вдоль плоской части стенки поперечины</translation>
-    </message>
-    <message>
-        <source>Width of every tab, with equal gaps between them and at both ends; Even: the tabs and the gaps split the flat part of the wall evenly</source>
-        <translation>Ширина каждого выступа, при этом между ними, а также по краям, предусмотрены равные промежутки; «Равномерное распределение»: выступы и промежутки равномерно делят плоскую часть стенки</translation>
-    </message>
-    <message>
-        <source>Corners of each tab tip: Square, Chamfer or Round, to lead it into its slot</source>
-        <translation>Варианты оформления концов выступов: прямоугольные, со скошенными краями или закругленные — для облегчения их вставки в пазы</translation>
-    </message>
-    <message>
-        <source>Chamfer leg or radius of the tab tip corners, in the crossbar wall plane</source>
-        <translation>Фаска или радиус скругления углов конца выступа — в плоскости стенки поперечины</translation>
-    </message>
-    <message>
-        <source>How far the tabs go across the rail wall, along its normal; Automatic: the rail wall thickness, flush with its inside face</source>
-        <translation>На какое расстояние выступы заходят за стенку направляющей (вдоль нормали к ней); «Автоматически»: на толщину стенки направляющей, вровень с её внутренней гранью</translation>
-    </message>
-    <message>
-        <source>Gap around each tab in its slot, half on each side</source>
-        <translation>Зазор вокруг каждого выступа в его пазу, распределённый поровну с обеих сторон</translation>
-    </message>
-    <message>
-        <source>There is no T joint between {} and {}: pick a flat face of each tube.</source>
-        <translation>Между {} и {} нет Т-образного соединения: выберите плоскую грань на каждой из труб.</translation>
-    </message>
-    <message>
-        <source>Both faces are on {}: click a wall of the crossbar and the face of the rail it butts against.</source>
-        <translation>Обе грани находятся на {}: щелкните по грани поперечины и по грани направляющей, к которой она примыкает.</translation>
-    </message>
-    <message>
-        <source>There is no T joint between {} and {}: {crossbar} does not end on the face of {rail}.</source>
-        <translation>Между {} и {} отсутствует Т-образное соединение: {crossbar} не заканчивается на грани {rail}.</translation>
-    </message>
-    <message>
-        <source>There is no T joint between {} and {}: {crossbar} runs along the face of {rail}.</source>
-        <translation>Между {} и {} нет Т-образного соединения: {crossbar} проходит вдоль грани {rail}.</translation>
-    </message>
-    <message>
-        <source>There is no T joint between {} and {}: the face of {crossbar} is not a wall along it.</source>
-        <translation>Между {} и {} нет Т-образного соединения: грань {crossbar} не является стенкой, проходящей вдоль них.</translation>
-    </message>
-    <message>
-        <source>The tabs of the T joint between {} and {} need two tubes: {} is a {} profile.</source>
-        <translation>Для выступов Т-образного соединения между {} и {} требуются две трубы: {} представляет собой профиль типа {}.</translation>
-    </message>
-    <message>
-        <source>The interlock of the T joint between {} and {} needs at least 1 tab.</source>
-        <translation>Для соединения типа «Т» между {} и {} требуется как минимум один выступ (шип).</translation>
-    </message>
-    <message>
-        <source>The tab length of the T joint between {} and {} must be 0 (automatic) or more.</source>
-        <translation>Длина выступа в Т-образном соединении между {} и {} должна составлять 0 (автоматически) или более.</translation>
-    </message>
-    <message>
-        <source>The tabs of the T joint between {} and {} do not fit: make them fewer or narrower.</source>
-        <translation>Выступы Т-образного соединения между {} и {} не подходят: сделайте их меньше по количеству или уже.</translation>
-    </message>
-    <message>
-        <source>The tab tips of the T joint between {} and {} must be between 0 and {max:g} mm.</source>
-        <translation>Кончики выступов в Т-образном соединении между {} и {} должны находиться в диапазоне от 0 до {max:g} мм.</translation>
-    </message>
-    <message>
-        <source>The slots of the T joint between {} and {} do not fall on the flat part of the face of {rail}.</source>
-        <translation>Пазы Т-образного соединения между {} и {} не попадают на плоскую часть грани {rail}.</translation>
-    </message>
-    <message>
-        <source>The T joint between {} and {} already has tabs on that face: {}.</source>
-        <translation>В Т-образном соединении между {} и {} на этой грани уже имеются выступы: {}.</translation>
-    </message>
-    <message>
-        <source>The T joint between {} and {} is at a folded corner of {}: the tabs go on a free end of a Folded Bar.</source>
-        <translation>Т-образное соединение между {} и {} находится в месте сгиба элемента {}: выступы располагаются на свободном конце согнутой заготовки.</translation>
-    </message>
-    <message>
-        <source>The T joint between {} and {} is at the open corner of {}: the tabs go on a free end of a Folded Bar.</source>
-        <translation>Т-образное соединение между {} и {} находится в открытом углу {}: выступы располагаются на свободном конце согнутой заготовки.</translation>
-    </message>
-    <message>
-        <source>The interlock {} lost the face of {} it was made on.</source>
-        <translation>Соединительный элемент {} утратил связь с той гранью {}, на которой он был создан.</translation>
-    </message>
-    <message>
-        <source>Click the inner wall of the other tube at the End Miter corner for fingers, or the other face of the T joint for tabs.</source>
-        <translation>Щёлкните по внутренней стенке другой трубы в месте углового стыка (End Miter), чтобы создать выступы типа «пальцы», либо по другой грани Т-образного соединения, чтобы создать выступы типа «язычки».</translation>
-    </message>
-    <message>
-        <source>Number of fingers, at least 2; the tube of the first face clicked owns the first one</source>
-        <translation>Количество пальцев — не менее 2; труба, прикреплённая к первой грани, относится к первому пальцу</translation>
-    </message>
-    <message>
-        <source>Depth of the finger band across the inner walls; Automatic: the step depth of a Stepped joint</source>
-        <translation>Глубина выступа вдоль внутренних стенок; для автоматического режима: глубина ступени в ступенчатом соединении</translation>
-    </message>
-    <message>
-        <source>Swap the tubes: the tube of the second face clicked owns the first finger</source>
-        <translation>Поменяйте трубы местами: труба, принадлежащая второй грани, защёлкнулась на первом пальце</translation>
-    </message>
-    <message>
-        <source>The faces of {} and {} are not the inner walls of an End Miter corner between them.</source>
-        <translation>Грани {} и {} не являются внутренними стенками углового стыка (соединения «на ус») между ними.</translation>
-    </message>
-    <message>
-        <source>{} and {} are not the same size along their corner: their fingers cannot match.</source>
-        <translation>{} и {} имеют разный размер вдоль своего угла: их «пальцы» не могут состыковаться.</translation>
-    </message>
-    <message>
-        <source>The finger depth of the corner between {} and {} must be between {min:g} and {max:g} mm.</source>
-        <translation>Глубина выступа в углу между {} и {} должна составлять от {min:g} до {max:g} мм.</translation>
-    </message>
-    <message>
-        <source>The fingers of the corner between {} and {} do not fit at this angle: make the depth smaller.</source>
-        <translation>Элементы в углу между {} и {} не стыкуются под таким углом: уменьшите глубину.</translation>
-    </message>
-    <message>
-        <source>The fingers of the corner between {} and {} do not reach across the miter gap: make the gap smaller or the depth larger.</source>
-        <translation>Элементы в углу между {} и {} не перекрывают зазор в стыке: уменьшите зазор или увеличьте глубину.</translation>
-    </message>
-    <message>
-        <source>Both faces are on {}: click the inner wall of each tube of the End Miter corner.</source>
-        <translation>Обе грани находятся на {}: щелкните по внутренней стенке каждой трубы в месте углового стыка.</translation>
-    </message>
-    <message>
-        <source>The fingers of the corner between {} and {} need two tubes: {} is a {} profile.</source>
-        <translation>Для элементов в углу между {} и {} требуются две трубы: {} представляет собой профиль типа {}.</translation>
-    </message>
-    <message>
-        <source>The fingers of the corner between {} and {} need an End Miter of each tube against the other: make them with Miter Ends.</source>
-        <translation>Для элементов в углу между {} и {} требуется торцевой запил каждой трубы относительно другой: выполните их командой «Создать скошенные торцы».</translation>
-    </message>
-    <message>
-        <source>The fingers of the corner between {} and {} need an End Miter of {} against {}: make it with Miter Ends.</source>
-        <translation>Для элементов в углу между {} и {} требуется торцевой запил {} относительно {}: выполните его командой «Создать скошенные торцы».</translation>
-    </message>
-    <message>
-        <source>The End Miters of {} and {} have different gaps: give them the same Gap.</source>
-        <translation>У торцевых стыков {} и {} разные зазоры: установите для них одинаковый зазор.</translation>
-    </message>
-    <message>
-        <source>The corner between {} and {} already has fingers: {}.</source>
-        <translation>В углу между {} и {} уже есть выступы: {}.</translation>
-    </message>
-    <message>
-        <source>The End Miter corner between {} and {} is at a folded corner of {}: the fingers go on a free end of a Folded Bar.</source>
-        <translation>Угловое соединение «на ус» между {} и {} находится в месте сгиба элемента {}: выступы располагаются на свободном конце согнутой заготовки.</translation>
-    </message>
-    <message>
-        <source>The End Miter corner between {} and {} is at the open corner of {}: the fingers go on a free end of a Folded Bar.</source>
-        <translation>Угловое соединение «на ус» между {} и {} расположено в открытом углу {}: выступы (зубцы) находятся на свободном конце согнутой заготовки.</translation>
-    </message>
-</context>
-<context>
     <name>MaxProFrame_FoldedBar</name>
     <message>
         <source>Folded Bar</source>
@@ -3560,10 +3594,6 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Поменять местами трубы ступенчатого соединения: ступень перекрывает другая труба</translation>
     </message>
     <message>
-        <source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source>
-        <translation>Начинать вырез там, где заканчиваются скруглённые рёбра трубы: они сгибаются вместе со стенкой, поэтому каждый рез выреза проходит только по плоским граням</translation>
-    </message>
-    <message>
         <source>Profile of one of the two tubes the interlock joins</source>
         <translation>Профиль одной из двух труб, которые соединяет блокировочный механизм</translation>
     </message>
@@ -3638,6 +3668,61 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>The Interlock of the End Miter corner this piece adds its fingers for</source>
         <translation>В месте соединения углового соединения торцевого скоса эта деталь имеет свои выступы для</translation>
+    </message>
+    <message>
+        <source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source>
+        <translation>Начинать вырез там, где заканчиваются скруглённые рёбра трубы: они сгибаются вместе со стенкой, поэтому каждый рез выреза проходит только по плоским граням</translation>
+    </message>
+</context>
+<context>
+    <name>Workbench</name>
+    <message>
+        <source>MaxProFrame Drawing Primitives</source>
+        <translation>MaxProFrame Примитивы рисования</translation>
+    </message>
+    <message>
+        <source>MaxProFrame</source>
+        <translation>MaxProFrame</translation>
+    </message>
+    <message>
+        <source>MaxProFrame Folded Miters</source>
+        <translation>MaxProFrame Гнутые соединения под углом</translation>
+    </message>
+    <message>
+        <source>MaxProFrame Profiles Group</source>
+        <translation>MaxProFrame Группы профилей</translation>
+    </message>
+    <message>
+        <source>MaxProFrame Part Primitives</source>
+        <translation>MaxProFrame Примитивы деталей</translation>
+    </message>
+    <message>
+        <source>MaxProFrame Output</source>
+        <translation>MaxProFrame Выход</translation>
+    </message>
+    <message>
+        <source>MaxProFrame Utilities</source>
+        <translation>MaxProFrame Утилиты</translation>
+    </message>
+    <message>
+        <source>Profiles and Cuts</source>
+        <translation>Профили и сечения</translation>
+    </message>
+    <message>
+        <source>Folded Miters</source>
+        <translation>Гнутые соединения под углом</translation>
+    </message>
+    <message>
+        <source>Profiles Group</source>
+        <translation>Группы профилей</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Выход</translation>
+    </message>
+    <message>
+        <source>Utilities</source>
+        <translation>Вспомогательные</translation>
     </message>
 </context>
 </TS>

@@ -62,11 +62,11 @@ def capture_section_sketch(source, target_doc=None, name="Section"):
 
     # Preflight check on source expressions: reject unresolved / broken expressions
     source_expr_list = getattr(source, "ExpressionEngine", []) or []
-    for prop_path, expr_str in source_expr_list:
+    for _prop_path, expr_str in source_expr_list:
         try:
             source.evalExpression(expr_str)
         except Exception as e:
-            raise ValueError(f"Source sketch contains unresolved expression '{expr_str}': {e}")
+            raise ValueError(f"Source sketch contains unresolved expression '{expr_str}': {e}") from e
 
     # Snapshot all source constraint datums upfront before touching target
     source_constraints = getattr(source, "Constraints", []) or []
@@ -155,7 +155,7 @@ def capture_section_sketch(source, target_doc=None, name="Section"):
                     pass
 
         # 4. Lock materialized external geometry so position is fixed locally
-        for new_idx, is_def in materialized_indices:
+        for new_idx, _is_def in materialized_indices:
             target_sketch.addConstraint(Sketcher.Constraint("Block", new_idx))
 
         # 5. Handle expressions and datums

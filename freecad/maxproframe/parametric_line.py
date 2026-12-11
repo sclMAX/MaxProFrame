@@ -244,7 +244,7 @@ def _task_dialog_open():
     if not Gui.Control.activeDialog():
         return False
     App.Console.PrintWarning(
-        translate("frameforge", "Close the open task panel before creating or editing a parametric line.") + "\n"
+        translate("MaxProFrame", "Close the open task panel before creating or editing a parametric line.") + "\n"
     )
     return True
 
@@ -286,6 +286,7 @@ class CreateParametricLineCommand:
     def GetResources(self):
         return {
             "Pixmap": TOOL_ICON,
+            "CmdType": "AlterDoc",
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_ParametricLine", "Create a Parametric Line"),
             "Accel": "M, L",
             "ToolTip": QT_TRANSLATE_NOOP(

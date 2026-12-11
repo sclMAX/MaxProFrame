@@ -151,9 +151,15 @@ class TrimPlacementObserver:
                 del kept[key]
 
 
-if "_TRIM_PLACEMENT_OBSERVER" not in globals():
-    _TRIM_PLACEMENT_OBSERVER = TrimPlacementObserver()
-    App.addDocumentObserver(_TRIM_PLACEMENT_OBSERVER)
+# The key ``observers`` installs ``TrimPlacementObserver`` under.
+TRIM_PLACEMENT_OBSERVER_KEY = "trimmed_profile.TrimPlacementObserver"
+
+
+def ensure_observer():
+    """The ``TrimPlacementObserver``, installed on first use of a trim."""
+    from freecad.maxproframe import observers
+
+    return observers.ensure(TRIM_PLACEMENT_OBSERVER_KEY, TrimPlacementObserver)
 
 
 def is_flat_face(face):
@@ -264,6 +270,7 @@ def _between(ends, origin, normal):
 
 class TrimmedProfile:
     def __init__(self, obj):
+        ensure_observer()
         obj.addProperty(
             "App::PropertyString",
             "MaxProFrameVersion",
@@ -394,6 +401,7 @@ class TrimmedProfile:
         An Extend / Cut remembers the face of its target it ends on as saved: a change of the sketch that
         makes FreeCAD lose its name finds it again.
         """
+        ensure_observer()
         restore_length(fp)
         restore_custom_profile_link(fp)
         # Opening never fails on it: the next recompute reports what is wrong with the target.
@@ -455,7 +463,7 @@ class TrimmedProfile:
             if not grown.isNull() and grown.Solids:
                 return grown
         raise MiterError(
-            translate("frameforge", "Notch: the gap of {} mm cannot be applied to {}. {}")
+            translate("MaxProFrame", "Notch: the gap of {} mm cannot be applied to {}. {}")
             .format(f"{gap:g}", target.Label, reason)
             .strip()
         )
@@ -512,7 +520,7 @@ class TrimmedProfile:
     def _extend_cut(self, fp, body_shape):
         """(body, cut shapes) of an Extend Cut: the body always ends on the target plane, gap included."""
         plane = self.extend_cut_plane(fp)
-        extension = plane.extension(tool=translate("frameforge", "Extend / Cut"))
+        extension = plane.extension(tool=translate("MaxProFrame", "Extend / Cut"))
         if extension is not None:
             body_shape = body_shape.fuse(extension).removeSplitter()
         found = self.target_face(fp, fp.TrimmingBoundary[0])
@@ -550,7 +558,7 @@ class TrimmedProfile:
                 found = (named, sub, False)
         if found is None:
             raise MiterError(
-                translate("frameforge", "Extend / Cut: the target face {} of {} is not planar.").format(
+                translate("MaxProFrame", "Extend / Cut: the target face {} of {} is not planar.").format(
                     sub, target.Label
                 )
             )
@@ -662,7 +670,9 @@ class TrimmedProfile:
         # A whole target gives the face seen from the end farthest from it.
         origin, normal = plane_seen_from(subs and subs[0] or self._far_end_is_start(member, target, target_shape))
         if abs(normal.dot(axis)) < TOLERANCE:
-            raise MiterError(translate("frameforge", "Extend / Cut: the target plane is parallel to the profile axis."))
+            raise MiterError(
+                translate("MaxProFrame", "Extend / Cut: the target plane is parallel to the profile axis.")
+            )
         # The end nearest the plane moves; the other one, the far end, stays.
         far_start = abs((ends[0] - origin).dot(normal)) > abs((ends[1] - origin).dot(normal))
 
@@ -725,7 +735,7 @@ class TrimmedProfile:
                 crossed.append(((crossing - far).Length, point, normal))
         if not crossed:
             raise MiterError(
-                translate("frameforge", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
+                translate("MaxProFrame", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
             )
         _, point, normal = min(crossed, key=lambda item: item[0])
         return point, normal
@@ -787,7 +797,7 @@ class TrimmedProfile:
         else:
             fp.Shape = shape
             App.Console.PrintWarning(
-                translate("frameforge", "{}: no trimming face cuts the profile, it is left uncut.\n").format(fp.Label)
+                translate("MaxProFrame", "{}: no trimming face cuts the profile, it is left uncut.\n").format(fp.Label)
             )
 
     def getTarget(self, link):

@@ -2,10 +2,7 @@
 
 import os
 
-try:
-    from PySide import QtCore, QtGui, QtWidgets
-except ImportError:
-    from PySide2 import QtCore, QtGui, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe.ff_tools import RESSOURCESPATH, translate
 
@@ -20,22 +17,22 @@ def topic_headings():
     must equal the catalog translation of its English source.
     """
     return {
-        "overview": translate("frameforge", "Profile Library Manager"),
-        "libraries": translate("frameforge", "Libraries"),
-        "new-library": translate("frameforge", "Create a library"),
-        "duplicate": translate("frameforge", "Duplicate a system library"),
-        "share": translate("frameforge", "Share a library"),
-        "families": translate("frameforge", "Families"),
-        "sizes": translate("frameforge", "Profiles and sizes"),
-        "custom-profiles": translate("frameforge", "Custom profiles"),
-        "saving": translate("frameforge", "Save your changes"),
-        "use": translate("frameforge", "Use your profiles in a model"),
+        "overview": translate("MaxProFrame", "Profile Library Manager"),
+        "libraries": translate("MaxProFrame", "Libraries"),
+        "new-library": translate("MaxProFrame", "Create a library"),
+        "duplicate": translate("MaxProFrame", "Duplicate a system library"),
+        "share": translate("MaxProFrame", "Share a library"),
+        "families": translate("MaxProFrame", "Families"),
+        "sizes": translate("MaxProFrame", "Profiles and sizes"),
+        "custom-profiles": translate("MaxProFrame", "Custom profiles"),
+        "saving": translate("MaxProFrame", "Save your changes"),
+        "use": translate("MaxProFrame", "Use your profiles in a model"),
     }
 
 
 def guide_path():
     """Return the guide for the loaded catalog language, falling back to English."""
-    path = os.path.join(HELP_PATH, os.path.basename(translate("frameforge", "library-manager.md")))
+    path = os.path.join(HELP_PATH, os.path.basename(translate("MaxProFrame", "library-manager.md")))
     return path if os.path.isfile(path) else os.path.join(HELP_PATH, GUIDE_FILE)
 
 
@@ -51,7 +48,7 @@ class HelpDialog(QtWidgets.QDialog):
             | QtCore.Qt.WindowMinimizeButtonHint
         )
         self.setModal(False)
-        self.setWindowTitle(translate("frameforge", "MaxProFrame Help"))
+        self.setWindowTitle(translate("MaxProFrame", "MaxProFrame Help"))
         self.resize(640, 720)
 
         layout = QtWidgets.QVBoxLayout(self)
