@@ -100,7 +100,7 @@ document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` call
 
 | Message | Raised in | Cause | What the user sees | Recoverable |
 |---|---|---|---|---|
-| `Cutout / Hole: no face to cut.` / `… <body> no longer has the face <face>.` | `extruded_cutout.py:cut_face` | Face missing after the body changed. | Panel warning or `Error: …` in the Report view (`ExtrudedCutout.execute`). | yes, pick the face again |
+| `Cutout / Hole: no face to cut.` / `… <body> no longer has the face <face>.` | `extruded_cutout.py:cut_face` | Face missing after the body changed. | Panel warning; on recompute `cut_face` runs before the `try` of `ExtrudedCutout.execute`, so the cutout fails its recompute (error mark on the object). | yes, pick the face again |
 | `Cutout / Hole: the pattern makes <n> cutouts, at most 1000.` | `extruded_cutout.py:pattern_offsets` | Pattern too large (`MAX_CUTOUTS`). | Report view error; panel message. | yes |
 | `Cutout / Hole: the face is square to the profile axis, the pattern has no direction.` | `extruded_cutout.py:path_direction` | Pattern on an end face. | Panel warning when copies are asked for. | yes |
 | `No face selected. Please select a face.`, `Both a valid sketch and an object with a shape must be selected.` | `create_extruded_cutout_tool.py` (direct creation from a selection) | Wrong preselection. | Uncaught by the command. | yes |
@@ -122,7 +122,7 @@ document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` call
 
 | Message | Raised in | Cause | What the user sees | Recoverable |
 |---|---|---|---|---|
-| `<label>: the custom direction is a zero vector.`, `<label>: the length must be greater than zero.`, `<label> broken !` | `parametric_line.py:ParametricLine.execute` | Invalid direction, length or vertices. | Report view error; the line's shape is emptied. | yes |
+| `<label>: the custom direction is a zero vector.`, `<label>: the length must be greater than zero.`, `<label> broken !` | `parametric_line.py:ParametricLine.execute` | Invalid direction, length or vertices. | Report view error. A zero vector or a length of 0 or less empties the line's shape; `<label> broken !` (a vertex that no longer resolves) keeps the old shape. | yes |
 | `Close the open task panel before creating or editing a parametric line.` | `parametric_line.py` | Another task panel is open. | Report view warning; nothing opens. | yes |
 
 ### Libraries, DXF and ZIP ([libraries](../features/libraries/README.md), [threat model](../security/threat-model.md))

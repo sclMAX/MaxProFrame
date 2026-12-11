@@ -101,7 +101,7 @@ The bar's overlay reads FreeCAD's own `User parameter:BaseApp/Preferences/View` 
 | Kind | Keys (type) | Defaults |
 |---|---|---|
 | Fingers | `Interlock Count` (Int), `Interlock Finger Width`, `Interlock Tip Size`, `Interlock Depth`, `Interlock Clearance` (Float), `Interlock Tip` (String), `Interlock Flip` (Bool) | 3, 0.0, 0.0, 0.0, 0.5, `Square`, false |
-| Tabs | `Interlock Tabs Count` (Int), `Interlock Tabs Width`, `Interlock Tabs Tip Size`, `Interlock Tabs Length`, `Interlock Tabs Clearance` (Float), `Interlock Tabs Tip` (String) | `tab_interlock.py:TabSettings()` defaults |
+| Tabs | `Interlock Tabs Count` (Int), `Interlock Tabs Width`, `Interlock Tabs Tip Size`, `Interlock Tabs Length`, `Interlock Tabs Clearance` (Float), `Interlock Tabs Tip` (String) | `interlock_geometry.py:TabSettings()` defaults |
 
 ### Parametric Line (`parametric_line_panel.py`)
 
