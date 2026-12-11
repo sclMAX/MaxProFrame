@@ -11,6 +11,9 @@ into the document (S3, S5). The Interlock panel draws the same while it makes or
 OK, Cancel and Apply and continue take it away (S2). No geometry while a recompute runs (D2).
 """
 
+import os
+import shutil
+import tempfile
 from unittest.mock import call, patch
 
 import FreeCAD as App
@@ -18,14 +21,14 @@ import FreeCADGui as Gui
 from pivy import coin
 from PySide import QtCore, QtWidgets
 from test_extend_cut_preview import scene_graph
-from test_folded_bar_tools import face_at
+from test_folded_bar_tools import close_documents, face_at, remove_observers
 from test_interlock_panel import BOTTOM_INNER, RIGHT_INNER
 from test_miter_finger_panel import A_INNER, B_INNER, MiterPanelFixture
 from test_recompute_gate import during, hook_execute, watch
 from test_tab_interlock_panel import CROSS_EAST, RAIL_TOP
 from test_unfolded_geometry import PLAIN
 
-from freecad.maxproframe import create_interlock_tool, interlock_highlight
+from freecad.maxproframe import create_interlock_tool, interlock_highlight, observers
 from freecad.maxproframe.create_end_miter_tool import GAP_DELAY_MS
 from freecad.maxproframe.create_folded_bar_tool import selection_color
 from freecad.maxproframe.interlock import make_interlock
@@ -538,3 +541,44 @@ class PanelOverlayTest(HighlightFixture):
         self.assertTrue(panel.reject())
         self.close_dialog()
         self.assertIsNone(self.overlay(scene, children))
+
+
+class TreeSelectionLifetimeTest(HighlightFixture):
+    """The tree selection is an observer installed on first use (odd/tasks/addons-220-review.md, S2): removed with
+    the last document closed, it comes back with the first Interlock shown again or the first Interlock panel opened."""
+
+    def test_the_tree_overlay_comes_back_with_an_interlock_reopened_after_the_last_document_closed(self):
+        _, _, made = self.miter()
+        name = made.Name
+        folder = tempfile.mkdtemp(prefix="mpf_interlock_highlight_")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, f"{self.doc.Name}.FCStd")
+        self.doc.saveAs(path)
+        close_documents(but=(self.doc.Name,))
+        App.closeDocument(self.doc.Name)
+        self.settle()
+        self.assertNotIn(interlock_highlight.TREE_SELECTION_OBSERVER_KEY, observers.installed())
+
+        # The cleanup of the fixture closes the document by this same name.
+        self.doc = App.openDocument(path)
+
+        self.assertIn(interlock_highlight.TREE_SELECTION_OBSERVER_KEY, observers.installed())
+        scene, children = self.scene()
+        self.tree_select(self.doc.getObject(name))
+        self.assertDrawn(self.overlay(scene, children), ("y", -575.0), ("x", -25.0), MITER_VERTEX)
+
+    def test_an_interlock_panel_opened_installs_the_tree_selection(self):
+        _, _, made = self.miter()
+        self.settle()
+        remove_observers(self)
+        scene, children = self.scene()
+        self.tree_select(made)
+        # Not installed: the selection draws nothing.
+        self.assertIsNone(self.overlay(scene, children))
+
+        self.edit(made)
+        self.assertIn(interlock_highlight.TREE_SELECTION_OBSERVER_KEY, observers.installed())
+        self.close_dialog()
+        self.tree_select(made)
+
+        self.assertDrawn(self.overlay(scene, children), ("y", -575.0), ("x", -25.0), MITER_VERTEX)

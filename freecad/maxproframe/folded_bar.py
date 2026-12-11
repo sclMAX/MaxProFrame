@@ -9,9 +9,9 @@ IDs, as long as its developed length. The Unfolded Bar is its straight solid fro
 (STEP, IGES, BREP) for a tube laser. See odd/tasks/folded-miter.md, "T5 design".
 
 The click-to-add tools work on a bar through its tubes (odd/tasks/folded-bar-tools.md, T1): ``segment_at`` names the
-tube under a click on the bar and that tube's own face, a piece made later on a tube is folded into the bar before
-every recompute of its document (``follow_new_pieces``), and ``release_piece`` gives a piece back to the piece under
-it before a tool removes it.
+tube under a click on the bar and that tube's own face, a piece made later on a tube is folded into the bar at the next
+recompute of its document (``follow_new_pieces``, ``NewPieceObserver``), and ``release_piece`` gives a piece back to
+the piece under it before a tool removes it.
 
 The bar keeps the tube each segment is made from (``BaseTubes``, odd/tasks/pending-followups.md S4c): a segment whose
 piece is removed without release (undone after a recompute outside its transaction, deleted from a script) falls back
@@ -29,6 +29,7 @@ from dataclasses import replace
 import FreeCAD as App
 import Part
 
+from freecad.maxproframe import observers
 from freecad.maxproframe._utils import is_foldedbar, piece_stack
 from freecad.maxproframe.ff_tools import ICONPATH, get_param_group, place_in_container_of, translate
 from freecad.maxproframe.folded_chain import ChainError, build_chain
@@ -244,7 +245,7 @@ def folding_bar(piece, other_than=None):
 def follow_new_pieces(doc):
     """Have every Folded Bar of ``doc`` fold the newest piece of each of its tubes; relinked bars recompute next.
 
-    A trim, cutout or drill hole made on a tube of a bar later links the tube, not the bar: run before every
+    A trim, cutout or drill hole made on a tube of a bar later links the tube, not the bar: run before the next
     recompute of the document (``NewPieceObserver``), the bar then recomputes after the new piece in that same
     recompute, folds it and hides it. A segment whose piece was removed folds its tube again, or the piece left on it
     (``bar_tubes``); one whose tube was removed is dropped.
@@ -514,6 +515,8 @@ def _sound(bar, shape):
 
 class FoldedBar:
     def __init__(self, obj):
+        # It folds the newest piece of each tube from its first recompute: a tube may have newer pieces already.
+        ensure_observer().wait(obj.Document)
         self.add_properties(obj)
         obj.Proxy = self
 
@@ -558,8 +561,10 @@ class FoldedBar:
         """A bar saved by an older MaxProFrame gets the properties it lacks, with their defaults.
 
         One saved before ``BaseTubes`` gets the tube of each of its segments (S4c): it folds the same, untouched. Its
-        ``Segments`` become read-only, as a new bar's: tubes are added and removed in the Folded Bar panel.
+        ``Segments`` become read-only, as a new bar's: tubes are added and removed in the Folded Bar panel. It folds
+        the newest piece of each tube before the first recompute (``NewPieceObserver``).
         """
+        ensure_observer().wait(obj.Document)
         self.add_properties(obj)
         if "ReadOnly" not in obj.getEditorMode("Segments"):
             obj.setEditorMode("Segments", 1)
@@ -654,16 +659,30 @@ class FoldedBar:
         return None
 
 
-class NewPieceObserver:
-    """Has every Folded Bar fold the newest piece of each of its tubes at each recompute of a document (S4)."""
+class NewPieceObserver(observers.PieceFollower):
+    """Has every Folded Bar fold the newest piece of each of its tubes at the recompute after one is made (S4;
+    ``PieceFollower``)."""
 
-    def slotBeforeRecomputeDocument(self, doc):
+    # A bar given a tube (or a piece) names it, not the newest piece made on it.
+    OWN_LINKS = ("Segments", "BaseTubes")
+
+    def follow(self, doc):
         follow_new_pieces(doc)
 
+    def concerns(self, doc):
+        return any(is_foldedbar(obj) for obj in doc.Objects)
 
-if "_NEW_PIECE_OBSERVER" not in globals():
-    _NEW_PIECE_OBSERVER = NewPieceObserver()
-    App.addDocumentObserver(_NEW_PIECE_OBSERVER)
+    def is_follower(self, obj):
+        return is_foldedbar(obj)
+
+
+# The key ``observers`` installs ``NewPieceObserver`` under.
+NEW_PIECE_OBSERVER_KEY = "folded_bar.NewPieceObserver"
+
+
+def ensure_observer():
+    """The ``NewPieceObserver``, installed on first use of a Folded Bar."""
+    return observers.ensure(NEW_PIECE_OBSERVER_KEY, NewPieceObserver)
 
 
 def _at_its_place(shape):

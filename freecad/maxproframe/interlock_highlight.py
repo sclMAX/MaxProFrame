@@ -14,9 +14,10 @@ The overlay is a Coin annotation added to the scene graph, as the Extend / Cut a
 and the view objects untouched (S3, S5).
 
 The Interlock panel draws it for the Interlock it makes or edits (S2). ``TreeSelection``, one selection and document
-observer added once, draws it while exactly one Interlock is selected and no Interlock panel is shown, removes it as
-soon as that is no longer so, and draws it again after a recompute, so a property changed in the property editor (Flip,
-Count, a face) shows without selecting it again (S3, L5). It draws from the event loop, never inside FreeCAD's observer
+observer installed once, by the first Interlock shown or panel opened (``ensure_tree_selection``), draws it while
+exactly one Interlock is selected and no Interlock panel is shown, removes it as soon as that is no longer so, and draws
+it again after a recompute, so a property changed in the property editor (Flip, Count, a face) shows without selecting
+it again (S3, L5). It draws from the event loop, never inside FreeCAD's observer
 dispatch, and waits while a document recomputes (odd/tasks/panel-recompute-deadlock.md, S3).
 """
 
@@ -174,7 +175,7 @@ _PANELS = []
 def panel_opened(panel):
     if panel not in _PANELS:
         _PANELS.append(panel)
-    TREE_SELECTION.later()
+    ensure_tree_selection().later()
 
 
 def panel_closed(panel):
@@ -286,7 +287,19 @@ class TreeSelection:
         self.overlay.show(obj)
 
 
-if "TREE_SELECTION" not in globals():
-    TREE_SELECTION = TreeSelection()
-    Gui.Selection.addObserver(TREE_SELECTION)
-    App.addDocumentObserver(TREE_SELECTION)
+# Observes nothing until installed (``ensure_tree_selection``).
+TREE_SELECTION = TreeSelection()
+# The key ``observers`` installs ``TREE_SELECTION`` under.
+TREE_SELECTION_OBSERVER_KEY = "interlock_highlight.TreeSelection"
+
+
+def _tree_selection():
+    return TREE_SELECTION
+
+
+def ensure_tree_selection():
+    """``TREE_SELECTION``, installed as a selection and document observer on first use: an Interlock shown in the GUI
+    (``interlock.ViewProviderInterlock``) or an Interlock panel opened."""
+    from freecad.maxproframe import observers
+
+    return observers.ensure(TREE_SELECTION_OBSERVER_KEY, _tree_selection, selection=True)
