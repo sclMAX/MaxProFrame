@@ -4,6 +4,7 @@ Coordinates path validation, dimension/weight extraction, deferred asset removal
 and autonomous working-copy editing for Custom Profile geometry entries.
 """
 
+import contextlib
 import copy
 import math
 import os
@@ -16,6 +17,7 @@ import Part
 import Sketcher
 
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
+from freecad.maxproframe.section_asset_guard import repack_section_asset, repacked_section_asset
 from freecad.maxproframe.section_capture import capture_section_sketch, save_section_asset
 
 
@@ -159,7 +161,8 @@ def recalculate_custom_profile_weight(asset_full_path, object_name, target_densi
     temp_dir = tempfile.mkdtemp(prefix="ff_recalc_inspect_")
     try:
         temp_file = os.path.join(temp_dir, "inspect.FCStd")
-        shutil.copyfile(asset_full_path, temp_file)
+        # FreeCAD opens only the copy the guard repacks from the members it validated.
+        repack_section_asset(asset_full_path, temp_file, os.path.basename(asset_full_path))
 
         active_doc = getattr(App, "ActiveDocument", None)
         active_doc_name = active_doc.Name if active_doc else None
@@ -346,50 +349,52 @@ class SectionEditSession:
         if not os.path.isfile(full_path):
             raise FileNotFoundError(f"Asset file not found: {full_path}")
 
-        # Open the source document temporarily to capture an autonomous working copy
-        source_doc = App.openDocument(full_path)
-        source_doc_name = source_doc.Name
-        try:
-            sketches = [
-                obj
-                for obj in source_doc.Objects
-                if hasattr(obj, "isDerivedFrom") and obj.isDerivedFrom("Sketcher::SketchObject")
-            ]
-            if not sketches:
-                raise ValueError(f"Asset file '{self.asset_path}' does not contain a SketchObject.")
+        # FreeCAD opens the copy the guard repacks, never the library file; saving publishes a new asset (apply).
+        with repacked_section_asset(full_path, os.path.basename(portable_asset_path(self.asset_path))) as repacked:
+            # Open the source document temporarily to capture an autonomous working copy
+            source_doc = App.openDocument(repacked)
+            source_doc_name = source_doc.Name
+            try:
+                sketches = [
+                    obj
+                    for obj in source_doc.Objects
+                    if hasattr(obj, "isDerivedFrom") and obj.isDerivedFrom("Sketcher::SketchObject")
+                ]
+                if not sketches:
+                    raise ValueError(f"Asset file '{self.asset_path}' does not contain a SketchObject.")
 
-            source_sketch = sketches[0]
+                source_sketch = sketches[0]
 
-            # Create dedicated working document
-            doc_id = uuid.uuid4().hex[:8]
-            working_doc = App.newDocument(f"Edit_{self.size_code or 'Section'}_{doc_id}")
-            self.working_doc_name = working_doc.Name
-            working_doc.Label = self.size_code or "Section"
+                # Create dedicated working document
+                doc_id = uuid.uuid4().hex[:8]
+                working_doc = App.newDocument(f"Edit_{self.size_code or 'Section'}_{doc_id}")
+                self.working_doc_name = working_doc.Name
+                working_doc.Label = self.size_code or "Section"
 
-            # Capture autonomous copy into working doc
-            copied_sketch = capture_section_sketch(
-                source_sketch,
-                target_doc=working_doc,
-                name=source_sketch.Name or "Section",
-            )
-            self.working_sketch_name = copied_sketch.Name
-            copied_sketch.Label = self.size_code or "Section"
-            working_doc.recompute()
-            return working_doc
+                # Capture autonomous copy into working doc
+                copied_sketch = capture_section_sketch(
+                    source_sketch,
+                    target_doc=working_doc,
+                    name=source_sketch.Name or "Section",
+                )
+                self.working_sketch_name = copied_sketch.Name
+                copied_sketch.Label = self.size_code or "Section"
+                working_doc.recompute()
+                return working_doc
 
-        finally:
-            # Always close the source asset document so the published file handle is released
-            if source_doc_name in App.listDocuments():
-                try:
-                    App.closeDocument(source_doc_name)
-                except Exception:
-                    pass
-            # Explicitly ensure App active document is restored to the working document
-            if self.working_doc_name and self.working_doc_name in App.listDocuments():
-                try:
-                    App.setActiveDocument(self.working_doc_name)
-                except Exception:
-                    pass
+            finally:
+                # Always close the source asset document so the published file handle is released
+                if source_doc_name in App.listDocuments():
+                    try:
+                        App.closeDocument(source_doc_name)
+                    except Exception:
+                        pass
+                # Explicitly ensure App active document is restored to the working document
+                if self.working_doc_name and self.working_doc_name in App.listDocuments():
+                    try:
+                        App.setActiveDocument(self.working_doc_name)
+                    except Exception:
+                        pass
 
     def apply(self, density_g_cm3=7.85):
         """Validates the working sketch and stages a newly published asset file."""
@@ -567,8 +572,16 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
             except Exception:
                 pass
 
+    repack = contextlib.ExitStack()
     if asset_doc is None:
-        asset_doc = App.openDocument(full_asset_path)
+        # A document the user already opened is reused as is; otherwise FreeCAD opens the copy the guard repacks from
+        # the members it validated, never the library file. The copy is removed once the asset document is closed.
+        try:
+            repacked = repack.enter_context(repacked_section_asset(full_asset_path, os.path.basename(norm_asset_path)))
+            asset_doc = App.openDocument(repacked)
+        except BaseException:
+            repack.close()
+            raise
         opened_by_importer = True
 
     try:
@@ -640,6 +653,7 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
                 App.closeDocument(doc_name_to_close)
             except Exception:
                 pass
+        repack.close()
         if active_before is not None and active_before.Name in App.listDocuments():
             try:
                 App.setActiveDocument(active_before.Name)

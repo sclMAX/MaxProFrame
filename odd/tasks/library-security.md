@@ -113,3 +113,6 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
   TypeError and broke the listing of every library: RED 4/4 subtests, fix in _extract_library_metadata) and R1-001
   (threat model overstated homoglyph coverage; new Q8). Left as follow-ups: R1-002 delete_user_library key ambiguity,
   R3-qualified-name-save-unguarded, R3-path-lookup-untested, R3/R4 lookup cost (listing rebuilt per lookup).
+- L15 T3 docs: threat model B3 (S, D, E rows), finding 2 fixed, Q5 answered, new Q9 (non-UTF-8 encodings, camera
+  settings); libraries README validation row; CHANGELOG entry. N2 regression test added (passes: characterization of
+  safe behaviour). Catalog strings and .qm committed with T3.

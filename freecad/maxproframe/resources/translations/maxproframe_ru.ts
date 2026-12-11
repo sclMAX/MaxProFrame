@@ -4,6 +4,70 @@
 <context>
     <name>MaxProFrame</name>
     <message>
+        <source>Section asset '{asset}' was refused: {reason}.</source>
+        <translation>Файл сечения '{asset}' отклонён: {reason}.</translation>
+    </message>
+    <message>
+        <source>more than {count} archive members</source>
+        <translation>более {count} файлов в архиве</translation>
+    </message>
+    <message>
+        <source>member {member} is duplicated, encrypted or uses an unsupported compression</source>
+        <translation>файл {member} повторяется, зашифрован или использует неподдерживаемое сжатие</translation>
+    </message>
+    <message>
+        <source>archive expands to more than {limit} MiB</source>
+        <translation>архив после распаковки занимает более {limit} МиБ</translation>
+    </message>
+    <message>
+        <source>member {member} is larger than {limit} MiB</source>
+        <translation>файл {member} больше {limit} МиБ</translation>
+    </message>
+    <message>
+        <source>{member} is malformed or declares a DTD or entities</source>
+        <translation>{member} повреждён или объявляет DTD или сущности</translation>
+    </message>
+    <message>
+        <source>no Document.xml</source>
+        <translation>нет Document.xml</translation>
+    </message>
+    <message>
+        <source>not a valid FCStd archive</source>
+        <translation>не является допустимым архивом FCStd</translation>
+    </message>
+    <message>
+        <source>contains a {type} object</source>
+        <translation>содержит объект {type}</translation>
+    </message>
+    <message>
+        <source>contains no sketch</source>
+        <translation>не содержит эскиза</translation>
+    </message>
+    <message>
+        <source>contains Python objects</source>
+        <translation>содержит объекты Python</translation>
+    </message>
+    <message>
+        <source>Document.xml is not the first archive member</source>
+        <translation>Document.xml не является первым файлом архива</translation>
+    </message>
+    <message>
+        <source>data precedes the first archive member</source>
+        <translation>перед первым файлом архива есть данные</translation>
+    </message>
+    <message>
+        <source>member {member} has another name in its local header</source>
+        <translation>у файла {member} другое имя в локальном заголовке</translation>
+    </message>
+    <message>
+        <source>{member} uses XML namespaces</source>
+        <translation>{member} использует пространства имён XML</translation>
+    </message>
+    <message>
+        <source>links to other documents</source>
+        <translation>ссылается на другие документы</translation>
+    </message>
+    <message>
         <source>Uniform</source>
         <translation>Равномерный</translation>
     </message>

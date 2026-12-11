@@ -22,10 +22,11 @@ import tempfile
 import FreeCAD as App
 from PySide import QtCore, QtGui, QtWidgets
 
-from freecad.maxproframe import safe_xml
+from freecad.maxproframe import safe_xml  # noqa: F401 - section_asset_guard reads Document.xml with it
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
 from freecad.maxproframe.ff_tools import translate
-from freecad.maxproframe.section_library import resolve_and_validate_asset_path
+from freecad.maxproframe.section_asset_guard import SectionAssetRefused, read_section_asset, write_section_asset
+from freecad.maxproframe.section_library import portable_asset_path, resolve_and_validate_asset_path
 
 
 def discretize_wire(wire):
@@ -204,45 +205,48 @@ def _extract_custom_section_face_from_fcstd(fcstd_path, object_name=None):
     """
     if not fcstd_path or not os.path.isfile(fcstd_path):
         return None
+    try:
+        asset = read_section_asset(fcstd_path)
+    except SectionAssetRefused:
+        return None
+    return _section_face_from_checked_asset(asset, object_name)
 
-    import zipfile
 
+def _section_face_from_checked_asset(asset, object_name=None):
+    """The section face of a SectionAsset the guard accepted, from the members it read and validated."""
     import Part
 
     try:
-        with zipfile.ZipFile(fcstd_path, "r") as archive:
-            if "Document.xml" not in archive.namelist():
-                return None
-            tree = safe_xml.fromstring(archive.read("Document.xml"))
-            brp_file = None
-            for obj in tree.iter("Object"):
-                name = obj.get("name")
-                if object_name and name != object_name:
-                    continue
-                obj_type = obj.get("type", "")
-                if obj_type and "Sketch" not in obj_type:
-                    continue
-                for prop in obj.iter("Property"):
-                    if prop.get("name") == "Shape":
-                        part = prop.find("Part")
-                        if part is not None and part.get("file"):
-                            candidate = part.get("file")
-                            if candidate in archive.namelist():
-                                brp_file = candidate
-                                break
-                if brp_file:
+        names = [name for name, _data in asset.members]
+        brp_file = None
+        for obj in asset.document.iter("Object"):
+            name = obj.get("name")
+            if object_name and name != object_name:
+                continue
+            obj_type = obj.get("type", "")
+            if obj_type and "Sketch" not in obj_type:
+                continue
+            for prop in obj.iter("Property"):
+                if prop.get("name") == "Shape":
+                    part = prop.find("Part")
+                    if part is not None and part.get("file"):
+                        candidate = part.get("file")
+                        if candidate in names:
+                            brp_file = candidate
+                            break
+            if brp_file:
+                break
+
+        if not brp_file:
+            for item in names:
+                if item.endswith(".Shape.brp") and "Internal" not in item:
+                    brp_file = item
                     break
 
-            if not brp_file:
-                for item in archive.namelist():
-                    if item.endswith(".Shape.brp") and "Internal" not in item:
-                        brp_file = item
-                        break
+        if not brp_file:
+            return None
 
-            if not brp_file:
-                return None
-
-            brp_data = archive.read(brp_file)
+        brp_data = asset.member(brp_file)
 
         # Load from memory: Windows cannot reopen an open temporary file by name.
         shape = Part.Shape()
@@ -283,7 +287,20 @@ def render_custom_section_thumbnail(
     if cache is not None and cache_key in cache and (section_cache is None or cache_key in section_cache):
         return cache[cache_key]
 
-    direct_face = _extract_custom_section_face_from_fcstd(full_path, object_name)
+    asset_name = os.path.basename(portable_asset_path(asset_path))
+    try:
+        asset = read_section_asset(full_path, asset_name)
+    except SectionAssetRefused as refusal:
+        # A refused asset is never opened: the Report view tells why it has no thumbnail.
+        App.Console.PrintWarning(f"{refusal}\n")
+        pixmap = create_placeholder_pixmap(width, height)
+        if cache is not None:
+            cache[cache_key] = pixmap
+        if section_cache is not None:
+            section_cache[cache_key] = None
+        return pixmap
+
+    direct_face = _section_face_from_checked_asset(asset, object_name)
     if direct_face is not None:
         pixmap = render_face_silhouette(direct_face, width, height)
         section = direct_face.copy()
@@ -317,7 +334,8 @@ def render_custom_section_thumbnail(
     section = None
     try:
         temp_file = os.path.join(temp_dir, "inspect.FCStd")
-        shutil.copyfile(full_path, temp_file)
+        # FreeCAD opens only the copy of the members the guard validated, never the library file.
+        write_section_asset(asset, temp_file)
 
         try:
             doc = App.openDocument(temp_file)
