@@ -1,0 +1,87 @@
+---
+title: Non-functional requirements
+owner: sclMAX
+sources:
+  - package.xml
+  - pyproject.toml
+  - ci/targets.json
+  - .github/workflows/**
+  - freecad/maxproframe/drill_hole.py
+  - freecad/maxproframe/extruded_cutout.py
+  - freecad/maxproframe/profile_pattern.py
+  - freecad/maxproframe/library_archive.py
+  - freecad/maxproframe/create_*_tool.py
+verified: 0e7f30c
+status: current
+---
+
+# Non-functional requirements
+
+Only what the code and configuration state. MaxProFrame runs inside the user's FreeCAD, so service metrics (SLO,
+latency, throughput) do not apply; the open targets are listed as `TBD (owner: sclMAX)`.
+
+## Compatibility
+
+| Area | Target | Measured by | Source |
+|---|---|---|---|
+| Minimum FreeCAD | 1.1.4 | Blocking CI target `stable` (FreeCAD 1.1.4, Python 3.11, Linux AppImage) | `package.xml` `<freecadmin>`, `ci/targets.json` `stable` |
+| Minimum Python | 3.11 | `ci/tests/test_package_metadata.py` (`test_python_minimum_is_3_11`, `test_requires_python_is_3_11`) | `package.xml` `<pythonmin>`, `pyproject.toml` `requires-python`, `[tool.black] target-version` |
+| FreeCAD development builds | Informative only: pinned weekly (currently `weekly-2026.12.09`, FreeCAD 27.1.0, Python 3.13) | CI target `weekly`, `"blocking": false` | `ci/targets.json` `weekly` |
+| Windows | Informative only: FreeCAD 1.1.4 portable, push to `main` and dispatch only | CI target `windows`, `"blocking": false`, `"pull_request": false` | `ci/targets.json` `windows` |
+| macOS | Not tested automatically | — | `README.md` "Compatibility and testing" |
+| Linux | Blocking target | `ubuntu-24.04` runners | `ci.yml` |
+| Languages | English, Spanish, Russian | `.qm` catalogs | `freecad/maxproframe/resources/translations/`, `README.md` "Languages" |
+| Document compatibility across add-on versions | TBD (owner: sclMAX) | — | — |
+
+The compatibility policy (pinning, never `latest`, strict version validation) is in
+[docs/ci.md: Policy summary](../ci.md#policy-summary).
+
+## Time budgets in CI
+
+These are test-harness budgets, not product targets.
+
+| Budget | Value | Source |
+|---|---|---|
+| Native suite per shard, stable | 480 s, 4 shards | `ci/targets.json` `stable.timeout`, `stable.shards` |
+| Native suite per shard, weekly | 540 s, 4 shards | `ci/targets.json` `weekly` |
+| Native suite per shard, Windows | 600 s, 3 shards | `ci/targets.json` `windows` |
+| `ci/run_tests.py --timeout` default | 180 s | `ci/run_tests.py:main` |
+| Shard job (Linux / Windows) | 20 / 30 min | `ci.yml` job `test` `timeout-minutes` |
+| Format job | 20 min | `ci.yml` job `format` |
+| `targets` and `native` gate jobs | 5 min each | `ci.yml` |
+| Nightly flakiness job | 355 min | `nightly.yml` job `flakiness` |
+| Weekly bump `detect` / `open-pr` | 20 / 10 min | `weekly-bump.yml` |
+| Failure report artifacts | kept 7 days | `ci.yml` `retention-days: 7` |
+
+## Limits stated in code
+
+| Limit | Value | Where |
+|---|---|---|
+| Holes of one Drill Hole pattern | at most 1000 (`MAX_HOLES`); count per side at most 1000 (`MAX_COUNT`) | `drill_hole.py`, raised in `pattern_positions` |
+| Cutouts of one Cutout / Hole pattern | at most 1000 (`MAX_CUTOUTS`, `MAX_COUNT`) | `extruded_cutout.py:pattern_offsets` |
+| Copies of one Profile Pattern | count at most 10000 (`MAX_COUNT`) | `profile_pattern.py` |
+| Interlock count | at most 99 (`MAX_COUNT`); sizes at most 1000 mm (`MAX_SIZE`) | `create_interlock_tool.py` |
+| Folded corner radius, clearance, key | at most 1000 mm (`MAX_SIZE`) | `create_folded_bar_tool.py` |
+| Library ZIP | at most 4096 members, 64 MiB per member, 256 MiB expanded | `library_archive.py` `MAX_MEMBERS`, `MAX_MEMBER_BYTES`, `MAX_EXPANDED_BYTES` |
+| Field ranges in panels | offsets, depths and pitches at most 1e6 mm | `create_drill_hole_tool.py:MAX_OFFSET`, `create_extruded_cutout_tool.py:MAX_DEPTH`, `create_profile_pattern_tool.py:MAX_PITCH`, `parametric_line_panel.py:VECTOR_LIMIT` |
+
+The reasons for the ZIP limits are in the [threat model](../security/threat-model.md).
+
+## Targets without a source
+
+| Area | Target | Measured by | Source |
+|---|---|---|---|
+| Recompute time of a typical frame | TBD (owner: sclMAX) | — | — |
+| Largest supported model (profiles per document) | TBD (owner: sclMAX) | — | — |
+| Workbench activation time | TBD (owner: sclMAX) | — | — |
+| Support window for older FreeCAD releases | TBD (owner: sclMAX) | — | — |
+| Backups of user libraries | TBD (owner: sclMAX); libraries are user folders | — | — |
+
+## Open questions
+
+- Is there a performance target for recompute of a frame (number of profiles, time), or a model size the add-on
+  should handle? (owner: sclMAX)
+- When FreeCAD 1.1.4 stops being the latest stable, does the minimum move with it, and how long are older FreeCAD
+  releases supported? (owner: sclMAX)
+- Must a document saved with a newer MaxProFrame open in an older one, or only the reverse? (owner: sclMAX)
+- Is macOS a supported platform or best effort? (owner: sclMAX)
