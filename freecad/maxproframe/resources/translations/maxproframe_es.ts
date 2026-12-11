@@ -4,6 +4,14 @@
 <context>
     <name>MaxProFrame</name>
     <message>
+        <source>Section asset '{asset}' cannot be read: {error}.</source>
+        <translation>No se puede leer la sección '{asset}': {error}.</translation>
+    </message>
+    <message>
+        <source>{member} is not UTF-8</source>
+        <translation>{member} no está en UTF-8</translation>
+    </message>
+    <message>
         <source>Section asset '{asset}' was refused: {reason}.</source>
         <translation>Se rechazó la sección '{asset}': {reason}.</translation>
     </message>

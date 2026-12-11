@@ -3,28 +3,27 @@
 A section asset may come from anyone (a shared folder library). Opening it with App.openDocument restores every
 object it declares, and a Python object or proxy runs code of installed modules (CVE-2026-34789 and its follow-ups).
 MaxProFrame captures one native sketch per asset, so only that is allowed: every object a Sketcher::SketchObject, no
-Python element, Python property, extension or view-provider proxy, no link to another document, no XML namespace.
-The one exception is the sketch view provider's own TempoVis property that FreeCAD writes into GuiDocument.xml: saved
-outside edit mode it holds JSON null, with no module or class to import, and restores no object. Document.xml and
-GuiDocument.xml are parsed with safe_xml, and the archive keeps library_archive's ZIP limits; no member is read whole
-beyond MAX_MEMBER_BYTES.
+Python element, Python property or extension, no link to another document. Document.xml must be UTF-8 and is parsed
+with safe_xml (no DTD, no entity) and without namespaces; the archive keeps library_archive's ZIP limits, and no member
+is read whole beyond MAX_MEMBER_BYTES.
 
 FreeCAD reads the ZIP local headers in order (the first entry is the document, whatever its name) while Python's zipfile
 reads the central directory, so FreeCAD never opens the library file: it opens the copy repacked_section_asset writes
-into a private temporary directory, holding only the members validated here, Document.xml first. Ambiguous archives
+into a private temporary directory, holding only Document.xml, first, and the members it references. No caller needs
+view-provider data, so GuiDocument.xml (where view-provider proxies live) is never read nor copied. Ambiguous archives
 (another first entry, data before it, a local name differing from the directory, names equal but for case) are refused.
+A file that cannot be read (missing, permissions, I/O) raises SectionAssetUnreadable, an OSError, not a refusal.
 """
 
-import base64
-import binascii
+import codecs
 import contextlib
 import io
 import os
+import re
 import shutil
 import struct
 import tempfile
 import zipfile
-import zlib
 from xml.parsers import expat
 
 from freecad.maxproframe import library_archive, safe_xml
@@ -53,6 +52,17 @@ class SectionAssetRefused(ValueError):
         self.reason = reason
         message = translate("MaxProFrame", "Section asset '{asset}' was refused: {reason}.")
         super().__init__(message.format(asset=asset, reason=reason))
+
+
+class SectionAssetUnreadable(OSError):
+    """A section asset that could not be read (missing, permissions, I/O): nothing says it is unsafe, retry later."""
+
+    def __init__(self, asset, error):
+        self.asset = asset
+        # strerror, never str(error): that one carries the full path.
+        message = translate("MaxProFrame", "Section asset '{asset}' cannot be read: {error}.")
+        super().__init__(message.format(asset=asset, error=error.strerror or type(error).__name__))
+        self.errno = error.errno
 
 
 def _mib(limit):
@@ -151,15 +161,39 @@ def _refuse_namespaces(data, member, asset):
     scanner.Parse(data, True)
 
 
+_FOREIGN_BOMS = (codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE, codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+_DECLARED_ENCODING = re.compile(r"<\?xml[^>]*?\sencoding\s*=\s*[\"']([^\"']*)[\"']")
+
+
+def _require_utf8(data, member, asset):
+    """FreeCAD writes UTF-8: refuse another declared encoding, a UTF-16/32 byte order mark, or bytes not UTF-8."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = None
+    declared = _DECLARED_ENCODING.match(text.removeprefix("\ufeff")) if text is not None else None
+    if (
+        text is None
+        or data.startswith(_FOREIGN_BOMS)
+        or "\x00" in text  # UTF-16 or UTF-32 without a byte order mark
+        or (declared is not None and declared.group(1).casefold() not in ("utf-8", "utf8"))
+    ):
+        raise SectionAssetRefused(asset, translate("MaxProFrame", "{member} is not UTF-8").format(member=member))
+
+
 def _parse(archive, info, asset):
-    """(raw bytes, root) of an XML member read through safe_xml, without namespaces."""
+    """(raw bytes, root) of a UTF-8 XML member read through safe_xml, without namespaces.
+
+    Every parse failure, whatever the safe_xml backend raises, is a refusal.
+    """
     data = _read_member(archive, info, asset)
+    _require_utf8(data, info.filename, asset)
     try:
         root = safe_xml.fromstring(data)
         _refuse_namespaces(data, info.filename, asset)
     except SectionAssetRefused:
         raise
-    except (ValueError, expat.ExpatError):
+    except Exception:
         raise SectionAssetRefused(
             asset,
             translate("MaxProFrame", "{member} is malformed or declares a DTD or entities").format(
@@ -169,39 +203,9 @@ def _parse(archive, info, asset):
     return data, root
 
 
-def _empty_tempovis(prop):
-    """True for the sketch view provider's TempoVis saved empty: one <Python> holding JSON null, no module or class."""
-    payload = list(prop)
-    if (
-        prop.get("name") != "TempoVis"
-        or prop.get("type") != "App::PropertyPythonObject"
-        or len(payload) != 1
-        or payload[0].tag != "Python"
-        or len(payload[0])
-        or set(payload[0].attrib) - {"value", "encoded", "json"}
-    ):
-        return False
-    value = payload[0].get("value", "")
-    if payload[0].get("encoded") == "yes":
-        try:
-            value = base64.b64decode(value, validate=True).decode("ascii")
-        except (binascii.Error, UnicodeDecodeError):
-            return False
-    return value.strip() == "null"
-
-
-def _holds_python(root, view_providers=False):
-    """True when the tree has a <Python> element or a Python type (property, feature, extension, proxy).
-
-    In GuiDocument.xml (``view_providers``) an empty TempoVis property is not counted.
-    """
-    inert = set()
-    if view_providers:
-        inert = {id(element) for prop in root.iter("Property") if _empty_tempovis(prop) for element in prop.iter()}
-    return any(
-        id(element) not in inert and (element.tag == "Python" or "Python" in element.get("type", ""))
-        for element in root.iter()
-    )
+def _holds_python(root):
+    """True when the tree has a <Python> element or a Python type (property, feature, extension, proxy)."""
+    return any(element.tag == "Python" or "Python" in element.get("type", "") for element in root.iter())
 
 
 def _links_elsewhere(root):
@@ -227,8 +231,9 @@ class SectionAsset:
 def read_section_asset(path, asset_name=None):
     """The SectionAsset of the .FCStd at ``path``, or SectionAssetRefused. Runs without FreeCAD.
 
-    ``asset_name`` is the name a refusal shows (default: the file name of ``path``). Kept are Document.xml,
-    GuiDocument.xml and the members either references with a ``file`` attribute (shapes, element maps, colours).
+    ``asset_name`` is the name a refusal shows (default: the file name of ``path``). Kept are Document.xml and the
+    members it references with a ``file`` attribute (shapes, element maps), never GuiDocument.xml.
+    SectionAssetUnreadable (an OSError) when the file cannot be read; nothing else escapes.
     """
     asset = asset_name or os.path.basename(path)
     try:
@@ -244,31 +249,18 @@ def read_section_asset(path, asset_name=None):
                 raise SectionAssetRefused(
                     asset, translate("MaxProFrame", "Document.xml is not the first archive member")
                 )
-            xml = {
-                name: _parse(archive, members[name], asset)
-                for name in ("Document.xml", "GuiDocument.xml")
-                if name in members
-            }
-            document = xml["Document.xml"][1]
-            _check_document(document, xml.get("GuiDocument.xml", (None, None))[1], asset)
-            referenced = {element.get("file") for _data, root in xml.values() for element in root.iter()}
-            kept = [
-                (info.filename, xml[info.filename][0] if info.filename in xml else _read_member(archive, info, asset))
-                for info in ordered
-                if info.filename in xml or info.filename in referenced
+            data, document = _parse(archive, ordered[0], asset)
+            _check_document(document, asset)
+            referenced = {element.get("file") for element in document.iter()} - {"Document.xml", "GuiDocument.xml"}
+            kept = [("Document.xml", data)] + [
+                (info.filename, _read_member(archive, info, asset)) for info in ordered if info.filename in referenced
             ]
     except SectionAssetRefused:
         raise
-    except (
-        zipfile.BadZipFile,
-        zipfile.LargeZipFile,
-        zlib.error,
-        EOFError,
-        NotImplementedError,
-        OSError,
-        ValueError,
-        struct.error,
-    ):
+    except OSError as error:
+        raise SectionAssetUnreadable(asset, error) from error
+    except Exception:
+        # Truncated or crafted archives (BadZipFile, zlib.error, EOFError, struct.error...) are never opened.
         raise SectionAssetRefused(asset, translate("MaxProFrame", "not a valid FCStd archive")) from None
     return SectionAsset(asset, document, kept)
 
@@ -307,7 +299,7 @@ def repacked_section_asset(path, asset_name=None):
         shutil.rmtree(directory, ignore_errors=True)
 
 
-def _check_document(document, gui, asset):
+def _check_document(document, asset):
     # FreeCAD creates the objects declared under Objects; a type anywhere else is refused as well.
     declared = document.findall("./Objects/Object")
     for element in [*declared, *document.iter("Object")]:
@@ -318,7 +310,7 @@ def _check_document(document, gui, asset):
             )
     if not declared:
         raise SectionAssetRefused(asset, translate("MaxProFrame", "contains no sketch"))
-    if _holds_python(document) or (gui is not None and _holds_python(gui, view_providers=True)):
+    if _holds_python(document):
         raise SectionAssetRefused(asset, translate("MaxProFrame", "contains Python objects"))
-    if _links_elsewhere(document) or (gui is not None and _links_elsewhere(gui)):
+    if _links_elsewhere(document):
         raise SectionAssetRefused(asset, translate("MaxProFrame", "links to other documents"))

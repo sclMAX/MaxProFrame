@@ -33,9 +33,9 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
   MaxProFrame reuses or imports a section in that document. Documents MaxProFrame does not touch are not modified.
 
 ## Tasks
-- T1 S3 corrupt registry - worker A (with T2) - commit:
-- T2 S2 qualified names - worker A - commit:
-- T3 S4,S5(.FCStd part) section asset guard - worker B - commit:
+- T1 S3 corrupt registry - worker A (with T2) - commit: 2b8aa91 (+ 1b42ec3 review follow-up)
+- T2 S2 qualified names - worker A - commit: 2b8aa91 (+ 1b42ec3)
+- T3 S4,S5(.FCStd part) section asset guard - worker B - commit: 14ea841
 - T4 S5 DXF and JSON size limits - worker C - commit:
 - T5 S6 provenance hash - worker D - commit:
 - T6 docs (threat model, libraries docs, errors.md) and CHANGELOG with each unit; full native suite at closure - parent - commit:
@@ -116,3 +116,18 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
 - L15 T3 docs: threat model B3 (S, D, E rows), finding 2 fixed, Q5 answered, new Q9 (non-UTF-8 encodings, camera
   settings); libraries README validation row; CHANGELOG entry. N2 regression test added (passes: characterization of
   safe behaviour). Catalog strings and .qm committed with T3.
+- L16 T3 committed 14ea841; native review (escalate item 2, risk/resilience/reliability) APPROVED, lineage
+  review-1fc7a31c615f8339. Advisories taken as a follow-up by worker B: drop GuiDocument.xml from the repacked copy
+  (removes TempoVis allowlist and Coin3D camera surface), refuse non-UTF-8 Document.xml, ParseError/SyntaxError ->
+  refusal, OSError is "cannot be read" (not a refusal, not cached), three tests that did not prove their claim.
+  T4 (worker C) launched in parallel (file_limits.py, library_manager.py, dxf_section_import.py); T5 after B.
+- L17 T4 (worker C) written: file_limits.py (MAX_FILE_BYTES = library_archive.MAX_MEMBER_BYTES, read_bounded_bytes
+  stat-then-read limit+1, load_bounded_json, FileTooLarge(ValueError)); 12 library_manager JSON reads, export manifest
+  and DXF `_records` bounded. Worker question q1: an unreadable manifest is LISTED under its fallback name today (not
+  skipped); parent answered A: oversize behaves like any unreadable manifest. 34 new tests green; 
+  test_arc_true_bounds_and_area fails on base too (Draft textfont preference, environmental). Follow-up: native
+  Import.readDXF must read a private copy of the checked bytes (TOCTOU / parser differential).
+- L18 T3 review follow-up (worker B): GuiDocument.xml never read nor copied (TempoVis allowlist removed); Document.xml
+  must be UTF-8 (declaration, BOM, content, NUL); any parse failure is a refusal; OSError -> SectionAssetUnreadable
+  ("cannot be read", thumbnail placeholder not cached); stream-size, cleanup and importer-cleanup tests made real.
+  RED host 7F/8E of 29, native 2/11; GREEN host 29, native callers 11 + 8 modules. 2 strings added to catalogs.

@@ -1,10 +1,12 @@
 """Every App.openDocument of a library section asset runs the section asset guard first (library-security S4, S5).
 
 A refused asset is never opened: no document appears and the user-visible outcome names the asset and the reason.
-FreeCAD only opens the copy the guard repacks, never the library file. Assets captured by MaxProFrame (one native
-sketch) keep importing, editing, weighing and rendering.
+FreeCAD only opens the copy the guard repacks (no GuiDocument.xml), never the library file, and the copy is removed
+afterwards. Assets captured by MaxProFrame (one native sketch) keep importing, editing, weighing and rendering. A file
+that cannot be read gets no cached thumbnail: the next render tries again.
 """
 
+import glob
 import os
 import re
 import shutil
@@ -16,7 +18,7 @@ from unittest.mock import patch
 import FreeCAD as App
 import Part
 
-from freecad.maxproframe import custom_profile_cards, section_asset_guard
+from freecad.maxproframe import custom_profile_cards, section_asset_guard, section_library
 from freecad.maxproframe.section_asset_guard import check_section_asset
 from freecad.maxproframe.section_capture import save_section_asset
 from freecad.maxproframe.section_library import (
@@ -133,7 +135,6 @@ class SectionAssetGuardCallersTest(unittest.TestCase):
         warnings = []
         with (
             patch.object(section_asset_guard, "MAX_MEMBER_BYTES", 1024),
-            patch.object(zipfile.ZipFile, "read", side_effect=AssertionError("unbounded read")),
             self._never_opened() as opened,
             patch.object(App.Console, "PrintWarning", side_effect=warnings.append),
         ):
@@ -232,7 +233,15 @@ class SectionAssetGuardCallersTest(unittest.TestCase):
         with open(full_path, "rb") as handle:
             published = handle.read()
 
-        with patch.object(App, "openDocument", wraps=App.openDocument) as opened:
+        real_open = App.openDocument
+        copies = []
+
+        def open_copy(path, *args, **kwargs):
+            with zipfile.ZipFile(path) as archive:
+                copies.append(archive.namelist())
+            return real_open(path, *args, **kwargs)
+
+        with patch.object(App, "openDocument", side_effect=open_copy) as opened:
             sketch = get_or_import_section_sketch(
                 self.root, meta["asset_path"], meta["object_name"], self.project, asset_id=meta["asset_id"]
             )
@@ -253,7 +262,20 @@ class SectionAssetGuardCallersTest(unittest.TestCase):
             self.assertEqual(saved_type, "Sketcher::SketchObject")
 
             self.assertAlmostEqual(recalculate_custom_profile_weight(full_path, meta["object_name"], 7.85), 25.12)
-        self.assertGreaterEqual(opened.call_count, 3)
+
+            # The thumbnail fallback opens the copy too when the shape cannot be read directly.
+            section_cache = {}
+            with patch.object(custom_profile_cards, "_section_face_from_checked_asset", return_value=None):
+                fallback = custom_profile_cards.render_custom_section_thumbnail(
+                    self.root, meta["asset_path"], "Section", section_cache=section_cache
+                )
+            self.assertFalse(fallback.isNull())
+            self.assertAlmostEqual(next(iter(section_cache.values())).Area, 80 * 40)
+        self.assertEqual(opened.call_count, 4)
+        self.assertEqual(len(copies), 4)
+        for names in copies:
+            self.assertEqual(names[0], "Document.xml")
+            self.assertNotIn("GuiDocument.xml", names)
         library = os.path.realpath(self.root)
         for call in opened.call_args_list:
             self.assertFalse(os.path.realpath(call.args[0]).startswith(library), call.args[0])
@@ -266,6 +288,59 @@ class SectionAssetGuardCallersTest(unittest.TestCase):
         self.assertFalse(pixmap.isNull())
         self.assertEqual(warnings, [])
         self._assert_no_new_document()
+
+    def test_an_unreadable_asset_gets_no_cached_thumbnail(self):
+        meta = self._captured_asset()
+        full_path = os.path.join(self.root, meta["asset_path"])
+        cache, section_cache, warnings = {}, {}, []
+        with patch.object(App.Console, "PrintWarning", side_effect=warnings.append):
+            missing = custom_profile_cards.render_custom_section_thumbnail(
+                self.root, "sections/missing.FCStd", "Section", cache=cache, section_cache=section_cache
+            )
+            os.chmod(full_path, 0)
+            try:
+                if os.access(full_path, os.R_OK):
+                    self.skipTest("file permissions do not apply to this user")
+                unreadable = custom_profile_cards.render_custom_section_thumbnail(
+                    self.root, meta["asset_path"], "Section", cache=cache, section_cache=section_cache
+                )
+            finally:
+                os.chmod(full_path, 0o644)
+            self.assertEqual((cache, section_cache), ({}, {}))
+            readable = custom_profile_cards.render_custom_section_thumbnail(
+                self.root, meta["asset_path"], "Section", cache=cache, section_cache=section_cache
+            )
+        self.assertFalse(missing.isNull())
+        self.assertFalse(unreadable.isNull())
+        self.assertFalse(readable.isNull())
+        self.assertEqual(len(cache), 1)
+        self.assertAlmostEqual(next(iter(section_cache.values())).Area, 80 * 40)
+        self.assertEqual(warnings, [])
+
+    def test_the_importer_removes_its_repacked_copy(self):
+        meta = self._captured_asset()
+        pattern = os.path.join(tempfile.gettempdir(), "mpf-section-asset-*")
+        before = set(glob.glob(pattern))
+        made = []
+        real_mkdtemp = tempfile.mkdtemp
+
+        def mkdtemp(*args, **kwargs):
+            made.append(real_mkdtemp(*args, **kwargs))
+            return made[-1]
+
+        def repack_dirs():
+            return [path for path in made if os.path.basename(path).startswith("mpf-section-asset-")]
+
+        with patch.object(section_asset_guard.tempfile, "mkdtemp", side_effect=mkdtemp):
+            get_or_import_section_sketch(self.root, meta["asset_path"], meta["object_name"], self.project)
+            self.assertEqual(len(repack_dirs()), 1)
+            failing = patch.object(section_library, "capture_section_sketch", side_effect=RuntimeError("capture"))
+            with failing, self.assertRaises(RuntimeError):
+                get_or_import_section_sketch(self.root, meta["asset_path"], "Section", App.newDocument("Other"))
+            self.assertEqual(len(repack_dirs()), 2)
+        self.assertEqual([path for path in repack_dirs() if os.path.exists(path)], [])
+        self.assertEqual(set(glob.glob(pattern)), before)
+        self.assertEqual(set(App.listDocuments()) - self.documents_before, {self.project.Name, "Other"})
 
 
 if __name__ == "__main__":

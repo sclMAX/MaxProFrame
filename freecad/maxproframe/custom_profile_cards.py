@@ -25,7 +25,12 @@ from PySide import QtCore, QtGui, QtWidgets
 from freecad.maxproframe import safe_xml  # noqa: F401 - section_asset_guard reads Document.xml with it
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
 from freecad.maxproframe.ff_tools import translate
-from freecad.maxproframe.section_asset_guard import SectionAssetRefused, read_section_asset, write_section_asset
+from freecad.maxproframe.section_asset_guard import (
+    SectionAssetRefused,
+    SectionAssetUnreadable,
+    read_section_asset,
+    write_section_asset,
+)
 from freecad.maxproframe.section_library import portable_asset_path, resolve_and_validate_asset_path
 
 
@@ -207,7 +212,7 @@ def _extract_custom_section_face_from_fcstd(fcstd_path, object_name=None):
         return None
     try:
         asset = read_section_asset(fcstd_path)
-    except SectionAssetRefused:
+    except (SectionAssetRefused, SectionAssetUnreadable):
         return None
     return _section_face_from_checked_asset(asset, object_name)
 
@@ -290,6 +295,9 @@ def render_custom_section_thumbnail(
     asset_name = os.path.basename(portable_asset_path(asset_path))
     try:
         asset = read_section_asset(full_path, asset_name)
+    except SectionAssetUnreadable:
+        # Not a verdict on the asset (missing, permissions, I/O): nothing cached, the next render reads it again.
+        return create_placeholder_pixmap(width, height)
     except SectionAssetRefused as refusal:
         # A refused asset is never opened: the Report view tells why it has no thumbnail.
         App.Console.PrintWarning(f"{refusal}\n")

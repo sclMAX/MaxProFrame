@@ -4,6 +4,14 @@
 <context>
     <name>MaxProFrame</name>
     <message>
+        <source>Section asset '{asset}' cannot be read: {error}.</source>
+        <translation>Не удаётся прочитать файл сечения '{asset}': {error}.</translation>
+    </message>
+    <message>
+        <source>{member} is not UTF-8</source>
+        <translation>{member} не в кодировке UTF-8</translation>
+    </message>
+    <message>
         <source>Section asset '{asset}' was refused: {reason}.</source>
         <translation>Файл сечения '{asset}' отклонён: {reason}.</translation>
     </message>

@@ -1,21 +1,26 @@
 """A library section .FCStd is checked without FreeCAD before it is opened (library-security S4, S5).
 
-Only native sketches are allowed: every object a Sketcher::SketchObject, no Python object, view-provider proxy or
-Python extension, no link to another document, XML without DTD, entities or namespaces, and ZIP members within
-library_archive's limits. FreeCAD only ever opens the copy the guard repacks from the members it validated.
+Only native sketches are allowed: every object a Sketcher::SketchObject, no Python object or Python extension, no
+link to another document, a UTF-8 Document.xml without DTD, entities or namespaces, and ZIP members within
+library_archive's limits. FreeCAD only ever opens the copy the guard repacks from the members it validated; the view
+provider data (GuiDocument.xml) is never copied. A file that cannot be read is an OSError, not a refusal.
 """
 
+import errno
 import io
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 import warnings
+import xml.etree.ElementTree as ElementTree
 import zipfile
 from unittest.mock import patch
+from xml.parsers import expat
 
-from freecad.maxproframe import section_asset_guard
-from freecad.maxproframe.section_asset_guard import SectionAssetRefused, check_section_asset
+from freecad.maxproframe import safe_xml, section_asset_guard
+from freecad.maxproframe.section_asset_guard import SectionAssetRefused, SectionAssetUnreadable, check_section_asset
 
 SKETCH = '<Object type="Sketcher::SketchObject" name="Section" id="1" />'
 
@@ -26,29 +31,21 @@ SKETCH_DATA = """<Object name="Section" Extensions="True">
     </Properties>
 </Object>"""
 
-# FreeCAD 1.1.4 saves the sketch view provider's own TempoVis property, empty: JSON null, no module or class.
-TEMPOVIS = (
-    '<Property name="TempoVis" type="App::PropertyPythonObject" status="16777217">'
-    '<Python value="{value}" encoded="yes" json="yes"{extra}/></Property>'
-)
-EMPTY_TEMPOVIS = TEMPOVIS.format(value="bnVsbA==", extra="")
-
-GUI_PLAIN = (
-    """<?xml version='1.0' encoding='utf-8'?>
+# FreeCAD 1.1.4 saves the sketch view provider's own TempoVis property as a Python object holding JSON null.
+GUI_PLAIN = """<?xml version='1.0' encoding='utf-8'?>
 <Document SchemaVersion="1" HasExpansion="1">
     <ViewProviderData Count="1">
         <ViewProvider name="Section" expanded="0">
             <Properties Count="2" TransientCount="0">
-                """
-    + EMPTY_TEMPOVIS
-    + """
+                <Property name="TempoVis" type="App::PropertyPythonObject" status="16777217">
+                    <Python value="bnVsbA==" encoded="yes" json="yes"/>
+                </Property>
                 <Property name="Visibility" type="App::PropertyBool" status="1"><Bool value="false"/></Property>
             </Properties>
         </ViewProvider>
     </ViewProviderData>
 </Document>
 """
-)
 
 GUI_PROXY = GUI_PLAIN.replace(
     '<Property name="Visibility"',
@@ -134,22 +131,20 @@ class SectionAssetGuardTest(unittest.TestCase):
         data = SKETCH_DATA.replace("Part::AttachExtension", "App::GroupExtensionPython")
         self.assertIn("contains Python objects", self.refusal(self.asset([("Document.xml", document(data=data))])))
 
-    def test_a_python_view_provider_proxy_is_refused(self):
-        path = self.asset([("Document.xml", document()), ("GuiDocument.xml", GUI_PROXY)])
-        self.assertIn("contains Python objects", self.refusal(path))
-
-    def test_a_tempovis_holding_an_object_is_refused(self):
-        """Only the empty TempoVis of a sketch saved outside edit mode passes; a class or any value is refused."""
-        for tempovis in (
-            TEMPOVIS.format(value="bnVsbA==", extra=' module="Show.TempoVis" class="TempoVis"'),
-            TEMPOVIS.format(value="eyJhIjogMX0=", extra=""),
-            EMPTY_TEMPOVIS.replace('name="TempoVis"', 'name="Proxy"'),
-            EMPTY_TEMPOVIS.replace("</Property>", '<Python value="bnVsbA==" encoded="yes" json="yes"/></Property>'),
+    def test_gui_document_is_neither_read_nor_copied(self):
+        """No caller needs view-provider data: GuiDocument.xml, whatever it holds, never reaches FreeCAD."""
+        bomb = '<!DOCTYPE lolz [<!ENTITY lol "lol">]>\n'
+        for gui in (
+            GUI_PROXY,
+            GUI_PLAIN.replace("<Document", bomb + "<Document"),
+            GUI_PLAIN.replace("<ViewProvider ", '<ViewProvider xmlns="urn:x" '),
+            GUI_PLAIN[:-40],
         ):
-            with self.subTest(tempovis=tempovis):
-                gui = GUI_PLAIN.replace(EMPTY_TEMPOVIS, tempovis)
+            with self.subTest(gui=gui[-120:]):
                 path = self.asset([("Document.xml", document()), ("GuiDocument.xml", gui)])
-                self.assertIn("contains Python objects", self.refusal(path))
+                with section_asset_guard.repacked_section_asset(path) as repacked:
+                    with zipfile.ZipFile(repacked) as archive:
+                        self.assertEqual(archive.namelist(), ["Document.xml"])
 
     def test_a_document_without_objects_is_refused(self):
         message = self.refusal(self.asset([("Document.xml", document(objects="", data=""))]))
@@ -161,19 +156,80 @@ class SectionAssetGuardTest(unittest.TestCase):
 
     def test_dtd_and_entities_are_refused(self):
         bomb = '<!DOCTYPE lolz [<!ENTITY lol "lol">]>\n'
-        for members in (
-            [("Document.xml", document(prolog=bomb))],
-            [("Document.xml", document()), ("GuiDocument.xml", GUI_PLAIN.replace("<Document", bomb + "<Document"))],
+        message = self.refusal(self.asset([("Document.xml", document(prolog=bomb))]))
+        self.assertIn("Document.xml is malformed or declares a DTD or entities", message)
+
+    def test_a_document_that_is_not_utf8_is_refused(self):
+        """FreeCAD writes UTF-8; another encoding could hide text from a byte-level reader."""
+        declared = document().replace("encoding='utf-8'", "encoding='{}'")
+        undeclared = document().replace("<?xml version='1.0' encoding='utf-8'?>\n", "")
+        for data in (
+            declared.format("iso-8859-1").encode("latin-1"),
+            declared.format("UTF-16").encode("ascii"),
+            declared.format("utf-16").encode("utf-16"),
+            declared.format("utf-32").encode("utf-32"),
+            undeclared.encode("utf-16-le"),
+            undeclared.encode("utf-8").replace(b"Section", b"Secci\xf3n"),
         ):
-            with self.subTest(member=members[-1][0]):
-                message = self.refusal(self.asset(members))
-                self.assertIn(f"{members[-1][0]} is malformed or declares a DTD or entities", message)
+            with self.subTest(data=data[:24]):
+                self.assertIn("Document.xml is not UTF-8", self.refusal(self.asset([("Document.xml", data)])))
+        for data in (declared.format("UTF-8"), declared.format("utf8"), undeclared, "\ufeff" + document()):
+            with self.subTest(data=data[:24]):
+                self.assertEqual(check_section_asset(self.asset([("Document.xml", data)])).tag, "Document")
+
+    def test_every_parse_failure_is_a_refusal(self):
+        truncated = document()[:-20]
+        backends = [("stdlib", patch.dict(sys.modules, {"defusedxml": None, "defusedxml.ElementTree": None}))]
+        try:
+            import defusedxml.ElementTree  # noqa: F401 - only probes whether the defusedxml backend runs here
+        except ImportError:
+            pass
+        else:
+            backends.append(("defusedxml", patch.dict(sys.modules, {})))
+        for name, backend in backends:
+            with backend, self.subTest(backend=name):
+                message = self.refusal(self.asset([("Document.xml", truncated)]))
+                self.assertIn("Document.xml is malformed", message)
+        path = self.asset([("Document.xml", document())])
+        for error in (
+            ElementTree.ParseError("no element found"),
+            SyntaxError("no element found"),
+            expat.ExpatError("no element found"),
+            UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+            ValueError("XML not read"),
+            RuntimeError("parser failure"),
+        ):
+            with self.subTest(error=type(error).__name__), patch.object(safe_xml, "fromstring", side_effect=error):
+                self.assertIn("Document.xml is malformed", self.refusal(path))
 
     def test_a_member_over_the_size_limit_is_refused_before_it_is_read(self):
         path = self.asset([("Document.xml", document()), ("Section.Shape.brp", b"0" * (1024 * 1024 + 1))])
         with (
             patch.object(section_asset_guard, "MAX_MEMBER_BYTES", 1024 * 1024),
-            patch.object(zipfile.ZipFile, "read", side_effect=AssertionError("unbounded read")),
+            patch.object(zipfile.ZipFile, "open", side_effect=AssertionError("member read before its size check")),
+        ):
+            message = self.refusal(path)
+        self.assertIn("member Section.Shape.brp is larger than 1 MiB", message)
+
+    def test_a_member_inflating_past_its_declared_size_is_refused(self):
+        """The bytes actually read are counted: a stream longer than the header declares is refused too."""
+        data = SKETCH_DATA.replace(
+            "</Properties>",
+            '<Property name="Shape" type="Part::PropertyPartShape"><Part file="Section.Shape.brp"/></Property>'
+            "</Properties>",
+        )
+        path = self.asset([("Document.xml", document(data=data)), ("Section.Shape.brp", b"0" * 1024)])
+        real_open = zipfile.ZipFile.open
+
+        def inflating_open(archive, member, *args, **kwargs):
+            name = member if isinstance(member, str) else member.filename
+            if name == "Section.Shape.brp":
+                return io.BytesIO(b"0" * (2 * 1024 * 1024))
+            return real_open(archive, member, *args, **kwargs)
+
+        with (
+            patch.object(section_asset_guard, "MAX_MEMBER_BYTES", 1024 * 1024),
+            patch.object(zipfile.ZipFile, "open", inflating_open),
         ):
             message = self.refusal(path)
         self.assertIn("member Section.Shape.brp is larger than 1 MiB", message)
@@ -228,7 +284,7 @@ class SectionAssetGuardTest(unittest.TestCase):
         self.assertIn("data precedes the first archive member", self.refusal(path))
 
     def test_a_local_name_differing_from_the_directory_is_refused(self):
-        """FreeCAD reads the local headers: a GuiDocument.xml listed under another name would be applied unchecked."""
+        """FreeCAD reads the local headers: a member listed under another name would be read unchecked."""
         path = self.asset([("Document.xml", document()), ("GuiDocument.xml", GUI_PROXY)])
         with open(path, "rb") as handle:
             data = handle.read()
@@ -245,13 +301,9 @@ class SectionAssetGuardTest(unittest.TestCase):
             [("Document.xml", document().replace("<Document ", '<Document xmlns="urn:x" '))],
             [("Document.xml", document().replace("<Document ", '<Document xmlns:n="urn:x" '))],
             [("Document.xml", document().replace('id="1"', 'n:id="1" xmlns:n="urn:x"'))],
-            [
-                ("Document.xml", document()),
-                ("GuiDocument.xml", GUI_PLAIN.replace("<ViewProvider ", '<ViewProvider xmlns="urn:x" ')),
-            ],
         ):
-            with self.subTest(member=members[-1][0], text=members[-1][1][-300:]):
-                self.assertIn(f"{members[-1][0]} uses XML namespaces", self.refusal(self.asset(members)))
+            with self.subTest(text=members[-1][1][-300:]):
+                self.assertIn("Document.xml uses XML namespaces", self.refusal(self.asset(members)))
 
     def test_links_to_other_documents_are_refused(self):
         xlink = (
@@ -278,7 +330,8 @@ class SectionAssetGuardTest(unittest.TestCase):
         )
         gui = GUI_PLAIN.replace(
             "</Properties>",
-            '<Property name="LineColorArray" type="App::PropertyColorList"><ColorList file="LineColorArray"/></Property>'
+            '<Property name="LineColorArray" type="App::PropertyColorList">'
+            '<ColorList file="LineColorArray"/></Property>'
             "</Properties>",
         )
         members = [
@@ -300,8 +353,7 @@ class SectionAssetGuardTest(unittest.TestCase):
             with zipfile.ZipFile(repacked) as archive:
                 infos = archive.infolist()
                 self.assertEqual(
-                    [info.filename for info in infos],
-                    ["Document.xml", "Section.Shape.brp", "Section.Shape.Map.txt", "GuiDocument.xml", "LineColorArray"],
+                    [info.filename for info in infos], ["Document.xml", "Section.Shape.brp", "Section.Shape.Map.txt"]
                 )
                 self.assertEqual(infos[0].header_offset, 0)
                 kept = dict(members)
@@ -327,7 +379,31 @@ class SectionAssetGuardTest(unittest.TestCase):
             section_asset_guard.repacked_section_asset(path),
         ):
             self.fail("a refused asset was repacked")
+        self.assertNotEqual(made, [])
         self.assertTrue(all(not os.path.exists(directory) for directory in made))
+
+    def unreadable(self, path):
+        with self.assertRaises(SectionAssetUnreadable) as caught:
+            check_section_asset(path)
+        self.assertIsInstance(caught.exception, OSError)
+        self.assertNotIsInstance(caught.exception, SectionAssetRefused)
+        self.assertNotIn(self.root, str(caught.exception))
+        return str(caught.exception)
+
+    def test_a_file_that_cannot_be_read_is_not_a_refusal(self):
+        missing = os.path.join(self.root, "evil.FCStd")
+        # The system's error text, translated like FreeCAD's own locale; never the full path.
+        expected = f"Section asset 'evil.FCStd' cannot be read: {os.strerror(errno.ENOENT)}."
+        self.assertEqual(self.unreadable(missing), expected)
+        path = self.asset([("Document.xml", document())])
+        failing = OSError(errno.EIO, "Input/output error")
+        with patch.object(zipfile.ZipFile, "open", side_effect=failing):
+            self.assertIn("'evil.FCStd' cannot be read: Input/output error", self.unreadable(path))
+        os.chmod(path, 0)
+        self.addCleanup(os.chmod, path, 0o600)
+        if os.access(path, os.R_OK):
+            self.skipTest("file permissions do not apply to this user")
+        self.assertIn(f"'evil.FCStd' cannot be read: {os.strerror(errno.EACCES)}", self.unreadable(path))
 
     def test_a_file_that_is_not_an_archive_is_refused(self):
         path = os.path.join(self.root, "evil.FCStd")

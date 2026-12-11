@@ -127,7 +127,7 @@ Assets arrive through B1 or B2. MaxProFrame reads them in two ways:
    fallback of `custom_profile_cards.py:render_custom_section_thumbnail`. Each first passes
    `resolve_and_validate_asset_path` and then `section_asset_guard.py` (`read_section_asset`, `repacked_section_asset`):
    the asset is read without FreeCAD with the ZIP limits, checked, and **repacked** into a private temporary folder
-   with only the validated members, `Document.xml` first. FreeCAD only ever opens that copy, never the library file;
+   with only `Document.xml` (first) and the members it names; `GuiDocument.xml` is never read or copied. FreeCAD only ever opens that copy, never the library file;
    the copy is removed after use.
 
 Thumbnails are drawn whenever Custom Profile cards are shown (`custom_profile_cards.py`, `create_profiles_tool.py`),
@@ -135,12 +135,12 @@ so browsing a library can reach the second path.
 
 | STRIDE | Threat | Mitigation in place (code) | Residual risk | Open question |
 |---|---|---|---|---|
-| S | The asset holds another kind of object under the catalog's `object_name` | Before FreeCAD loads it, `section_asset_guard.py:read_section_asset` requires every `Document.xml` object to be a `Sketcher::SketchObject`, and refuses archives FreeCAD and Python would read differently (a member before `Document.xml`, data before the first member, names equal but for case, a local-header name that differs from the directory) and any XML namespace; the type checks after loading and the section contract (`custom_section_geometry.py:build_custom_section_face`) remain | The guard parses with Python's XML parser and FreeCAD with Xerces; a document declaring an encoding other than UTF-8 could decode differently (not probed) | Q9 |
+| S | The asset holds another kind of object under the catalog's `object_name` | Before FreeCAD loads it, `section_asset_guard.py:read_section_asset` requires every `Document.xml` object to be a `Sketcher::SketchObject`, and refuses archives FreeCAD and Python would read differently (a member before `Document.xml`, data before the first member, names equal but for case, a local-header name that differs from the directory) and any XML namespace; the type checks after loading and the section contract (`custom_section_geometry.py:build_custom_section_face`) remain | — (a `Document.xml` that is not UTF-8, by declaration, byte-order mark or content, is refused, so Python's parser and FreeCAD's Xerces read the same text) | — |
 | T | Editing or weighing a section modifies the shared asset | Edits go to a new working document and are published as a new asset (`SectionEditSession.open`, `apply`); weight and thumbnail fallback use a temp copy | — | — |
 | R | — | Provenance on the project copy: `FF_Provenance`, `FF_AssetPath`, `FF_AssetId`, `FF_ObjectName` (`get_or_import_section_sketch`) | — | — |
 | I | XML external entities read local files | `safe_xml.py:fromstring` refuses DTD and entity declarations in any encoding | `FF_Provenance` stores the absolute local library root in the project, which travels with any project file the user shares | Q3 |
 | D | Billion-laughs XML, or a `.FCStd` whose internal members expand to gigabytes | `safe_xml.py` (no entity expansion); every member is read through `section_asset_guard.py:_read_member`, which checks the declared size and counts the inflated bytes against 64 MiB, with the ZIP limits on member count and total size (`library_archive.MAX_MEMBERS`, `MAX_EXPANDED_BYTES`) | — | — |
-| E | Loading a crafted document runs code | Confirmed possible: FreeCAD 1.1.2 fixed arbitrary module import ([CVE-2026-34789](https://www.cve.org/CVERecord?id=CVE-2026-34789)), but `PropertyPythonObject` still instantiates classes of installed workbenches and add-ons on restore; a probe ran MaxProFrame's own `ParametricLine.onDocumentRestored` from a crafted asset. The guard refuses any `<Python>` element and any type containing "Python" in `Document.xml` and `GuiDocument.xml` (except the empty `TempoVis` FreeCAD writes into every captured asset: JSON `null`, no module or class), and any link to another document (`XLink` types, `XLinks` / `DocMap` elements) | `GuiDocument.xml` camera settings are parsed by Coin3D and not checked; expressions run on recompute (one naming another document without its XLinks does not open it, `tests/test_section_asset_guard_callers.py`) | Q9 |
+| E | Loading a crafted document runs code | Confirmed possible: FreeCAD 1.1.2 fixed arbitrary module import ([CVE-2026-34789](https://www.cve.org/CVERecord?id=CVE-2026-34789)), but `PropertyPythonObject` still instantiates classes of installed workbenches and add-ons on restore; a probe ran MaxProFrame's own `ParametricLine.onDocumentRestored` from a crafted asset. The guard refuses any `<Python>` element and any type containing "Python" in `Document.xml`, and any link to another document (`XLink` types, `XLinks` / `DocMap` elements); `GuiDocument.xml` (view providers, camera) is left out of the copy FreeCAD opens | Expressions run on recompute (one naming another document without its XLinks does not open it, `tests/test_section_asset_guard_callers.py`) | Q9 |
 
 ## B4 — DXF section import
 
@@ -200,5 +200,4 @@ Security-relevant gaps found while checking the code at `0e7f30c`, and their sta
 - Q8. Should folder libraries always show their origin (for example the `[Folder]` tag or the folder name) in the
   Create Profiles material list, so a look-alike name from another script cannot pass for a stock library? TBD
   (owner: sclMAX)
-- Q9. Should the section guard also refuse XML encodings other than UTF-8 and check `GuiDocument.xml` camera settings,
-  so the Python and FreeCAD parsers cannot see different content? Not probed. TBD (owner: sclMAX)
+- Q9. Answered: `Document.xml` must be UTF-8 and `GuiDocument.xml` is never copied (`odd/tasks/library-security.md` L16).
