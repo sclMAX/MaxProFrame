@@ -157,6 +157,20 @@ class QualifiedNamesTest(LibraryFixture):
                 self.assertIn("FolderFamily", self.manager.get_library(entry["name"]))
                 self.assertIn("StockFamily", self.manager.get_library("Metal"))
 
+    def test_a_folder_name_that_is_not_text_does_not_break_the_listing(self):
+        # A shared library.json may hold any JSON value as its name: it must not hide every library.
+        for bad in (42, ["Metal"], {"name": "Metal"}, True):
+            with self.subTest(name=repr(bad)):
+                taller = self.folder("Taller", bad, "FolderFamily")
+                self.register_raw(taller)
+                libs = self.manager.list_libraries()
+                names = [lib["name"] for lib in libs]
+                self.assertIn("Metal", names)
+                entry = next(lib for lib in libs if lib.get("folder_path") == taller)
+                self.assertIsInstance(entry["name"], str)
+                self.assertIn("FolderFamily", self.manager.get_library(entry["name"]))
+                self.assertIn("StockFamily", self.manager.get_library("Metal"))
+
     def test_nfd_variant_of_user_name_is_qualified(self):
         _write_json(
             os.path.join(self.user_dir, "cafe.json"),

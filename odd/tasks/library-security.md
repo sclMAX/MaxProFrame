@@ -108,3 +108,8 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
   exploitable on 1.1.4. Advisories (open questions, not blockers): non-UTF-8 XML encodings could decode differently in
   expat vs Xerces; GuiDocument.xml Camera settings are parsed by Coin3D; expressions run at recompute. Suggested
   regression test N2 (expression to evil_target# with XLinks stripped: no evil_target opened).
+- L14 T1+T2 committed 2b8aa91; native review (escalate item 2, lenses risk/resilience/reliability) APPROVED,
+  lineage review-3c0a4b1256a574a1. Advisories applied: R3-name-key-outside-guard (a non-text manifest name raised
+  TypeError and broke the listing of every library: RED 4/4 subtests, fix in _extract_library_metadata) and R1-001
+  (threat model overstated homoglyph coverage; new Q8). Left as follow-ups: R1-002 delete_user_library key ambiguity,
+  R3-qualified-name-save-unguarded, R3-path-lookup-untested, R3/R4 lookup cost (listing rebuilt per lookup).

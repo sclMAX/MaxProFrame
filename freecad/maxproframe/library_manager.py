@@ -647,6 +647,10 @@ class LibraryManager:
         except Exception:
             pass
 
+        # A shared manifest may hold any JSON value as its name; only text names a library (S3: one shared file must
+        # not break the listing of every library).
+        if not isinstance(name, str):
+            name = None
         if not name:
             base = os.path.splitext(filename)[0]
             parts = re.split(r"[_\-]+", base)
