@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import tempfile
+import unicodedata
 
 # Standard densities in g/cm3 (equivalent to kg/dm3)
 STANDARD_DENSITIES = {
@@ -179,6 +180,79 @@ def get_default_stock_profiles_dir():
     return os.path.join(base_dir, "resources", "profiles")
 
 
+def QT_TRANSLATE_NOOP(context, text):
+    """Marks a text for the catalogs; this module runs without FreeCAD too, so it cannot import ff_tools."""
+    return text
+
+
+REGISTRY_PROBLEM = QT_TRANSLATE_NOOP(
+    "MaxProFrame",
+    "The folder library registry cannot be read, so folder libraries are hidden until it is repaired: %s",
+)
+
+
+def _translate(text):
+    """The text in FreeCAD's language, or as is outside FreeCAD."""
+    try:
+        import FreeCAD
+
+        return FreeCAD.Qt.translate("MaxProFrame", text)
+    except Exception:
+        return text
+
+
+def _report_warning(message):
+    """Shows a warning in FreeCAD's Report view; silent outside FreeCAD."""
+    try:
+        import FreeCAD
+    except ImportError:
+        return
+    FreeCAD.Console.PrintWarning(f"{message}\n")
+
+
+# Invisible characters Unicode does not class as format (Cf) but that render as nothing or as a blank: the combining
+# grapheme joiner, Hangul fillers, Khmer inherent vowels, Mongolian variation selectors, variation selectors,
+# shorthand format controls and the blank braille pattern (default-ignorable code points, plus U+2800).
+_INVISIBLE_RANGES = (
+    (0x034F, 0x034F),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x2800, 0x2800),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFFA0, 0xFFA0),
+    (0x1BCA0, 0x1BCA3),
+    (0xE0100, 0xE01EF),
+)
+
+
+def _is_invisible(ch):
+    """True for characters that do not show in a name: format characters (zero-width spaces, BOM, direction marks)
+    and the other invisible code points of _INVISIBLE_RANGES."""
+    if unicodedata.category(ch) == "Cf":
+        return True
+    code = ord(ch)
+    return any(low <= code <= high for low, high in _INVISIBLE_RANGES)
+
+
+def visible_library_name(name):
+    """The name as it shows: invisible characters dropped and surrounding whitespace stripped."""
+    return "".join(ch for ch in name if not _is_invisible(ch)).strip()
+
+
+def library_name_key(name):
+    """The identity of a library name: names equal after NFKC normalization, dropping invisible characters
+    (_is_invisible), stripping and case folding are the same name for listing, lookups and collision checks (S2), so
+    a name that only looks like another one cannot take its place. Display names keep their own text."""
+    return visible_library_name(unicodedata.normalize("NFKC", name)).casefold()
+
+
+def _listing_order(lib):
+    """Sort key of list_libraries: user and folder libraries first, then by name."""
+    return (not lib["is_user"], lib["name"].lower())
+
+
 def get_default_user_profiles_dir():
     """Returns the user application data directory for MaxProFrame custom profiles."""
     env_dir = os.environ.get("MAXPROFRAME_USER_PROFILES_DIR")
@@ -296,7 +370,7 @@ class LibraryManager:
 
         try:
             data = json.loads(content)
-        except json.JSONDecodeError as err:
+        except (json.JSONDecodeError, RecursionError) as err:
             raise ValueError(f"Corrupt registry JSON at '{self.registry_path}': {err}") from err
 
         if isinstance(data, dict):
@@ -320,6 +394,123 @@ class LibraryManager:
                     seen.add(canon)
                     canonical_folders.append(canon)
         return canonical_folders
+
+    def _read_registry(self):
+        """(folders, problem): the registered folders, or no folder and why when the registry cannot be read (S3).
+
+        Only listing and lookups use it; writes call _load_registry and keep refusing a damaged registry.
+        """
+        try:
+            return self._load_registry(), None
+        except (OSError, ValueError, RecursionError) as err:
+            problem = str(err)
+            if self.registry_path not in problem:
+                problem = f"Cannot read registry '{self.registry_path}': {problem}"
+            return [], problem
+
+    def get_registry_error(self):
+        """Why the folder library registry cannot be read, or None when it is readable or absent."""
+        return self._read_registry()[1]
+
+    def _report_registry_problem(self, problem):
+        """Reports a registry problem in the Report view once per manager."""
+        reported = self.__dict__.setdefault("_reported_registry_problems", set())
+        if problem not in reported:
+            reported.add(problem)
+            _report_warning(f"MaxProFrame: {_translate(REGISTRY_PROBLEM) % problem}")
+
+    @staticmethod
+    def _qualified_name(name, folder_path, taken):
+        """'<name> (<folder name>)', numbered while its name key is still taken (S2)."""
+        folder_name = os.path.basename(os.path.normpath(folder_path)) or folder_path
+        # Invisible characters (zero-width spaces, BOM, fillers) are dropped from the listed name: they only hide it.
+        shown = visible_library_name(name)
+        candidate = f"{shown} ({folder_name})"
+        number = 2
+        while library_name_key(candidate) in taken:
+            candidate = f"{shown} ({folder_name} {number})"
+            number += 1
+        return candidate
+
+    def _library_listing(self):
+        """(libraries, folders, problem): every library once, in plain-name precedence order (S2/S3).
+
+        Legacy user libraries, then stock, then registered folders in registry order. A folder library whose name
+        key (library_name_key) is already taken is listed under a qualified name, '<name> (<folder name>)', and
+        keeps its own name in 'library_name'; the qualified name is a lookup key only. A registry that cannot be read
+        lists no folder library, is reported, and is left untouched.
+        """
+        libraries = []
+        user_names = set()
+        for is_user, directory in ((True, self.user_dir), (False, self.stock_dir)):
+            if not os.path.exists(directory):
+                continue
+            for filename in sorted(os.listdir(directory)):
+                if not filename.endswith(".json"):
+                    continue
+                filepath = os.path.join(directory, filename)
+                name, mat, dens = self._extract_library_metadata(filename, filepath)
+                if is_user:
+                    user_names.add(library_name_key(name))
+                elif library_name_key(name) in user_names:
+                    # A legacy user library keeps hiding a stock library with its name.
+                    continue
+                libraries.append(
+                    {
+                        "name": name,
+                        "filename": filename,
+                        "path": filepath,
+                        "is_user": is_user,
+                        "can_delete": is_user,
+                        "material": mat,
+                        "density": dens,
+                    }
+                )
+
+        taken = {library_name_key(lib["name"]) for lib in libraries}
+        folders, problem = self._read_registry()
+        if problem:
+            self._report_registry_problem(problem)
+        for fpath in folders:
+            mpath = os.path.join(fpath, "library.json")
+            if not os.path.isdir(fpath) or not os.path.isfile(mpath):
+                continue
+            try:
+                self._validate_not_symlink_escape(fpath, mpath)
+                name, mat, dens = self._extract_library_metadata("library.json", mpath)
+            except Exception:
+                continue
+            entry = {
+                "name": name,
+                "filename": "library.json",
+                "path": mpath,
+                "is_user": True,
+                "can_delete": False,
+                "is_folder": True,
+                "folder_path": fpath,
+                "can_unregister": True,
+                "material": mat,
+                "density": dens,
+            }
+            if library_name_key(name) in taken:
+                entry["name"] = self._qualified_name(name, fpath, taken)
+                entry["library_name"] = name
+            taken.add(library_name_key(entry["name"]))
+            libraries.append(entry)
+        return libraries, folders, problem
+
+    def _find_listed_library(self, name):
+        """The listed library a plain or qualified name resolves to, or None (one precedence for every lookup)."""
+        target_key = library_name_key(name)
+        libraries, _folders, _problem = self._library_listing()
+        return next((lib for lib in libraries if library_name_key(lib["name"]) == target_key), None)
+
+    def _load_listed_library(self, lib):
+        """Catalog JSON of a listing entry; a folder manifest must stay inside its folder."""
+        if lib.get("is_folder"):
+            self._validate_not_symlink_escape(lib["folder_path"], lib["path"])
+        with open(lib["path"], "r", encoding="utf-8") as f:
+            return json.load(f)
 
     def _save_registry(self, folder_paths):
         """
@@ -356,10 +547,11 @@ class LibraryManager:
 
     def _get_registered_folder(self, name_or_path):
         """
-        Finds registered canonical folder path matching display name or path.
-        Returns canonical_path or None.
+        Finds the registered canonical folder path of a registered path, or of the folder library a listing name
+        (plain or qualified) resolves to. Returns None when the name resolves to a stock or user library, when
+        nothing matches, or when the registry cannot be read.
         """
-        folders = self._load_registry()
+        folders, _problem = self._read_registry()
         if not folders:
             return None
 
@@ -368,23 +560,9 @@ class LibraryManager:
         if canon_input in folders:
             return canon_input
 
-        # 2. Display name match
-        target_name = name_or_path.strip().lower()
-        for fpath in folders:
-            if os.path.isdir(fpath):
-                mpath = os.path.join(fpath, "library.json")
-                if os.path.isfile(mpath):
-                    try:
-                        self._validate_not_symlink_escape(fpath, mpath)
-                        with open(mpath, "r", encoding="utf-8") as f:
-                            d = json.load(f)
-                            if isinstance(d, dict) and "_metadata" in d:
-                                name = d["_metadata"].get("name")
-                                if isinstance(name, str) and name.strip().lower() == target_name:
-                                    return fpath
-                    except Exception:
-                        continue
-        return None
+        # 2. Listing name match, with the precedence of list_libraries
+        lib = self._find_listed_library(name_or_path)
+        return lib["folder_path"] if lib and lib.get("is_folder") else None
 
     def get_folder_library_path(self, name_or_path):
         """Finds registered canonical folder path matching display name or path.
@@ -397,7 +575,7 @@ class LibraryManager:
         """
         Checks whether name collides with existing stock, user, or registered folder libraries.
         """
-        target_name = name.strip().lower()
+        target_name = library_name_key(name)
 
         # Check stock libraries
         if os.path.exists(self.stock_dir):
@@ -405,7 +583,7 @@ class LibraryManager:
                 if fname.endswith(".json"):
                     fpath = os.path.join(self.stock_dir, fname)
                     s_name = self._extract_library_name(fname, fpath)
-                    if s_name.lower() == target_name:
+                    if library_name_key(s_name) == target_name:
                         raise ValueError(f"Library name '{name}' collides with an existing library.")
 
         # Check legacy user libraries
@@ -414,7 +592,7 @@ class LibraryManager:
                 if fname.endswith(".json"):
                     fpath = os.path.join(self.user_dir, fname)
                     u_name = self._extract_library_name(fname, fpath)
-                    if u_name.lower() == target_name:
+                    if library_name_key(u_name) == target_name:
                         raise ValueError(f"Library name '{name}' collides with an existing library.")
 
         # Check registered folder libraries
@@ -431,7 +609,7 @@ class LibraryManager:
                             d = json.load(f)
                             if isinstance(d, dict) and "_metadata" in d:
                                 reg_name = d["_metadata"].get("name")
-                                if isinstance(reg_name, str) and reg_name.strip().lower() == target_name:
+                                if isinstance(reg_name, str) and library_name_key(reg_name) == target_name:
                                     raise ValueError(f"Library name '{name}' collides with an existing library.")
                     except ValueError:
                         raise
@@ -441,80 +619,11 @@ class LibraryManager:
     def list_libraries(self):
         """
         Discovers all available libraries across stock, user, and registered folder directories.
-        Returns a list of metadata dictionaries.
+        Returns a list of metadata dictionaries whose 'name' is unique (see _library_listing): a folder library
+        listed under a qualified name also carries its own name in 'library_name'.
         """
-        libraries = []
-        seen_names = set()
-
-        # 1. Discover user libraries first (user libraries take precedence if shadowing)
-        if os.path.exists(self.user_dir):
-            for filename in sorted(os.listdir(self.user_dir)):
-                if filename.endswith(".json"):
-                    filepath = os.path.join(self.user_dir, filename)
-                    name, mat, dens = self._extract_library_metadata(filename, filepath)
-                    seen_names.add(name.lower())
-                    libraries.append(
-                        {
-                            "name": name,
-                            "filename": filename,
-                            "path": filepath,
-                            "is_user": True,
-                            "can_delete": True,
-                            "material": mat,
-                            "density": dens,
-                        }
-                    )
-
-        # 2. Discover registered folder libraries
-        folders = self._load_registry()
-        for fpath in folders:
-            if not os.path.isdir(fpath):
-                continue
-            mpath = os.path.join(fpath, "library.json")
-            if not os.path.isfile(mpath):
-                continue
-            try:
-                self._validate_not_symlink_escape(fpath, mpath)
-                name, mat, dens = self._extract_library_metadata("library.json", mpath)
-                if name.lower() not in seen_names:
-                    seen_names.add(name.lower())
-                    libraries.append(
-                        {
-                            "name": name,
-                            "filename": "library.json",
-                            "path": mpath,
-                            "is_user": True,
-                            "can_delete": False,
-                            "is_folder": True,
-                            "folder_path": fpath,
-                            "can_unregister": True,
-                            "material": mat,
-                            "density": dens,
-                        }
-                    )
-            except Exception:
-                continue
-
-        # 3. Discover stock libraries
-        if os.path.exists(self.stock_dir):
-            for filename in sorted(os.listdir(self.stock_dir)):
-                if filename.endswith(".json"):
-                    filepath = os.path.join(self.stock_dir, filename)
-                    name, mat, dens = self._extract_library_metadata(filename, filepath)
-                    if name.lower() not in seen_names:
-                        libraries.append(
-                            {
-                                "name": name,
-                                "filename": filename,
-                                "path": filepath,
-                                "is_user": False,
-                                "can_delete": False,
-                                "material": mat,
-                                "density": dens,
-                            }
-                        )
-
-        return sorted(libraries, key=lambda x: (not x["is_user"], x["name"].lower()))
+        libraries, _folders, _problem = self._library_listing()
+        return sorted(libraries, key=_listing_order)
 
     def _extract_library_metadata(self, filename, filepath):
         """Extracts display name, material, and density from file."""
@@ -579,12 +688,10 @@ class LibraryManager:
         """
         Returns (material_name, density_g_cm3) for a given library name.
         """
-        target_name = name.strip().lower()
-
         # Check discovered libraries first to ensure 100% consistency with list_libraries
-        for lib in self.list_libraries():
-            if lib["name"].strip().lower() == target_name:
-                return lib["material"], lib["density"]
+        lib = self._find_listed_library(name)
+        if lib is not None:
+            return lib["material"], lib["density"]
 
         # Fallback to direct library load
         try:
@@ -610,36 +717,29 @@ class LibraryManager:
     def get_library(self, name):
         """
         Loads the catalog JSON for the specified library name.
-        Prioritizes exact display-name match over filename slug aliases.
+        Prioritizes the listing name (plain or qualified, list_libraries precedence), then a registered folder
+        path, then filename slug aliases of user and stock libraries.
         """
-        # Pass 0: registered folder library match
-        folder_match = self._get_registered_folder(name)
-        if folder_match:
-            mpath = os.path.join(folder_match, "library.json")
-            self._validate_not_symlink_escape(folder_match, mpath)
-            with open(mpath, "r", encoding="utf-8") as f:
-                return json.load(f)
+        # Pass 1: listing name match (user, then stock, then folders; qualified folder names included)
+        lib = self._find_listed_library(name)
+        if lib is not None:
+            return self._load_listed_library(lib)
 
+        # Pass 2: registered folder library given by its path
+        folders, _problem = self._read_registry()
+        canon_input = os.path.realpath(os.path.abspath(name))
+        if canon_input in folders:
+            mpath = os.path.join(canon_input, "library.json")
+            return self._load_listed_library({"is_folder": True, "folder_path": canon_input, "path": mpath})
+
+        # Pass 3: filename slug alias fallback
         target_name = name.strip().lower()
-
-        # Pass 1: exact display-name match (user first, then stock, matching list_libraries precedence)
-        candidates = []
-        for _is_user, directory in [(True, self.user_dir), (False, self.stock_dir)]:
+        for directory in (self.user_dir, self.stock_dir):
             if os.path.exists(directory):
                 for filename in os.listdir(directory):
-                    if filename.endswith(".json"):
-                        filepath = os.path.join(directory, filename)
-                        lib_name = self._extract_library_name(filename, filepath).lower()
-                        if lib_name == target_name:
-                            with open(filepath, "r", encoding="utf-8") as f:
-                                return json.load(f)
-                        candidates.append((filename, filepath))
-
-        # Pass 2: filename slug alias fallback
-        for filename, filepath in candidates:
-            if os.path.splitext(filename)[0].lower() == target_name:
-                with open(filepath, "r", encoding="utf-8") as f:
-                    return json.load(f)
+                    if filename.endswith(".json") and os.path.splitext(filename)[0].lower() == target_name:
+                        with open(os.path.join(directory, filename), "r", encoding="utf-8") as f:
+                            return json.load(f)
 
         raise FileNotFoundError(f"Library '{name}' not found.")
 
@@ -846,7 +946,10 @@ class LibraryManager:
 
                     lib_name = existing_name or os.path.basename(folder_match)
                     if not existing_mat:
-                        existing_mat, inferred_dens = self.get_library_material_info(lib_name)
+                        # This folder's own metadata: its name may also belong to another library (S2).
+                        _name, existing_mat, inferred_dens = self._extract_library_metadata(
+                            "library.json", manifest_path
+                        )
                         if existing_dens is None:
                             existing_dens = inferred_dens
 
@@ -871,13 +974,18 @@ class LibraryManager:
         if "_metadata" not in manifest_data or not isinstance(manifest_data["_metadata"], dict):
             manifest_data["_metadata"] = {}
 
-        proposed_name = manifest_data["_metadata"].get("name")
-        if not proposed_name or not isinstance(proposed_name, str) or not proposed_name.strip():
-            proposed_name = existing_name or os.path.basename(folder_match)
-        proposed_name = proposed_name.strip()
-
-        # B5: Validate proposed name collision across all namespaces excluding only current folder root
-        self._check_name_collision(proposed_name, current_canonical_root=folder_match)
+        requested_name = manifest_data["_metadata"].get("name")
+        if not isinstance(requested_name, str) or not requested_name.strip():
+            requested_name = None
+        if isinstance(existing_name, str) and existing_name.strip() and requested_name in (None, existing_name):
+            # Keeping its exact own name is no rename: a library listed under a qualified name (S2) stays editable,
+            # and its manifest name is kept byte for byte. Only the exact text counts, so the data of another
+            # library whose name merely has the same name key is a rename and is checked below.
+            proposed_name = existing_name
+        else:
+            proposed_name = (requested_name or os.path.basename(folder_match)).strip()
+            # B5: Validate proposed name collision across all namespaces excluding only current folder root
+            self._check_name_collision(proposed_name, current_canonical_root=folder_match)
 
         manifest_data["_metadata"]["name"] = proposed_name
         manifest_data["_metadata"]["is_folder"] = True
@@ -947,12 +1055,16 @@ class LibraryManager:
                 if fname.endswith(".json"):
                     fpath = os.path.join(self.stock_dir, fname)
                     s_name = self._extract_library_name(fname, fpath)
-                    if s_name.lower() == name.strip().lower():
+                    if library_name_key(s_name) == library_name_key(name):
                         raise ValueError(f"Cannot create user library with reserved system library name '{s_name}'.")
 
-        # Check collision with registered folder libraries
+        # Check collision with registered folder libraries. Updating an existing user library keeps its name, which
+        # takes precedence over a folder library with the same name (S2).
         folders = self._load_registry()
-        for fpath in folders:
+        updating = os.path.exists(filepath) and (
+            library_name_key(self._extract_library_name(filename, filepath)) == library_name_key(name)
+        )
+        for fpath in [] if updating else folders:
             if os.path.isdir(fpath):
                 mpath = os.path.join(fpath, "library.json")
                 if os.path.isfile(mpath):
@@ -962,7 +1074,7 @@ class LibraryManager:
                             d = json.load(f)
                             if isinstance(d, dict) and "_metadata" in d:
                                 reg_name = d["_metadata"].get("name")
-                                if isinstance(reg_name, str) and reg_name.strip().lower() == name.strip().lower():
+                                if isinstance(reg_name, str) and library_name_key(reg_name) == library_name_key(name):
                                     raise ValueError(
                                         f"Cannot create user library with name '{name}' which collides with registered folder library."
                                     )
@@ -1043,14 +1155,15 @@ class LibraryManager:
             )
 
         target_name = name.strip().lower()
+        target_key = library_name_key(name)
 
         # Find in user dir
         if os.path.exists(self.user_dir):
             for filename in os.listdir(self.user_dir):
                 if filename.endswith(".json"):
                     filepath = os.path.join(self.user_dir, filename)
-                    lib_name = self._extract_library_name(filename, filepath).lower()
-                    if lib_name == target_name or os.path.splitext(filename)[0].lower() == target_name:
+                    lib_key = library_name_key(self._extract_library_name(filename, filepath))
+                    if lib_key == target_key or os.path.splitext(filename)[0].lower() == target_name:
                         os.remove(filepath)
                         return True
 
@@ -1059,8 +1172,8 @@ class LibraryManager:
             for filename in os.listdir(self.stock_dir):
                 if filename.endswith(".json"):
                     filepath = os.path.join(self.stock_dir, filename)
-                    lib_name = self._extract_library_name(filename, filepath).lower()
-                    if lib_name == target_name or os.path.splitext(filename)[0].lower() == target_name:
+                    lib_key = library_name_key(self._extract_library_name(filename, filepath))
+                    if lib_key == target_key or os.path.splitext(filename)[0].lower() == target_name:
                         raise ValueError(f"Cannot delete bundled stock library '{name}'.")
 
         raise FileNotFoundError(f"Library '{name}' not found in user libraries.")
@@ -1099,16 +1212,12 @@ class LibraryManager:
         """
         source_folder = self._get_registered_folder(source_name)
         if source_folder is None:
-            libraries = self.list_libraries()
-            source = next(
-                (lib for lib in libraries if lib["name"].lower() == source_name.strip().lower()),
-                None,
-            )
+            source = self._find_listed_library(source_name)
             if source is None:
                 source = next(
                     (
                         lib
-                        for lib in libraries
+                        for lib in self.list_libraries()
                         if os.path.splitext(lib["filename"])[0].lower() == source_name.strip().lower()
                     ),
                     None,
@@ -1406,10 +1515,10 @@ class LibraryManager:
         directly usable by create_profiles_tool.
         """
         profiles = {}
-        libs = self.list_libraries()
-        for lib in libs:
+        libs, _folders, _problem = self._library_listing()
+        for lib in sorted(libs, key=_listing_order):
             try:
-                data = self.get_library(lib["name"])
+                data = self._load_listed_library(lib)
                 # Strip internal metadata before handing to create_profiles_tool so it only sees families
                 clean_families = {k: v for k, v in data.items() if not k.startswith("_")}
                 profiles[lib["name"]] = clean_families

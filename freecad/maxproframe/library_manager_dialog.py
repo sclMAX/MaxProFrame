@@ -541,6 +541,14 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         self.list_libraries.currentItemChanged.connect(self._on_library_selection_changed)
         self.list_libraries.itemSelectionChanged.connect(self._update_section_buttons)
         lib_layout.addWidget(self.list_libraries, 1)
+        # Why folder libraries are hidden or listed under another name; plain text, names come from shared files.
+        self.lbl_library_notice = QtWidgets.QLabel()
+        self.lbl_library_notice.setTextFormat(QtCore.Qt.PlainText)
+        self.lbl_library_notice.setWordWrap(True)
+        self.lbl_library_notice.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        self.lbl_library_notice.setProperty("is_warning", True)
+        self.lbl_library_notice.hide()
+        lib_layout.addWidget(self.lbl_library_notice)
 
         family_widget = QtWidgets.QWidget()
         family_layout = QtWidgets.QVBoxLayout(family_widget)
@@ -774,6 +782,9 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             self._set_status(translate("MaxProFrame", "Error loading libraries: %s") % str(err), is_error=True)
             return False
 
+        renamed = {lib["name"]: self._renamed_library_notice(lib) for lib in libs if lib.get("library_name")}
+        self._show_library_notices(renamed)
+
         self._refresh_load_error = None
         self._in_refresh = True
         target_item = None
@@ -795,7 +806,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 item = QtWidgets.QListWidgetItem(f"{tag}{lib['name']}")
                 item.setData(QtCore.Qt.UserRole, lib)
                 if lib.get("folder_path"):
-                    item.setToolTip(lib["folder_path"])
+                    item.setToolTip("\n".join(filter(None, (lib["folder_path"], renamed.get(lib["name"])))))
                 self.list_libraries.addItem(item)
                 if select_name and lib["name"].lower() == select_name.lower():
                     target_item = item
@@ -821,6 +832,30 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             return False
 
         return True
+
+    @staticmethod
+    def _renamed_library_notice(lib):
+        return translate(
+            "MaxProFrame",
+            "Folder library '%s' in '%s' is listed as '%s' because another library already uses that name.",
+        ) % (lib["library_name"], lib.get("folder_path", ""), lib["name"])
+
+    def _show_library_notices(self, renamed):
+        """Shows under the list why folder libraries are hidden (S3) or listed under another name (S2)."""
+        notices = []
+        registry_error = self.manager.get_registry_error()
+        if registry_error:
+            notices.append(
+                translate(
+                    "MaxProFrame",
+                    "The folder library registry cannot be read, so folder libraries are hidden until it is "
+                    "repaired: %s",
+                )
+                % registry_error
+            )
+        notices.extend(renamed.values())
+        self.lbl_library_notice.setText("\n".join(notices))
+        self.lbl_library_notice.setVisible(bool(notices))
 
     def _prompt_dirty_save(self, closing=False):
         """

@@ -1,5 +1,13 @@
 ## Changelog
 
+* Unreleased
+
+  Closes the security gaps found in the library threat model (`docs/security/threat-model.md`): files that come from other people.
+
+  **Security**
+  - **A shared folder library can no longer take the place of a stock or user library**: when its name is already used (also when it only differs in case, spaces, invisible characters or Unicode form), it is listed as "Name (Folder)" everywhere, and the Library Manager says which library was renamed and why. Its `library.json` keeps its own name.
+  - **A damaged library registry no longer hides every library**: the stock and user libraries stay available, the Library Manager and the Report view say the registry cannot be read, and the file is left as it is.
+
 * v1.17.1 (2026-12-10)
 
   Answers the [FreeCAD/Addons#220](https://github.com/FreeCAD/Addons/issues/220) review of the addon.

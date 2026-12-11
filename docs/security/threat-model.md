@@ -107,7 +107,7 @@ The portable design expects folders on shared drives ("podria elejir una carpeta
 
 | STRIDE | Threat | Mitigation in place (code) | Residual risk | Open question |
 |---|---|---|---|---|
-| S | Someone edits the shared `library.json` after registration so its `_metadata.name` equals a stock or legacy library | `_check_name_collision` runs on create, register, save, duplicate and ZIP import | Not re-checked on read: `list_libraries` lists the legacy `[User]` libraries, then registered folders, then stock, and skips any later name already seen, so the renamed folder library **hides the stock catalog of that name** in the manager and in `get_all_profiles` (profile creation) | Q6 |
+| S | Someone edits the shared `library.json` after registration so its `_metadata.name` equals a stock or legacy library | `_check_name_collision` runs on create, register, save, duplicate and ZIP import. On read, `LibraryManager._library_listing` gives the plain name to legacy `[User]` libraries, then stock, then registered folders in registry order; a later folder whose name key (`library_name_key`: NFKC, invisible characters dropped, stripped, case-folded) is taken is listed as `<name> (<folder>)`, and every lookup (`_find_listed_library`) resolves names the same way. The Library Manager names each renamed library (`library_manager_dialog.py:_show_library_notices`) | Look-alike names outside the key (other scripts' homoglyphs) still get the `(<folder>)` suffix, so they never take a stock or user name | — |
 | T | Someone replaces a section asset or the catalog values (dimensions, weight, material) | Profiles placed in a project keep a document-local copy of the section (`section_library.py:get_or_import_section_sketch` → `capture_section_sketch`), so existing projects do not change; the material of a folder library is immutable on save (`LibraryManager.save_folder_library`) | Nothing detects a changed asset or catalog (no hash or signature); new profiles use whatever the folder holds | Q1 |
 | R | Who changed a shared library is unknown | None; left to the sync tool (S6) | — | — |
 | I | Saving writes outside the folder | `_validate_not_symlink_escape` on `library.json`; `section_capture.py:save_section_asset` refuses a `sections` symlink escaping the root and publishes with `os.replace` from a temp dir inside `sections/` | — | — |
@@ -159,17 +159,17 @@ so browsing a library can reach the second path.
 | T | A partial write corrupts the registry | `_save_registry` writes a `mkstemp` file, `fsync`, then `os.replace` | — | — |
 | R | — | — | — | — |
 | I | The list of local library paths leaves the machine | The registry lives in `<user_dir>/.registry/` and is never put in a ZIP ([library ZIP guide](../library-zip.md)) | > Inferred: if `MAXPROFRAME_USER_PROFILES_DIR` ([config](../operations/config.md)) points at a shared folder, the registry and every default library folder are shared with it | Q7 |
-| D | A corrupt registry | Fails closed: corrupt JSON or schema raises `ValueError` in `_load_registry`; only a missing file means "no folders" | `list_libraries` calls `_load_registry` without a guard, so while the file is corrupt listing fails for every library, stock included (manager window, `get_all_profiles` in `create_profiles_tool.py`) | — |
+| D | A corrupt registry | Writes fail closed: corrupt JSON, bad schema or a too deeply nested file raises `ValueError` in `_load_registry`; only a missing file means "no folders". Reads degrade: listing and lookups use `_read_registry`, which keeps the stock and legacy libraries, reports the problem once in the Report view and in the Library Manager (`get_registry_error`) and leaves the file unchanged | Folder libraries stay hidden until the registry is repaired by hand | — |
 | E | — | The registry only lists paths; it is written only by `LibraryManager` | — | — |
 
 ## Findings
 
-Security-relevant gaps found while checking the code at `0e7f30c` (none is fixed here):
+Security-relevant gaps found while checking the code at `0e7f30c`, and their status (`odd/tasks/library-security.md`):
 
-1. **Name shadowing by a shared folder library**: `library_manager.py:LibraryManager.list_libraries` hides a stock
-   catalog whose name a registered folder library takes, and the name check (`_check_name_collision`) runs only when
-   MaxProFrame itself writes. A shared `library.json` edited by someone else can replace "IPE" or any stock catalog in
-   the profile tool.
+1. **Name shadowing by a shared folder library** (fixed: qualified names, B2/S): `list_libraries` hid a stock
+   catalog whose name a registered folder library took, and the name check (`_check_name_collision`) ran only when
+   MaxProFrame itself wrote. A shared `library.json` edited by someone else could replace "IPE" or any stock catalog
+   in the profile tool. The same change makes a corrupt registry hide only folder libraries (B5/D).
 2. **Untrusted documents loaded by FreeCAD before type checks**: `section_library.py:get_or_import_section_sketch`
    and `SectionEditSession.open` open the shared asset in place; `custom_profile_cards.py:render_custom_section_thumbnail`
    falls back to `App.openDocument` on a temp copy when the direct read finds no face, which a crafted asset can force.
@@ -193,6 +193,6 @@ Security-relevant gaps found while checking the code at `0e7f30c` (none is fixed
 - Q5. Is loading a crafted `.FCStd` with `App.openDocument` able to run code in the FreeCAD versions MaxProFrame
   supports (1.1.4 and newer)? If so, should assets be pre-checked (for example only `Sketcher::SketchObject` objects
   in `Document.xml`, through `safe_xml`) before FreeCAD loads them? TBD (owner: sclMAX)
-- Q6. Should a registered folder library whose name now collides be refused or shown under another name instead of
-  hiding a stock or legacy library? TBD (owner: sclMAX)
+- Q6. Answered: a colliding folder library is shown under a qualified name, "Mostrar las dos con nombre calificado"
+  (`odd/tasks/library-security.md` S2).
 - Q7. Is pointing `MAXPROFRAME_USER_PROFILES_DIR` at a shared folder supported? TBD (owner: sclMAX)

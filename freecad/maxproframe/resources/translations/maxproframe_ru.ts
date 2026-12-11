@@ -336,32 +336,32 @@
         <translation>Не удалось подтвердить режим редактирования эскиза.</translation>
     </message>
     <message>
-        <source>Could not create library &apos;%s&apos;: %s</source>
-        <translation>Не удалось создать библиотеку &apos;%s&apos;: %s</translation>
+        <source>Could not create library '%s': %s</source>
+        <translation>Не удалось создать библиотеку '%s': %s</translation>
     </message>
     <message>
         <source>Could not import library: %s</source>
         <translation>Не удалось импортировать библиотеку: %s</translation>
     </message>
     <message>
-        <source>Could not export library &apos;%s&apos;: %s</source>
-        <translation>Не удалось экспортировать библиотеку &apos;%s&apos;: %s</translation>
+        <source>Could not export library '%s': %s</source>
+        <translation>Не удалось экспортировать библиотеку '%s': %s</translation>
     </message>
     <message>
         <source>Could not register folder library: %s</source>
         <translation>Не удалось зарегистрировать библиотеку папок: %s</translation>
     </message>
     <message>
-        <source>Could not duplicate library &apos;%s&apos;: %s</source>
-        <translation>Не удалось дублировать библиотеку &apos;%s&apos;: %s</translation>
+        <source>Could not duplicate library '%s': %s</source>
+        <translation>Не удалось дублировать библиотеку '%s': %s</translation>
     </message>
     <message>
-        <source>Could not unregister folder library &apos;%s&apos;: %s</source>
-        <translation>Не удалось отменить регистрацию папки библиотеки. &apos;%s&apos;: %s</translation>
+        <source>Could not unregister folder library '%s': %s</source>
+        <translation>Не удалось отменить регистрацию папки библиотеки. '%s': %s</translation>
     </message>
     <message>
-        <source>Could not delete library &apos;%s&apos;: %s</source>
-        <translation>Не удалось удалить библиотеку &apos;%s&apos;: %s</translation>
+        <source>Could not delete library '%s': %s</source>
+        <translation>Не удалось удалить библиотеку '%s': %s</translation>
     </message>
     <message>
         <source>Could not import DXF: %s</source>
@@ -442,12 +442,12 @@ Material: %s (%s g/cm³)</source>
         <translation>Сохранить изменения перед экспортом библиотеки?</translation>
     </message>
     <message>
-        <source>Library &apos;%s&apos; imported successfully.</source>
-        <translation>Библиотека &apos;%s&apos; успешно импортирована.</translation>
+        <source>Library '%s' imported successfully.</source>
+        <translation>Библиотека '%s' успешно импортирована.</translation>
     </message>
     <message>
-        <source>Library &apos;%s&apos; exported successfully.</source>
-        <translation>Библиотека &apos;%s&apos; успешно экспортирована.</translation>
+        <source>Library '%s' exported successfully.</source>
+        <translation>Библиотека '%s' успешно экспортирована.</translation>
     </message>
     <message>
         <source>Library Folder:</source>
@@ -582,7 +582,7 @@ Material: %s (%s g/cm³)</source>
         <translation>Библиотека пользователя: %s (доступна для редактирования)</translation>
     </message>
     <message>
-        <source>System Library: %s (Read-only - Use &apos;Duplicate&apos; to customize)</source>
+        <source>System Library: %s (Read-only - Use 'Duplicate' to customize)</source>
         <translation>Системная библиотека: %s (Только для чтения — используйте «Дублировать» для внесения изменений)</translation>
     </message>
     <message>
@@ -682,8 +682,8 @@ Material: %s (%s g/cm³)</source>
         <translation>Удалить размер</translation>
     </message>
     <message>
-        <source>Remove size &apos;%s&apos;?</source>
-        <translation>Удалить размер &apos;%s&apos;?</translation>
+        <source>Remove size '%s'?</source>
+        <translation>Удалить размер '%s'?</translation>
     </message>
     <message>
         <source>Calculate Theoretical Weight</source>
@@ -738,7 +738,7 @@ Material: %s (%s g/cm³)</source>
         <translation>Библиотека пользователя: %s | Материал: %s (Редактируемый)</translation>
     </message>
     <message>
-        <source>System Library: %s | Material: %s (Read-only - Use &apos;Duplicate&apos; to customize)</source>
+        <source>System Library: %s | Material: %s (Read-only - Use 'Duplicate' to customize)</source>
         <translation>Системная библиотека: %s | Материал: %s (Только для чтения — используйте «Дублировать» для внесения изменений)</translation>
     </message>
     <message>
@@ -774,40 +774,40 @@ Material: %s (%s g/cm³)</source>
         <translation>Название библиотеки (например, «Алюминиевые трубы»):</translation>
     </message>
     <message>
-        <source>A library named &apos;%s&apos; or equivalent file already exists.</source>
-        <translation>Библиотека с именем &apos;%s&apos; или эквивалентный файл уже существует.</translation>
+        <source>A library named '%s' or equivalent file already exists.</source>
+        <translation>Библиотека с именем '%s' или эквивалентный файл уже существует.</translation>
     </message>
     <message>
-        <source>Library &apos;%s&apos; created successfully.</source>
-        <translation>Библиотека &apos;%s&apos; успешно создана.</translation>
+        <source>Library '%s' created successfully.</source>
+        <translation>Библиотека '%s' успешно создана.</translation>
     </message>
     <message>
         <source>Duplicate Library</source>
         <translation>Дублировать библиотеку</translation>
     </message>
     <message>
-        <source>New name for copy of &apos;%s&apos;:</source>
-        <translation>Новое название для копии &apos;%s&apos;:</translation>
+        <source>New name for copy of '%s':</source>
+        <translation>Новое название для копии '%s':</translation>
     </message>
     <message>
         <source>%s Custom</source>
         <translation>%s: пользовательский</translation>
     </message>
     <message>
-        <source>Library duplicated as &apos;%s&apos;.</source>
-        <translation>Библиотека дублирована как &apos;%s&apos;.</translation>
+        <source>Library duplicated as '%s'.</source>
+        <translation>Библиотека дублирована как '%s'.</translation>
     </message>
     <message>
         <source>Confirm deletion</source>
         <translation>Подтвердите удаление</translation>
     </message>
     <message>
-        <source>Are you sure you want to delete library &apos;%s&apos;?</source>
-        <translation>Вы уверены, что хотите удалить библиотеку &apos;%s&apos;?</translation>
+        <source>Are you sure you want to delete library '%s'?</source>
+        <translation>Вы уверены, что хотите удалить библиотеку '%s'?</translation>
     </message>
     <message>
-        <source>Library &apos;%s&apos; deleted.</source>
-        <translation>Библиотека &apos;%s&apos; удалена.</translation>
+        <source>Library '%s' deleted.</source>
+        <translation>Библиотека '%s' удалена.</translation>
     </message>
     <message>
         <source>Add Family</source>
@@ -822,8 +822,8 @@ Material: %s (%s g/cm³)</source>
         <translation>Удалить семейство</translation>
     </message>
     <message>
-        <source>Delete family &apos;%s&apos; and all its dimensions?</source>
-        <translation>Удалить семейство &apos;%s&apos; и все его размерности?</translation>
+        <source>Delete family '%s' and all its dimensions?</source>
+        <translation>Удалить семейство '%s' и все его размерности?</translation>
     </message>
     <message>
         <source>You must select or create a family before adding dimensions.</source>
@@ -862,8 +862,8 @@ Material: %s (%s g/cm³)</source>
         <translation>Невозможно сохранить осиротевшие размерности без активного семейства.</translation>
     </message>
     <message>
-        <source>Library &apos;%s&apos; saved successfully.</source>
-        <translation>Библиотека &apos;%s&apos; успешно сохранена.</translation>
+        <source>Library '%s' saved successfully.</source>
+        <translation>Библиотека '%s' успешно сохранена.</translation>
     </message>
     <message>
         <source>Duplicate size codes found: %s. Each size must have a unique code.</source>
@@ -878,8 +878,8 @@ Material: %s (%s g/cm³)</source>
         <translation>Предупреждение</translation>
     </message>
     <message>
-        <source>A family variant for &apos;%s&apos; (%s) already exists in this library.</source>
-        <translation>Вариант семейства для &apos;%s&apos; (%s) уже существует в этой библиотеке.</translation>
+        <source>A family variant for '%s' (%s) already exists in this library.</source>
+        <translation>Вариант семейства для '%s' (%s) уже существует в этой библиотеке.</translation>
     </message>
     <message>
         <source>Fillet</source>
@@ -910,12 +910,20 @@ Material: %s (%s g/cm³)</source>
         <translation>Ошибка при загрузке библиотек: %s</translation>
     </message>
     <message>
+        <source>The folder library registry cannot be read, so folder libraries are hidden until it is repaired: %s</source>
+        <translation>Не удаётся прочитать реестр библиотек папок, поэтому библиотеки папок скрыты, пока он не будет исправлен: %s</translation>
+    </message>
+    <message>
+        <source>Folder library '%s' in '%s' is listed as '%s' because another library already uses that name.</source>
+        <translation>Библиотека папок '%s' из '%s' показана как '%s', потому что это имя уже использует другая библиотека.</translation>
+    </message>
+    <message>
         <source>[Folder] </source>
         <translation>[Папка] </translation>
     </message>
     <message>
-        <source>Error loading library &apos;%s&apos;: %s</source>
-        <translation>Ошибка при загрузке библиотеки &apos;%s&apos;: %s</translation>
+        <source>Error loading library '%s': %s</source>
+        <translation>Ошибка при загрузке библиотеки '%s': %s</translation>
     </message>
     <message>
         <source>Unregister Folder Library</source>
@@ -926,24 +934,24 @@ Material: %s (%s g/cm³)</source>
         <translation>Библиотека папок: %s%s | Материал: %s (доступен для редактирования)</translation>
     </message>
     <message>
-        <source>Invalid weight &apos;%s&apos; for custom profile &apos;%s&apos;. Weight must be a positive finite number.</source>
-        <translation>Недопустимый вес &apos;%s&apos; для пользовательского профиля &apos;%s&apos;. Вес должен быть положительным конечным числом.</translation>
+        <source>Invalid weight '%s' for custom profile '%s'. Weight must be a positive finite number.</source>
+        <translation>Недопустимый вес '%s' для пользовательского профиля '%s'. Вес должен быть положительным конечным числом.</translation>
     </message>
     <message>
         <source>Select Empty Folder for Library</source>
         <translation>Выберите пустую папку для библиотеки</translation>
     </message>
     <message>
-        <source>Folder library &apos;%s&apos; created successfully.</source>
-        <translation>Библиотека папок &apos;%s&apos; успешно создана.</translation>
+        <source>Folder library '%s' created successfully.</source>
+        <translation>Библиотека папок '%s' успешно создана.</translation>
     </message>
     <message>
         <source>Select Existing Folder Library Directory</source>
         <translation>Выберите существующую папку (каталог библиотеки)</translation>
     </message>
     <message>
-        <source>Folder library &apos;%s&apos; registered successfully.</source>
-        <translation>Библиотека папок &apos;%s&apos; успешно зарегистрирована.</translation>
+        <source>Folder library '%s' registered successfully.</source>
+        <translation>Библиотека папок '%s' успешно зарегистрирована.</translation>
     </message>
     <message>
         <source>Select Empty Folder for Duplicated Library</source>
@@ -954,16 +962,16 @@ Material: %s (%s g/cm³)</source>
         <translation>Подтвердить отмену регистрации</translation>
     </message>
     <message>
-        <source>Unregister folder library &apos;%s&apos;?
+        <source>Unregister folder library '%s'?
 
 All files and sketches on disk will be kept intact.</source>
-        <translation>Удалить библиотеку папок &apos;%s&apos;?
+        <translation>Удалить библиотеку папок '%s'?
 
 Все файлы и скетчи на диске останутся в сохранности.</translation>
     </message>
     <message>
-        <source>Folder library &apos;%s&apos; unregistered.</source>
-        <translation>Библиотека папок &apos;%s&apos; отменена в регистрации.</translation>
+        <source>Folder library '%s' unregistered.</source>
+        <translation>Библиотека папок '%s' отменена в регистрации.</translation>
     </message>
     <message>
         <source>Cannot delete size with invalid asset path: %s</source>
@@ -1006,8 +1014,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Не удалось сохранить ресурс раздела: %s</translation>
     </message>
     <message>
-        <source>Captured section &apos;%s&apos; successfully.</source>
-        <translation>Раздел &apos;%s&apos; успешно захвачен.</translation>
+        <source>Captured section '%s' successfully.</source>
+        <translation>Раздел '%s' успешно захвачен.</translation>
     </message>
     <message>
         <source>Select a section row to edit.</source>
@@ -1030,11 +1038,11 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Не удалось открыть раздел для редактирования: %s</translation>
     </message>
     <message>
-        <source>Section opened in FreeCAD. Edit sketch, then click &apos;Apply Section Edit&apos;.</source>
+        <source>Section opened in FreeCAD. Edit sketch, then click 'Apply Section Edit'.</source>
         <translation>Сечение открыто в FreeCAD. Отредактируйте эскиз, затем нажмите «Применить правки сечения» (Apply Section Edit).</translation>
     </message>
     <message>
-        <source>No active section edit session. Click &apos;Edit Section&apos; first.</source>
+        <source>No active section edit session. Click 'Edit Section' first.</source>
         <translation>Активный сеанс редактирования раздела отсутствует. Сначала нажмите «Редактировать раздел».</translation>
     </message>
     <message>
@@ -2328,7 +2336,7 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Углы 1 и 2 повернуты на 90° вдоль кромки (той стороны, которая не является ровным срезом)</translation>
     </message>
     <message>
-        <source>Can&apos;t compute the angle, do it yourself !</source>
+        <source>Can't compute the angle, do it yourself !</source>
         <translation>Угол рассчитать невозможно: вычислите его вручную!</translation>
     </message>
     <message>
@@ -3387,11 +3395,11 @@ Select Edges or set Length
         <translation>Шаблон профиля</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Profile Pattern&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a profile, a trimmed profile, a cutout or a drill hole and click a straight edge for the direction: the copies are Links placed by count and pitch (in the edge&apos;s sense, inverted or symmetric) or between two faces with equal gaps. A change to the piece shows on every copy; the BOM counts them with its ID. Double-click the pattern to edit it.</source>
+        <source>&lt;b&gt;Profile Pattern&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a profile, a trimmed profile, a cutout or a drill hole and click a straight edge for the direction: the copies are Links placed by count and pitch (in the edge's sense, inverted or symmetric) or between two faces with equal gaps. A change to the piece shows on every copy; the BOM counts them with its ID. Double-click the pattern to edit it.</source>
         <translation type="vanished">&lt;b&gt;Массив профилей&lt;/b&gt;&lt;br&gt;&lt;br&gt;Выберите профиль, обрезанный профиль, вырез или отверстие, а затем укажите прямолинейное ребро для определения направления. Копии могут быть созданы как связанные элементы (с заданным количеством и шагом — в направлении ребра, в обратном направлении или симметрично) либо размещены между двумя гранями с равными промежутками. Любое изменение исходного элемента отражается на всех его копиях; в спецификации (BOM) они учитываются под своим идентификатором. Чтобы отредактировать массив, дважды щелкните по нему.</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Profile Pattern&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a profile, a trimmed profile, a cutout, a drill hole or a folded bar and click a straight edge for the direction: the copies are Links placed by count and pitch (in the edge&apos;s sense, inverted or symmetric) or between two faces with equal gaps. A change to the piece shows on every copy; the BOM counts them with its ID. Double-click the pattern to edit it.</source>
+        <source>&lt;b&gt;Profile Pattern&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a profile, a trimmed profile, a cutout, a drill hole or a folded bar and click a straight edge for the direction: the copies are Links placed by count and pitch (in the edge's sense, inverted or symmetric) or between two faces with equal gaps. A change to the piece shows on every copy; the BOM counts them with its ID. Double-click the pattern to edit it.</source>
         <translation>&lt;b&gt;Шаблон профиля&lt;/b&gt;&lt;br&gt;&lt;br&gt;Выберите профиль, обрезанный профиль, вырез, отверстие или гнутую заготовку и щелкните по прямолинейному ребру, чтобы задать направление: копии создаются как ссылки (Links), размещенные по количеству и шагу (в направлении ребра, в обратном направлении или симметрично) либо между двумя гранями с равными зазорами. Любое изменение элемента отражается на всех копиях; в спецификации (BOM) они учитываются под его идентификатором. Чтобы отредактировать шаблон, дважды щелкните по нему.</translation>
     </message>
 </context>

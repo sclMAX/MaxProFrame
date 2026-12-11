@@ -682,6 +682,14 @@ Material: %s (%s g/cm³)</translation>
         <translation>Error al cargar las bibliotecas: %s</translation>
     </message>
     <message>
+        <source>The folder library registry cannot be read, so folder libraries are hidden until it is repaired: %s</source>
+        <translation>No se puede leer el registro de bibliotecas en carpeta, así que esas bibliotecas quedan ocultas hasta repararlo: %s</translation>
+    </message>
+    <message>
+        <source>Folder library '%s' in '%s' is listed as '%s' because another library already uses that name.</source>
+        <translation>La biblioteca en carpeta '%s' de '%s' aparece como '%s' porque otra biblioteca ya usa ese nombre.</translation>
+    </message>
+    <message>
         <source>[Folder] </source>
         <translation>[Carpeta] </translation>
     </message>
