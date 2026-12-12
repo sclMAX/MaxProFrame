@@ -1,6 +1,6 @@
 ## Changelog
 
-* Unreleased
+* v1.17.2 (2026-12-12)
 
   Closes the security gaps found in the library threat model (`docs/security/threat-model.md`): files that come from other people.
 
