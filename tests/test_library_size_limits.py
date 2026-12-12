@@ -77,6 +77,18 @@ class SizeLimitFixture(unittest.TestCase):
         self.assertIn("1 KiB", message)
 
 
+class NotARegularRegistryTest(SizeLimitFixture):
+    def test_a_registry_that_is_not_a_regular_file_is_a_corrupt_registry(self):
+        os.makedirs(self.registry_path)
+        self.assertEqual(self.names(), ["Legacy", "Metal"])
+        problem = self.manager.get_registry_error()
+        self.assertIn("Corrupt registry at", problem)
+        self.assertIn(self.registry_path, problem)
+        with self.assertRaisesRegex(ValueError, "Corrupt registry at"):
+            self.manager.register_folder_library(self.folder("Good", "Good", "GoodFamily"))
+        self.assertTrue(os.path.isdir(self.registry_path))
+
+
 class OversizeRegistryTest(SizeLimitFixture):
     def setUp(self):
         super().setUp()

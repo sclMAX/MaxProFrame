@@ -8,6 +8,11 @@ import json
 import os
 import stat
 
+try:
+    import fcntl
+except ImportError:  # Windows: no FIFOs, files open in blocking mode
+    fcntl = None
+
 from freecad.maxproframe.library_archive import MAX_MEMBER_BYTES
 
 # Patched by tests through this module, so every reader picks it up at call time.
@@ -45,30 +50,42 @@ _CHUNK_BYTES = 64 * 1024
 _OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
 
 
+def _read_chunks(stream, descriptor, limit):
+    """Up to limit + 1 bytes of an open regular file, read in chunks."""
+    chunks = []
+    size = 0
+    while size <= limit:
+        chunk = stream.read(min(_CHUNK_BYTES, limit + 1 - size))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        size += len(chunk)
+    return b"".join(chunks)
+
+
 def read_bounded_bytes(path, limit=None):
     """The bytes of path, or FileTooLarge when it holds more than limit bytes (MAX_FILE_BYTES by default).
 
-    Only a regular file is read (NotARegularFile otherwise), opened without waiting on a FIFO, and in chunks, so a
-    small file never costs a buffer of the whole limit.
+    Only a regular file is read (NotARegularFile otherwise): its kind is checked before it is opened, so a device is
+    never opened, and again on the open descriptor, which is opened without waiting on a FIFO and then read in
+    blocking mode and in chunks, so a small file never costs a buffer of the whole limit.
     """
     limit = MAX_FILE_BYTES if limit is None else limit
-    if os.stat(path).st_size > limit:
+    info = os.stat(path)
+    if not stat.S_ISREG(info.st_mode):
+        raise NotARegularFile(path)
+    if info.st_size > limit:
         raise FileTooLarge(path, limit)
     descriptor = os.open(path, _OPEN_FLAGS)
     with os.fdopen(descriptor, "rb", buffering=0) as stream:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise NotARegularFile(path)
-        chunks = []
-        size = 0
-        while size <= limit:
-            chunk = stream.read(min(_CHUNK_BYTES, limit + 1 - size))
-            if not chunk:
-                break
-            chunks.append(chunk)
-            size += len(chunk)
-    if size > limit:
+        if fcntl is not None:
+            fcntl.fcntl(descriptor, fcntl.F_SETFL, fcntl.fcntl(descriptor, fcntl.F_GETFL) & ~os.O_NONBLOCK)
+        data = _read_chunks(stream, descriptor, limit)
+    if len(data) > limit:
         raise FileTooLarge(path, limit)
-    return b"".join(chunks)
+    return data
 
 
 def load_bounded_json(path, limit=None, encoding="utf-8"):

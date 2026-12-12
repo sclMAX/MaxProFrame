@@ -40,7 +40,7 @@ class FileLimitsTest(unittest.TestCase):
 
     def test_file_over_the_limit_is_refused_by_its_size_before_reading(self):
         path = self.write("big.dxf", b"a" * 2048)
-        with patch("builtins.open", wraps=open) as opened:
+        with patch.object(file_limits.os, "open", wraps=os.open) as opened:
             with self.assertRaises(FileTooLarge) as caught:
                 read_bounded_bytes(path)
         self.assertIsInstance(caught.exception, ValueError)
@@ -58,6 +58,7 @@ class FileLimitsTest(unittest.TestCase):
 
         class SmallStat:
             st_size = 10
+            st_mode = real_stat(path).st_mode
 
         def stale_stat(target, *args, **kwargs):
             return SmallStat() if os.fspath(target) == path else real_stat(target, *args, **kwargs)
@@ -95,8 +96,28 @@ class FileLimitsTest(unittest.TestCase):
     def test_a_link_to_a_device_is_refused(self):
         link = os.path.join(self.root, "zero.json")
         os.symlink("/dev/zero", link)
-        with self.assertRaisesRegex(NotARegularFile, "'zero.json'"):
-            read_bounded_bytes(link)
+        # Refused by its kind before it is opened: opening some devices has side effects.
+        with patch.object(file_limits.os, "open", wraps=os.open) as opened:
+            with self.assertRaisesRegex(NotARegularFile, "'zero.json'"):
+                read_bounded_bytes(link)
+        opened.assert_not_called()
+
+    def test_a_regular_file_is_read_in_blocking_mode(self):
+        # O_NONBLOCK only guards the open against a FIFO; reads must not stop early on a mount that honours it.
+        path = self.write("library.json", b"a" * 300)
+        flags = []
+        real_read = file_limits._read_chunks
+
+        def spy(stream, descriptor, limit):
+            if hasattr(os, "O_NONBLOCK"):
+                import fcntl
+
+                flags.append(fcntl.fcntl(descriptor, fcntl.F_GETFL) & os.O_NONBLOCK)
+            return real_read(stream, descriptor, limit)
+
+        with patch.object(file_limits, "_read_chunks", side_effect=spy):
+            self.assertEqual(len(read_bounded_bytes(path)), 300)
+        self.assertTrue(all(flag == 0 for flag in flags))
 
     def test_a_small_file_does_not_allocate_the_whole_limit(self):
         path = self.write("folders.json", b"{}")

@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import unicodedata
 
-from freecad.maxproframe.file_limits import FileTooLarge, load_bounded_json, read_bounded_bytes
+from freecad.maxproframe.file_limits import FileTooLarge, NotARegularFile, load_bounded_json, read_bounded_bytes
 
 # Standard densities in g/cm3 (equivalent to kg/dm3)
 STANDARD_DENSITIES = {
@@ -366,7 +366,7 @@ class LibraryManager:
             return []
         try:
             content = read_bounded_bytes(self.registry_path).decode("utf-8")
-        except FileTooLarge as err:
+        except (FileTooLarge, NotARegularFile) as err:
             # S5: never read whole; a registry over the size limit is a corrupt registry.
             raise ValueError(f"Corrupt registry at '{self.registry_path}': {err}") from err
 
