@@ -182,3 +182,6 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
   RED (realpath called on /mnt/offline-share/Lib) -> GREEN, 57 native tests. Follow-ups left: Create Profile preview
   traceback on a bad section (pre-existing), once-per-session unreadable notice never cleared, member EIO reported as
   invalid archive, fixture tearDownClass and unasserted preview errors in test_unreadable_section_assets.
+- L29 72384e6 native review APPROVED (lineage review-3d4936dc3f4394bf). Advisory: hashing legacy text assumes it was
+  canonical; the pre-S6 writer stored canonical_root (realpath), so it holds for MaxProFrame-written values; a library
+  moved since would not have matched before either. Full native suite (stable, unsharded, one FreeCAD) launched.
