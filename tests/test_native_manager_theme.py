@@ -31,8 +31,7 @@ THEMES = (
 
 
 def stylesheet(theme):
-    return (
-        """
+    return """
         QDialog { background-color: %(surface)s; color: %(ink)s; }
         QLabel {
             background-color: %(surface)s; color: %(ink)s;
@@ -43,9 +42,7 @@ def stylesheet(theme):
             border: 1px solid %(ink)s; padding: 6px 16px;
         }
         QPushButton:disabled { background-color: %(surface)s; color: %(disabled)s; }
-    """
-        % theme
-    )
+    """ % theme
 
 
 class TestNativeManagerTheme(unittest.TestCase):

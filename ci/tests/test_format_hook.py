@@ -28,8 +28,8 @@ class FormatHookTests(unittest.TestCase):
         config = (ROOT / ".pre-commit-config.yaml").read_text()
         requirements = (ROOT / "ci" / "requirements-format.txt").read_text()
         self.assertIn("isort==6.0.1", requirements)
-        self.assertIn("black==25.1.0", requirements)
-        self.assertLess(config.index("rev: 6.0.1"), config.index("rev: 25.1.0"))
+        self.assertIn("black==26.12.0", requirements)
+        self.assertLess(config.index("rev: 6.0.1"), config.index("rev: 26.12.0"))
         self.assertLess(config.index("id: isort"), config.index("id: black"))
 
     def test_installer_refuses_foreign_hook_and_is_idempotent(self):

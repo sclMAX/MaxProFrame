@@ -28,8 +28,8 @@ class PatternFixture(OneWallFixture):
         return body, cutout, body.Shape.getElement(top).CenterOfMass
 
     def set_pattern(self, cutout, backward=(0, 50.0), forward=(0, 50.0)):
-        (cutout.AlongBackwardCount, cutout.AlongBackwardPitch) = backward
-        (cutout.AlongForwardCount, cutout.AlongForwardPitch) = forward
+        cutout.AlongBackwardCount, cutout.AlongBackwardPitch = backward
+        cutout.AlongForwardCount, cutout.AlongForwardPitch = forward
         self.doc.recompute()
 
     def hole(self):

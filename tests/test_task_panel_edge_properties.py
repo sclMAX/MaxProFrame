@@ -215,15 +215,13 @@ class TestTaskPanelEdgeProperties(unittest.TestCase):
         form = panel.form[0]
         form.resize(420, 900)
         # Representative OpenDark rules: group title spacing and styled tool buttons.
-        form.setStyleSheet(
-            """
+        form.setStyleSheet("""
             QWidget { background-color: #282828; color: #eeeeee; }
             QGroupBox { margin-top: 1.5ex; padding-top: 10px; border-top: 3px solid #777777; }
             QToolButton { border: 1px solid #4488cc; background-color: #333333; }
             QToolButton:checked { background-color: #2266aa; }
             QFrame { border: 0px solid transparent; }
-        """
-        )
+        """)
         form.show()
         self.app.processEvents()
         button = panel.advanced_button
