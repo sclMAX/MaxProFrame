@@ -3,6 +3,78 @@
 <TS version="2.1" language="es" sourcelanguage="en">
 <context>
     <name>MaxProFrame</name>
+    <message>
+        <source>Section asset '{asset}' cannot be read: {error}.</source>
+        <translation>No se puede leer la sección '{asset}': {error}.</translation>
+    </message>
+    <message>
+        <source>{member} is not UTF-8</source>
+        <translation>{member} no está en UTF-8</translation>
+    </message>
+    <message>
+        <source>Section asset '{asset}' was refused: {reason}.</source>
+        <translation>Se rechazó la sección '{asset}': {reason}.</translation>
+    </message>
+    <message>
+        <source>more than {count} archive members</source>
+        <translation>más de {count} archivos en el archivo comprimido</translation>
+    </message>
+    <message>
+        <source>member {member} is duplicated, encrypted or uses an unsupported compression</source>
+        <translation>el archivo {member} está duplicado, cifrado o usa una compresión no admitida</translation>
+    </message>
+    <message>
+        <source>archive expands to more than {limit} MiB</source>
+        <translation>el archivo comprimido ocupa más de {limit} MiB al descomprimirlo</translation>
+    </message>
+    <message>
+        <source>member {member} is larger than {limit} MiB</source>
+        <translation>el archivo {member} ocupa más de {limit} MiB</translation>
+    </message>
+    <message>
+        <source>{member} is malformed or declares a DTD or entities</source>
+        <translation>{member} está mal formado o declara un DTD o entidades</translation>
+    </message>
+    <message>
+        <source>no Document.xml</source>
+        <translation>no tiene Document.xml</translation>
+    </message>
+    <message>
+        <source>not a valid FCStd archive</source>
+        <translation>no es un archivo FCStd válido</translation>
+    </message>
+    <message>
+        <source>contains a {type} object</source>
+        <translation>contiene un objeto {type}</translation>
+    </message>
+    <message>
+        <source>contains no sketch</source>
+        <translation>no contiene ningún croquis</translation>
+    </message>
+    <message>
+        <source>contains Python objects</source>
+        <translation>contiene objetos Python</translation>
+    </message>
+    <message>
+        <source>Document.xml is not the first archive member</source>
+        <translation>Document.xml no es el primer archivo del archivo comprimido</translation>
+    </message>
+    <message>
+        <source>data precedes the first archive member</source>
+        <translation>hay datos antes del primer archivo del archivo comprimido</translation>
+    </message>
+    <message>
+        <source>member {member} has another name in its local header</source>
+        <translation>el archivo {member} tiene otro nombre en su encabezado local</translation>
+    </message>
+    <message>
+        <source>{member} uses XML namespaces</source>
+        <translation>{member} usa espacios de nombres XML</translation>
+    </message>
+    <message>
+        <source>links to other documents</source>
+        <translation>enlaza con otros documentos</translation>
+    </message>
     <message><source>Uniform</source><translation>Uniforme</translation></message>
     <message><source>Per edge</source><translation>Por arista</translation></message>
     <message><source>Edge</source><translation>Arista</translation></message>
@@ -680,6 +752,14 @@ Material: %s (%s g/cm³)</translation>
     <message>
         <source>Error loading libraries: %s</source>
         <translation>Error al cargar las bibliotecas: %s</translation>
+    </message>
+    <message>
+        <source>The folder library registry cannot be read, so folder libraries are hidden until it is repaired: %s</source>
+        <translation>No se puede leer el registro de bibliotecas en carpeta, así que esas bibliotecas quedan ocultas hasta repararlo: %s</translation>
+    </message>
+    <message>
+        <source>Folder library '%s' in '%s' is listed as '%s' because another library already uses that name.</source>
+        <translation>La biblioteca en carpeta '%s' de '%s' aparece como '%s' porque otra biblioteca ya usa ese nombre.</translation>
     </message>
     <message>
         <source>[Folder] </source>

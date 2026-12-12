@@ -4,7 +4,9 @@ Coordinates path validation, dimension/weight extraction, deferred asset removal
 and autonomous working-copy editing for Custom Profile geometry entries.
 """
 
+import contextlib
 import copy
+import hashlib
 import math
 import os
 import shutil
@@ -16,6 +18,11 @@ import Part
 import Sketcher
 
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
+from freecad.maxproframe.section_asset_guard import (
+    SectionAssetUnreadable,
+    repack_section_asset,
+    repacked_section_asset,
+)
 from freecad.maxproframe.section_capture import capture_section_sketch, save_section_asset
 
 
@@ -159,7 +166,8 @@ def recalculate_custom_profile_weight(asset_full_path, object_name, target_densi
     temp_dir = tempfile.mkdtemp(prefix="ff_recalc_inspect_")
     try:
         temp_file = os.path.join(temp_dir, "inspect.FCStd")
-        shutil.copyfile(asset_full_path, temp_file)
+        # FreeCAD opens only the copy the guard repacks from the members it validated.
+        repack_section_asset(asset_full_path, temp_file, os.path.basename(asset_full_path))
 
         active_doc = getattr(App, "ActiveDocument", None)
         active_doc_name = active_doc.Name if active_doc else None
@@ -229,7 +237,8 @@ def recalculate_custom_profile_weight(asset_full_path, object_name, target_densi
                 except Exception:
                     pass
     except Exception as err:
-        if isinstance(err, ValueError):
+        # A refused or unreadable asset already names it, without the library path.
+        if isinstance(err, (ValueError, SectionAssetUnreadable)):
             raise
         raise ValueError(f"Failed to recalculate weight for asset '{asset_full_path}': {err}") from err
     finally:
@@ -346,50 +355,52 @@ class SectionEditSession:
         if not os.path.isfile(full_path):
             raise FileNotFoundError(f"Asset file not found: {full_path}")
 
-        # Open the source document temporarily to capture an autonomous working copy
-        source_doc = App.openDocument(full_path)
-        source_doc_name = source_doc.Name
-        try:
-            sketches = [
-                obj
-                for obj in source_doc.Objects
-                if hasattr(obj, "isDerivedFrom") and obj.isDerivedFrom("Sketcher::SketchObject")
-            ]
-            if not sketches:
-                raise ValueError(f"Asset file '{self.asset_path}' does not contain a SketchObject.")
+        # FreeCAD opens the copy the guard repacks, never the library file; saving publishes a new asset (apply).
+        with repacked_section_asset(full_path, os.path.basename(portable_asset_path(self.asset_path))) as repacked:
+            # Open the source document temporarily to capture an autonomous working copy
+            source_doc = App.openDocument(repacked)
+            source_doc_name = source_doc.Name
+            try:
+                sketches = [
+                    obj
+                    for obj in source_doc.Objects
+                    if hasattr(obj, "isDerivedFrom") and obj.isDerivedFrom("Sketcher::SketchObject")
+                ]
+                if not sketches:
+                    raise ValueError(f"Asset file '{self.asset_path}' does not contain a SketchObject.")
 
-            source_sketch = sketches[0]
+                source_sketch = sketches[0]
 
-            # Create dedicated working document
-            doc_id = uuid.uuid4().hex[:8]
-            working_doc = App.newDocument(f"Edit_{self.size_code or 'Section'}_{doc_id}")
-            self.working_doc_name = working_doc.Name
-            working_doc.Label = self.size_code or "Section"
+                # Create dedicated working document
+                doc_id = uuid.uuid4().hex[:8]
+                working_doc = App.newDocument(f"Edit_{self.size_code or 'Section'}_{doc_id}")
+                self.working_doc_name = working_doc.Name
+                working_doc.Label = self.size_code or "Section"
 
-            # Capture autonomous copy into working doc
-            copied_sketch = capture_section_sketch(
-                source_sketch,
-                target_doc=working_doc,
-                name=source_sketch.Name or "Section",
-            )
-            self.working_sketch_name = copied_sketch.Name
-            copied_sketch.Label = self.size_code or "Section"
-            working_doc.recompute()
-            return working_doc
+                # Capture autonomous copy into working doc
+                copied_sketch = capture_section_sketch(
+                    source_sketch,
+                    target_doc=working_doc,
+                    name=source_sketch.Name or "Section",
+                )
+                self.working_sketch_name = copied_sketch.Name
+                copied_sketch.Label = self.size_code or "Section"
+                working_doc.recompute()
+                return working_doc
 
-        finally:
-            # Always close the source asset document so the published file handle is released
-            if source_doc_name in App.listDocuments():
-                try:
-                    App.closeDocument(source_doc_name)
-                except Exception:
-                    pass
-            # Explicitly ensure App active document is restored to the working document
-            if self.working_doc_name and self.working_doc_name in App.listDocuments():
-                try:
-                    App.setActiveDocument(self.working_doc_name)
-                except Exception:
-                    pass
+            finally:
+                # Always close the source asset document so the published file handle is released
+                if source_doc_name in App.listDocuments():
+                    try:
+                        App.closeDocument(source_doc_name)
+                    except Exception:
+                        pass
+                # Explicitly ensure App active document is restored to the working document
+                if self.working_doc_name and self.working_doc_name in App.listDocuments():
+                    try:
+                        App.setActiveDocument(self.working_doc_name)
+                    except Exception:
+                        pass
 
     def apply(self, density_g_cm3=7.85):
         """Validates the working sketch and stages a newly published asset file."""
@@ -461,6 +472,55 @@ class SectionEditSession:
             self.staged_asset_path = None
 
 
+def _canonical_library_root(library_root):
+    return os.path.realpath(os.path.abspath(library_root))
+
+
+def _provenance_hash(canonical_root):
+    return "sha256:" + hashlib.sha256(canonical_root.encode("utf-8", "surrogateescape")).hexdigest()
+
+
+def provenance_of(library_root):
+    """FF_Provenance value of the sketches imported from library_root.
+
+    Format: "sha256:" followed by the 64 lowercase hex digits of the SHA-256 of the UTF-8 bytes of the canonical root
+    (os.path.realpath(os.path.abspath(library_root))). It is stable on one machine while the library stays at that
+    path and never stores the path itself in the project. Before library-security S6 FF_Provenance held the canonical
+    root as is; provenance_matches still accepts that legacy value.
+    """
+    return _provenance_hash(_canonical_library_root(library_root))
+
+
+def _accepted_provenances(canonical_root):
+    """The FF_Provenance values that identify a library: its hash, then the legacy absolute canonical root."""
+    return (_provenance_hash(canonical_root), canonical_root)
+
+
+def provenance_matches(stored, library_root):
+    """True when a stored FF_Provenance identifies library_root: its hash or the legacy absolute canonical root."""
+    return isinstance(stored, str) and stored in _accepted_provenances(_canonical_library_root(library_root))
+
+
+def _replace_legacy_provenance(target_doc):
+    """Replace every legacy absolute FF_Provenance of target_doc, whatever library it names, by its hash.
+
+    A legacy value was written as the canonical root, so its text is hashed as stored, without resolving it again:
+    resolving a path taken from a document would reach whatever it names (an SMB host, a stale network mount).
+    """
+    for obj in target_doc.Objects:
+        stored = getattr(obj, "FF_Provenance", None)
+        if isinstance(stored, str) and not stored.startswith("sha256:") and os.path.isabs(stored):
+            obj.FF_Provenance = _provenance_hash(stored)
+
+
+def _normalized_identity(library_root, asset_path, asset_id):
+    return (
+        _canonical_library_root(library_root),
+        os.path.normpath(asset_path).replace("\\", "/"),
+        str(asset_id) if asset_id is not None else "",
+    )
+
+
 def _section_asset_identity(library_root, asset_path, object_name, asset_id):
     """Validate and normalize the importer's composite asset identity."""
     if not library_root:
@@ -469,23 +529,21 @@ def _section_asset_identity(library_root, asset_path, object_name, asset_id):
         raise ValueError("Asset path is required.")
     if not object_name:
         raise ValueError("Object name is required.")
-    canonical_root = os.path.realpath(os.path.abspath(library_root))
+    canonical_root, norm_asset_path, target_aid = _normalized_identity(library_root, asset_path, asset_id)
     full_asset_path = resolve_and_validate_asset_path(canonical_root, asset_path)
     if not os.path.isfile(full_asset_path):
         raise FileNotFoundError(f"Asset file '{full_asset_path}' does not exist.")
-    return (
-        canonical_root,
-        full_asset_path,
-        os.path.normpath(asset_path).replace("\\", "/"),
-        str(asset_id) if asset_id is not None else "",
-    )
+    return canonical_root, full_asset_path, norm_asset_path, target_aid
 
 
 def _find_section_sketch(target_doc, canonical_root, norm_asset_path, object_name, target_aid):
-    for obj in target_doc.Objects:
+    provenances = _accepted_provenances(canonical_root)
+    for obj in getattr(target_doc, "Objects", []):
         if hasattr(obj, "isDerivedFrom") and obj.isDerivedFrom("Sketcher::SketchObject"):
+            provenance = getattr(obj, "FF_Provenance", None)
             if (
-                getattr(obj, "FF_Provenance", None) == canonical_root
+                isinstance(provenance, str)
+                and provenance in provenances
                 and getattr(obj, "FF_AssetPath", None) == norm_asset_path
                 and getattr(obj, "FF_ObjectName", None) == str(object_name)
                 and (not target_aid or getattr(obj, "FF_AssetId", None) == target_aid)
@@ -506,13 +564,22 @@ def find_existing_section_sketch(library_root, asset_path, object_name, target_d
     return _find_section_sketch(target_doc, canonical_root, norm_asset_path, object_name, target_aid)
 
 
+def find_imported_section_sketch(target_doc, library_root, asset_path, object_name, asset_id=""):
+    """The sketch of target_doc an import of this source would reuse, or None, without reading the asset file.
+
+    Read-only: a legacy absolute FF_Provenance is recognised and left as it is.
+    """
+    canonical_root, norm_asset_path, target_aid = _normalized_identity(library_root, asset_path, asset_id)
+    return _find_section_sketch(target_doc, canonical_root, norm_asset_path, object_name, target_aid)
+
+
 def get_or_import_section_sketch(library_root, asset_path, object_name, target_doc, asset_id="", profile_code=None):
     """Returns an autonomous document-local SketchObject in target_doc for the specified asset.
 
     1. Validates canonical path confinement using resolve_and_validate_asset_path.
     2. Scans target_doc for an existing SketchObject matching composite provenance:
-       (canonical_library_root, normalized asset path, exact object_name, optional asset_id).
-       If found, returns the existing sketch.
+       (provenance_of(library_root) or the legacy canonical root, normalized asset path, exact object_name,
+       optional asset_id). If found, returns the existing sketch.
     3. If not present:
        - Checks App.listDocuments() to detect if the asset file is already open (user-owned).
        - If open, reuses the existing document without closing or mutating it.
@@ -521,9 +588,12 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
        - Uses capture_section_sketch to create an autonomous copy in target_doc.
        - Assigns visible Label from profile_code if supplied.
        - Sets ViewObject.ShowInTree=False and ViewObject.Visibility=False for new auxiliary imports.
-       - Tags the imported sketch with composite provenance properties.
+       - Tags the imported sketch with composite provenance properties (FF_Provenance = provenance_of(library_root)).
        - Closes the asset document only if opened by this importer.
        - Restores the active document to target_doc.
+    After a reuse or a complete import, every legacy absolute FF_Provenance of target_doc, whatever library root it
+    holds, is replaced by provenance_of(that root); a failed import leaves them. Documents this function does not
+    import into or reuse from are never modified.
     """
     canonical_root, full_asset_path, norm_asset_path, target_aid = _section_asset_identity(
         library_root, asset_path, object_name, asset_id
@@ -534,6 +604,7 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
         raise ValueError("Target project document is missing.")
     existing = _find_section_sketch(target_doc, canonical_root, norm_asset_path, object_name, target_aid)
     if existing is not None:
+        _replace_legacy_provenance(target_doc)
         return existing
 
     # Snapshot active document and GUI selection before any document operations
@@ -567,8 +638,16 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
             except Exception:
                 pass
 
+    repack = contextlib.ExitStack()
     if asset_doc is None:
-        asset_doc = App.openDocument(full_asset_path)
+        # A document the user already opened is reused as is; otherwise FreeCAD opens the copy the guard repacks from
+        # the members it validated, never the library file. The copy is removed once the asset document is closed.
+        try:
+            repacked = repack.enter_context(repacked_section_asset(full_asset_path, os.path.basename(norm_asset_path)))
+            asset_doc = App.openDocument(repacked)
+        except BaseException:
+            repack.close()
+            raise
         opened_by_importer = True
 
     try:
@@ -593,8 +672,10 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
 
         # Tag captured sketch with composite provenance identity
         if not hasattr(captured_sketch, "FF_Provenance"):
-            captured_sketch.addProperty("App::PropertyString", "FF_Provenance", "MaxProFrame", "Source library root")
-        captured_sketch.FF_Provenance = canonical_root
+            captured_sketch.addProperty(
+                "App::PropertyString", "FF_Provenance", "MaxProFrame", "Hash of the source library root"
+            )
+        captured_sketch.FF_Provenance = _provenance_hash(canonical_root)
 
         if not hasattr(captured_sketch, "FF_AssetId"):
             captured_sketch.addProperty("App::PropertyString", "FF_AssetId", "MaxProFrame", "Source asset ID")
@@ -631,8 +712,6 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
             if hasattr(vo, "Visibility"):
                 vo.Visibility = False
 
-        return captured_sketch
-
     finally:
         if opened_by_importer and asset_doc is not None:
             doc_name_to_close = asset_doc.Name
@@ -640,6 +719,7 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
                 App.closeDocument(doc_name_to_close)
             except Exception:
                 pass
+        repack.close()
         if active_before is not None and active_before.Name in App.listDocuments():
             try:
                 App.setActiveDocument(active_before.Name)
@@ -661,3 +741,6 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
                                 Gui_mod.Selection.addSelection(dname, oname)
             except Exception:
                 pass
+    # Only once the import is complete and the asset document closed (S6).
+    _replace_legacy_provenance(target_doc)
+    return captured_sketch

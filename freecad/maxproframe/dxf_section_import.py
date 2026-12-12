@@ -1,8 +1,10 @@
 """Strict, headless DXF section import using FreeCAD's native geometry reader."""
 
 import math
+import os
+import shutil
+import tempfile
 from contextlib import contextmanager
-from pathlib import Path
 from types import SimpleNamespace
 
 import FreeCAD as App
@@ -11,13 +13,13 @@ import Part
 import Sketcher
 
 from .custom_section_geometry import build_custom_section_face
+from .file_limits import read_bounded_bytes
 
 _UNIT_MM = {1: 25.4, 2: 304.8, 4: 1.0, 5: 10.0, 6: 1000.0}
 _OVERRIDE_MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "inch": 25.4, "ft": 304.8}
 
 
-def _records(path):
-    raw = Path(path).read_bytes()
+def _records(raw):
     if raw.startswith(b"AutoCAD Binary DXF") or b"\x00" in raw:
         raise ValueError("Unsupported binary DXF; export an ASCII DXF")
     lines = raw.decode("latin1").splitlines()
@@ -91,11 +93,17 @@ def inspect_dxf(path):
     The caller must explicitly confirm units before creation in a GUI. Unknown units
     require import_dxf_section's unit_override; this function never guesses units.
     """
+    # S5 (library-security): a DXF over the size limit is refused before it is read whole or parsed.
+    return _inspect(read_bounded_bytes(path))
+
+
+def _inspect(raw):
+    """inspect_dxf of DXF bytes already read."""
     section = None
     units = 0
     entities = []
     saw_entities = False
-    for kind, fields in _records(path):
+    for kind, fields in _records(raw):
         if kind == "SECTION":
             # HEADER variable payload shares this record until ENDSEC. Its
             # code-2 string values are not additional section-name tags.
@@ -212,8 +220,12 @@ def import_dxf_section(path, target_doc, *, unit_override=None, name="ImportedSe
     active = App.ActiveDocument
     temporary = None
     sketch = None
+    private = None
     try:
-        info = inspect_dxf(path)
+        # The native reader reads a private copy of exactly the bytes checked here (S5), never the original path:
+        # a file replaced after the check can neither exceed the size limit nor differ from the preflight.
+        raw = read_bounded_bytes(path)
+        info = _inspect(raw)
         scale = info["unit_mm"]
         if unit_override is not None:
             if unit_override not in _OVERRIDE_MM:
@@ -226,13 +238,17 @@ def import_dxf_section(path, target_doc, *, unit_override=None, name="ImportedSe
         reader = getattr(Import, "readDXF", None)
         if not callable(reader):
             raise ValueError("Native DXF API unsupported in this FreeCAD runtime")
+        private = tempfile.mkdtemp(prefix="mpf-dxf-")
+        checked = os.path.join(private, "section.dxf")
+        with open(checked, "xb") as stream:
+            stream.write(raw)
         temporary = App.newDocument("DXFSectionImport")
         # The proven native single-argument API targets the active owned doc.
         # ignore_errors defaults to True: unsupported UNUSED definitions are
         # permitted. Preflight rejects actual unsupported drawing entities, and
         # the contour/segment checks below reject silently omitted geometry.
         with _native_defaults():
-            stats = reader(str(path))
+            stats = reader(checked)
         temporary.recompute()
         if not isinstance(stats, dict) or "finalScalingFactor" not in stats:
             raise ValueError("Native DXF scaling API unsupported in this FreeCAD runtime")
@@ -291,4 +307,6 @@ def import_dxf_section(path, target_doc, *, unit_override=None, name="ImportedSe
     finally:
         if temporary is not None:
             App.closeDocument(temporary.Name)
+        if private is not None:
+            shutil.rmtree(private, ignore_errors=True)
         App.setActiveDocument(active.Name if active is not None else "")
