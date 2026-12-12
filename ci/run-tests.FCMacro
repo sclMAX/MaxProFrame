@@ -73,7 +73,7 @@ def hard_exit(code: int) -> None:
 try:
     log_startup("macro-entry")
 
-    # Arm a one-shot stack watchdog before native imports; diagnostics are
+    # Arm the repeating stack watchdog before native imports; diagnostics are
     # best-effort and must never change test verdicts or dialog behavior.
     diagnostic_session = None
     try:

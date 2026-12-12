@@ -129,16 +129,21 @@ the startup XML format follows
 The macro writes evidence into the existing `--reports` directory (included in
 failure artifacts), without changing the runner deadline, verdicts or dialogs:
 
-- `python-stacks.log`: one all-thread Python stack dump after 120 seconds from
-  macro entry, independently of the Qt event loop. CPython bounds this to 100
-  threads, 100 frames per thread and 500 characters per string; no locals or
-  source lines are collected. A successful suite cancels the pending dump.
+- `python-stacks.log`: an all-thread Python stack dump every 60 seconds from
+  macro entry until the suite ends or the runner kills it, independently of the
+  Qt event loop, so a hang longer than 60 seconds leaves a dump taken during it.
+  At most timeout / 60 dumps (10 for the longest, 600-second, target timeout).
+  CPython bounds each dump to 100 threads, 100 frames per thread and 500
+  characters per string; no locals or source lines are collected. A successful
+  suite cancels the pending dump.
   A native crash (SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL) appends a
   `Fatal Python error` and the all-thread stack at the moment of the crash, with
   the same bounds, then chains to FreeCAD's own handler, so the exit code and the
   crash diagnosis do not change. This is the only Python trace of a crash that
   does not reproduce in the gdb rerun.
-- `modal-state.jsonl`: at most 12 snapshots, every 30 seconds on the GUI thread.
+- `modal-state.jsonl`: a snapshot every 30 seconds on the GUI thread until the
+  suite ends, at most 20 (600 seconds, the longest target timeout in
+  `ci/targets.json`).
   Only the active modal class (80 characters) and elapsed time are recorded. The
   other top-level widgets are not listed: wrapping each of them from the timer
   crashed PySide on a widget Qt was destroying. No window titles, widget text,
