@@ -502,11 +502,15 @@ def provenance_matches(stored, library_root):
 
 
 def _replace_legacy_provenance(target_doc):
-    """Replace every legacy absolute FF_Provenance of target_doc, whatever library it names, by provenance_of(it)."""
+    """Replace every legacy absolute FF_Provenance of target_doc, whatever library it names, by its hash.
+
+    A legacy value was written as the canonical root, so its text is hashed as stored, without resolving it again:
+    resolving a path taken from a document would reach whatever it names (an SMB host, a stale network mount).
+    """
     for obj in target_doc.Objects:
         stored = getattr(obj, "FF_Provenance", None)
         if isinstance(stored, str) and not stored.startswith("sha256:") and os.path.isabs(stored):
-            obj.FF_Provenance = provenance_of(stored)
+            obj.FF_Provenance = _provenance_hash(stored)
 
 
 def _normalized_identity(library_root, asset_path, asset_id):

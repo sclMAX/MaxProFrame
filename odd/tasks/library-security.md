@@ -39,7 +39,7 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
 - T4 S5 DXF and JSON size limits - worker C - commit: 6dc0b50 (+ 3bd27b0 review follow-up)
 - T5 S6 provenance hash - worker D - commit: a4a03b4
 - T6 docs (threat model, libraries docs, errors.md) and CHANGELOG with each unit; full native suite at closure - parent - commit:
-- T7 S4,S6 closing follow-up: unreadable-asset messages at every caller, thumbnail notice, OSError after open = refusal; legacy provenance of every root rewritten, only after a full import - worker - commit:
+- T7 S4,S6 closing follow-up: unreadable-asset messages at every caller, thumbnail notice, OSError after open = refusal; legacy provenance of every root rewritten, only after a full import - worker - commit: af7c5c5 (+ legacy-hash follow-up)
 
 ## Log
 - L1 User: "Cuales son las brechas de seguridad?" -> five gaps explained: (1) a folder library shadows a stock one by
@@ -176,3 +176,9 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
   hashed (any root); B2 rewrite only after the import fully ends. RED shown per item; 21 native modules green.
   Open follow-up (pre-existing, also for refused/missing assets): the Create Profile live preview shows a raw
   traceback for a bad section.
+- L28 T7 committed af7c5c5; native review (escalate item 2) APPROVED, lineage review-3e3f95b88acbadd1. All three
+  lenses flagged that hashing foreign legacy values through provenance_of resolved document-supplied paths (realpath:
+  SMB contact on Windows, hang on a stale mount). Parent fix: hash the stored canonical text as is (_provenance_hash);
+  RED (realpath called on /mnt/offline-share/Lib) -> GREEN, 57 native tests. Follow-ups left: Create Profile preview
+  traceback on a bad section (pre-existing), once-per-session unreadable notice never cleared, member EIO reported as
+  invalid archive, fixture tearDownClass and unasserted preview errors in test_unreadable_section_assets.

@@ -122,6 +122,16 @@ class ProvenanceHashTest(unittest.TestCase):
         sketch.FF_Provenance = value
         return sketch
 
+    def test_a_foreign_legacy_value_is_hashed_without_touching_the_filesystem(self):
+        # The stored text was already canonical when written; resolving it again would reach out to whatever it
+        # names (an SMB host on Windows, a stale network mount on POSIX).
+        foreign_root = os.path.join(os.sep, "mnt", "offline-share", "Lib")
+        foreign = self._foreign(foreign_root)
+        with patch.object(section_library.os.path, "realpath", wraps=os.path.realpath) as resolved:
+            self._import(self.asset_a)
+        self.assertEqual(foreign.FF_Provenance, expected_hash(foreign_root))
+        self.assertNotIn(foreign_root, [call.args[0] for call in resolved.call_args_list])
+
     def test_legacy_value_is_reused_and_replaced_by_the_hash(self):
         legacy_a = self._import(self.asset_a)
         legacy_b = self._import(self.asset_b)
