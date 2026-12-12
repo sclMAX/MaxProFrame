@@ -7,6 +7,14 @@ import sys
 import time
 from collections import deque
 
+# The runner timeout (ci/targets.json: 480, 540, 600 s) is not passed to the macro, so these cover the
+# longest one. It counts from the runner launch, before macro entry: a 120 s interval left the last dump
+# at 360 s macro time, the uncovered hang window of run 48977619659. A hang longer than the interval
+# gets a dump taken during it; at most 600 / 60 = 10 dumps per run.
+STACK_DUMP_SECONDS = 60
+SNAPSHOT_MS = 30000
+SNAPSHOT_CAP = 20  # 20 x 30 s = 600 s, the longest timeout.
+
 
 def modal_snapshot(app):
     """Only the class of the active modal widget; deliberately exclude titles, text and object names.
@@ -28,10 +36,10 @@ class Session:
         self.count = 0
         self.started = time.monotonic()
         self.path = pathlib.Path(directory) / "modal-state.jsonl"
-        # One dump, not periodic: CPython bounds dumps to 100 threads, 100
-        # frames/thread and 500 characters/string. No locals or source lines.
+        # Repeated until stop() or the kill, at most timeout / STACK_DUMP_SECONDS dumps. CPython bounds
+        # each dump to 100 threads, 100 frames/thread and 500 characters/string. No locals or source lines.
         try:
-            faulthandler.dump_traceback_later(120, repeat=False, file=self.stack_file)
+            faulthandler.dump_traceback_later(STACK_DUMP_SECONDS, repeat=True, file=self.stack_file)
             # A native crash (SIGSEGV, SIGABRT) dumps the Python stack of every thread here, then
             # chains to the handler installed before (FreeCAD's): the exit code does not change.
             faulthandler.enable(file=self.stack_file, all_threads=True)
@@ -44,10 +52,10 @@ class Session:
     def attach_qt(self, qt, widgets):
         self.timer = qt.QTimer()
         self.timer.timeout.connect(lambda: self.snapshot(widgets.QApplication.instance()))
-        self.timer.start(30000)
+        self.timer.start(SNAPSHOT_MS)
 
     def snapshot(self, app):
-        if self.count >= 12:
+        if self.count >= SNAPSHOT_CAP:
             return
         self.count += 1
         try:
@@ -57,7 +65,7 @@ class Session:
                 stream.write(json.dumps(state, ensure_ascii=True) + "\n")
         except Exception:
             pass
-        if self.count == 12 and self.timer is not None:
+        if self.count == SNAPSHOT_CAP and self.timer is not None:
             self.timer.stop()
 
     def stop(self):

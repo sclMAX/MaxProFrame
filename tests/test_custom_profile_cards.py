@@ -34,6 +34,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 import Sketcher
+from modal_helpers import answer_modal
 
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
 from freecad.maxproframe.ff_tools import translate
@@ -470,14 +471,12 @@ class TestCustomProfileCards(unittest.TestCase):
         self.assertTrue(card.btn_edit_properties.isEnabled())
 
         # Exercise the real modal, not programmatic edits of the display widgets.
-        def edit_properties():
-            modal = QtWidgets.QApplication.activeModalWidget()
+        def edit_properties(modal):
             modal.findChild(QtWidgets.QLineEdit, "property_code").setText("Sec_S2_Renamed")
             modal.findChild(QtWidgets.QLineEdit, "property_weight").setText("38.45")
             modal.findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.Ok).click()
 
-        QtCore.QTimer.singleShot(0, edit_properties)
-        card.btn_edit_properties.click()
+        answer_modal(card.btn_edit_properties.click, edit_properties, "custom_properties_dialog")
 
         # Bidirectional check: card edits immediately reflect in underlying table item model
         self.assertEqual(self.dialog.table_sizes.item(0, 0).text(), "Sec_S2_Renamed")
