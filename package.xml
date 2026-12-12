@@ -2,15 +2,21 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
 
   <name>MaxProFrame</name>
-  <description>MaxProFrame is dedicated to creating Frames, Profiles and Beams, and applying operations (miter cuts, trim cuts, custom sketch profiles, portable libraries) in FreeCAD.</description>
-  <tag>Welded frame</tag>
-  <tag>Metal</tag>
+  <description>Structural frames, weldments and tube-laser parts: standard and custom profiles, miters, notches, holes, folded tubes, and a cut list with real cutting angles.</description>
   <tag>Frame</tag>
+  <tag>Weldment</tag>
+  <tag>Welded frame</tag>
   <tag>Beam</tag>
+  <tag>Profile</tag>
+  <tag>Metal</tag>
   <tag>Extrusion</tag>
+  <tag>Aluminium extrusion</tag>
   <tag>Miter cut</tag>
-  <tag>Miter-joint</tag>
-  <tag>Trim Cut</tag>
+  <tag>Trim cut</tag>
+  <tag>Cut list</tag>
+  <tag>BOM</tag>
+  <tag>Tube laser</tag>
+  <tag>Woodworking</tag>
   <version>1.17.2</version>
   <date>2026-12-12</date>
   <maintainer email="maxi.indumatics@gmail.com">sclMAX</maintainer>
@@ -20,6 +26,7 @@
   <url type="repository" branch="release">https://github.com/sclMAX/MaxProFrame</url>
   <url type="bugtracker">https://github.com/sclMAX/MaxProFrame/issues</url>
   <url type="readme">https://raw.githubusercontent.com/sclMAX/MaxProFrame/release/README.md</url>
+  <url type="documentation">https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md</url>
   <icon>freecad/maxproframe/resources/icons/metalwb.svg</icon>
 
   <freecadmin>1.1.4</freecadmin>
