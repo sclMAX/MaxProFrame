@@ -1,8 +1,8 @@
 
 
-# FrameForge Tutorial
+# MaxProFrame Tutorial
 
-FrameForge is dedicated for creating Frames and Beams, and apply operations (miter cuts, trim cuts) on these profiles.
+MaxProFrame builds structural frames and weldments from profiles placed on a skeleton, and applies operations on them: miters, notches, cuts, holes and folded tubes.
 
 The commands are on the workbench toolbars and in one **MaxProFrame** menu, grouped in submenus (Spanish in italics): **Profiles and Cuts** (*Perfiles y cortes*), **Folded Miters** (*Ingletes plegados*), **Profiles Group** (*Grupos de perfiles*), **Output** (*Salida*: IDs, balloons, piece table, BOM) and **Utilities** (*Utilidades*). Every toolbar name starts with MaxProFrame: **MaxProFrame Drawing Primitives**, **MaxProFrame**, **MaxProFrame Folded Miters**, **MaxProFrame Profiles Group**, **MaxProFrame Part Primitives**, **MaxProFrame Output** and **MaxProFrame Utilities**; FreeCAD shows them translated, but keeps your toolbar placement and customizations under the English names, so they survive a language change. Up to 1.16.1 the names were translated and partly unprefixed: placement or customizations of those toolbars made with an older release are reset once. The Sketcher and Part commands of the **MaxProFrame Drawing Primitives** and **MaxProFrame Part Primitives** toolbars are only on those toolbars.
 
@@ -12,7 +12,7 @@ Beams are mapped onto Edges or ParametricLine (from a Sketch for instance)
 
 For a start, we are going to create a simple frame.
 
-1. In a new file, switch to the Frameforge workbench.
+1. In a new file, switch to the MaxProFrame workbench.
 
 2. Create a sketch, and select orientation (XY for instance)
 
@@ -712,7 +712,7 @@ The lengths MaxProFrame writes in its panels take the same separator: the corner
 
 Often, when building metallic frames, you will need to add laser-cut parts, or welded nut to your design.
 
-It is adressed in Frameforge, via the "Link" command. 
+It is addressed in MaxProFrame with the "Attached Link" command.
 Mainly it is a "App::Link" object, with an "Attachment" property.
 
 The workflow is the following. 
@@ -743,7 +743,7 @@ When building bigger (> 20 Profiles) designs, it is handy to get ID of the Profi
 
 It is addressed as well.
 
-Profiles and FrameForge Links, when created, have an "ID" property, that is empty when the element is inserted.
+Profiles and MaxProFrame Links, when created, have an "ID" property, that is empty when the element is inserted.
 
 You can use Populate ID and Reset ID to fill them automatically, regarding your selection and the existing design
 
