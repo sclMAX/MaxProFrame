@@ -17,7 +17,7 @@ from PySide import QtCore, QtGui, QtWidgets
 from freecad.maxproframe.create_profiles_tool import CreateProfileTaskPanel, _SnapshotFormProxy
 from freecad.maxproframe.ff_tools import get_param_group
 from freecad.maxproframe.library_manager import LibraryManager
-from freecad.maxproframe.section_library import compute_sketch_dimensions_and_weight, save_section_asset
+from freecad.maxproframe.section_library import compute_sketch_dimensions_and_weight, provenance_of, save_section_asset
 
 
 class TestCreateProfileConfirmGui(unittest.TestCase):
@@ -426,7 +426,8 @@ class TestCreateProfileConfirmGui(unittest.TestCase):
         self.assertIsNotNone(prof.CustomProfile, "Profile must link to imported sketch.")
         sk = prof.CustomProfile
         self.assertEqual(getattr(sk, "FF_ObjectName", None), "Section")
-        self.assertEqual(getattr(sk, "FF_Provenance", None), os.path.realpath(self.folder_lib_path))
+        # library-security S6: FF_Provenance holds the hash of the canonical root, not its absolute path.
+        self.assertEqual(getattr(sk, "FF_Provenance", None), provenance_of(self.folder_lib_path))
         self.assertEqual(sk.Label, "CP-HOLE1")
 
         # 6. Source library immutability

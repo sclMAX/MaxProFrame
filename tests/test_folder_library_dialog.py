@@ -552,27 +552,80 @@ class TestFolderLibraryDialog(unittest.TestCase):
         self.assertEqual(dialog.le_norm.text(), "UnsavedNormEdit")
         self.assertTrue(dialog.is_dirty)
 
-    def test_r9_corrupt_registry_refresh_retains_selection_and_data(self):
-        """R9: Damaged registry on refresh shows error without clearing list or losing current edits."""
+    def test_r9_corrupt_registry_refresh_keeps_libraries_and_tells_the_user(self):
+        """R9/S3: a damaged registry no longer fails the refresh: stock libraries stay listed, the dialog says the
+        registry is corrupt, and the registry file is left as it is."""
         dialog = ProfileLibraryManagerDialog(library_manager=self.manager)
         self.addCleanup(self._close_manager_dialog, dialog)
 
         initial_count = dialog.list_libraries.count()
         self.assertGreater(initial_count, 0)
+        self.assertTrue(dialog.lbl_library_notice.isHidden())
 
         # Corrupt the registry file on disk
         with open(self.reg_path, "w") as f:
             f.write("{ invalid json corrupted ")
+        with open(self.reg_path, "rb") as f:
+            corrupt = f.read()
 
         with (
             patch.object(QtWidgets.QMessageBox, "critical") as mock_crit,
             patch.object(QtWidgets.QMessageBox, "warning") as mock_warn,
         ):
             success = dialog.refresh_libraries()
-            self.assertFalse(success)
+        self.assertTrue(success)
+        mock_crit.assert_not_called()
+        mock_warn.assert_not_called()
 
         # List must not have been wiped out
         self.assertEqual(dialog.list_libraries.count(), initial_count)
+        self.assertEqual(dialog.current_lib_meta["name"], "StockSteel")
+        problem = self.manager.get_registry_error()
+        self.assertIn(self.reg_path, problem)
+        self.assertFalse(dialog.lbl_library_notice.isHidden())
+        self.assertIn(
+            translate(
+                "MaxProFrame",
+                "The folder library registry cannot be read, so folder libraries are hidden until it is repaired: %s",
+            )
+            % problem,
+            dialog.lbl_library_notice.text(),
+        )
+        with open(self.reg_path, "rb") as f:
+            self.assertEqual(f.read(), corrupt)
+
+    def test_r11_qualified_folder_library_is_listed_and_explained(self):
+        """S2: a folder library named like a stock library is listed under a qualified name, the dialog says which
+        library was renamed and why, and the qualified entry opens the folder library."""
+        dialog = ProfileLibraryManagerDialog(library_manager=self.manager)
+        self.addCleanup(self._close_manager_dialog, dialog)
+        self.assertTrue(dialog.lbl_library_notice.isHidden())
+
+        folder = os.path.join(self.test_root, "Taller")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "library.json"), "w", encoding="utf-8") as f:
+            json.dump({"_metadata": {"name": "StockSteel", "is_folder": True}, "Folder Family": {"sizes": {}}}, f)
+        with open(self.reg_path, "w", encoding="utf-8") as f:
+            json.dump({"version": 1, "folders": [os.path.realpath(folder)]}, f)
+
+        self.assertTrue(dialog.refresh_libraries(select_name="StockSteel (Taller)"))
+        texts = [dialog.list_libraries.item(i).text() for i in range(dialog.list_libraries.count())]
+        self.assertIn(translate("MaxProFrame", "[Folder] ") + "StockSteel (Taller)", texts)
+        self.assertIn(translate("MaxProFrame", "[System] ") + "StockSteel", texts)
+        self.assertIn("Folder Family", dialog.current_lib_data)
+        self.assertEqual(dialog.current_lib_data["_metadata"]["name"], "StockSteel")
+        self.assertFalse(dialog.lbl_library_notice.isHidden())
+        self.assertIn(
+            translate(
+                "MaxProFrame",
+                "Folder library '%s' in '%s' is listed as '%s' because another library already uses that name.",
+            )
+            % ("StockSteel", os.path.realpath(folder), "StockSteel (Taller)"),
+            dialog.lbl_library_notice.text(),
+        )
+
+        dialog.refresh_libraries(select_name="StockSteel")
+        self.assertIn("Square Hollow", dialog.current_lib_data)
 
     def test_r10_legacy_controls_and_compatibility(self):
         """R10: Legacy NewLibraryDialog 4-tuple and stock library read-only controls preserved."""

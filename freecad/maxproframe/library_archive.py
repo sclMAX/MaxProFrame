@@ -156,8 +156,10 @@ def export_library_zip(manager, name_or_path, archive_path):
     if os.path.lexists(output):
         raise FileExistsError(f"Archive '{output}' already exists.")
     manager._validate_not_symlink_escape(root, os.path.join(root, "library.json"))
-    with open(os.path.join(root, "library.json"), encoding="utf-8") as source:
-        data = json.load(source)
+    # Imported here: file_limits reads MAX_MEMBER_BYTES from this module.
+    from freecad.maxproframe.file_limits import load_bounded_json
+
+    data = load_bounded_json(os.path.join(root, "library.json"))
     # This freshly decoded export copy must not share machine-local provenance.
     # Keep stored manifests untouched and validate every remaining value normally.
     if isinstance(data, dict) and isinstance(data.get("_metadata"), dict):

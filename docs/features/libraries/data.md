@@ -32,8 +32,11 @@ the environment variable `MAXPROFRAME_USER_PROFILES_DIR`; else
 A new folder library defaults to `<user_dir>/<sanitize_library_name(name)>`
 (`LibraryManager.get_default_library_folder`).
 
-When two libraries share a display name (case-insensitive), `list_libraries` keeps
-the first one in the order legacy user, folder, stock, and hides the rest.
+Library names are compared by their name key (`library_manager.py:library_name_key`: NFKC, invisible
+characters dropped, stripped, case-folded). The plain name goes to the first library in the order legacy user, stock,
+registered folders (registry order); a later folder library with a taken key is listed and looked up as
+`<name> (<folder name>)`, numbered if that is taken too (`LibraryManager._library_listing`, `_qualified_name`). The
+qualified name is never written to `library.json`; the entry keeps its own text in `library_name`.
 
 ```mermaid
 erDiagram
