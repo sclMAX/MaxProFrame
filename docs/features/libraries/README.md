@@ -148,7 +148,7 @@ see Open questions.
 ## Open questions
 
 - Should the export action be available for legacy `[User]` libraries? The button is enabled for them but the backend refuses (see [states](states.md#findings)). TBD (owner: sclMAX)
-- Should DXF files, folder manifests and `.FCStd` assets read for thumbnails have a size limit like the ZIP path? None exists in code. TBD (owner: sclMAX)
+- Answered: DXF files, library JSON files and `.FCStd` members have the ZIP limit of 64 MiB per file (`file_limits.py`, `section_asset_guard.py`; [threat model](../../security/threat-model.md) Q4).
 - Are legacy `[User]` JSON libraries (`<user_dir>/*.json`) meant to be migrated or retired? The manager window still reads, saves and deletes them but never creates one (New Library always creates a folder library); only the Python API `LibraryManager.save_user_library` can. TBD (owner: sclMAX)
 
 ## See also

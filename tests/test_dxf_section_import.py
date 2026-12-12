@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +11,7 @@ from unittest.mock import patch
 import FreeCAD as App
 import Import
 
+from freecad.maxproframe import dxf_section_import, file_limits
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
 from freecad.maxproframe.dxf_section_import import import_dxf_section, inspect_dxf
 
@@ -413,6 +415,106 @@ class TestDXFSectionImport(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "^Unsupported native DXF import setting: Join geometry$"):
                 import_dxf_section(path, self.doc)
         self.unchanged()
+
+    def test_oversize_dxf_is_refused_before_it_is_read_or_parsed(self):
+        # S5 (library-security): the limit is patched through file_limits.MAX_FILE_BYTES; no 64 MiB file is written.
+        path = self.source(poly(RECT))
+        size = path.stat().st_size
+        with patch.object(file_limits, "MAX_FILE_BYTES", size - 1), patch.object(Import, "readDXF") as reader:
+            with self.assertRaises(file_limits.FileTooLarge) as caught:
+                inspect_dxf(path)
+            self.assertIn("'section.dxf'", str(caught.exception))
+            self.assertIn(f"{size - 1} bytes", str(caught.exception))
+            with self.assertRaisesRegex(file_limits.FileTooLarge, r"^File 'section\.dxf' is larger than the \d+ bytes"):
+                import_dxf_section(path, self.doc, unit_override="mm")
+        reader.assert_not_called()
+        self.unchanged()
+
+    def test_dxf_over_the_real_64_mib_limit_is_refused(self):
+        # The real default limit, on a sparse file: nothing is read or parsed, no temporary document is made.
+        path = Path(self.tmp.name) / "big.dxf"
+        with open(path, "wb") as stream:
+            stream.write(b"0\nSECTION\n")
+            stream.truncate(64 * 1024 * 1024 + 1)
+        self.path = path
+        self.digest = hashlib.sha256(path.read_bytes()).digest()
+        with patch.object(Import, "readDXF") as reader:
+            for call in (lambda: inspect_dxf(path), lambda: import_dxf_section(path, self.doc, unit_override="mm")):
+                with self.assertRaisesRegex(
+                    file_limits.FileTooLarge, r"^File 'big\.dxf' is larger than the 64 MiB limit\.$"
+                ):
+                    call()
+        reader.assert_not_called()
+        self.unchanged()
+
+    def spy_reader(self, fail=None):
+        """Import.readDXF that records the path and bytes it is given, then reads them natively (or fails)."""
+        reader = Import.readDXF
+        seen = []
+
+        def spy(filename):
+            with open(filename, "rb") as stream:
+                seen.append((filename, stream.read()))
+            if fail:
+                raise RuntimeError(fail)
+            return reader(filename)
+
+        return seen, patch.object(Import, "readDXF", side_effect=spy)
+
+    def test_native_reader_reads_a_private_copy_of_the_checked_bytes(self):
+        path = self.source(poly(RECT))
+        checked = path.read_bytes()
+        seen, spy = self.spy_reader()
+        with spy:
+            sketch = import_dxf_section(path, self.doc)
+        self.assertEqual(len(seen), 1)
+        filename, native_bytes = seen[0]
+        self.assertNotEqual(os.path.realpath(filename), os.path.realpath(path))
+        self.assertNotEqual(os.path.dirname(os.path.realpath(filename)), os.path.realpath(self.tmp.name))
+        self.assertEqual(native_bytes, checked)
+        self.assertFalse(os.path.exists(os.path.dirname(filename)))
+        self.assertAlmostEqual(build_custom_section_face(sketch).Area, 32)
+        self.unchanged(("Sentinel", sketch.Name))
+
+    def test_file_swapped_after_the_check_is_never_read_natively(self):
+        swapped = self.source(poly([(0, 0), (100, 0), (0, 100)])).read_bytes()
+        path = self.source(poly(RECT))
+        checked = path.read_bytes()
+        read = file_limits.read_bounded_bytes
+
+        def read_then_swap(target, *args, **kwargs):
+            data = read(target, *args, **kwargs)
+            # Another program replaces the file right after MaxProFrame checked it.
+            Path(target).write_bytes(swapped)
+            return data
+
+        seen, spy = self.spy_reader()
+        with patch.object(dxf_section_import, "read_bounded_bytes", side_effect=read_then_swap), spy:
+            sketch = import_dxf_section(path, self.doc)
+        self.assertEqual(path.read_bytes(), swapped)
+        self.assertEqual([data for _, data in seen], [checked])
+        self.assertEqual(sketch.GeometryCount, 4)
+        self.assertAlmostEqual(build_custom_section_face(sketch).Area, 32)
+        self.assertFalse(os.path.exists(os.path.dirname(seen[0][0])))
+        self.digest = hashlib.sha256(swapped).digest()
+        self.unchanged(("Sentinel", sketch.Name))
+
+    def test_private_copy_is_removed_when_the_native_read_fails(self):
+        path = self.source(poly(RECT))
+        seen, spy = self.spy_reader(fail="native failure")
+        with spy, self.assertRaisesRegex(ValueError, "^Native DXF section import failed: native failure$"):
+            import_dxf_section(path, self.doc)
+        self.assertEqual(len(seen), 1)
+        self.assertFalse(os.path.exists(os.path.dirname(seen[0][0])))
+        self.unchanged()
+
+    def test_dxf_at_the_size_limit_still_imports(self):  # PRESERVE
+        path = self.source(poly(RECT))
+        with patch.object(file_limits, "MAX_FILE_BYTES", path.stat().st_size):
+            self.assertEqual(inspect_dxf(path), {"insunits": 4, "unit_mm": 1.0, "contour_vertices": (4,)})
+            sketch = import_dxf_section(path, self.doc)
+        self.assertAlmostEqual(build_custom_section_face(sketch).Area, 32)
+        self.unchanged(("Sentinel", sketch.Name))
 
     def test_binary_is_explicitly_unsupported(self):
         path = self.source(poly(RECT))

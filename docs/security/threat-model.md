@@ -111,7 +111,7 @@ The portable design expects folders on shared drives ("podria elejir una carpeta
 | T | Someone replaces a section asset or the catalog values (dimensions, weight, material) | Profiles placed in a project keep a document-local copy of the section (`section_library.py:get_or_import_section_sketch` → `capture_section_sketch`), so existing projects do not change; the material of a folder library is immutable on save (`LibraryManager.save_folder_library`) | Nothing detects a changed asset or catalog (no hash or signature); new profiles use whatever the folder holds | Q1 |
 | R | Who changed a shared library is unknown | None; left to the sync tool (S6) | — | — |
 | I | Saving writes outside the folder | `_validate_not_symlink_escape` on `library.json`; `section_capture.py:save_section_asset` refuses a `sections` symlink escaping the root and publishes with `os.replace` from a temp dir inside `sections/` | — | — |
-| D | A huge or deeply nested `library.json` stalls the manager | A manifest that fails to read is skipped in `list_libraries` (`except Exception: continue`); a folder that is gone is skipped (`os.path.isdir`) | No size limit on `library.json` (`json.load`), as noted in the [libraries open questions](../features/libraries/README.md#open-questions) | Q4 |
+| D | A huge or deeply nested `library.json` stalls the manager | Every library JSON (registry, folder `library.json`, user and stock catalogs, the export manifest) is read through `file_limits.py:load_bounded_json`: refused above 64 MiB (`MAX_FILE_BYTES` = `library_archive.MAX_MEMBER_BYTES`) before it is read whole, read in chunks, and only when it is a regular file (a FIFO or device named `library.json` is refused without blocking); an oversize manifest behaves like any unreadable one (listed under its fallback name, never read, `get_library` raises), and too deep nesting is a corrupt manifest | — | — |
 | E | An `asset_path` points outside the library (`../`, absolute, symlink) | `section_library.py:resolve_and_validate_asset_path` on every use: relative, no drive, no `..` before or after normalization, under `sections/`, `sections/` and the real target inside the root | Registration validates the catalog shape only, not each asset ("Existing-folder registration does not validate every referenced asset", `odd/tasks/folder-libraries-zip.md` L4); a bad path fails when used | — |
 
 ## B3 — `.FCStd` section assets
@@ -150,7 +150,7 @@ so browsing a library can reach the second path.
 | T | The native reader sees different geometry from the preflight (parser differential) | `import_dxf_section`: only lines and circular arcs, edge and wire counts must equal the preflight `contour_vertices`, native settings "Join geometry", "Import hidden blocks", "Import layout objects" must be "No", result fully constrained, section contract holds | — | — |
 | R | — | — | The original DXF is not kept with the section (not exported in ZIPs, [library ZIP guide](../library-zip.md)) | — |
 | I | — | The file is only read; the import runs in a temporary document closed in `finally` | — | — |
-| D | Huge DXF | Binary DXF and NUL bytes refused in `_records` | No size limit: `Path.read_bytes` and `splitlines` load the whole file, then `Import.readDXF` parses it again | Q4 |
+| D | Huge DXF | Binary DXF and NUL bytes refused in `_records`; the file is read once through `file_limits.py:read_bounded_bytes` (refused above 64 MiB), and `import_dxf_section` hands `Import.readDXF` a private copy of exactly the checked bytes, so a file swapped after the check is never read by the native reader | — | — |
 | E | Malformed input reaches the native DXF reader | `inspect_dxf` preflight rejects every entity but closed flat `LWPOLYLINE`/`POLYLINE`, non-finite numbers and malformed group pairs before `Import.readDXF` runs | The native reader is FreeCAD code (out of scope). > Inferred: `_native_defaults` sets two Draft DXF preferences and restores them in `finally`; if FreeCAD dies inside the reader they stay changed | — |
 
 ## B5 — Folder-library registry
@@ -176,9 +176,10 @@ Security-relevant gaps found while checking the code at `0e7f30c`, and their sta
    `get_or_import_section_sketch` and `SectionEditSession.open` opened the shared asset in place, and the thumbnail
    fallback opened a copy a crafted asset could force. An independent verification reproduced code execution and
    four bypasses of a first guard (`odd/tasks/library-security.md` L7), all closed by opening only a repacked copy.
-3. **Unbounded reads**: `custom_profile_cards.py:_extract_custom_section_face_from_fcstd` (`archive.read` of
-   `Document.xml` and the `.brp`), `dxf_section_import.py:_records` (`read_bytes`) and every `json.load` of a folder
-   `library.json`. Already an open question in [libraries](../features/libraries/README.md#open-questions).
+3. **Unbounded reads** (fixed: `file_limits.py` and `section_asset_guard.py`, B2/D, B3/D, B4/D):
+   `custom_profile_cards.py:_extract_custom_section_face_from_fcstd` (`archive.read` of `Document.xml` and the
+   `.brp`), `dxf_section_import.py:_records` (`read_bytes`) and every `json.load` of a folder `library.json` read whole
+   files without a limit.
 4. **Local path in shared projects**: `section_library.py:get_or_import_section_sketch` writes the canonical library
    root to `FF_Provenance` of every imported section sketch.
 
@@ -190,8 +191,8 @@ Security-relevant gaps found while checking the code at `0e7f30c`, and their sta
   Windows extraction is "not verified"? TBD (owner: sclMAX)
 - Q3. What does a section asset saved by `asset_doc.saveAs` reveal (author, original file name), and should
   `FF_Provenance` keep an absolute path in project files? TBD (owner: sclMAX)
-- Q4. Size limits for DXF files, folder `library.json`, and the members read inside a `.FCStd`, like the ZIP path has.
-  TBD (owner: sclMAX)
+- Q4. Answered: 64 MiB per file, the ZIP member limit, "Los mismos del ZIP: 64 MiB por archivo"
+  (`odd/tasks/library-security.md` S5).
 - Q5. Answered: yes, see B3/E; assets are checked and repacked before FreeCAD loads them
   (`odd/tasks/library-security.md` S4).
 - Q6. Answered: a colliding folder library is shown under a qualified name, "Mostrar las dos con nombre calificado"

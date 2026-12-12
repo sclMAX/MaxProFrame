@@ -7,6 +7,8 @@ import shutil
 import tempfile
 import unicodedata
 
+from freecad.maxproframe.file_limits import FileTooLarge, load_bounded_json, read_bounded_bytes
+
 # Standard densities in g/cm3 (equivalent to kg/dm3)
 STANDARD_DENSITIES = {
     "Aluminium": 2.70,
@@ -363,10 +365,10 @@ class LibraryManager:
         if not os.path.exists(self.registry_path):
             return []
         try:
-            with open(self.registry_path, "r", encoding="utf-8") as f:
-                content = f.read()
-        except (OSError, UnicodeDecodeError):
-            raise
+            content = read_bounded_bytes(self.registry_path).decode("utf-8")
+        except FileTooLarge as err:
+            # S5: never read whole; a registry over the size limit is a corrupt registry.
+            raise ValueError(f"Corrupt registry at '{self.registry_path}': {err}") from err
 
         try:
             data = json.loads(content)
@@ -509,8 +511,7 @@ class LibraryManager:
         """Catalog JSON of a listing entry; a folder manifest must stay inside its folder."""
         if lib.get("is_folder"):
             self._validate_not_symlink_escape(lib["folder_path"], lib["path"])
-        with open(lib["path"], "r", encoding="utf-8") as f:
-            return json.load(f)
+        return load_bounded_json(lib["path"])
 
     def _save_registry(self, folder_paths):
         """
@@ -605,12 +606,11 @@ class LibraryManager:
                 if os.path.isfile(mpath):
                     try:
                         self._validate_not_symlink_escape(fpath, mpath)
-                        with open(mpath, "r", encoding="utf-8") as f:
-                            d = json.load(f)
-                            if isinstance(d, dict) and "_metadata" in d:
-                                reg_name = d["_metadata"].get("name")
-                                if isinstance(reg_name, str) and library_name_key(reg_name) == target_name:
-                                    raise ValueError(f"Library name '{name}' collides with an existing library.")
+                        d = load_bounded_json(mpath)
+                        if isinstance(d, dict) and "_metadata" in d:
+                            reg_name = d["_metadata"].get("name")
+                            if isinstance(reg_name, str) and library_name_key(reg_name) == target_name:
+                                raise ValueError(f"Library name '{name}' collides with an existing library.")
                     except ValueError:
                         raise
                     except Exception:
@@ -632,18 +632,18 @@ class LibraryManager:
         density = None
 
         try:
-            with open(filepath, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict) and "_metadata" in data:
-                    meta = data["_metadata"]
-                    name = meta.get("name")
-                    material = meta.get("material")
-                    raw_dens = meta.get("density")
-                    if raw_dens is not None:
-                        try:
-                            density = float(raw_dens)
-                        except (ValueError, TypeError):
-                            density = None
+            # A file over the size limit (S5) is not read, like any unreadable file: the name comes from its filename.
+            data = load_bounded_json(filepath)
+            if isinstance(data, dict) and "_metadata" in data:
+                meta = data["_metadata"]
+                name = meta.get("name")
+                material = meta.get("material")
+                raw_dens = meta.get("density")
+                if raw_dens is not None:
+                    try:
+                        density = float(raw_dens)
+                    except (ValueError, TypeError):
+                        density = None
         except Exception:
             pass
 
@@ -742,8 +742,7 @@ class LibraryManager:
             if os.path.exists(directory):
                 for filename in os.listdir(directory):
                     if filename.endswith(".json") and os.path.splitext(filename)[0].lower() == target_name:
-                        with open(os.path.join(directory, filename), "r", encoding="utf-8") as f:
-                            return json.load(f)
+                        return load_bounded_json(os.path.join(directory, filename))
 
         raise FileNotFoundError(f"Library '{name}' not found.")
 
@@ -829,8 +828,7 @@ class LibraryManager:
                     pass
             if created_manifest and os.path.isfile(manifest_path):
                 try:
-                    with open(manifest_path, "r", encoding="utf-8") as f:
-                        check_data = json.load(f)
+                    check_data = load_bounded_json(manifest_path)
                     if check_data.get("_metadata", {}).get("name") == display_name:
                         os.remove(manifest_path)
                 except Exception:
@@ -863,8 +861,7 @@ class LibraryManager:
             raise FileNotFoundError(f"Folder '{canonical_root}' does not contain 'library.json'.")
 
         try:
-            with open(manifest_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
+            data = load_bounded_json(manifest_path)
         except json.JSONDecodeError as err:
             raise ValueError(f"Invalid JSON in manifest '{manifest_path}': {err}") from err
         except Exception as err:
@@ -940,8 +937,7 @@ class LibraryManager:
         existing_name = None
         if os.path.exists(manifest_path):
             try:
-                with open(manifest_path, "r", encoding="utf-8") as f:
-                    existing_data = json.load(f)
+                existing_data = load_bounded_json(manifest_path)
                 if isinstance(existing_data, dict) and "_metadata" in existing_data:
                     existing_meta = existing_data["_metadata"]
                     existing_name = existing_meta.get("name")
@@ -1074,14 +1070,13 @@ class LibraryManager:
                 if os.path.isfile(mpath):
                     try:
                         self._validate_not_symlink_escape(fpath, mpath)
-                        with open(mpath, "r", encoding="utf-8") as f:
-                            d = json.load(f)
-                            if isinstance(d, dict) and "_metadata" in d:
-                                reg_name = d["_metadata"].get("name")
-                                if isinstance(reg_name, str) and library_name_key(reg_name) == library_name_key(name):
-                                    raise ValueError(
-                                        f"Cannot create user library with name '{name}' which collides with registered folder library."
-                                    )
+                        d = load_bounded_json(mpath)
+                        if isinstance(d, dict) and "_metadata" in d:
+                            reg_name = d["_metadata"].get("name")
+                            if isinstance(reg_name, str) and library_name_key(reg_name) == library_name_key(name):
+                                raise ValueError(
+                                    f"Cannot create user library with name '{name}' which collides with registered folder library."
+                                )
                     except ValueError:
                         raise
                     except Exception:
@@ -1090,8 +1085,7 @@ class LibraryManager:
         # S4 Immutability: If file already exists, prevent changing its material
         if os.path.exists(filepath):
             try:
-                with open(filepath, "r", encoding="utf-8") as f:
-                    existing_data = json.load(f)
+                existing_data = load_bounded_json(filepath)
                 if isinstance(existing_data, dict) and "_metadata" in existing_data:
                     existing_meta = existing_data["_metadata"]
                     existing_mat = existing_meta.get("material")
@@ -1264,8 +1258,7 @@ class LibraryManager:
 
             self._validate_not_symlink_escape(canon_src, src_manifest_path)
             try:
-                with open(src_manifest_path, "r", encoding="utf-8") as f:
-                    source_data = json.load(f)
+                source_data = load_bounded_json(src_manifest_path)
             except Exception as err:
                 raise ValueError(f"Cannot read source manifest '{src_manifest_path}': {err}") from err
 

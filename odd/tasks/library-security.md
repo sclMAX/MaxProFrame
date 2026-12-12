@@ -131,3 +131,26 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
   must be UTF-8 (declaration, BOM, content, NUL); any parse failure is a refusal; OSError -> SectionAssetUnreadable
   ("cannot be read", thumbnail placeholder not cached); stream-size, cleanup and importer-cleanup tests made real.
   RED host 7F/8E of 29, native 2/11; GREEN host 29, native callers 11 + 8 modules. 2 strings added to catalogs.
+- L19 T3 follow-up committed 81cb4e1; native review (escalate item 2) APPROVED, lineage review-400bd787e515c275.
+  Advisories kept for a closing follow-up: SectionAssetUnreadable (OSError) now reaches import/edit/weight with no test
+  proving a clear user message; thumbnail drops the unreadable notice entirely (no Report view line); OSError raised
+  after the archive opened should be a refusal; broad `except Exception` maps guard bugs to refusals; chmod-based test
+  skips as root.
+- L20 T4 DXF re-read closed (worker C): import_dxf_section reads once, preflights those bytes, writes them to a private
+  mkdtemp copy for Import.readDXF, removes it in finally. RED 3F+1E of 19, GREEN 19 with only the base-failing
+  test_arc_true_bounds_and_area. Independent verify of T4 launched.
+- L21 T5 (worker D) written: FF_Provenance = "sha256:" + sha256(realpath(abspath(root))); shared helpers in
+  section_library.py (provenance_of, provenance_matches, _replace_legacy_provenance, find_imported_section_sketch);
+  create_profiles_tool duplicate match replaced. Legacy absolute values matched; rewritten only after a successful
+  reuse/import in get_or_import_section_sketch; preview path stays read-only (parent agrees: S6 "documents MaxProFrame
+  does not touch are not modified"). RED 4F+4E of 8 -> GREEN 8; 11 related native modules green. Only
+  test_create_profile_confirm_gui expectation changed (contract changed by S6). Residual to document: unsalted hash
+  lets someone confirm a guessed path. Independent verify launched.
+- L22 Session killed by the kernel (memory) while two verifiers ran native FreeCAD suites in parallel. Working tree
+  intact (T4 + T5 uncommitted, docs for T4 written). Both verifications lost; resume them one at a time.
+- L23 T4 independent verify (after the crash, sequential FreeCAD): S5 DXF/JSON MET, no blockers; no unbounded read left;
+  oversize registry now refused where baseline wrote it. Advisories fixed inline by parent: A1 a FIFO library.json hung
+  `get_library(<path>)` (pre-existing) -> os.open with O_NONBLOCK + fstat S_ISREG, NotARegularFile(ValueError);
+  A2 `read(limit+1)` allocated 64 MiB per read -> 64 KiB chunks. RED: FIFO test hung (timeout 124), /dev/zero link not
+  refused, tracemalloc peak 67,240,690 B for "{}"; GREEN host 20/20. Added the verifier's real-64-MiB sparse DXF test
+  and "oversize manifest name never used" test.
