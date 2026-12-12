@@ -38,7 +38,7 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
 - T3 S4,S5(.FCStd part) section asset guard - worker B - commit: 14ea841
 - T4 S5 DXF and JSON size limits - worker C - commit: 6dc0b50 (+ 3bd27b0 review follow-up)
 - T5 S6 provenance hash - worker D - commit: a4a03b4
-- T6 docs (threat model, libraries docs, errors.md) and CHANGELOG with each unit; full native suite at closure - parent - commit:
+- T6 docs (threat model, libraries docs, errors.md) and CHANGELOG with each unit; full native suite at closure - parent - commit: each unit; closing suite green (L30)
 - T7 S4,S6 closing follow-up: unreadable-asset messages at every caller, thumbnail notice, OSError after open = refusal; legacy provenance of every root rewritten, only after a full import - worker - commit: af7c5c5 (+ legacy-hash follow-up)
 
 ## Log
@@ -185,3 +185,7 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
 - L29 72384e6 native review APPROVED (lineage review-3d4936dc3f4394bf). Advisory: hashing legacy text assumes it was
   canonical; the pre-S6 writer stored canonical_root (realpath), so it holds for MaxProFrame-written values; a library
   moved since would not have matched before either. Full native suite (stable, unsharded, one FreeCAD) launched.
+- L30 Closing checks: full native suite (stable, unsharded, one FreeCAD) 2527 tests OK in 2945 s;
+  test_arc_true_bounds_and_area passes in the full run (fails only when run alone in this environment). Host CI tests
+  258 OK. Branch: 10 commits on 02cc9f7, 32 files, +3734 / -421. Every commit has an approved native review.
+  Delivery shape decided by the user when publishing.
