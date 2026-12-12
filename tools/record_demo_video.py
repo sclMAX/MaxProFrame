@@ -11,7 +11,7 @@ OpenGL context) with a throwaway profile and the bundled "FreeCAD Dark"
 preference pack. This same file then runs as a macro that drives the workbench
 step by step, grabs the main window into numbered frames with a caption bar and
 exits. The host side encodes the frames with ``ffmpeg`` into
-``docs/video/maxproframe-demo.mp4`` and a smaller ``maxproframe-demo.gif``.
+``docs/video/maxproframe-demo.mp4`` and a smaller ``maxproframe-demo.gif`` that opens on the last frame.
 Do not use the FreeCAD window while it records.
 """
 
@@ -21,6 +21,7 @@ import sys
 FRAMES_ENV = "MPF_DEMO_FRAMES"
 ROOT_ENV = "MPF_DEMO_ROOT"
 FPS = 20
+POSTER_SECONDS = 2
 
 
 # --------------------------------------------------------------------------
@@ -77,12 +78,23 @@ def _encode(frames, output):
         ],
         check=True,
     )
+    # The GIF opens on its last frame, the finished frame with the closing caption: the Addon Manager shows only
+    # the first frame of a GIF, and GitHub plays the rest after it.
+    poster = sorted(frames.glob("frame_*.png"))[-1]
     subprocess.run(
         [
             "ffmpeg",
             "-y",
             "-loglevel",
             "error",
+            "-loop",
+            "1",
+            "-framerate",
+            str(FPS),
+            "-t",
+            str(POSTER_SECONDS),
+            "-i",
+            str(poster),
             "-framerate",
             str(FPS),
             "-i",
@@ -90,7 +102,7 @@ def _encode(frames, output):
             "-i",
             str(palette),
             "-lavfi",
-            f"{scale}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5",
+            f"[0:v][1:v]concat=n=2:v=1:a=0,{scale}[x];[x][2:v]paletteuse=dither=bayer:bayer_scale=5",
             str(gif),
         ],
         check=True,
