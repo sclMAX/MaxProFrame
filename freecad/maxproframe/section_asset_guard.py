@@ -12,7 +12,8 @@ reads the central directory, so FreeCAD never opens the library file: it opens t
 into a private temporary directory, holding only Document.xml, first, and the members it references. No caller needs
 view-provider data, so GuiDocument.xml (where view-provider proxies live) is never read nor copied. Ambiguous archives
 (another first entry, data before it, a local name differing from the directory, names equal but for case) are refused.
-A file that cannot be read (missing, permissions, I/O) raises SectionAssetUnreadable, an OSError, not a refusal.
+A file that cannot be opened or whose archive directory cannot be read (missing, permissions, I/O) raises
+SectionAssetUnreadable, an OSError, not a refusal; once the archive is open, any failure is a refusal.
 """
 
 import codecs
@@ -106,22 +107,21 @@ def _members(archive, asset):
     return members
 
 
-def _check_local_headers(path, infos, asset):
+def _check_local_headers(raw, infos, asset):
     """Refuse a member whose local header, the one FreeCAD reads, names another file than the central directory."""
-    with open(path, "rb") as raw:
-        for info in infos:
-            raw.seek(info.header_offset)
-            header = raw.read(zipfile.sizeFileHeader)
-            fields = struct.unpack(zipfile.structFileHeader, header) if len(header) == zipfile.sizeFileHeader else None
-            name = raw.read(fields[zipfile._FH_FILENAME_LENGTH]) if fields else b""
-            expected = info.orig_filename.encode("utf-8" if info.flag_bits & 0x800 else "cp437")
-            if not fields or fields[zipfile._FH_SIGNATURE] != zipfile.stringFileHeader or name != expected:
-                raise SectionAssetRefused(
-                    asset,
-                    translate("MaxProFrame", "member {member} has another name in its local header").format(
-                        member=info.filename
-                    ),
-                )
+    for info in infos:
+        raw.seek(info.header_offset)
+        header = raw.read(zipfile.sizeFileHeader)
+        fields = struct.unpack(zipfile.structFileHeader, header) if len(header) == zipfile.sizeFileHeader else None
+        name = raw.read(fields[zipfile._FH_FILENAME_LENGTH]) if fields else b""
+        expected = info.orig_filename.encode("utf-8" if info.flag_bits & 0x800 else "cp437")
+        if not fields or fields[zipfile._FH_SIGNATURE] != zipfile.stringFileHeader or name != expected:
+            raise SectionAssetRefused(
+                asset,
+                translate("MaxProFrame", "member {member} has another name in its local header").format(
+                    member=info.filename
+                ),
+            )
 
 
 def _too_large(info, asset):
@@ -233,13 +233,22 @@ def read_section_asset(path, asset_name=None):
 
     ``asset_name`` is the name a refusal shows (default: the file name of ``path``). Kept are Document.xml and the
     members it references with a ``file`` attribute (shapes, element maps), never GuiDocument.xml.
-    SectionAssetUnreadable (an OSError) when the file cannot be read; nothing else escapes.
+    SectionAssetUnreadable (an OSError) when the file cannot be opened or its archive directory cannot be read;
+    nothing else escapes.
     """
     asset = asset_name or os.path.basename(path)
-    try:
-        with zipfile.ZipFile(path) as archive:
+    invalid = translate("MaxProFrame", "not a valid FCStd archive")
+    with contextlib.ExitStack() as opened:
+        try:
+            raw = opened.enter_context(open(path, "rb"))
+            archive = opened.enter_context(zipfile.ZipFile(raw))
+        except OSError as error:
+            raise SectionAssetUnreadable(asset, error) from error
+        except Exception:
+            raise SectionAssetRefused(asset, invalid) from None
+        try:
             members = _members(archive, asset)
-            _check_local_headers(path, members.values(), asset)
+            _check_local_headers(raw, members.values(), asset)
             if "Document.xml" not in members:
                 raise SectionAssetRefused(asset, translate("MaxProFrame", "no Document.xml"))
             ordered = sorted(members.values(), key=lambda info: info.header_offset)
@@ -255,13 +264,12 @@ def read_section_asset(path, asset_name=None):
             kept = [("Document.xml", data)] + [
                 (info.filename, _read_member(archive, info, asset)) for info in ordered if info.filename in referenced
             ]
-    except SectionAssetRefused:
-        raise
-    except OSError as error:
-        raise SectionAssetUnreadable(asset, error) from error
-    except Exception:
-        # Truncated or crafted archives (BadZipFile, zlib.error, EOFError, struct.error...) are never opened.
-        raise SectionAssetRefused(asset, translate("MaxProFrame", "not a valid FCStd archive")) from None
+        except SectionAssetRefused:
+            raise
+        except Exception:
+            # Truncated or crafted archives (BadZipFile, zlib.error, EOFError, struct.error, an OSError from a member
+            # offset before the file start...) are never opened.
+            raise SectionAssetRefused(asset, invalid) from None
     return SectionAsset(asset, document, kept)
 
 

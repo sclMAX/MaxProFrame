@@ -18,7 +18,11 @@ import Part
 import Sketcher
 
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
-from freecad.maxproframe.section_asset_guard import repack_section_asset, repacked_section_asset
+from freecad.maxproframe.section_asset_guard import (
+    SectionAssetUnreadable,
+    repack_section_asset,
+    repacked_section_asset,
+)
 from freecad.maxproframe.section_capture import capture_section_sketch, save_section_asset
 
 
@@ -233,7 +237,8 @@ def recalculate_custom_profile_weight(asset_full_path, object_name, target_densi
                 except Exception:
                     pass
     except Exception as err:
-        if isinstance(err, ValueError):
+        # A refused or unreadable asset already names it, without the library path.
+        if isinstance(err, (ValueError, SectionAssetUnreadable)):
             raise
         raise ValueError(f"Failed to recalculate weight for asset '{asset_full_path}': {err}") from err
     finally:
@@ -496,11 +501,12 @@ def provenance_matches(stored, library_root):
     return isinstance(stored, str) and stored in _accepted_provenances(_canonical_library_root(library_root))
 
 
-def _replace_legacy_provenance(target_doc, canonical_root):
-    """Replace by the hash every FF_Provenance of target_doc that still holds the absolute canonical root."""
+def _replace_legacy_provenance(target_doc):
+    """Replace every legacy absolute FF_Provenance of target_doc, whatever library it names, by provenance_of(it)."""
     for obj in target_doc.Objects:
-        if getattr(obj, "FF_Provenance", None) == canonical_root:
-            obj.FF_Provenance = _provenance_hash(canonical_root)
+        stored = getattr(obj, "FF_Provenance", None)
+        if isinstance(stored, str) and not stored.startswith("sha256:") and os.path.isabs(stored):
+            obj.FF_Provenance = provenance_of(stored)
 
 
 def _normalized_identity(library_root, asset_path, asset_id):
@@ -581,8 +587,9 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
        - Tags the imported sketch with composite provenance properties (FF_Provenance = provenance_of(library_root)).
        - Closes the asset document only if opened by this importer.
        - Restores the active document to target_doc.
-    After a reuse or an import, every legacy FF_Provenance of target_doc holding the canonical root is replaced by
-    its hash. Documents this function does not import into or reuse from are never modified.
+    After a reuse or a complete import, every legacy absolute FF_Provenance of target_doc, whatever library root it
+    holds, is replaced by provenance_of(that root); a failed import leaves them. Documents this function does not
+    import into or reuse from are never modified.
     """
     canonical_root, full_asset_path, norm_asset_path, target_aid = _section_asset_identity(
         library_root, asset_path, object_name, asset_id
@@ -593,7 +600,7 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
         raise ValueError("Target project document is missing.")
     existing = _find_section_sketch(target_doc, canonical_root, norm_asset_path, object_name, target_aid)
     if existing is not None:
-        _replace_legacy_provenance(target_doc, canonical_root)
+        _replace_legacy_provenance(target_doc)
         return existing
 
     # Snapshot active document and GUI selection before any document operations
@@ -665,7 +672,6 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
                 "App::PropertyString", "FF_Provenance", "MaxProFrame", "Hash of the source library root"
             )
         captured_sketch.FF_Provenance = _provenance_hash(canonical_root)
-        _replace_legacy_provenance(target_doc, canonical_root)
 
         if not hasattr(captured_sketch, "FF_AssetId"):
             captured_sketch.addProperty("App::PropertyString", "FF_AssetId", "MaxProFrame", "Source asset ID")
@@ -702,8 +708,6 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
             if hasattr(vo, "Visibility"):
                 vo.Visibility = False
 
-        return captured_sketch
-
     finally:
         if opened_by_importer and asset_doc is not None:
             doc_name_to_close = asset_doc.Name
@@ -733,3 +737,6 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
                                 Gui_mod.Selection.addSelection(dname, oname)
             except Exception:
                 pass
+    # Only once the import is complete and the asset document closed (S6).
+    _replace_legacy_provenance(target_doc)
+    return captured_sketch

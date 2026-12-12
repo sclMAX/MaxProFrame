@@ -3,9 +3,10 @@
 A refused asset is never opened: no document appears and the user-visible outcome names the asset and the reason.
 FreeCAD only opens the copy the guard repacks (no GuiDocument.xml), never the library file, and the copy is removed
 afterwards. Assets captured by MaxProFrame (one native sketch) keep importing, editing, weighing and rendering. A file
-that cannot be read gets no cached thumbnail: the next render tries again.
+that cannot be read gets no cached thumbnail: the next render tries again, and the Report view says so once.
 """
 
+import errno
 import glob
 import os
 import re
@@ -19,7 +20,7 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe import custom_profile_cards, section_asset_guard, section_library
-from freecad.maxproframe.section_asset_guard import check_section_asset
+from freecad.maxproframe.section_asset_guard import SectionAssetUnreadable, check_section_asset
 from freecad.maxproframe.section_capture import save_section_asset
 from freecad.maxproframe.section_library import (
     SectionEditSession,
@@ -291,31 +292,34 @@ class SectionAssetGuardCallersTest(unittest.TestCase):
 
     def test_an_unreadable_asset_gets_no_cached_thumbnail(self):
         meta = self._captured_asset()
-        full_path = os.path.join(self.root, meta["asset_path"])
+        name = os.path.basename(meta["asset_path"])
         cache, section_cache, warnings = {}, {}, []
+
+        def denied(path, asset_name=None):
+            # Permissions do not apply to root (CI): the guard read fails as it would for another user.
+            error = OSError(errno.EACCES, os.strerror(errno.EACCES))
+            raise SectionAssetUnreadable(asset_name or os.path.basename(path), error)
+
+        def render():
+            return custom_profile_cards.render_custom_section_thumbnail(
+                self.root, meta["asset_path"], "Section", cache=cache, section_cache=section_cache
+            )
+
         with patch.object(App.Console, "PrintWarning", side_effect=warnings.append):
             missing = custom_profile_cards.render_custom_section_thumbnail(
                 self.root, "sections/missing.FCStd", "Section", cache=cache, section_cache=section_cache
             )
-            os.chmod(full_path, 0)
-            try:
-                if os.access(full_path, os.R_OK):
-                    self.skipTest("file permissions do not apply to this user")
-                unreadable = custom_profile_cards.render_custom_section_thumbnail(
-                    self.root, meta["asset_path"], "Section", cache=cache, section_cache=section_cache
-                )
-            finally:
-                os.chmod(full_path, 0o644)
+            with patch.object(custom_profile_cards, "read_section_asset", side_effect=denied):
+                unreadable = [render() for _retry in range(3)]
             self.assertEqual((cache, section_cache), ({}, {}))
-            readable = custom_profile_cards.render_custom_section_thumbnail(
-                self.root, meta["asset_path"], "Section", cache=cache, section_cache=section_cache
-            )
+            readable = render()
         self.assertFalse(missing.isNull())
-        self.assertFalse(unreadable.isNull())
+        self.assertTrue(all(not pixmap.isNull() for pixmap in unreadable))
         self.assertFalse(readable.isNull())
         self.assertEqual(len(cache), 1)
         self.assertAlmostEqual(next(iter(section_cache.values())).Area, 80 * 40)
-        self.assertEqual(warnings, [])
+        # Told once in the Report view, not on every retry render; the missing file stays silent as before.
+        self.assertEqual(warnings, [f"Section asset '{name}' cannot be read: {os.strerror(errno.EACCES)}.\n"])
 
     def test_the_importer_removes_its_repacked_copy(self):
         meta = self._captured_asset()

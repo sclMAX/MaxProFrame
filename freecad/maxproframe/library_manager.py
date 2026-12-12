@@ -1291,6 +1291,7 @@ class LibraryManager:
             cloned_data["_metadata"]["is_folder"] = True
 
             # Validate all declared assets across all families BEFORE writing
+            from freecad.maxproframe.section_asset_guard import SectionAssetRefused, SectionAssetUnreadable
             from freecad.maxproframe.section_library import (
                 recalculate_custom_profile_weight,
                 resolve_and_validate_asset_path,
@@ -1399,6 +1400,9 @@ class LibraryManager:
                                         dest_asset_path, obj_name, target_density
                                     )
                                     size_props["Weight"] = f"{new_weight:.2f}"
+                                except (SectionAssetRefused, SectionAssetUnreadable) as err:
+                                    # The guard's message names the asset and why it cannot be used.
+                                    unrecalculated.append(f"{fam_name}/{size_key} ({err})")
                                 except Exception as err:
                                     unrecalculated.append(f"{fam_name}/{size_key}")
                         else:

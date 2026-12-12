@@ -395,15 +395,34 @@ class SectionAssetGuardTest(unittest.TestCase):
         # The system's error text, translated like FreeCAD's own locale; never the full path.
         expected = f"Section asset 'evil.FCStd' cannot be read: {os.strerror(errno.ENOENT)}."
         self.assertEqual(self.unreadable(missing), expected)
+        os.mkdir(missing)
+        self.assertIn(f"'evil.FCStd' cannot be read: {os.strerror(errno.EISDIR)}", self.unreadable(missing))
+        path = self.asset([("Document.xml", document())], name="other.FCStd")
+        # Permissions do not apply to root (CI): the open itself fails, as it would for another user.
+        for number in (errno.EACCES, errno.EIO):
+            with self.subTest(error=os.strerror(number)):
+                with patch("builtins.open", side_effect=OSError(number, os.strerror(number))):
+                    with self.assertRaises(SectionAssetUnreadable) as caught:
+                        check_section_asset(path, "evil.FCStd")
+                expected = f"Section asset 'evil.FCStd' cannot be read: {os.strerror(number)}."
+                self.assertEqual(str(caught.exception), expected)
+
+    def test_an_os_error_once_the_archive_is_open_is_a_refusal(self):
+        """Only opening the file and its archive directory can fail as unreadable; after that, crafted data."""
+        valid = self.asset([("Document.xml", document())], name="valid.FCStd")
+        with open(valid, "rb") as handle:
+            data = bytearray(handle.read())
+        # A central directory offset past its real place shifts every member offset below zero: seek() fails.
+        end = data.rindex(b"PK\x05\x06")
+        offset = int.from_bytes(data[end + 16 : end + 20], "little")
+        data[end + 16 : end + 20] = (offset + 1000).to_bytes(4, "little")
+        shifted = os.path.join(self.root, "evil.FCStd")
+        with open(shifted, "wb") as handle:
+            handle.write(data)
+        self.assertIn("not a valid FCStd archive", self.refusal(shifted))
         path = self.asset([("Document.xml", document())])
-        failing = OSError(errno.EIO, "Input/output error")
-        with patch.object(zipfile.ZipFile, "open", side_effect=failing):
-            self.assertIn("'evil.FCStd' cannot be read: Input/output error", self.unreadable(path))
-        os.chmod(path, 0)
-        self.addCleanup(os.chmod, path, 0o600)
-        if os.access(path, os.R_OK):
-            self.skipTest("file permissions do not apply to this user")
-        self.assertIn(f"'evil.FCStd' cannot be read: {os.strerror(errno.EACCES)}", self.unreadable(path))
+        with patch.object(zipfile.ZipFile, "open", side_effect=OSError(errno.EIO, "Input/output error")):
+            self.assertIn("not a valid FCStd archive", self.refusal(path))
 
     def test_a_file_that_is_not_an_archive_is_refused(self):
         path = os.path.join(self.root, "evil.FCStd")

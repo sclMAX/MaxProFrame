@@ -37,8 +37,9 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
 - T2 S2 qualified names - worker A - commit: 2b8aa91 (+ 1b42ec3)
 - T3 S4,S5(.FCStd part) section asset guard - worker B - commit: 14ea841
 - T4 S5 DXF and JSON size limits - worker C - commit: 6dc0b50 (+ 3bd27b0 review follow-up)
-- T5 S6 provenance hash - worker D - commit:
+- T5 S6 provenance hash - worker D - commit: a4a03b4
 - T6 docs (threat model, libraries docs, errors.md) and CHANGELOG with each unit; full native suite at closure - parent - commit:
+- T7 S4,S6 closing follow-up: unreadable-asset messages at every caller, thumbnail notice, OSError after open = refusal; legacy provenance of every root rewritten, only after a full import - worker - commit:
 
 ## Log
 - L1 User: "Cuales son las brechas de seguridad?" -> five gaps explained: (1) a folder library shadows a stock one by
@@ -164,3 +165,14 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
   root not reused; failed imports leave legacy values; GUI Cancel restores the legacy value via abortTransaction.
   Advisories documented (threat model B3/I, Q3): unsalted hash (guessable path confirmable), library display name in
   Profile.Material (pre-existing), no normcase on Windows (unverified). Verifier's 3 regression tests added.
+- L26 T4 review follow-up committed 3bd27b0 (native green). T5 committed a4a03b4 (85 native tests green); native
+  review (escalate item 2, risk/reliability) APPROVED, lineage review-b92da0b4e0944e59. R3-001 is an S6 gap (a legacy
+  value of another library root stays in a document MaxProFrame touched); R3-002 rewrite runs before the import ends.
+  Both go to T7 with the 81cb4e1 advisories (L19). R1-001 unsalted hash stays as Q3.
+- L27 T7 (worker): A1 unreadable asset message reaches import, edit, weight and duplicate (weight no longer wraps it
+  with the full path; duplicate lists each refused/unreadable size with the guard's reason); A2 thumbnail reports an
+  unreadable asset once per path; A3 one open shared by ZipFile and the local-header check, OSError after opening =
+  refusal; A4 chmod skips replaced by patched OSErrors. B1 every legacy absolute FF_Provenance in a touched document is
+  hashed (any root); B2 rewrite only after the import fully ends. RED shown per item; 21 native modules green.
+  Open follow-up (pre-existing, also for refused/missing assets): the Create Profile live preview shows a raw
+  traceback for a bad section.

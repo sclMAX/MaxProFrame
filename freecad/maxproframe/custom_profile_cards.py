@@ -33,6 +33,9 @@ from freecad.maxproframe.section_asset_guard import (
 )
 from freecad.maxproframe.section_library import portable_asset_path, resolve_and_validate_asset_path
 
+# Asset paths whose "cannot be read" the Report view already showed: thumbnails retry on every render.
+_reported_unreadable = set()
+
 
 def discretize_wire(wire):
     """Safely discretizes a FreeCAD Part.Wire into a list of App.Vector points.
@@ -295,8 +298,12 @@ def render_custom_section_thumbnail(
     asset_name = os.path.basename(portable_asset_path(asset_path))
     try:
         asset = read_section_asset(full_path, asset_name)
-    except SectionAssetUnreadable:
+    except SectionAssetUnreadable as unreadable:
         # Not a verdict on the asset (missing, permissions, I/O): nothing cached, the next render reads it again.
+        # The Report view says so once per asset, not on every retry.
+        if full_path not in _reported_unreadable:
+            _reported_unreadable.add(full_path)
+            App.Console.PrintWarning(f"{unreadable}\n")
         return create_placeholder_pixmap(width, height)
     except SectionAssetRefused as refusal:
         # A refused asset is never opened: the Report view tells why it has no thumbnail.

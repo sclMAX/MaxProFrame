@@ -1,8 +1,9 @@
 """FF_Provenance stores a hash of the canonical library root, never its absolute path (library-security S6).
 
 The hash still identifies the library for reuse. A sketch whose FF_Provenance still holds the legacy absolute path is
-recognised, and every matching legacy value of a document is replaced by the hash when MaxProFrame reuses or imports a
-section in that document. Documents MaxProFrame does not touch keep their value.
+recognised, and every legacy absolute value of a document, whatever library it names, is replaced by the hash of that
+path once MaxProFrame has reused or fully imported a section in that document. Documents MaxProFrame does not touch keep
+their value.
 """
 
 import hashlib
@@ -25,6 +26,13 @@ def expected_hash(root):
     """The documented format: "sha256:" + hex SHA-256 of the canonical root's UTF-8 path."""
     canonical = os.path.realpath(os.path.abspath(root))
     return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+class _FailingLabel:
+    """A profile code whose label cannot be made: the last step of an import fails."""
+
+    def __str__(self):
+        raise RuntimeError("label")
 
 
 class _Combo:
@@ -107,33 +115,44 @@ class ProvenanceHashTest(unittest.TestCase):
         self.assertIs(observed, first)
         self.assertEqual(len(self._sources()), 1)
 
+    def _foreign(self, value):
+        """A sketch of self.project imported from another library, whose FF_Provenance is ``value``."""
+        sketch = self.project.addObject("Sketcher::SketchObject", "Foreign")
+        sketch.addProperty("App::PropertyString", "FF_Provenance", "MaxProFrame", "Source library root")
+        sketch.FF_Provenance = value
+        return sketch
+
     def test_legacy_value_is_reused_and_replaced_by_the_hash(self):
         legacy_a = self._import(self.asset_a)
         legacy_b = self._import(self.asset_b)
         self._legacy(legacy_a)
         self._legacy(legacy_b)
+        # S6: every legacy absolute value of the document goes, also one naming another library.
         other_root = os.path.join(self.canonical, "elsewhere")
-        legacy_b_other = self.project.addObject("Sketcher::SketchObject", "Foreign")
-        legacy_b_other.addProperty("App::PropertyString", "FF_Provenance", "MaxProFrame", "Source library root")
-        legacy_b_other.FF_Provenance = other_root
+        legacy_b_other = self._foreign(other_root)
+        hashed_other = self._foreign("sha256:" + "f" * 64)
         with self._never_opened() as opened:
             reused = self._import(self.asset_a)
         opened.assert_not_called()
         self.assertIs(reused, legacy_a)
-        self.assertEqual(len(self._sources()), 3)
+        self.assertEqual(len(self._sources()), 4)
         self.assertEqual(legacy_a.FF_Provenance, expected_hash(self.root))
         self.assertEqual(legacy_b.FF_Provenance, expected_hash(self.root))
-        self.assertEqual(legacy_b_other.FF_Provenance, other_root)
+        self.assertEqual(legacy_b_other.FF_Provenance, expected_hash(other_root))
+        self.assertEqual(hashed_other.FF_Provenance, "sha256:" + "f" * 64)
         self.assertEqual(legacy_a.FF_AssetPath, self.asset_a["asset_path"])
         self.assertEqual(legacy_a.FF_AssetId, self.asset_a["asset_id"])
 
     def test_legacy_values_are_replaced_when_an_import_is_needed(self):
         legacy_a = self._legacy(self._import(self.asset_a))
+        other_root = os.path.join(self.canonical, "elsewhere")
+        legacy_other = self._foreign(other_root)
         imported_b = self._import(self.asset_b)
         self.assertIsNot(imported_b, legacy_a)
-        self.assertEqual(len(self._sources()), 2)
+        self.assertEqual(len(self._sources()), 3)
         self.assertEqual(imported_b.FF_Provenance, expected_hash(self.root))
         self.assertEqual(legacy_a.FF_Provenance, expected_hash(self.root))
+        self.assertEqual(legacy_other.FF_Provenance, expected_hash(other_root))
 
     def test_documents_maxproframe_does_not_import_into_are_unchanged(self):
         other = App.newDocument("ProvenanceUntouched")
@@ -226,6 +245,37 @@ class ProvenanceHashTest(unittest.TestCase):
         self.assertEqual(legacy.FF_Provenance, self.canonical)
         self.assertEqual(len(self._sources()), 1)
 
+    def test_a_failure_after_the_capture_leaves_legacy_values(self):
+        """The rewrite waits until the import is complete: a step after the capture fails, nothing is rewritten."""
+        legacy = self._legacy(self._import(self.asset_a))
+        other_root = os.path.join(self.canonical, "elsewhere")
+        foreign = self._foreign(other_root)
+        real_capture = section_library.capture_section_sketch
+        captured = []
+
+        def capture(*args, **kwargs):
+            captured.append(real_capture(*args, **kwargs))
+            return captured[-1]
+
+        # The label comes after FF_Provenance, FF_AssetId, FF_ObjectName and FF_AssetPath are set.
+        with (
+            patch.object(section_library, "capture_section_sketch", side_effect=capture),
+            self.assertRaises(RuntimeError),
+        ):
+            get_or_import_section_sketch(
+                self.root,
+                self.asset_b["asset_path"],
+                self.asset_b["object_name"],
+                self.project,
+                self.asset_b["asset_id"],
+                profile_code=_FailingLabel(),
+            )
+        self.assertEqual(len(captured), 1)
+        self.assertEqual(captured[0].FF_AssetPath, self.asset_b["asset_path"])
+        self.assertEqual(legacy.FF_Provenance, self.canonical)
+        self.assertEqual(foreign.FF_Provenance, other_root)
+        self.assertEqual(set(App.listDocuments()) - self.documents_before, {self.project.Name})
+
     def test_symlink_trailing_slash_and_relative_roots_match(self):
         link = os.path.join(tempfile.mkdtemp(prefix="mpf-provenance-link-"), "link")
         self.addCleanup(shutil.rmtree, os.path.dirname(link), True)
@@ -250,7 +300,8 @@ class ProvenanceHashTest(unittest.TestCase):
         from_other = self._legacy(self._import(self.asset_a, root=other), root=other)
         mine = self._import(self.asset_a)
         self.assertIsNot(mine, from_other)
-        self.assertEqual(from_other.FF_Provenance, os.path.realpath(other))
+        # Not reused, yet its legacy value is replaced by the hash of its own root (S6).
+        self.assertEqual(from_other.FF_Provenance, expected_hash(other))
 
 
 if __name__ == "__main__":
