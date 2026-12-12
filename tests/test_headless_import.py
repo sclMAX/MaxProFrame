@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -17,6 +18,7 @@ HEADLESS_MODULES = (
     "create_end_miter_tool",
     "create_extend_cut_tool",
     "create_extruded_cutout_tool",
+    "create_link",
     "create_notch_tool",
     "drill_hole",
     "folded_bar",
@@ -25,6 +27,7 @@ HEADLESS_MODULES = (
     "library_manager",
     "miter_finger_interlock",
     "parametric_line",
+    "populate_ids",
     "profile",
     "profile_pattern",
     "section_library",
@@ -58,19 +61,29 @@ def freecadcmd():
 
 def run_headless(modules):
     """Import modules in a freecadcmd child and return its per-module results."""
+    return run_in_freecadcmd(CHILD_SCRIPT.format(package=str(REPO / "freecad"), modules=list(modules)))
+
+
+def run_in_freecadcmd(script, timeout=180):
+    """Run ``script`` in a freecadcmd child and return the JSON it prints after "HEADLESS-RESULT ".
+
+    The script goes through a file: freecadcmd 1.1.4 terminates on a ``-c`` text of a few kilobytes.
+    """
     binary = freecadcmd()
     if binary is None:
         raise unittest.SkipTest(f"no freecadcmd in {App.getHomePath()}bin")
-    script = CHILD_SCRIPT.format(package=str(REPO / "freecad"), modules=list(modules))
-    completed = subprocess.run(
-        [str(binary), "-c", script],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=180,
-        env=dict(os.environ),
-    )
+    with tempfile.TemporaryDirectory() as scratch:
+        path = Path(scratch) / "headless_script.py"
+        path.write_text(script, encoding="utf-8")
+        completed = subprocess.run(
+            [str(binary), "-c", f"exec(compile(open({str(path)!r}, encoding='utf-8').read(), {str(path)!r}, 'exec'))"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            env=dict(os.environ),
+        )
     for line in completed.stdout.splitlines():
         if line.startswith("HEADLESS-RESULT "):
             return json.loads(line[len("HEADLESS-RESULT ") :])

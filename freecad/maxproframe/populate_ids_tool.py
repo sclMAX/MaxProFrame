@@ -43,7 +43,6 @@ from freecad.maxproframe._utils import (
     is_group,
     is_link,
     is_part,
-    is_pattern_link,
     is_profile,
     is_trimmedbody,
 )
@@ -59,16 +58,16 @@ from freecad.maxproframe.ff_tools import (
 )
 from freecad.maxproframe.populate_ids import (
     NUMBERING_MODES,
+    NUMBERING_SCHEMES,
+    add_link_properties,
     ambiguous_prefix,
     count_like_prefix,
-    pattern_copies,
+    ids_to_clear,
     populate_ids,
-    profile_source,
-    set_profile_pid,
+    reset_ids,
 )
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.ui_forms import load_form
-from freecad.maxproframe.version import __version__ as ff_version
 
 # How long Reset IDs shows its result in the status bar, in milliseconds.
 STATUS_TIMEOUT_MS = 10000
@@ -211,31 +210,15 @@ class PopulateIDsTaskPanel:
 
         doc_profiles, doc_links = get_profiles_and_links_from_document()
 
-        # handle compat here, Link don't have specific proxy; links outside the selection are only read
+        # Links outside the selection are only read.
         for l in self.sel_links:
-            if not hasattr(l, "PID"):
-                l.addProperty(
-                    "App::PropertyString",
-                    "PID",
-                    "MaxProFrame",
-                    "Profile ID",
-                ).PID = ""
-
-            if not hasattr(l, "MaxProFrameVersion"):
-                l.addProperty(
-                    "App::PropertyString",
-                    "MaxProFrameVersion",
-                    "MaxProFrame",
-                    "MaxProFrame version used to create the object",
-                ).MaxProFrameVersion = ff_version
+            add_link_properties(l)
 
         allow_duplicated = self.form.cb_allow_duplicated.isChecked()
         group_ids_for_identical = self.form.cb_group_ids_for_identical.isChecked()
         include_part_count_in_pid = self.form.cb_include_part_count_in_pid.isChecked()
         keep_existing = self.form.cb_keep_existing.isChecked()
-        numbering_scheme = ["fill_selection", "fill_document", "continue_document", "start_at"][
-            self.form.cb_numbering_scheme.currentIndex()
-        ]
+        numbering_scheme = list(NUMBERING_SCHEMES)[self.form.cb_numbering_scheme.currentIndex()]
 
         populate_ids(
             self.sel_profiles,
@@ -377,13 +360,7 @@ class ResetIDsCommand:
                 return
 
             App.ActiveDocument.openTransaction("Reset IDs")
-            # A trim or cutout copies its ID from the source profile: clear it there too.
-            for o in sel_profiles:
-                set_profile_pid(o, "")
-            for o in sel_links:
-                if own_pid(o):
-                    o.PID = ""
-
+            reset_ids(sel_profiles, sel_links)
             App.ActiveDocument.commitTransaction()
             # App.ActiveDocument.recompute()
 
@@ -393,43 +370,6 @@ class ResetIDsCommand:
             Gui.getMainWindow().statusBar().showMessage(
                 translate("MaxProFrame", "IDs cleared: {} (Ctrl+Z to undo)").format(len(cleared)), STATUS_TIMEOUT_MS
             )
-
-
-def own_pid(obj):
-    """The PID property of ``obj`` itself, else "".
-
-    A link Populate IDs never numbered has none, and an App::Link reads the PID of what it links.
-    """
-    return obj.PID if "PID" in obj.PropertiesList else ""
-
-
-def ids_to_clear(profiles, links):
-    """The objects Reset IDs changes, with their current ID: a trim or cutout and its source profile both.
-
-    A Profile Pattern copy is reset through the piece it copies (see set_profile_pid): that piece, its profile and
-    the copies left showing an ID cleared are changed too.
-    """
-    written, candidates = set(), []
-    for obj in profiles:
-        piece = obj.LinkedObject if is_pattern_link(obj) and obj.LinkedObject is not None else obj
-        source = profile_source(piece)
-        written.update((piece.Name, source.Name))
-        candidates += [obj, piece, source, *pattern_copies(source)]
-
-    def changed(obj):
-        if obj.Name in written:
-            return True
-        # A copy takes the ID of the piece it copies once that is cleared.
-        linked = obj.LinkedObject if is_pattern_link(obj) else None
-        return linked is not None and (linked.Name in written or not own_pid(linked))
-
-    cleared, seen = [], set()
-    for obj in [o for o in candidates if changed(o)] + list(links):
-        pid = own_pid(obj)
-        if pid and obj.Name not in seen:
-            seen.add(obj.Name)
-            cleared.append((obj, pid))
-    return cleared
 
 
 add_command("MaxProFrame_PopulateIDs", PopulateIDsCommand())

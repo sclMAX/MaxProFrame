@@ -1,5 +1,4 @@
 import os
-from collections import defaultdict
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -14,14 +13,7 @@ from freecad.maxproframe._utils import (
     is_profile,
     is_trimmedbody,
 )
-from freecad.maxproframe.best_fit import CutPart, Stock, best_fit_decreasing
-from freecad.maxproframe.create_bom import (
-    group_links,
-    group_profiles,
-    make_bom,
-    make_cut_list,
-    traverse_assembly,
-)
+from freecad.maxproframe.create_bom import is_bom_source, make_bom_from_objects
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
     PROFILEIMAGES_PATH,
@@ -99,21 +91,7 @@ class CreateBOMTaskPanel:
 
             sel = [s for s in sel if s.TypeId != "Spreadsheet::Sheet"]
 
-        if all(
-            [
-                (
-                    is_fusion(s)
-                    or is_part(s)
-                    or is_group(s)
-                    or is_profile(s)
-                    or is_trimmedbody(s)
-                    or is_extrudedcutout(s)
-                    or is_foldedbar(s)
-                    or is_link(s)
-                )
-                for s in sel
-            ]
-        ):
+        if all(is_bom_source(s) for s in sel):
             param = get_param_group(writable=True)
             param.SetBool("Full Parent Path", self.form.full_parent_path.isChecked())
             param.SetBool("Include Links in BOM", self.form.include_links_cb.isChecked())
@@ -122,48 +100,19 @@ class CreateBOMTaskPanel:
             param.SetFloat("Stock Length", self.form.stock_length_sb.value())
             param.SetFloat("Kerf", self.form.kerf_sb.value())
 
-            if self.form.bom_name_te.text() != "":
-                bom_name = self.form.bom_name_te.text()
-            elif len(sel) == 1:
-                bom_name = f"{sel[0].Label}_BOM"
-            else:
-                bom_name = "BOM"
-
-            profiles_data = []
-            links_data = []
-            for obj in sel:
-                traverse_assembly(
-                    profiles_data, links_data, obj, full_parent_path=self.form.full_parent_path.isChecked()
-                )
-
-            if self.form.group_profiles_cb.isChecked():
-                bom_data = group_profiles(profiles_data)
-                links_data = group_links(links_data)
-            else:
-                bom_data = profiles_data
-
-            if not self.form.include_links_cb.isChecked():
-                links_data = []
-
-            # BOM
-            make_bom(bom_data, links_data, bom_name=bom_name, spreadsheet=bom_spreadsheet)
-
-            # Cut List
-            if self.form.cut_list_cb.isChecked():
-                grouped_profiles = defaultdict(list)
-                for p in profiles_data:
-                    key = (p["family"], p["material"], p["size_name"])
-                    grouped_profiles[key].append(p)
-
-                sorted_stocks = {}
-                for k, group in grouped_profiles.items():
-                    parts = [CutPart(p["label"], float(p["length"]), self.form.kerf_sb.value(), p) for p in list(group)]
-
-                    sorted_stocks[f"{k[1]}_{k[0]}_{k[2]}"] = best_fit_decreasing(
-                        self.form.stock_length_sb.value(), parts
-                    )
-
-                make_cut_list(sorted_stocks, cutlist_name=bom_name + "_CutList", spreadsheet=cutlist_spreadsheet)
+            make_bom_from_objects(
+                sel,
+                name=self.form.bom_name_te.text(),
+                full_parent_path=self.form.full_parent_path.isChecked(),
+                include_links=self.form.include_links_cb.isChecked(),
+                group=self.form.group_profiles_cb.isChecked(),
+                cut_list=self.form.cut_list_cb.isChecked(),
+                stock_length=self.form.stock_length_sb.value(),
+                kerf=self.form.kerf_sb.value(),
+                bom_spreadsheet=bom_spreadsheet,
+                cutlist_spreadsheet=cutlist_spreadsheet,
+                doc=App.ActiveDocument,
+            )
 
             App.ActiveDocument.commitTransaction()
             App.ActiveDocument.recompute()

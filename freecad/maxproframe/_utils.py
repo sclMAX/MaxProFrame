@@ -5,7 +5,9 @@ __author__ = "Christophe Grellier (Chris_G)"
 __license__ = "LGPL 2.1"
 __doc__ = "Curves workbench utilities common to all tools."
 
+import difflib
 import math
+import re
 from numbers import Number
 
 import FreeCAD
@@ -158,12 +160,12 @@ def get_profiles_and_links_from_object(profiles, links, obj):
         links.append(obj)
 
 
-def get_profiles_and_links_from_document():
-    """(profiles, Profile Pattern copies and Folded Bars, other links) of the active document.
+def get_profiles_and_links_from_document(*, doc: "FreeCAD.Document | None" = None) -> "tuple[list, list]":
+    """(profiles, Profile Pattern copies and Folded Bars, other links) of ``doc``, by default the active document.
 
     The profiles folded into a bar are left out: the bar is the piece.
     """
-    doc = FreeCAD.ActiveDocument
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
     copies = [o for o in doc.Objects if is_pattern_link(o)]
     names = {o.Name for o in copies}
     bars = [o for o in doc.Objects if is_foldedbar(o)]
@@ -397,6 +399,93 @@ def restore_custom_profile_link(obj, read_only=True):
                 getattr(obj, "Label", "")
             )
         )
+
+
+# Above this many valid options, a ValueError of check_choice or resolve_object names only the closest ones.
+MAX_LISTED_OPTIONS = 10
+CLOSEST_COUNT = 5
+# Sub-element kinds of a shape, in the order a ValueError of check_subelement lists them.
+ELEMENT_KINDS = ("Face", "Edge", "Vertex")
+
+
+def _valid_options(value, options):
+    """The list of ``options`` for a message: "Valid: a, b, c", or "Closest: ..." (difflib) past MAX_LISTED_OPTIONS."""
+    options = [str(option) for option in options]
+    if len(options) > MAX_LISTED_OPTIONS:
+        return "Closest: " + ", ".join(difflib.get_close_matches(str(value), options, n=CLOSEST_COUNT, cutoff=0))
+    return "Valid: " + (", ".join(options) or "none")
+
+
+def check_choice(value, options, what: str):
+    """``value`` when it is one of ``options``; else ValueError "Unknown <what> '<value>'. Valid: a, b, c".
+
+    With more than MAX_LISTED_OPTIONS options the message names the closest ones instead ("Closest: ...").
+    """
+    if value in options:
+        return value
+    raise ValueError(f"Unknown {what} '{value}'. {_valid_options(value, options)}")
+
+
+def name_and_label(obj) -> str:
+    """``Name ('Label')`` of ``obj`` for a message, or the Name alone when the label is the name."""
+    return obj.Name if obj.Label == obj.Name else f"{obj.Name} ('{obj.Label}')"
+
+
+def resolve_object(ref: "FreeCAD.DocumentObject | str", doc: "FreeCAD.Document | None" = None):
+    """The document object ``ref`` stands for: the object itself, or its Name (not its Label) in ``doc``.
+
+    A Name is looked up in ``doc``, by default the active document. Anything else but None, a number or bytes is
+    taken as the object (callers and tests may give stand-ins). ValueError when the Name is in no object of the
+    document (the message lists the objects, or the closest Names and Labels when there are many), when there is no
+    document, or for None, a number or bytes.
+    """
+    if ref is None or isinstance(ref, (Number, bytes)):
+        raise ValueError(f"Expected a document object or its Name, got {type(ref).__name__}: {ref!r}")
+    if not isinstance(ref, str):
+        return ref
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
+    if doc is None:
+        raise ValueError(f"No document to find object '{ref}' in: pass the document or open one.")
+    obj = doc.getObject(ref)
+    if obj is not None:
+        return obj
+    objects = doc.Objects
+    if len(objects) > MAX_LISTED_OPTIONS:
+        by_text = {}
+        for candidate in objects:
+            by_text.setdefault(candidate.Name, candidate)
+            by_text.setdefault(candidate.Label, candidate)
+        closest = difflib.get_close_matches(ref, list(by_text), n=CLOSEST_COUNT, cutoff=0)
+        objects = list({by_text[text].Name: by_text[text] for text in closest}.values())
+        options = "Closest: "
+    else:
+        options = "Valid: "
+    listed = ", ".join(name_and_label(candidate) for candidate in objects) or "none"
+    raise ValueError(f"No object named '{ref}' in document '{doc.Name}'. {options}{listed}")
+
+
+def check_subelement(obj: "FreeCAD.DocumentObject", sub: str, kind: "str | None" = None) -> str:
+    """``sub`` when it names a sub-element of the shape of ``obj`` ("Edge3"), of the kind ``kind`` when given.
+
+    ``kind`` is "Face", "Edge" or "Vertex". A path into a Part or a link ("Box.Edge3") names the element of the
+    object it ends at. ValueError naming the valid range ("Edge1..Edge12") otherwise, or when the object has no shape
+    yet (recompute it first).
+    """
+    kinds = ELEMENT_KINDS if kind is None else (check_choice(kind, ELEMENT_KINDS, "sub-element kind"),)
+    path, _, element = str(sub).rpartition(".")
+    owner = obj.getSubObject(path + ".", retType=1) if path else obj
+    if owner is None:
+        raise ValueError(f"'{sub}': {name_and_label(obj)} has no sub-object '{path}'.")
+    shape = Part.getShape(owner)
+    if shape.isNull():
+        raise ValueError(f"{name_and_label(owner)} has no shape to take '{sub}' from: recompute it first.")
+    counts = {"Face": len(shape.Faces), "Edge": len(shape.Edges), "Vertex": len(shape.Vertexes)}
+    match = re.fullmatch(r"(Face|Edge|Vertex)([1-9][0-9]*)", element)
+    if match and match[1] in kinds and int(match[2]) <= counts[match[1]]:
+        return sub
+    ranges = [f"{name}1..{name}{counts[name]}" if counts[name] > 1 else f"{name}1" for name in kinds if counts[name]]
+    what = "a sub-element" if kind is None else f"an {kind.lower()}" if kind == "Edge" else f"a {kind.lower()}"
+    raise ValueError(f"'{sub}' is not {what} of {name_and_label(owner)}. Valid: {', '.join(ranges) or 'none'}")
 
 
 def get_readable_cutting_angles(ba_y, ba_x, bb_y, bb_x, *trim_cuts):

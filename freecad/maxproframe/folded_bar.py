@@ -30,7 +30,7 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe import observers
-from freecad.maxproframe._utils import is_foldedbar, piece_stack
+from freecad.maxproframe._utils import is_foldedbar, name_and_label, piece_stack, resolve_object
 from freecad.maxproframe.ff_tools import ICONPATH, get_param_group, place_in_container_of, translate
 from freecad.maxproframe.folded_chain import ChainError, build_chain
 from freecad.maxproframe.folded_corner import corner_key, corner_settings, make_folded_corner, set_corner_settings
@@ -832,17 +832,30 @@ class ViewProviderUnfoldedBar:
         return None
 
 
-def make_folded_bar(selection, corners, open_corner=None, open_settings=None):
+def make_folded_bar(
+    selection: "list[App.DocumentObject | str]",
+    corners: "CornerSettings | list[CornerSettings]",
+    open_corner: "tuple | None" = None,
+    open_settings: "CornerSettings | None" = None,
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
     """A Folded Bar of the tube pieces ``selection`` (first = start of the bar), its corners bent with ``corners``.
 
-    ``corners`` is one ``CornerSettings`` for every folded corner or a sequence of one per folded corner in chain
-    order (ValueError otherwise, before anything is made). ``open_corner``: the pair of pieces meeting where a closed
-    frame opens (``build_chain``). A Folded Corner object is made for each folded corner, and for the open corner of a
-    closed frame (``Open``, with ``open_settings``, by default the settings of the first corner). The bar joins the
-    folder or Part holding the first piece and is recomputed: a selection that does not fold leaves it in error with
-    the reason, and without corners.
+    Each piece: a tube profile or a piece made from it (trim, cutout, drill hole), or its Name in ``doc`` (by default
+    the active document); ValueError when none is given or a Name is in no object, before anything is made.
+    ``corners`` is one ``CornerSettings`` (lengths in mm) for every folded corner or a sequence of one per folded
+    corner in chain order (ValueError otherwise, before anything is made). ``open_corner``: the pair of pieces (or
+    Names) meeting where a closed frame opens (``build_chain``). A Folded Corner object is made for each folded corner,
+    and for the open corner of a closed frame (``Open``, with ``open_settings``, by default the settings of the first
+    corner). The bar joins the folder or Part holding the first piece and is recomputed: a selection that does not fold
+    leaves it in error with the reason, and without corners. No transaction.
     """
-    selection = list(selection)
+    selection = [resolve_object(piece, doc) for piece in selection]
+    if not selection:
+        raise ValueError("A Folded Bar needs tube pieces: none given.")
+    if open_corner is not None:
+        open_corner = [resolve_object(piece, doc) for piece in open_corner]
     try:
         chain = build_chain(selection, open_corner=open_corner)
     except ChainError:
@@ -877,11 +890,18 @@ def _restoring(obj):
     return "Restore" in getattr(obj, "State", []) or bool(getattr(doc, "Restoring", False))
 
 
-def make_unfolded_bar(folded_bar):
-    """The Unfolded Bar of ``folded_bar``: its straight solid from X = 0 along +X, at the document origin.
+def make_unfolded_bar(
+    folded_bar: "App.DocumentObject | str", *, doc: "App.Document | None" = None
+) -> "App.DocumentObject":
+    """The Unfolded Bar of ``folded_bar``: its straight solid from X = 0 along +X (mm), at the document origin.
 
-    Its label is the folded bar's label followed by ``_Unfolded`` (see ``FoldedBar.onChanged`` for renames).
+    ``folded_bar``: a Folded Bar or its Name in ``doc`` (by default the active document); ValueError for anything
+    else, before anything is made. Its label is the folded bar's label followed by ``_Unfolded`` (see
+    ``FoldedBar.onChanged`` for renames). The document is recomputed. No transaction.
     """
+    folded_bar = resolve_object(folded_bar, doc)
+    if not is_foldedbar(folded_bar):
+        raise ValueError(f"{name_and_label(folded_bar)} is not a Folded Bar.")
     doc = folded_bar.Document
     obj = doc.addObject("Part::FeaturePython", "UnfoldedBar")
     obj.Label = unfolded_label(folded_bar.Label)
