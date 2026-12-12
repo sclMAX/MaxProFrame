@@ -39,7 +39,11 @@ from freecad.maxproframe.profile import (
     ViewProviderProfile,
 )
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, is_alive, release_layout_item_wrappers
-from freecad.maxproframe.section_library import find_existing_section_sketch, get_or_import_section_sketch
+from freecad.maxproframe.section_library import (
+    find_existing_section_sketch,
+    find_imported_section_sketch,
+    get_or_import_section_sketch,
+)
 from freecad.maxproframe.section_outline import build_section_face
 from freecad.maxproframe.task_panel_widgets import (
     EdgeListWidget,
@@ -2210,25 +2214,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             if target_doc is None:
                 return False
 
-            canonical_root = os.path.realpath(os.path.abspath(folder_root))
-            norm_asset_path = os.path.normpath(asset_path).replace("\\", "/")
-            target_aid = str(asset_id) if asset_id is not None else ""
-
-            for obj in getattr(target_doc, "Objects", []):
-                if hasattr(obj, "isDerivedFrom") and obj.isDerivedFrom("Sketcher::SketchObject"):
-                    p_prov = getattr(obj, "FF_Provenance", None)
-                    p_aid = getattr(obj, "FF_AssetId", None)
-                    p_oname = getattr(obj, "FF_ObjectName", None)
-                    p_apath = getattr(obj, "FF_AssetPath", None)
-                    if (
-                        p_prov == canonical_root
-                        and p_apath == norm_asset_path
-                        and p_oname == str(object_name)
-                        and (not target_aid or p_aid == target_aid)
-                    ):
-                        return False
-
-            return True
+            return find_imported_section_sketch(target_doc, folder_root, asset_path, object_name, asset_id) is None
         except Exception:
             return False
 

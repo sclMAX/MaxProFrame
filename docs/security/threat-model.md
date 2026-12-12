@@ -137,8 +137,8 @@ so browsing a library can reach the second path.
 |---|---|---|---|---|
 | S | The asset holds another kind of object under the catalog's `object_name` | Before FreeCAD loads it, `section_asset_guard.py:read_section_asset` requires every `Document.xml` object to be a `Sketcher::SketchObject`, and refuses archives FreeCAD and Python would read differently (a member before `Document.xml`, data before the first member, names equal but for case, a local-header name that differs from the directory) and any XML namespace; the type checks after loading and the section contract (`custom_section_geometry.py:build_custom_section_face`) remain | — (a `Document.xml` that is not UTF-8, by declaration, byte-order mark or content, is refused, so Python's parser and FreeCAD's Xerces read the same text) | — |
 | T | Editing or weighing a section modifies the shared asset | Edits go to a new working document and are published as a new asset (`SectionEditSession.open`, `apply`); weight and thumbnail fallback use a temp copy | — | — |
-| R | — | Provenance on the project copy: `FF_Provenance`, `FF_AssetPath`, `FF_AssetId`, `FF_ObjectName` (`get_or_import_section_sketch`) | — | — |
-| I | XML external entities read local files | `safe_xml.py:fromstring` refuses DTD and entity declarations in any encoding | `FF_Provenance` stores the absolute local library root in the project, which travels with any project file the user shares | Q3 |
+| R | — | Provenance on the project copy: `FF_Provenance`, `FF_AssetPath`, `FF_AssetId`, `FF_ObjectName` (`get_or_import_section_sketch`); `FF_Provenance` holds `sha256:` and the hash of the canonical library root (`section_library.py:provenance_of`), never the path | — | — |
+| I | XML external entities read local files; the local library path travels with shared projects | `safe_xml.py:fromstring` refuses DTD and entity declarations in any encoding. `FF_Provenance` stores a hash of the canonical library root; an older absolute value is still recognised and replaced by the hash when MaxProFrame reuses or imports a section in that document (`_replace_legacy_provenance`); a saved project holds no part of the root path (verified, `odd/tasks/library-security.md`) | The hash has no salt: someone holding the project can confirm a guessed path (`/home/<user>/…`) with one SHA-256; documents never touched again keep their old absolute value; the library display name, which can be the folder name, is saved in each profile's `Material` | Q3 |
 | D | Billion-laughs XML, or a `.FCStd` whose internal members expand to gigabytes | `safe_xml.py` (no entity expansion); every member is read through `section_asset_guard.py:_read_member`, which checks the declared size and counts the inflated bytes against 64 MiB, with the ZIP limits on member count and total size (`library_archive.MAX_MEMBERS`, `MAX_EXPANDED_BYTES`) | — | — |
 | E | Loading a crafted document runs code | Confirmed possible: FreeCAD 1.1.2 fixed arbitrary module import ([CVE-2026-34789](https://www.cve.org/CVERecord?id=CVE-2026-34789)), but `PropertyPythonObject` still instantiates classes of installed workbenches and add-ons on restore; a probe ran MaxProFrame's own `ParametricLine.onDocumentRestored` from a crafted asset. The guard refuses any `<Python>` element and any type containing "Python" in `Document.xml`, and any link to another document (`XLink` types, `XLinks` / `DocMap` elements); `GuiDocument.xml` (view providers, camera) is left out of the copy FreeCAD opens | Expressions run on recompute (one naming another document without its XLinks does not open it, `tests/test_section_asset_guard_callers.py`) | Q9 |
 
@@ -180,8 +180,9 @@ Security-relevant gaps found while checking the code at `0e7f30c`, and their sta
    `custom_profile_cards.py:_extract_custom_section_face_from_fcstd` (`archive.read` of `Document.xml` and the
    `.brp`), `dxf_section_import.py:_records` (`read_bytes`) and every `json.load` of a folder `library.json` read whole
    files without a limit.
-4. **Local path in shared projects**: `section_library.py:get_or_import_section_sketch` writes the canonical library
-   root to `FF_Provenance` of every imported section sketch.
+4. **Local path in shared projects** (fixed: `section_library.py:provenance_of`, B3/I):
+   `get_or_import_section_sketch` wrote the canonical library root to `FF_Provenance` of every imported section
+   sketch.
 
 ## Open questions
 
@@ -189,8 +190,10 @@ Security-relevant gaps found while checking the code at `0e7f30c`, and their sta
   signature)? Nothing exists today. TBD (owner: sclMAX)
 - Q2. Should `_member_name` also refuse Windows reserved names and trailing dots or spaces in directory names, given
   Windows extraction is "not verified"? TBD (owner: sclMAX)
-- Q3. What does a section asset saved by `asset_doc.saveAs` reveal (author, original file name), and should
-  `FF_Provenance` keep an absolute path in project files? TBD (owner: sclMAX)
+- Q3. Partly answered: `FF_Provenance` now stores a hash of the root ("Reemplazar al usar el sketch (Recomendado)",
+  `odd/tasks/library-security.md` S6). Still open: should the hash be salted per machine (a lost salt would stop
+  MaxProFrame from recognising sections already imported), and what else a section asset saved by `asset_doc.saveAs`
+  reveals? TBD (owner: sclMAX)
 - Q4. Answered: 64 MiB per file, the ZIP member limit, "Los mismos del ZIP: 64 MiB por archivo"
   (`odd/tasks/library-security.md` S5).
 - Q5. Answered: yes, see B3/E; assets are checked and repacked before FreeCAD loads them

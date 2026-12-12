@@ -6,6 +6,7 @@ and autonomous working-copy editing for Custom Profile geometry entries.
 
 import contextlib
 import copy
+import hashlib
 import math
 import os
 import shutil
@@ -466,6 +467,50 @@ class SectionEditSession:
             self.staged_asset_path = None
 
 
+def _canonical_library_root(library_root):
+    return os.path.realpath(os.path.abspath(library_root))
+
+
+def _provenance_hash(canonical_root):
+    return "sha256:" + hashlib.sha256(canonical_root.encode("utf-8", "surrogateescape")).hexdigest()
+
+
+def provenance_of(library_root):
+    """FF_Provenance value of the sketches imported from library_root.
+
+    Format: "sha256:" followed by the 64 lowercase hex digits of the SHA-256 of the UTF-8 bytes of the canonical root
+    (os.path.realpath(os.path.abspath(library_root))). It is stable on one machine while the library stays at that
+    path and never stores the path itself in the project. Before library-security S6 FF_Provenance held the canonical
+    root as is; provenance_matches still accepts that legacy value.
+    """
+    return _provenance_hash(_canonical_library_root(library_root))
+
+
+def _accepted_provenances(canonical_root):
+    """The FF_Provenance values that identify a library: its hash, then the legacy absolute canonical root."""
+    return (_provenance_hash(canonical_root), canonical_root)
+
+
+def provenance_matches(stored, library_root):
+    """True when a stored FF_Provenance identifies library_root: its hash or the legacy absolute canonical root."""
+    return isinstance(stored, str) and stored in _accepted_provenances(_canonical_library_root(library_root))
+
+
+def _replace_legacy_provenance(target_doc, canonical_root):
+    """Replace by the hash every FF_Provenance of target_doc that still holds the absolute canonical root."""
+    for obj in target_doc.Objects:
+        if getattr(obj, "FF_Provenance", None) == canonical_root:
+            obj.FF_Provenance = _provenance_hash(canonical_root)
+
+
+def _normalized_identity(library_root, asset_path, asset_id):
+    return (
+        _canonical_library_root(library_root),
+        os.path.normpath(asset_path).replace("\\", "/"),
+        str(asset_id) if asset_id is not None else "",
+    )
+
+
 def _section_asset_identity(library_root, asset_path, object_name, asset_id):
     """Validate and normalize the importer's composite asset identity."""
     if not library_root:
@@ -474,23 +519,21 @@ def _section_asset_identity(library_root, asset_path, object_name, asset_id):
         raise ValueError("Asset path is required.")
     if not object_name:
         raise ValueError("Object name is required.")
-    canonical_root = os.path.realpath(os.path.abspath(library_root))
+    canonical_root, norm_asset_path, target_aid = _normalized_identity(library_root, asset_path, asset_id)
     full_asset_path = resolve_and_validate_asset_path(canonical_root, asset_path)
     if not os.path.isfile(full_asset_path):
         raise FileNotFoundError(f"Asset file '{full_asset_path}' does not exist.")
-    return (
-        canonical_root,
-        full_asset_path,
-        os.path.normpath(asset_path).replace("\\", "/"),
-        str(asset_id) if asset_id is not None else "",
-    )
+    return canonical_root, full_asset_path, norm_asset_path, target_aid
 
 
 def _find_section_sketch(target_doc, canonical_root, norm_asset_path, object_name, target_aid):
-    for obj in target_doc.Objects:
+    provenances = _accepted_provenances(canonical_root)
+    for obj in getattr(target_doc, "Objects", []):
         if hasattr(obj, "isDerivedFrom") and obj.isDerivedFrom("Sketcher::SketchObject"):
+            provenance = getattr(obj, "FF_Provenance", None)
             if (
-                getattr(obj, "FF_Provenance", None) == canonical_root
+                isinstance(provenance, str)
+                and provenance in provenances
                 and getattr(obj, "FF_AssetPath", None) == norm_asset_path
                 and getattr(obj, "FF_ObjectName", None) == str(object_name)
                 and (not target_aid or getattr(obj, "FF_AssetId", None) == target_aid)
@@ -511,13 +554,22 @@ def find_existing_section_sketch(library_root, asset_path, object_name, target_d
     return _find_section_sketch(target_doc, canonical_root, norm_asset_path, object_name, target_aid)
 
 
+def find_imported_section_sketch(target_doc, library_root, asset_path, object_name, asset_id=""):
+    """The sketch of target_doc an import of this source would reuse, or None, without reading the asset file.
+
+    Read-only: a legacy absolute FF_Provenance is recognised and left as it is.
+    """
+    canonical_root, norm_asset_path, target_aid = _normalized_identity(library_root, asset_path, asset_id)
+    return _find_section_sketch(target_doc, canonical_root, norm_asset_path, object_name, target_aid)
+
+
 def get_or_import_section_sketch(library_root, asset_path, object_name, target_doc, asset_id="", profile_code=None):
     """Returns an autonomous document-local SketchObject in target_doc for the specified asset.
 
     1. Validates canonical path confinement using resolve_and_validate_asset_path.
     2. Scans target_doc for an existing SketchObject matching composite provenance:
-       (canonical_library_root, normalized asset path, exact object_name, optional asset_id).
-       If found, returns the existing sketch.
+       (provenance_of(library_root) or the legacy canonical root, normalized asset path, exact object_name,
+       optional asset_id). If found, returns the existing sketch.
     3. If not present:
        - Checks App.listDocuments() to detect if the asset file is already open (user-owned).
        - If open, reuses the existing document without closing or mutating it.
@@ -526,9 +578,11 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
        - Uses capture_section_sketch to create an autonomous copy in target_doc.
        - Assigns visible Label from profile_code if supplied.
        - Sets ViewObject.ShowInTree=False and ViewObject.Visibility=False for new auxiliary imports.
-       - Tags the imported sketch with composite provenance properties.
+       - Tags the imported sketch with composite provenance properties (FF_Provenance = provenance_of(library_root)).
        - Closes the asset document only if opened by this importer.
        - Restores the active document to target_doc.
+    After a reuse or an import, every legacy FF_Provenance of target_doc holding the canonical root is replaced by
+    its hash. Documents this function does not import into or reuse from are never modified.
     """
     canonical_root, full_asset_path, norm_asset_path, target_aid = _section_asset_identity(
         library_root, asset_path, object_name, asset_id
@@ -539,6 +593,7 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
         raise ValueError("Target project document is missing.")
     existing = _find_section_sketch(target_doc, canonical_root, norm_asset_path, object_name, target_aid)
     if existing is not None:
+        _replace_legacy_provenance(target_doc, canonical_root)
         return existing
 
     # Snapshot active document and GUI selection before any document operations
@@ -606,8 +661,11 @@ def get_or_import_section_sketch(library_root, asset_path, object_name, target_d
 
         # Tag captured sketch with composite provenance identity
         if not hasattr(captured_sketch, "FF_Provenance"):
-            captured_sketch.addProperty("App::PropertyString", "FF_Provenance", "MaxProFrame", "Source library root")
-        captured_sketch.FF_Provenance = canonical_root
+            captured_sketch.addProperty(
+                "App::PropertyString", "FF_Provenance", "MaxProFrame", "Hash of the source library root"
+            )
+        captured_sketch.FF_Provenance = _provenance_hash(canonical_root)
+        _replace_legacy_provenance(target_doc, canonical_root)
 
         if not hasattr(captured_sketch, "FF_AssetId"):
             captured_sketch.addProperty("App::PropertyString", "FF_AssetId", "MaxProFrame", "Source asset ID")

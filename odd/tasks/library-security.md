@@ -36,7 +36,7 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
 - T1 S3 corrupt registry - worker A (with T2) - commit: 2b8aa91 (+ 1b42ec3 review follow-up)
 - T2 S2 qualified names - worker A - commit: 2b8aa91 (+ 1b42ec3)
 - T3 S4,S5(.FCStd part) section asset guard - worker B - commit: 14ea841
-- T4 S5 DXF and JSON size limits - worker C - commit:
+- T4 S5 DXF and JSON size limits - worker C - commit: 6dc0b50 (+ 3bd27b0 review follow-up)
 - T5 S6 provenance hash - worker D - commit:
 - T6 docs (threat model, libraries docs, errors.md) and CHANGELOG with each unit; full native suite at closure - parent - commit:
 
@@ -154,3 +154,13 @@ Fix the five security gaps of docs/security/threat-model.md (files that come fro
   A2 `read(limit+1)` allocated 64 MiB per read -> 64 KiB chunks. RED: FIFO test hung (timeout 124), /dev/zero link not
   refused, tracemalloc peak 67,240,690 B for "{}"; GREEN host 20/20. Added the verifier's real-64-MiB sparse DXF test
   and "oversize manifest name never used" test.
+- L24 T4 committed 6dc0b50; native review (escalate item 2) APPROVED, lineage review-4bfca8b09985aec7. Advisories done
+  inline (uncommitted, host-green, native run pending while T5 verify uses FreeCAD): special files refused by os.stat
+  before os.open (a device is never opened); O_NONBLOCK cleared with fcntl after the regular-file check (no early stop
+  on shared mounts); the "never opened" test spies os.open (was vacuous on builtins.open); a non-regular registry is
+  wrapped as "Corrupt registry at <path>". RED 2F+1E -> GREEN.
+- L25 T5 independent verify (one FreeCAD): S6 MET in all 6 clauses, no blockers. Real GUI flow + saveAs + unzip: no
+  part of the root in the project (FileName saved empty). Symlink/trailing-slash/relative roots match; prefix-sharing
+  root not reused; failed imports leave legacy values; GUI Cancel restores the legacy value via abortTransaction.
+  Advisories documented (threat model B3/I, Q3): unsalted hash (guessable path confirmable), library display name in
+  Profile.Material (pre-existing), no normcase on Windows (unverified). Verifier's 3 regression tests added.
