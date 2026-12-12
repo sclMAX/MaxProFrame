@@ -1,5 +1,12 @@
 ## Changelog
 
+* v1.17.3 (2026-12-12)
+
+  **Documentation**
+  - **New README**: install from the Addon Manager (MaxProFrame is in FreeCAD's Addon Index), a short "Why MaxProFrame", features grouped by what they do, and new screenshots of the Folded Bar and its unfolded bar, a folded corner, Interlock fingers and tabs, the cut list and a TechDraw page with balloons and the Piece Table. The main image and the demo now show in the Addon Manager too; before, they appeared there as text.
+  - **Addon Manager listing**: a clearer description, search tags such as Weldment, Cut list, BOM, Tube laser and Woodworking, and a link to the tutorial.
+  - **Tutorial**: its title and text name MaxProFrame instead of FrameForge.
+
 * v1.17.2 (2026-12-12)
 
   Closes the security gaps found in the library threat model (`docs/security/threat-model.md`): files that come from other people.
