@@ -15,6 +15,10 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
   offset_y=0.0, rotation=0.0, mirror_h=False, mirror_v=False, parent=None, doc=None) -> list[Profile]`; edges as
   `[(obj, ["Edge1", ...])]`; floats in mm/deg; no transaction, no recompute; ViewProvider only when `obj.ViewObject`
   exists.
+  Agreed (L5): "Recompute: leave it to the caller and add no flag." "One profile per edge only." "Unknown family,
+  size or material, or a bad edge reference, raises ValueError, and the message lists the valid options (or the
+  closest matches when there are many). [...] The same applies to find_profiles." "make_profile with dims=... should
+  not require catalog family/size to exist. Choose a clear rule [...] and document it in the docstring."
 - S2 (T2) "Audit every registered command so that each has a public factory with explicit inputs. No Gui.Selection
   inside the factory; selection only pre-fills the GUI layer. Check in particular Link (makeLink plus the attachment
   editor), FoldedBar, UnfoldBar, Interlock, ProfilePattern, PopulateIDs, CreateBalloons/RefreshBalloons and
@@ -23,11 +27,15 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
   are any) instead of only printing. Do not break existing callers." Adjustment (L3): existing return values stay;
   printed warnings get a keyword-only `warnings: list | None = None` collector.
 - S4 (T4) "Type hints plus docstrings on all public factories: units (mm/deg) and the reference format (object name +
-  sub-element such as "Edge3")."
+  sub-element such as "Edge3")." L5: "warnings: list | None as a keyword-only collector is fine. Plain strings are
+  enough for now".
 - S5 (T5) "A domain context function, describe(obj, subelement=None) -> dict. Pure data, headless, tested. For a
   Profile it should give: family, size, material, length; start/end points; end A/B treatments (miter, notch,
   extend-cut, cutouts, holes); for a sub-element, which end or side of the profile it is (e.g. "Face2 = end A
-  face")." Adjustment (L3): JSON-safe primitives only.
+  face")." Adjustment (L3): JSON-safe primitives only. L5: "Every reference that describe() returns (object Name
+  plus sub-element name) must be accepted unchanged by the make_* factories. [...] Include both Name and Label."
+  "Coordinates in describe: global coordinates in mm (Placement resolved through parent Part/Body containers). State
+  the frame explicitly in the output, e.g. "frame": "global"."
 - S6 (T6) "Headless catalog query. Confirm that library_manager.get_all_profiles() (library_manager.py:1513) works
   without the GUI. If useful, add a thin find_profiles(family=None, query=None) -> list[dict]."
 - S7 (T7) "Headless guarantee. The factory, describe and catalog modules must import under freecadcmd without
@@ -36,13 +44,15 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
   owns transactions").
 
 ## Tasks
-- [ ] T0 S0+S7: add_command guard + freecadcmd import test (inline) — commit: -
-- [ ] T1 S1+S6: make_profile + catalog lookup, panel calls it — commit: -
-- [ ] T2 S2: per-command factory audit and gaps (Link, PopulateIDs, FoldedBar, ParametricLine, BOM doc param, Balloons) — commit: -
+- [x] T0 S0+S7: add_command guard + freecadcmd import test (inline) — commit: dc9f77b (RED: 5 modules AttributeError addCommand; GREEN test_headless_import, test_command_types, test_compat_regression on 1.1.4; assess medium, under_budget, not due)
+- [x] T1 S1+S6: make_profile + catalog lookup (find_profiles), panel calls it; module freecad/maxproframe/profile_factory.py — commit: see git log, the commit after 75b6fc2 (writer: test_profile_factory 24/24 RED->GREEN, 35 existing modules OK; independent verify mxl1ffwp: S1/S6/S7/S8 met, 112 tests, no blocking; parent added dims-not-a-number ValueError (RED->GREEN) + 6 pinning tests, 31/31)
+- [x] T2 S2: per-command factory audit and gaps (Link, PopulateIDs, FoldedBar, ParametricLine, BOM doc param, Balloons) — commit: 75b6fc2 (writer: shared _utils helpers resolve_object/check_subelement/check_choice/name_and_label; Link lazy GUI imports + ProfilePattern headless recompute; reset_ids, make_line_between_vertices, make_bom_from_objects extracted; test_headless_factories 17/17, ~60 existing modules OK. Deferred per L5: Balloons, RefreshBalloons, PieceTable. Reported gaps: AddExtrudeCutout command logic (create_extruded_cutout_tool.py:755-790, ~25 lines), RecomputeFrameForgeObjects (utilities.py:56-76), ExtendCut/EndMiter/Notch/DrillHole/TabInterlock/MiterFingers factories not yet run headless)
 - [ ] T3 S5: describe(obj, sub) — commit: -
 - [ ] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: -
 - [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
 
+Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
+Slice boundary: dc9f77b + 75b6fc2 + T1 commit already exceed ~400 authored lines (~2000); delivery shape decided when publishing.
 Delivery: forecast ~1200 authored lines, strategy ask-on-risk; slice boundaries recorded per commit. T1 touches the
 most used command (Create Profile): Risk item 3 (shared panel code) → independent verify.
 
@@ -54,5 +64,11 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   makeLink not headless via create_link.py:3-5; Profile already headless), proposed order T0→T7→T1→T6→T5→T2→T3/T4,
   the S3/S5 adjustments and the make_profile signature; open questions: recompute left to caller?, merged profile
   option?, module name `profile_factory.py`.
+- L5 (MaxFCAgent reply, 2026-12-12): adjustments accepted; (a) recompute left to the caller, no flag; panel recomputes;
+  make_line_from_vertex keeps its recompute parameter; (b) one profile per edge only; (c) profile_factory.py, no api
+  module. Additions: round-trip references (Name + Label), global coordinates with "frame", actionable ValueError with
+  valid options / closest matches, dims rule, Link lazy import OK if ProfilePattern recomputes headless, Balloons /
+  RefreshBalloons / PieceTable optional or deferred, warnings as plain strings. Wants a note with SHAs when T0, T7 and
+  T1 land (T7 is part of T0 here).
 - L4 Survey evidence (FreeCADCmd 26.3, GuiUp 0): 14/19 modules import; the 5 failures all come from
   `Gui.addCommand`; a hand-built Profile without ViewProviderProfile recomputes Valid.
