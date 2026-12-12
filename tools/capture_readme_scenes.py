@@ -313,7 +313,8 @@ def _end_miters(doc, pairs):
 
 
 def _rectangle_bar(doc, width, depth):
-    """(tubes, bar): a rectangle of 40x40x2 tubes folded at three corners, End Mitered at the open one (0, 0)."""
+    """(tubes, bar): a rectangle of 40x40x2 tubes folded at three corners with the hinge at tangent (the rounded
+    edges bend with the wall), End Mitered at the open one (0, 0)."""
     from freecad.maxproframe.folded_bar import make_folded_bar
     from freecad.maxproframe.unfolded_geometry import CornerSettings
 
@@ -327,7 +328,7 @@ def _rectangle_bar(doc, width, depth):
     )
     tubes = [_square(doc, sketch, f"Edge{index}", label) for index, label in enumerate(("A", "B", "C", "D"), 1)]
     _end_miters(doc, ((tubes[0], [tubes[3]]), (tubes[3], [tubes[0]])))
-    bar = make_folded_bar(tubes, CornerSettings(outer_radius=16.0, clearance=0.5, key=True))
+    bar = make_folded_bar(tubes, CornerSettings(outer_radius=16.0, clearance=0.5, key=True, tangent_hinge=True))
     bar.Label = "Frame"
     doc.recompute()
     _check(bar)
