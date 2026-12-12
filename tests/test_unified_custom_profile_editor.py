@@ -9,6 +9,7 @@ from unittest.mock import patch
 import FreeCAD as App
 import FreeCADGui as Gui
 import test_custom_profile_cards as fixtures
+from modal_helpers import answer_modal
 from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.custom_profile_editor import CustomProfileEditor
@@ -66,16 +67,7 @@ class TestUnifiedCustomProfileEditor(unittest.TestCase):
             QtCore.QCoreApplication.sendPostedEvents(editor, QtCore.QEvent.DeferredDelete)
 
     def open_properties(self, action):
-        def interact():
-            modal = self.app.activeModalWidget()
-            try:
-                action(modal)
-            except BaseException as exc:
-                self.error = exc
-                modal.reject()
-
-        QtCore.QTimer.singleShot(0, interact)
-        self.card.btn_edit_properties.click()
+        answer_modal(self.card.btn_edit_properties.click, action, "custom_properties_dialog")
         if self.error:
             raise self.error
 

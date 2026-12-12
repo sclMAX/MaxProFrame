@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import test_library_usability as fixtures
+from modal_helpers import answer_modal
 from PySide import QtCore, QtGui, QtWidgets
 
 
@@ -15,21 +16,7 @@ class TestCustomPropertiesModal(unittest.TestCase):
         self.card = self.dialog.cards_view.card_by_code("PGC100")
 
     def open_modal(self, action):
-        def interact():
-            modal = self.app.activeModalWidget()
-            try:
-                self.assertIsNotNone(modal)
-                self.assertEqual(modal.objectName(), "custom_properties_dialog")
-                action(modal)
-            except BaseException as exc:
-                self.error = exc
-                modal.reject()
-
-        self.error = None
-        QtCore.QTimer.singleShot(0, interact)
-        self.card.btn_edit_properties.click()
-        if self.error:
-            raise self.error
+        answer_modal(self.card.btn_edit_properties.click, action, "custom_properties_dialog")
 
     def fields(self, modal):
         return tuple(

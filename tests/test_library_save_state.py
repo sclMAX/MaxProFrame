@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import test_library_usability as fixtures
+from modal_helpers import answer_modal
 from PySide import QtWidgets
 
 from freecad.maxproframe.library_manager import LibraryManager
@@ -17,23 +18,9 @@ class TestLibrarySaveState(unittest.TestCase):
         fixtures.TestLibraryUsability.setUp(self)
 
     def properties(self, action):
-        from PySide import QtCore
-
         self.dialog.combo_family.setCurrentText("Custom Profile")
-        self.error = None
-
-        def interact():
-            modal = self.app.activeModalWidget()
-            try:
-                action(modal)
-            except BaseException as error:
-                self.error = error
-                modal.reject()
-
-        QtCore.QTimer.singleShot(0, interact)
-        self.dialog.cards_view.card_by_code("PGC100").btn_edit_properties.click()
-        if self.error:
-            raise self.error
+        card = self.dialog.cards_view.card_by_code("PGC100")
+        answer_modal(card.btn_edit_properties.click, action, "custom_properties_dialog")
 
     def test_pristine_library_and_passive_navigation_cannot_save(self):
         before = copy.deepcopy(self.manager.get_library("Catalog"))
