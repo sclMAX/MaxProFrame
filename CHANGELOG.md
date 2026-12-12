@@ -1,5 +1,10 @@
 ## Changelog
 
+* v1.17.4 (2026-12-12)
+
+  **Documentation**
+  - **README screenshots fit the Addon Manager**: each screenshot is shown full width with its own caption. The Addon Manager cut off the screenshots that were side by side in a table.
+
 * v1.17.3 (2026-12-12)
 
   **Documentation**
