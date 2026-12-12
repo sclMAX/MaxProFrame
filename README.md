@@ -59,6 +59,24 @@ See the [folded miters tutorial](https://github.com/sclMAX/MaxProFrame/blob/main
 
 ## Screenshots
 
+**Folded Bar**: a whole frame from one tube, folded at its corners, and the straight bar it unfolds to for the tube laser.
+
+![A rectangular frame of 40x40 tube folded at three corners, and below it the unfolded straight bar with its V notches](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/folded-bar.png)
+
+**Folded corner**: the V notch with its key, closed and bent, and the same corner as it is cut.
+
+![A folded corner seen folded, with the bent outer wall and the key, and unfolded, with the open V notch, key and relief](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/folded-corner.png)
+
+| Interlock fingers at a folded corner | Interlock tabs and slots at a T joint |
+|---|---|
+| ![Interlock fingers at the inner vertex of a folded corner, folded and unfolded](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/interlock-fingers.png) | ![A crossbar with two tabs on its wall pulled back from a rail with the matching slots](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/interlock-tabs.png) |
+
+**Cut list and drawing**: Create BOM writes the cut list with lengths, cut angles and stock bars; on a TechDraw page the balloons and the Piece Table use the same IDs.
+
+![Cut list spreadsheet of a table frame: piece IDs, lengths, cut angles, ends, quantities and stock statistics](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/bom-cutlist.png)
+
+![TechDraw page with an isometric view of a table frame, numbered balloons and the Piece Table](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/techdraw-pieces.png)
+
 **Live placement preview**: edit the rotation, mirrors and offsets of each edge and see the profile move in the 3D view before you press OK.
 
 ![Create Profiles on three sketch edges with the live preview of an aluminium extrusion offset by 50 mm](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/placement-preview.png)
