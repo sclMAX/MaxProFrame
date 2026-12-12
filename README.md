@@ -67,9 +67,13 @@ See the [folded miters tutorial](https://github.com/sclMAX/MaxProFrame/blob/main
 
 ![A folded corner seen folded, with the bent outer wall and the key, and unfolded, with the open V notch, key and relief](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/folded-corner.png)
 
-| Interlock fingers at a folded corner | Interlock tabs and slots at a T joint |
-|---|---|
-| ![Interlock fingers at the inner vertex of a folded corner, folded and unfolded](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/interlock-fingers.png) | ![A crossbar with two tabs on its wall pulled back from a rail with the matching slots](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/interlock-tabs.png) |
+**Interlock fingers at a folded corner**
+
+![Interlock fingers at the inner vertex of a folded corner, folded and unfolded](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/interlock-fingers.png)
+
+**Interlock tabs and slots at a T joint**
+
+![A crossbar with two tabs on its wall pulled back from a rail with the matching slots](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/interlock-tabs.png)
 
 **Cut list and drawing**: Create BOM writes the cut list with lengths, cut angles and stock bars; on a TechDraw page the balloons and the Piece Table use the same IDs.
 
@@ -81,17 +85,29 @@ See the [folded miters tutorial](https://github.com/sclMAX/MaxProFrame/blob/main
 
 ![Create Profiles on three sketch edges with the live preview of an aluminium extrusion offset by 50 mm](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/placement-preview.png)
 
-| Miter Ends with live preview | Mitered corners |
-|---|---|
-| ![Miter Ends task panel previewing two joints between three aluminium extrusions](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/end-miter.png) | ![Three aluminium extrusions joined with mitered corners](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/end-miter-result.png) |
+**Miter Ends with live preview**
 
-| Create Profiles | Profile Library Manager |
-|---|---|
-| ![Create Profiles task panel with the alignment preview](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/create-profiles-panel.png) | ![Profile Library Manager with custom profile cards](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/library-manager-cards.png) |
+![Miter Ends task panel previewing two joints between three aluminium extrusions](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/end-miter.png)
 
-| Add a family | Built-in help |
-|---|---|
-| ![Add Family dialog with preview](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/add-family.png) | ![Library manager guide open at Families](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/library-manager-help.png) |
+**Mitered corners**
+
+![Three aluminium extrusions joined with mitered corners](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/end-miter-result.png)
+
+**Create Profiles**
+
+![Create Profiles task panel with the alignment preview](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/create-profiles-panel.png)
+
+**Profile Library Manager**
+
+![Profile Library Manager with custom profile cards](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/library-manager-cards.png)
+
+**Add a family**
+
+![Add Family dialog with preview](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/add-family.png)
+
+**Built-in help**
+
+![Library manager guide open at Families](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/library-manager-help.png)
 
 ## Installation
 
