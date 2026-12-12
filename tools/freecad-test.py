@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Launch a downloaded FreeCAD AppImage with a checkout-local test profile."""
+
 import argparse
 import json
 import os

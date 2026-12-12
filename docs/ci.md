@@ -12,7 +12,7 @@ python3 ci/changed_files.py
 
 ### 2. Format checks (Black & isort), lint (ruff) and security scan (bandit)
 ```bash
-# Install exact pinned versions (Black 25.1.0, isort 6.0.1, ruff 0.17.7, bandit 1.9.4)
+# Install exact pinned versions (Black 26.12.0, isort 6.0.1, ruff 0.17.7, bandit 1.9.4)
 python3 -m pip install -r ci/requirements-format.txt
 
 # Run incremental check on planned changes

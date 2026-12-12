@@ -111,7 +111,7 @@ class RegistryTest(unittest.TestCase):
 
     def test_ensuring_twice_installs_once_and_another_factory_replaces_it(self):
         doc = self.new_document("ObserverRegistry")
-        (add, remove) = spy_document_observers()
+        add, remove = spy_document_observers()
         with add as added_spy, remove as removed_spy:
             first = observers().ensure(PROBE, Probe)
             self.assertIs(first, observers().ensure(PROBE, Probe))
@@ -179,7 +179,7 @@ class RegistryTest(unittest.TestCase):
         probe = observers().ensure(PROBE, Probe)
 
         # FreeCAD is calling the teardown: it removes every other observer at once, not itself.
-        (add, remove) = spy_document_observers()
+        add, remove = spy_document_observers()
         with patch.object(App, "GuiUp", False), add, remove as removed_spy:
             App.closeDocument(doc.Name)
 
@@ -190,7 +190,7 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(0, probe.created)
 
         # The next install, outside FreeCAD's call, replaces the teardown left.
-        (add, remove) = spy_document_observers()
+        add, remove = spy_document_observers()
         with add as added_spy, remove as removed_spy:
             again = observers().ensure(PROBE, Probe)
         self.assertEqual(1, len(added(removed_spy, observers().Teardown)))
@@ -207,7 +207,7 @@ class ObjectObserversTest(FoldedBarToolsFixture):
         remove_observers(self)
 
     def test_a_folded_bar_installs_one_new_piece_observer(self):
-        (add, remove) = spy_document_observers()
+        add, remove = spy_document_observers()
         with add as added_spy, remove:
             self.make_legs()
             self.make_legs()
@@ -218,7 +218,7 @@ class ObjectObserversTest(FoldedBarToolsFixture):
 
     def test_a_trim_installs_one_placement_observer_and_the_last_document_closed_clears_its_memory(self):
         (bottom, right, _, _), _ = self.make_legs()
-        (add, remove) = spy_document_observers()
+        add, remove = spy_document_observers()
         with add as added_spy, remove:
             miter = make_end_miter_profile(right, [bottom])
             self.doc.recompute()
@@ -248,7 +248,7 @@ class ObjectObserversTest(FoldedBarToolsFixture):
         class Probe:
             pass
 
-        (add, remove) = spy_document_observers()
+        add, remove = spy_document_observers()
         with (
             add as added_spy,
             remove as removed_spy,
@@ -272,7 +272,7 @@ class ObjectObserversTest(FoldedBarToolsFixture):
         App.closeDocument(self.doc.Name)
         observers().remove_all()  # the cleanup of setUp installs them again
 
-        (add, remove) = spy_document_observers()
+        add, remove = spy_document_observers()
         with add as added_spy, remove:
             # The cleanup of the fixture closes the document by this same name.
             self.doc = App.openDocument(path)
@@ -289,7 +289,7 @@ class ObjectObserversTest(FoldedBarToolsFixture):
         before = observers().installed()[folded_bar.NEW_PIECE_OBSERVER_KEY]
         copy = load_copy("folded_bar")
 
-        (add, remove) = spy_document_observers()
+        add, remove = spy_document_observers()
         with add as added_spy, remove as removed_spy:
             copy.FoldedBar(self.doc.addObject("Part::FeaturePython", "FoldedBar"))
 
