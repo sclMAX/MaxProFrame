@@ -266,6 +266,163 @@ def folded():
     }
 
 
+def face_towards(obj, point, direction):
+    # Name of the planar face of ``obj`` through the global ``point`` whose outward normal runs along ``direction``.
+    for index, face in enumerate(obj.Shape.Faces, start=1):
+        if (
+            isinstance(face.Surface, Part.Plane)
+            and face.normalAt(0, 0).getAngle(direction) < 1e-6
+            and face.distToShape(Part.Vertex(point))[0] < 1e-6
+        ):
+            return f"Face{index}"
+    raise AssertionError(f"no face of {obj.Name} through {point}")
+
+
+def hole_sketch(doc, name, center):
+    # A free sketch at z = center.z holding a 5 mm hole centered on the global ``center``.
+    obj = doc.addObject("Sketcher::SketchObject", name)
+    obj.Placement.Base = App.Vector(0, 0, center.z)
+    obj.addGeometry(Part.Circle(App.Vector(center.x, center.y, 0), App.Vector(0, 0, 1), 5.0))
+    doc.recompute()
+    return obj
+
+
+@scenario
+def pattern_documents():
+    from freecad.maxproframe.profile_pattern import make_profile_pattern
+
+    # The given document also has a "Path": the edge Name is still read in the document of the piece.
+    given = App.newDocument("HeadlessPatternGiven")
+    sketch(given, ((0, 0, 0), (0, 500, 0)))
+    home = App.newDocument("HeadlessPatternHome")
+    sketch(home, ((0, 0, 0), (0, 1000, 0)))
+    slat = tube(home, sketch(home, ((0, 0, 0), (300, 0, 0))), "Edge1", "Slat")
+    App.setActiveDocument(given.Name)
+    given_names, home_count = names(given), len(home.Objects)
+    by_object = make_profile_pattern(slat, ("Path", "Edge1"), count=2, pitch=200.0, doc=given)
+    by_name = make_profile_pattern("Profile", ("Path", "Edge1"), count=2, pitch=300.0, doc=home)
+    home.recompute()
+    return {
+        "given unchanged": names(given) == given_names,
+        "created": len(home.Objects) - home_count,
+        "documents": [obj.Document.Name for obj in (by_object, by_name)],
+        "edges": [[obj.Edge[0].Document.Name, obj.Edge[0].Name] for obj in (by_object, by_name)],
+        "status": [obj.getStatusString() for obj in (by_object, by_name)],
+        "moves": [
+            [round(copy.Placement.Base.y - slat.Placement.Base.y, 6) for copy in obj.Copies]
+            for obj in (by_object, by_name)
+        ],
+    }
+
+
+@scenario
+def line_link_sub():
+    from freecad.maxproframe.parametric_line import make_line_between_vertices, make_line_from_vertex
+
+    doc = App.newDocument("HeadlessLineLinkSub")
+    path = sketch(doc, ((0, 0, 0), (300, 0, 0)))
+    lines = [
+        make_line_between_vertices((path, ["Vertex1"]), ("Path", ("Vertex2",)), doc=doc),
+        make_line_from_vertex(("Path", ["Vertex2"]), "+Z", 50, doc=doc),
+    ]
+    # A line's own links read back as (object, ["VertexN"]).
+    lines.append(make_line_between_vertices(lines[0].Vertex1, lines[0].Vertex2, doc=doc))
+    refusals = {
+        "two": refused(
+            lambda: make_line_between_vertices((path, ["Vertex1", "Vertex2"]), (path, "Vertex2"), doc=doc), doc
+        ),
+        "none": refused(lambda: make_line_from_vertex((path, []), "+Z", 50, doc=doc), doc),
+    }
+    return {
+        "refusals": refusals,
+        "status": [obj.getStatusString() for obj in lines],
+        "ends": [[[round(c, 6) for c in vertex.Point] for vertex in obj.Shape.Vertexes] for obj in lines],
+    }
+
+
+@scenario
+def cutout_profile():
+    from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
+
+    doc, path, bottom, right = frame("HeadlessCutoutProfile")
+    part = doc.addObject("App::Part", "Frame")
+    for obj in (path, bottom, right):
+        part.addObject(obj)
+    doc.recompute()
+    top = App.Vector(150, 0, 25)
+    face = face_towards(bottom, top, App.Vector(0, 0, 1))
+    hole = hole_sketch(doc, "Hole", top)
+    volume = bottom.Shape.Volume
+    cutout = make_extruded_cutout(hole, (bottom, face))
+    doc.recompute()
+    return {
+        "status": cutout.getStatusString(),
+        "base": [cutout.baseObject[0].Name, list(cutout.baseObject[1])],
+        "in part": sorted(obj.Name for obj in (hole, cutout) if obj in part.Group),
+        "cut": volume - cutout.Shape.Volume > 1.0,
+    }
+
+
+@scenario
+def cutout_folded_bar():
+    from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, make_extruded_cutout
+    from freecad.maxproframe.folded_bar import follow_new_pieces, make_folded_bar
+    from freecad.maxproframe.unfolded_geometry import CornerSettings
+
+    doc, path, bottom, right = frame("HeadlessCutoutBar")
+    bar = make_folded_bar([bottom, right], CornerSettings(outer_radius=5.0, k_factor=0.4, key=False), doc=doc)
+    doc.recompute()
+    up = App.Vector(0, 0, 1)
+    on_bottom, on_right, on_bend = App.Vector(150, 0, 25), App.Vector(300, 100, 25), App.Vector(285, 5, 25)
+    free = hole_sketch(doc, "Hole", on_right)
+    bend_face = face_towards(bar, on_bend, up)
+    refusals = {
+        "sketch": refused(lambda: make_cutout_sketch(bar, bend_face, point=on_bend), doc),
+        "cutout": refused(lambda: make_extruded_cutout(free, (bar, bend_face), point=on_bend), doc),
+    }
+    volume = bar.Shape.Volume
+    # The face panel: a sketch on the tube face under the point, then the cutout of that face.
+    sketch_on_tube = make_cutout_sketch(bar, face_towards(bar, on_bottom, up), point=on_bottom)
+    doc.recompute()
+    local = sketch_on_tube.Placement.inverse().multVec(on_bottom)
+    sketch_on_tube.addGeometry(Part.Circle(App.Vector(local.x, local.y, 0), up, 5.0))
+    panel_cutout = make_extruded_cutout(sketch_on_tube, (bar, [face_towards(bar, on_bottom, up)]), point=on_bottom)
+    # One face and one sketch preselected: the cutout of the tube face under the point.
+    direct_cutout = make_extruded_cutout(free, [bar, face_towards(bar, on_right, up)], point=on_right)
+    # Without the GUI the bar is told of its new pieces (the GUI does it before the recompute).
+    follow_new_pieces(doc)
+    doc.recompute()
+    return {
+        "refusals": refusals,
+        "status": [obj.getStatusString() for obj in (bar, panel_cutout, direct_cutout)],
+        "support": [[obj.Name, list(subs)] for obj, subs in sketch_on_tube.AttachmentSupport],
+        "external": sorted({obj.Name for obj, _ in sketch_on_tube.ExternalGeometry}),
+        "bases": [
+            [obj.baseObject[0].Name, list(obj.baseObject[1])] for obj in (panel_cutout, direct_cutout)
+        ],
+        "tube faces": [face_towards(bottom, on_bottom, up), face_towards(right, on_right, up)],
+        "bar in out lists": [bar in obj.OutList for obj in (sketch_on_tube, panel_cutout, direct_cutout)],
+        "segments": sorted(obj.Name for obj in bar.Segments),
+        "cutouts": sorted([panel_cutout.Name, direct_cutout.Name]),
+        "cut": volume - bar.Shape.Volume > 1.0,
+    }
+
+
+@scenario
+def recompute():
+    from freecad.maxproframe._utils import recompute_frame_objects
+
+    doc, path, bottom, right = frame("HeadlessRecompute")
+    App.newDocument("HeadlessRecomputeOther")
+    bottom.ProfileWidth = 60.0
+    before = [round(bottom.Shape.BoundBox.YLength, 6), round(bottom.Shape.BoundBox.ZLength, 6)]
+    recomputed = recompute_frame_objects(doc=doc)
+    return {
+        "recomputed": [obj.Name for obj in recomputed],
+        "section": [before, [round(bottom.Shape.BoundBox.YLength, 6), round(bottom.Shape.BoundBox.ZLength, 6)]],
+    }
+
+
 print("HEADLESS-RESULT " + json.dumps(results))
 """
 
@@ -417,6 +574,71 @@ class HeadlessFactoriesTest(unittest.TestCase):
         self.assertEqual(["Interlock"], result["interlocks"])
         self.assertEqual(["Profile", "Profile001", 0.4], result["pieces"])
         self.assertEqual(["FoldedBar_Unfolded", "FoldedBar", 1], result["unfolded"])
+
+    def test_profile_pattern_reads_names_and_is_made_in_the_document_of_the_piece(self):
+        result = self.scenario("pattern_documents")
+
+        self.assertTrue(result["given unchanged"])
+        # Two patterns of two copies each.
+        self.assertEqual(6, result["created"])
+        self.assertEqual(["HeadlessPatternHome"] * 2, result["documents"])
+        self.assertEqual([["HeadlessPatternHome", "Path"]] * 2, result["edges"])
+        self.assertEqual(["Valid", "Valid"], result["status"])
+        self.assertEqual([[200.0, 400.0], [300.0, 600.0]], result["moves"])
+
+    def test_parametric_lines_take_the_link_sub_form_of_one_vertex(self):
+        result = self.scenario("line_link_sub")
+
+        self.assertEqual(
+            {
+                "two": "Expected one vertex name, such as 'Vertex1' or ['Vertex1'], got ['Vertex1', 'Vertex2']",
+                "none": "Expected one vertex name, such as 'Vertex1' or ['Vertex1'], got []",
+            },
+            {key: refusal["message"] for key, refusal in result["refusals"].items()},
+        )
+        self.assertTrue(all(refusal["unchanged"] for refusal in result["refusals"].values()))
+        self.assertEqual(["Valid"] * 3, result["status"])
+        self.assertEqual(
+            [[[0, 0, 0], [300, 0, 0]], [[300, 0, 0], [300, 0, 50]], [[0, 0, 0], [300, 0, 0]]], result["ends"]
+        )
+
+    def test_a_cutout_of_a_profile_puts_its_sketch_in_the_part_of_the_profile(self):
+        result = self.scenario("cutout_profile")
+
+        self.assertEqual("Valid", result["status"])
+        self.assertEqual("Profile", result["base"][0])
+        # The command's container rule: the free sketch joins the Part of the profile before the cutout links it.
+        self.assertEqual(["Hole", "Profile_Ex"], result["in part"])
+        self.assertTrue(result["cut"])
+
+    def test_a_cutout_of_a_folded_bar_face_cuts_the_tube_under_the_point(self):
+        result = self.scenario("cutout_folded_bar")
+
+        self.assertEqual(
+            {
+                "sketch": "Click a straight part of the folded bar.",
+                "cutout": "Click a straight part of the folded bar.",
+            },
+            {key: refusal["message"] for key, refusal in result["refusals"].items()},
+        )
+        self.assertTrue(all(refusal["unchanged"] for refusal in result["refusals"].values()))
+        self.assertEqual(["Valid"] * 3, result["status"])
+        bottom_face, right_face = result["tube faces"]
+        self.assertEqual([["Profile", [bottom_face]]], result["support"])
+        self.assertEqual(["Profile"], result["external"])
+        self.assertEqual([["Profile", [bottom_face]], ["Profile001", [right_face]]], result["bases"])
+        self.assertEqual([False, False, False], result["bar in out lists"])
+        # The bar folds both cutouts at the recompute of the document.
+        self.assertEqual(result["cutouts"], result["segments"])
+        self.assertTrue(result["cut"])
+
+    def test_recompute_frame_objects_recomputes_the_profiles_of_the_given_document(self):
+        result = self.scenario("recompute")
+
+        self.assertEqual(["Profile", "Profile001"], result["recomputed"])
+        before, after = result["section"]
+        self.assertEqual([50.0, 50.0], before)
+        self.assertIn(60.0, after)
 
 
 def _builders():

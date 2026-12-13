@@ -437,9 +437,10 @@ class ExtrudedCutout:
             if fp.Sketch is None or fp.baseObject is None:
                 raise FrameForgeException("Both the Sketch and baseObject properties must be set.")
 
-            # hide trimmed body
+            # hide trimmed body; without the GUI (freecadcmd) there is nothing to hide
             for tb in get_childrens_from_extrudedcutout(fp.baseObject[0]):
-                tb.ViewObject.Visibility = False
+                if getattr(tb, "ViewObject", None) is not None:
+                    tb.ViewObject.Visibility = False
 
             cutSketch = fp.Sketch
             selected_object, face_name = fp.baseObject

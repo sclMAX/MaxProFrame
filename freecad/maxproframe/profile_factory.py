@@ -59,6 +59,11 @@ REQUIRED_DIMS = {
 }
 
 CUSTOM_FAMILY = "Custom Profile"
+# Name and label of a new profile, as the Create Profile panel makes them with "Profile_" and the size in the name
+# (create_profiles_tool.py, _profile_names): the Name never carries the size, the Label does. FreeCAD numbers the
+# next ones (Profile_001, ...).
+PROFILE_NAME = "Profile_000"
+PROFILE_LABEL = "Profile_{size}000"
 
 
 def is_container(obj) -> bool:
@@ -233,7 +238,7 @@ def find_profiles(family: str | None = None, query: str | None = None) -> list[d
     """
     catalog = LibraryManager().get_all_profiles()
     if family is not None:
-        ffu.check_choice(family, _families(catalog, catalog), "family")
+        ffu.check_choice(family, _families(catalog, list(catalog)), "family")
     needle = query.casefold() if query else None
     entries = []
     for material, families in catalog.items():
@@ -293,9 +298,20 @@ def _given_dims(family, dims):
 
 
 def _anchor_index(value, names, what):
+    """Index 0-2 of an alignment given as one of ``names`` or as the int 0, 1 or 2 (not True or 1.0)."""
     if isinstance(value, str):
         return names.index(ffu.check_choice(value, names, what))
-    return ffu.check_choice(value, (0, 1, 2), what)
+    if isinstance(value, int) and not isinstance(value, bool) and value in (0, 1, 2):
+        return value
+    raise ValueError(f"Unknown {what} {value!r}. Valid: 0, 1, 2, {', '.join(names)}")
+
+
+def _number(value, what, unit):
+    """``value`` as a float; ValueError naming the argument ``what`` otherwise."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{what} must be a number in {unit}, not {value!r}") from None
 
 
 def _edge_references(edges, doc):
@@ -360,7 +376,8 @@ def make_profile(
     hands them to the nearest group holding it, and a note goes to ``warnings`` when a list is given.
 
     Every input is checked before anything is created: ValueError naming the valid options (or the closest ones)
-    for an unknown family, size, material, object or edge, and nothing is added. No transaction, no recompute.
+    for an unknown family, size, material, object, edge or alignment (a name or the int 0, 1 or 2), or naming the
+    argument for a rotation or offset that is not a number, and nothing is added. No transaction, no recompute.
     """
     if dims is None:
         material, family_data, size_data = _catalog_section(LibraryManager().get_all_profiles(), family, size, material)
@@ -381,17 +398,19 @@ def make_profile(
         fillet = bool(make_fillet)
     anchor = (_anchor_index(alignment[0], ANCHOR_X, "horizontal alignment"),)
     anchor += (_anchor_index(alignment[1], ANCHOR_Y, "vertical alignment"),)
+    rotation = _number(rotation, "rotation", "degrees")
+    offset_x, offset_y = _number(offset_x, "offset_x", "mm"), _number(offset_y, "offset_y", "mm")
     if parent is not None and not is_container(parent):
         raise ValueError(f"parent {getattr(parent, 'Name', parent)!r} is not a Part or group.")
     references = _edge_references(edges, doc if doc is not None else App.ActiveDocument)
 
-    label = "Profile_" + (f"{size}_" if size else "") + "000"
+    label = PROFILE_LABEL.format(size=f"{size}_" if size else "")
     created = []
     try:
         for source, edge in references:
             obj = build_profile(
                 source.Document,
-                "Profile_000",
+                PROFILE_NAME,
                 source,
                 edge,
                 material=material,
@@ -401,9 +420,9 @@ def make_profile(
                 dims=section,
                 make_fillet=fillet,
                 anchor=anchor,
-                rotation=float(rotation),
-                offset_x=float(offset_x),
-                offset_y=float(offset_y),
+                rotation=rotation,
+                offset_x=offset_x,
+                offset_y=offset_y,
                 mirror_h=mirror_h,
                 mirror_v=mirror_v,
                 pre_extend=pre_extend,

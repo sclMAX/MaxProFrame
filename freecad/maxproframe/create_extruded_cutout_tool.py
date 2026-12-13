@@ -66,12 +66,43 @@ LONGEST_PITCH = 9999.99
 LENGTH_TOLERANCE = 1e-6
 
 
-def make_extruded_cutout(sketch, selected_face):
-    """A cutout of the face ``selected_face`` (object, face name) by ``sketch``.
+def tube_face(
+    obj: "App.DocumentObject", face: "str | list[str]", point: "App.Vector | None" = None
+) -> "tuple[App.DocumentObject, str | list[str]]":
+    """(object, face name) a cutout of the face ``face`` ("Face3" or ["Face3"]) of ``obj`` is made on.
 
-    It is in the folder or Part/Body holding the object of the face.
+    A face of a Folded Bar stands for the face of the tube under the global ``point`` (mm; None: the center of the
+    face), as a click on the bar does (``folded_bar.segment_at``). ValueError with the reason for a point on a bend.
+    Any other object keeps its face.
     """
+    if not is_foldedbar(obj):
+        return obj, face
+    pick = segment_at(obj, face[0] if isinstance(face, (list, tuple)) else face, point)
+    if pick.reason:
+        raise ValueError(pick.reason)
+    return pick.tip, pick.face
+
+
+def make_extruded_cutout(
+    sketch: "App.DocumentObject | None",
+    selected_face: "tuple | list",
+    *,
+    point: "App.Vector | None" = None,
+) -> "App.DocumentObject":
+    """A cutout of the face ``selected_face`` (object, "FaceN" or ["FaceN"]) by ``sketch``, as Cutout / Hole makes it.
+
+    A face of a Folded Bar stands for the face of the tube under the global ``point`` (``tube_face``): the cutout
+    cuts that tube and the bar folds it at the next recompute of the document. Without the GUI (freecadcmd) the bar
+    does not see the new piece by itself: run ``folded_bar.follow_new_pieces(doc)`` before that recompute. The
+    sketch joins the folder or Part/Body holding the object of the face, then the cutout does, before either links to
+    anything. ValueError, before anything is made, for a point on a bend of a bar. No transaction, no recompute.
+    """
+    selected_face = tube_face(*selected_face, point)
     selected_object = selected_face[0]
+    if sketch is not None:
+        # A Part receiving the sketch later would drag in what the cutout links to, up to the profiles of other
+        # Parts a trim is cut against.
+        place_in_container_of(sketch, selected_object)
     obj = selected_object.Document.addObject("Part::FeaturePython", f"{selected_object.Name}_Ex")
     # Named after the object, labelled after its label, as trims are (_Tr, _Mt).
     obj.Label = f"{selected_object.Label}_Ex"
@@ -94,11 +125,17 @@ def face_outline(obj, face):
     ]
 
 
-def make_cutout_sketch(obj, face):
-    """A sketch on the face ``face`` of ``obj``, in its container, holding the face outline.
+def make_cutout_sketch(
+    obj: "App.DocumentObject", face: str, *, point: "App.Vector | None" = None
+) -> "App.DocumentObject":
+    """A sketch on the face ``face`` ("FaceN") of ``obj``, in its container, holding the face outline.
 
-    The outline is external geometry, so construction: it builds no wire of the cut.
+    The outline is external geometry, so construction: it builds no wire of the cut. A face of a Folded Bar stands
+    for the face of the tube under the global ``point`` (``tube_face``), and the cutout made with the sketch goes on
+    that tube (see make_extruded_cutout for the bar folding it without the GUI). ValueError, before anything is made,
+    for a point on a bend. No transaction, no recompute.
     """
+    obj, face = tube_face(obj, face, point)
     sketch = obj.Document.addObject("Sketcher::SketchObject", f"{obj.Name}_Sketch")
     sketch.Label = f"{obj.Label}_Sketch"
     # Sketcher rejects external geometry from outside the sketch's own container.
@@ -754,12 +791,13 @@ class AddExtrudedCutoutCommandClass:
         # Get selected object and face.
         selected_object = face_selection.Object
         selected_face = [selected_object, face_selection.SubElementNames[0]]
-        if is_foldedbar(selected_object):
-            points = face_selection.PickedPoints
-            pick = segment_at(selected_object, selected_face[1], points[0] if points else None)
-            if pick.reason:
-                raise FrameForgeException(pick.reason)
-            selected_object, selected_face = pick.tip, [pick.tip, pick.face]
+        points = face_selection.PickedPoints
+        try:
+            # A face of a Folded Bar stands for the face of the tube under the picked point.
+            selected_face = list(tube_face(*selected_face, points[0] if points else None))
+        except ValueError as error:
+            raise FrameForgeException(str(error)) from None
+        selected_object = selected_face[0]
 
         if cutSketch is None or not selected_object.Shape:
             raise FrameForgeException("Both a valid sketch and an object with a shape must be selected.")
@@ -767,9 +805,6 @@ class AddExtrudedCutoutCommandClass:
         doc = App.ActiveDocument
         doc.openTransaction("Create Cutout")
 
-        # The sketch joins the face's container before the cutout links to it: a Part receiving it later would
-        # drag in what the cutout links to, up to the profiles of other Parts a trim is cut against.
-        place_in_container_of(cutSketch, selected_object)
         obj = make_extruded_cutout(cutSketch, selected_face)
         folded = _folded(selected_object)
         if folded:

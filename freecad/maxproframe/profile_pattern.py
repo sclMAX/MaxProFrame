@@ -453,23 +453,24 @@ def make_profile_pattern(
 ) -> "App.DocumentObject":
     """A Profile Pattern of ``piece`` along the straight edge ``edge``: one App::Link per copy, made at recompute.
 
-    ``piece``: the profile, trim, cutout or Folded Bar to copy, or its Name in ``doc`` (by default the document of
-    an object given, else the active one). ``edge``: (object or its Name, "EdgeN"; a path such as "Box.Edge3" into a
-    Part or link). ``mode``: one of MODES. Count and pitch: ``count`` copies ``pitch`` mm apart (center to center),
-    along the edge, against it or on both sides (``sense``, one of SENSES). Between faces: ``count`` copies spread
-    between the two ``faces``, each (object or its Name, "FaceN"). It joins the folder or Part/Body holding the piece
-    before it links to anything, as its copies do. ValueError, before anything is made, for a Name in no object, a
-    sub-element that is not one, or an unknown mode or sense. No transaction, no recompute.
+    ``piece``: the profile, trim, cutout or Folded Bar to copy, or its Name in ``doc`` (by default the active
+    document). One rule for documents: the piece is found first, then every other Name is looked up, and the
+    pattern made, in the document of the piece; ``doc`` only finds a piece given by its Name. ``edge``: (object or
+    its Name, "EdgeN"; a path such as "Box.Edge3" into a Part or link). ``mode``: one of MODES. Count and pitch:
+    ``count`` copies ``pitch`` mm apart (center to center), along the edge, against it or on both sides (``sense``,
+    one of SENSES). Between faces: ``count`` copies spread between the two ``faces``, each (object or its Name,
+    "FaceN"). It joins the folder or Part/Body holding the piece before it links to anything, as its copies do.
+    ValueError, before anything is made, for a Name in no object, a sub-element that is not one, or an unknown mode
+    or sense. No transaction, no recompute.
     """
     piece = resolve_object(piece, doc)
-    doc = doc if doc is not None else piece.Document
+    doc = piece.Document
     edge_obj = resolve_object(edge[0], doc)
     edge = (edge_obj, check_subelement(edge_obj, edge[1], "Edge"))
     faces = [(resolve_object(face_obj, doc), face) for face_obj, face in faces]
     faces = [(face_obj, check_subelement(face_obj, face, "Face")) for face_obj, face in faces]
     check_choice(mode, MODES, "mode")
     check_choice(sense, SENSES, "sense")
-    doc = piece.Document
     obj = doc.addObject("App::FeaturePython", f"{piece.Name}_Pattern")
     obj.Label = f"{piece.Label}_Pattern"
     place_in_container_of(obj, piece)

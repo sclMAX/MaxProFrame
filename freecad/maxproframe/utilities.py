@@ -83,22 +83,7 @@ class RecomputeFrameForgeObjectsCommand:
         return FreeCAD.ActiveDocument is not None
 
     def Activated(self):
-        stats = []
-
-        def recursive_recompute(objs):
-            for obj in objs:
-                if ffu.is_profile(obj) or ffu.is_trimmedbody(obj) or ffu.is_extrudedcutout(obj):
-                    recursive_recompute(obj.OutList)
-
-                    FreeCAD.Console.PrintMessage(f"{obj.Label} ...")
-
-                    obj.recompute()
-
-                    stats.append(obj.Label)
-                    FreeCAD.Console.PrintMessage("ok\n")
-
-        recursive_recompute(FreeCAD.ActiveDocument.Objects)
-
+        stats = [obj.Label for obj in ffu.recompute_frame_objects()]
         cs = Counter(stats)
         for k in cs:
             FreeCAD.Console.PrintMessage(f"{k} = {cs[k]}\n")

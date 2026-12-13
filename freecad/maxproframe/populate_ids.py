@@ -322,6 +322,19 @@ def check_prefix(prefix, mode, kind):
         )
 
 
+def check_start(value, mode):
+    """ValueError naming the valid form when ``value`` cannot be the first ID of the ``mode`` numbering.
+
+    A number is a whole number from 1 ("1" or 1); a letter is letters A-Z in either case ("A", "aa").
+    """
+    if mode == "number":
+        text = str(value).strip() if isinstance(value, (str, int)) and not isinstance(value, bool) else ""
+        if not re.fullmatch("[0-9]+", text) or int(text) < 1:
+            raise ValueError(f"start number must be a whole number ≥ 1, got {value!r}")
+    elif not isinstance(value, str) or not re.fullmatch("[A-Za-z]+", value.strip()):
+        raise ValueError(f"start letter must be letters A-Z, such as A or AA, got {value!r}")
+
+
 def add_link_properties(link: "App.DocumentObject") -> None:
     """Give a link the ``PID`` and ``MaxProFrameVersion`` of a MaxProFrame Link when it lacks them.
 
@@ -372,11 +385,16 @@ def populate_ids(
     document whose IDs are taken already (``get_profiles_and_links_from_document``).
 
     ``numbering_type``: a key of ``NUMBERING_MODES``; ``numbering_scheme``: a key of ``NUMBERING_SCHEMES``.
-    ``start_number`` ("1") and ``start_letter`` ("A") start the "start_at" scheme. A prefix goes before every ID
-    of its kind. ``group_ids_for_identical`` gives identical pieces one ID, ``include_part_count_in_pid`` appends
-    their count (" x3"), ``keep_existing`` numbers only the pieces without an ID. ValueError, before anything is
-    written, for a Name in no object, an unknown numbering type or scheme, or a prefix that reads back as another ID.
-    No transaction, no recompute.
+    ``start_number`` ("1") and ``start_letter`` ("A") start the "start_at" scheme; only the value of a kind that
+    gets IDs is read (with numbers for profiles and letters for links, the start letter of a call numbering only
+    profiles is ignored). A prefix goes before every ID of its kind. ``group_ids_for_identical`` gives identical
+    pieces one ID, ``include_part_count_in_pid`` appends their count (" x3"), ``keep_existing`` numbers only the
+    pieces without an ID.
+
+    ValueError, before anything is written, for: a Name in no object; an unknown numbering type or scheme; a
+    prefix ending in a letter when its IDs use letters ("P" + "A" reads back as "PA"), in a digit when they use
+    numbers, or in " x" when they use numbers ("P x" + "3" reads back as a count); with "start_at", a start number
+    that is not a whole number from 1 or a start letter that is not letters A-Z. No transaction, no recompute.
     """
     sel_profiles = [resolve_object(obj, doc) for obj in sel_profiles]
     sel_links = [resolve_object(obj, doc) for obj in sel_links]
@@ -385,10 +403,6 @@ def populate_ids(
     check_prefix(profiles_prefix, profiles_mode, "profiles")
     check_prefix(links_prefix, links_mode, "links")
     start_values = {"number": start_number, "letter": start_letter}
-    if strategy == "start_at":
-        # A first number or letter that is no ID raises ValueError here, before anything is written.
-        for mode in {profiles_mode, links_mode}:
-            IdGenerator(set(), mode, strategy, start_values[mode])
 
     # A Profile Pattern copy is numbered through the piece it copies: it takes that ID.
     sel_profiles = originals(sel_profiles)
@@ -399,6 +413,16 @@ def populate_ids(
         kept_links = {getattr(o, "PID", "") for o in sel_links if getattr(o, "PID", "")}
         sel_profiles = [o for o in sel_profiles if not getattr(o, "PID", "")]
         sel_links = [o for o in sel_links if not getattr(o, "PID", "")]
+
+    # A kind with nothing to number reads no first value: its numbering is never started.
+    shared = (links_mode, links_prefix) == (profiles_mode, profiles_prefix)
+    profiles_numbered = bool(sel_profiles) or (shared and bool(sel_links))
+    links_numbered = bool(sel_links) and not shared
+    if strategy == "start_at":
+        # A first number or letter that is no ID raises ValueError here, before anything is written.
+        for mode, numbered in ((profiles_mode, profiles_numbered), (links_mode, links_numbered)):
+            if numbered:
+                check_start(start_values[mode], mode)
 
     if allow_duplicated:
         profiles_used = set()
@@ -421,12 +445,14 @@ def populate_ids(
     if profiles_mode == links_mode:
         # One numbering for both kinds: an ID is unique among the profiles and links that carry its prefix.
         profiles_used = links_used = profiles_used | links_used
-    gen_profiles = IdGenerator(
-        profiles_used, profiles_mode, strategy, start_values[profiles_mode], prefix=profiles_prefix
-    )
-    if (links_mode, links_prefix) == (profiles_mode, profiles_prefix):
+    gen_profiles = gen_links = None
+    if profiles_numbered:
+        gen_profiles = IdGenerator(
+            profiles_used, profiles_mode, strategy, start_values[profiles_mode], prefix=profiles_prefix
+        )
+    if shared:
         gen_links = gen_profiles
-    else:
+    elif links_numbered:
         # Each numbering reserves only the IDs that carry its prefix: "P-1" and "L-1" do not clash.
         gen_links = IdGenerator(links_used, links_mode, strategy, start_values[links_mode], prefix=links_prefix)
 

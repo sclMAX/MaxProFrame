@@ -2,15 +2,13 @@
 
 import importlib
 import json
-import os
-import subprocess
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import FreeCAD as App
 import Part
 from profile_creation_helpers import creation_panel
-from test_headless_import import REPO, freecadcmd
+from test_headless_import import REPO, run_in_freecadcmd
 
 GREEN_PREVIEW = (0.0, 0.8, 0.0)
 
@@ -274,6 +272,44 @@ class TestMakeProfileErrors(FactoryCase):
         part = self.doc.addObject("App::Part", "Part")
         self.assert_rejected(self.make(edges=[(part, [])]), "is a container")
 
+    def test_rotation_or_offset_that_is_not_a_number_names_the_argument(self):
+        # R3-004: checked with the other inputs, before any profile is made.
+        for name, value in (("rotation", "ninety"), ("offset_x", None), ("offset_y", "left")):
+            with self.subTest(name=name):
+                message = self.assert_rejected(self.make(edges=[(self.sketch, ["Edge1", "Edge2"])], **{name: value}))
+                self.assertTrue(message.startswith(f"{name} must be a number"), message)
+                self.assertIn(repr(value), message)
+
+    def test_alignment_index_is_an_int_0_to_2_or_a_name(self):
+        # R3-004: True, 1.0, 3 or None is no alignment, though True == 1 and 1.0 == 1.
+        for value in (True, 1.0, 3, -1, None):
+            with self.subTest(value=value):
+                message = self.assert_rejected(self.make(alignment=("Left", value)), "vertical alignment")
+                self.assertIn("Valid: 0, 1, 2, Bottom, Center, Top", message)
+        (profile,) = factory().make_profile([(self.sketch, ["Edge1"])], "Square Hollow", "40x3.0", alignment=(0, 2))
+        self.assertEqual((profile.AnchorX, profile.AnchorY), ("Left", "Top"))
+
+    def test_a_failure_on_the_second_edge_removes_the_first_profile(self):
+        # R3-005: the profiles made before a failure are removed again; the document is as it was.
+        module = factory()
+        build_profile = module.build_profile
+        calls = []
+
+        def failing_second(*args, **kwargs):
+            calls.append(args)
+            if len(calls) == 2:
+                raise RuntimeError("second edge failed")
+            return build_profile(*args, **kwargs)
+
+        before = [obj.Name for obj in self.doc.Objects]
+        with patch.object(module, "build_profile", failing_second):
+            with self.assertRaises(RuntimeError):
+                module.make_profile([(self.sketch, ["Edge1", "Edge2"])], "Square Hollow", "40x3.0")
+
+        self.assertEqual(2, len(calls))
+        self.assertEqual(before, [obj.Name for obj in self.doc.Objects])
+        self.assertFalse(self.doc.HasPendingTransaction)
+
     def test_no_transaction_is_left_open(self):
         factory().make_profile([(self.sketch, ["Edge1", "Edge2"])], "Square Hollow", "40x3.0")
         self.assertFalse(self.doc.HasPendingTransaction)
@@ -393,31 +429,13 @@ result = {{
     "shape_valid": profile.Shape.isValid(),
     "view_object": getattr(profile, "ViewObject", None) is not None,
 }}
-print("FACTORY-RESULT " + json.dumps(result))
+print("HEADLESS-RESULT " + json.dumps(result))
 """
 
 
 class TestHeadlessFactory(unittest.TestCase):
     def test_make_profile_and_find_profiles_run_under_freecadcmd(self):
-        binary = freecadcmd()
-        if binary is None:
-            self.skipTest(f"no freecadcmd in {App.getHomePath()}bin")
-        script = HEADLESS_SCRIPT.format(package=str(REPO / "freecad"))
-        completed = subprocess.run(
-            [str(binary), "-c", script],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=180,
-            env=dict(os.environ),
-        )
-        lines = [line for line in completed.stdout.splitlines() if line.startswith("FACTORY-RESULT ")]
-        self.assertTrue(
-            lines,
-            f"exit {completed.returncode}\nstdout:\n{completed.stdout[-2000:]}\nstderr:\n{completed.stderr[-2000:]}",
-        )
-        result = json.loads(lines[0][len("FACTORY-RESULT ") :])
+        result = run_in_freecadcmd(HEADLESS_SCRIPT.format(package=str(REPO / "freecad")))
 
         self.assertFalse(result["gui_up"])
         self.assertIn("Metal", result["libraries"])
