@@ -48,8 +48,9 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T0 S0+S7: add_command guard + freecadcmd import test (inline) — commit: dc9f77b (RED: 5 modules AttributeError addCommand; GREEN test_headless_import, test_command_types, test_compat_regression on 1.1.4; assess medium, under_budget, not due)
 - [x] T1 S1+S6: make_profile + catalog lookup (find_profiles), panel calls it; module freecad/maxproframe/profile_factory.py — commit: 37f891c (writer: test_profile_factory 24/24 RED->GREEN, 35 existing modules OK; independent verify mxl1ffwp: S1/S6/S7/S8 met, 112 tests, no blocking; parent added dims-not-a-number ValueError (RED->GREEN) + 6 pinning tests, 31/31)
 - [x] T2 S2: per-command factory audit and gaps (Link, PopulateIDs, FoldedBar, ParametricLine, BOM doc param, Balloons) — commit: 75b6fc2 (writer: shared _utils helpers resolve_object/check_subelement/check_choice/name_and_label; Link lazy GUI imports + ProfilePattern headless recompute; reset_ids, make_line_between_vertices, make_bom_from_objects extracted; test_headless_factories 17/17, ~60 existing modules OK. Deferred per L5: Balloons, RefreshBalloons, PieceTable. Reported gaps: AddExtrudeCutout command logic (create_extruded_cutout_tool.py:755-790, ~25 lines), RecomputeFrameForgeObjects (utilities.py:56-76), ExtendCut/EndMiter/Notch/DrillHole/TabInterlock/MiterFingers factories not yet run headless)
-- [ ] T2b S2+S3+S4: review/verify follow-ups (R3-001 parametric line sub forms, R2-pattern-doc-rebind, R3-002/L8 populate_ids messages and tests, R3-003..R3-005, suggestions) + AddExtrudeCutout and RecomputeFrameForgeObjects factories — commit: -
+- [x] T2b S2+S3+S4: review/verify follow-ups (R3-001 parametric line sub forms, R2-pattern-doc-rebind, R3-002/L8 populate_ids messages and tests, R3-003..R3-005, suggestions) + AddExtrudeCutout and RecomputeFrameForgeObjects factories — commit: -
 - [ ] T3 S5: describe(obj, sub) — commit: -
+- [ ] T6 follow-up A: PieceFollower headless (observers.py) — commit: -
 - [ ] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: -
 - [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
 
@@ -84,3 +85,13 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   (create_extruded_cutout_tool.py:756-772) and RecomputeFrameForgeObjects (utilities.py:66+) not extracted. Parent
   decision: fill both in T2b together with the native review warnings (R3-001, R2-pattern-doc-rebind, R3-002 pinning)
   and the suggestions; populate_ids bad start value message must list valid options (L5).
+- L9 (MaxFCAgent, describe contract): "keep "A = the end MaxProFrame's own properties call A" (BevelACut,
+  CuttingAngleA, the cut list) [...] Keep path.points as the explicit mapping, and state in the docstring that A is not
+  necessarily the path's first vertex." "add "wall" next to the normal-based "side". Keep "side" as the outward normal
+  and "layer" as outer/inner. [...] wall = the section wall the face belongs to (top/bottom/left/right, or null for
+  round or open sections)." FoldedBar, UnfoldedBar, Interlock and ProfilePattern stay generic for now.
+- L10 T2b writer (mxl34d45): all items done, 63 modules / 1051 tests OK. Finding: freecadcmd 1.1.4 never calls
+  slotBeforeRecomputeDocument on Python document observers, so observers.PieceFollower (Folded Bar, Profile Pattern)
+  does not follow new trims/cutouts/holes headless. Parent decision B: cutout docstrings tell headless callers to run
+  folded_bar.follow_new_pieces(doc) before recompute; follow-up A (fix PieceFollower headless, check 26.3) recorded.
+  Other follow-ups: check_subelement messages show mapped names (";g1;SKT.Edge1"); kept populate_ids start-value rule.
