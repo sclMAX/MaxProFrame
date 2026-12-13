@@ -304,3 +304,6 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   behaviour with its tests; splitting further would separate code from its tests. CI runs only on PRs to main, so
   each child gets CI when retargeted after its parent merges. Slice 05 carries the 6eceab7 interlock regression that
   slice 08 fixes: merge 05..08 without a release in between.
+- L44 Published (Max chose the chain): PRs #222 (01, base main) #223 #224 #225 #226 #227 #228 #229 #230 (09, head
+  feat/headless-factories), each based on its parent branch with Chain Context and a dependency diagram. CI runs on
+  #222 now; each child gets CI when retargeted to main after its parent merges.
