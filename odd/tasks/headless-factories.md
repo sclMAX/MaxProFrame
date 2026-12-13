@@ -57,8 +57,10 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: d4c1a4d
 - [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: b4789b4
 - [x] T5 docs: docs page for the scripting API, CHANGELOG — commit: 2085aa8
-- [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: see git log (fix(interlock))
-- [x] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: see git log (fix(agent): users of a failed follower)
+- [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: f7a4a3e
+- [x] T7 S2/S7/L33: documents built headless open in the GUI with MaxProFrame view providers (tree nesting, icons, hidden bases) — commit: see git log (fix(gui): headless documents)
+- [x] T4d S2/L32: pin vertex and pointless-edge refusals of make_tab_interlock / make_miter_fingers as InterlockError (fix if not); guard the BOM row read in test_scripting_doc — commit: see git log (test(interlock))
+- [x] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: 51bc3c2
 
 Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
 Slice boundary: dc9f77b + 75b6fc2 + T1 commit already exceed ~400 authored lines (~2000); delivery shape decided when publishing.
@@ -230,3 +232,27 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   40x40x3 square hollow tube, with all four corners mitered at 45°; then create its bill of materials and cut list."
   3/3 runs passed the strict checker (4 pieces 45/45, no unresolved treatments, 640/640/440/440, BOM and cut list
   match); 12 tool calls, 31-62 s, ~USD 0.57 per run; no errors from MaxProFrame tools. Phase 2 exit criterion met.
+- L32 Native review (lineage review-8b87a412d4502424, range 2085aa8..51bc3c2, escalated item 3): approved and
+  acknowledged. WARNING R3-interlock-vertex-unproved (a Vertex, or an edge on a Folded Bar without a point, now
+  reaches _located in make_tab_interlock / make_miter_fingers; no test proves it ends in InterlockError, the refusal
+  the panel catches); SUGGESTION R4 (same, pin one vertex per factory), R3-scripting-doc-bom-row-unguarded. Task T4d.
+- L33 (MaxFCAgent, Max's visual check of the Phase 2 eval part): Max: "the frame got built, but not with
+  MaxProFrame". A frame made headless (FreeCADCmd 26.3, through the adapter) opened in the 26.3 GUI has a flat tree
+  (Profile_* and Profile_*_Mt side by side), generic Part icons, and base profiles still visible under the mitered
+  pieces (double edges at every corner). Document.xml has the right App proxies; the base profiles keep
+  Visibility=true. Cause: factories attach ViewProviderProfile / ViewProviderTrimmedProfile only when GuiUp;
+  onDocumentRestored never attaches one later; hiding the trimmed body is done by ViewProviderTrimmedProfile.
+  Suggested: (1) on restore in the GUI, attach the missing view providers (ViewObject exists, Proxy None);
+  (2) headless trims hide their base at App level (TrimmedBody.Visibility = False). Reproducer (read-only, copy
+  first): MaxFCAgent repository .eval/P4-20261213-105644/part.FCStd. Task T7.
+- L34 T4d writer (mxlwyc1j): every L32 case already ends in InterlockError (pinning tests, no production change):
+  Vertex1 on straight pieces (tabs NO_FLAT, fingers NOT_INNER), vertex on a Folded Bar with and without a point ("Click
+  a straight part of the folded bar."), pointless edge on a bar (tabs ALONG, fingers NO_MITERS); panel vertex click
+  test; test_scripting_doc guards short BOM rows. 7 modules OK. Commit waits for T7 (writer active in the checkout).
+- L35 T7 writer (mxlx1syt): proxies' onDocumentRestored call view_restore.restore_view, which attaches the MaxProFrame
+  view provider when ViewObject.Proxy is None (headless file) and replays hiding/claimChildren; GUI-saved documents are
+  left alone (probed: 1.1.4 Python observers have no restore slot; a view provider set after the open never attaches).
+  Headless factories save hidden what the GUI hides (_utils.hide, hide_trimmed_body). test_headless_gui_restore 7/7,
+  91 regression modules OK (last ones in pairs), reproducer from MaxFCAgent opens nested and hidden. Open: profile
+  colour, headless App::Part opens hidden (FreeCAD's own), cutout sketch visible headless, tab/slot/finger pieces hide
+  their base only with the GUI (tab_interlock.py:438-441).

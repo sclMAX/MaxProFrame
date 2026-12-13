@@ -11,6 +11,7 @@ from freecad.maxproframe._utils import (
     get_profile_from_trimmedbody,
     get_readable_cutting_angles,
     get_trimmed_profile_all_cutting_angles,
+    hide,
     is_foldedbar,
     is_profile,
     length_along_normal,
@@ -28,6 +29,7 @@ from freecad.maxproframe.miter_geometry import (
     real_stretch,
 )
 from freecad.maxproframe.version import __version__ as ff_version
+from freecad.maxproframe.view_restore import restore_view
 
 # TrimmedProfileType -> TrimmedProfile method giving (body shape, cut shapes).
 JOINTS = {"Notch": "_notch", "End Miter": "_end_miter", "Extend Cut": "_extend_cut"}
@@ -388,6 +390,11 @@ class TrimmedProfile:
 
     def onChanged(self, fp, prop):
         doc = getattr(fp, "Document", None)
+        if prop == "TrimmedBody" and doc is not None and not doc.Restoring:
+            # Without the GUI there is no ViewProviderTrimmedProfile to hide the body (``updateData``).
+            if fp.TrimmedBody is not None and getattr(fp, "ViewObject", None) is None:
+                hide_trimmed_body(fp)
+            return
         if prop != "TrimmingBoundary" or doc is None or doc.Recomputing or doc.Restoring:
             return
         # A target set by hand, by the panel or by Undo: its face is the one the link names now (Undo reads
@@ -406,6 +413,7 @@ class TrimmedProfile:
         restore_custom_profile_link(fp)
         # Opening never fails on it: the next recompute reports what is wrong with the target.
         take_target_face(fp)
+        restore_view(fp)
 
     def execute(self, fp):
         if fp.TrimmedBody is None:
@@ -812,6 +820,12 @@ class TrimmedProfile:
                 raise RuntimeError(f"{getattr(link, 'Name', link)} is not a profile or a trimmed profile.")
 
 
+def hide_trimmed_body(fp):
+    """Hide the body the trim ``fp`` trims, and the bodies under it: the trim replaces them (``hide``)."""
+    for body in get_childrens_from_trimmedbody(fp.TrimmedBody):
+        hide(body)
+
+
 class ViewProviderTrimmedProfile:
     def __init__(self, obj):
         """Set this object to the proxy object of the actual view provider"""
@@ -829,9 +843,7 @@ class ViewProviderTrimmedProfile:
         if prop == "TrimmedBody":
             if fp.TrimmedBody:
                 self.ViewObject.ShapeColor = fp.TrimmedBody.ViewObject.ShapeColor
-                # The trim replaces its body in the 3D view.
-                for body in get_childrens_from_trimmedbody(fp.TrimmedBody):
-                    body.ViewObject.Visibility = False
+                hide_trimmed_body(fp)
         elif prop == "TrimmedProfileType" and hasattr(self.ViewObject, "signalChangeIcon"):
             self.ViewObject.signalChangeIcon()
         return

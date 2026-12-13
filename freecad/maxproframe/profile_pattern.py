@@ -21,6 +21,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, place_in_container_of, translate
 from freecad.maxproframe.version import __version__ as ff_version
+from freecad.maxproframe.view_restore import restore_view
 
 # Mode: copies at a pitch from the piece, or every piece, the piece too, between two faces with equal gaps.
 COUNT_AND_PITCH = "Count and pitch"
@@ -554,6 +555,7 @@ class ProfilePattern:
         ensure_observer().wait(obj.Document)
         remember_elements(obj)
         show_if_copies_shown(obj)
+        restore_view(obj)
 
     @staticmethod
     def _show_copies_as(obj):

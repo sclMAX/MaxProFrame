@@ -208,6 +208,16 @@ def get_profile_from_trimmedbody(obj):
         return obj
 
 
+def hide(obj):
+    """Hide ``obj``, a piece another one made from it replaces: in the 3D view, or without the GUI (freecadcmd) in the
+    ``Visibility`` saved with the document, so it opens hidden in the GUI as well."""
+    view = getattr(obj, "ViewObject", None)
+    if view is not None:
+        view.Visibility = False
+    else:
+        obj.Visibility = False
+
+
 # TODO move this code into TrimmedProfile ?
 def get_childrens_from_trimmedbody(obj):
     yield obj

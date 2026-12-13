@@ -27,6 +27,7 @@ from freecad.maxproframe.extrusions import (
     vslot20x80,
 )
 from freecad.maxproframe.version import __version__ as ff_version
+from freecad.maxproframe.view_restore import restore_view
 
 # Anchor enumerations for path alignment (PropertyEnumeration; index 0,1,2 used in formulas)
 ANCHOR_X = ("Left", "Center", "Right")
@@ -1348,6 +1349,7 @@ class Profile:
         restore_length(obj)
         # Profiles saved with a local link to their section open with a global one.
         restore_custom_profile_link(obj, read_only=False)
+        restore_view(obj)
 
 
 class ViewProviderProfile:
