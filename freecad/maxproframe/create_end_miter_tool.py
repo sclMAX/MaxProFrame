@@ -222,9 +222,14 @@ def make_end_miter_profile(
     profile or a sub-element that is not one (the message names the valid ones). No transaction, no recompute.
     """
     if trimmed_body is not None:
+        # Here: that module imports this one.
+        from freecad.maxproframe.create_extend_cut_tool import trimmed_body_problem
+
         trimmed_body = resolve_object(trimmed_body, doc)
-        if not (is_profile(trimmed_body) or is_trimmedbody(trimmed_body) or is_extrudedcutout(trimmed_body)):
-            raise ValueError(translate("MaxProFrame", "{} is not a profile").format(trimmed_body.Label))
+        # The body check of make_target_joint.
+        problem = trimmed_body_problem(None, trimmed_body)
+        if problem is not None:
+            raise ValueError(problem)
         doc = trimmed_body.Document
     elif doc is None:
         doc = App.ActiveDocument

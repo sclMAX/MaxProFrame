@@ -802,8 +802,8 @@ def make_tab_interlock(
     _unknown_settings(settings)
     crossbar_piece = resolve_object(crossbar_piece, doc)
     rail_piece = resolve_object(rail_piece, crossbar_piece.Document)
-    check_subelement(crossbar_piece, crossbar_sub, "Face")
-    check_subelement(rail_piece, rail_sub, "Face")
+    crossbar_sub = check_subelement(crossbar_piece, crossbar_sub, "Face")
+    rail_sub = check_subelement(rail_piece, rail_sub, "Face")
     located = _located(crossbar_piece, crossbar_sub, rail_piece, rail_sub, crossbar_point, rail_point)
     _check(located, settings)
 

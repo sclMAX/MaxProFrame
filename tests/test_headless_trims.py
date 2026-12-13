@@ -118,6 +118,44 @@ def end_miter():
 
 
 @scenario
+def end_miter_forms():
+    # Pinning: a drill hole (a cutout) as the body, as make_target_joint takes it, and boundaries given as a list of
+    # faces and as a path into a Part.
+    from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
+    from freecad.maxproframe.drill_hole import make_drill_hole
+
+    doc, bottom, right = corner("HeadlessEndMiterForms")
+    top = face_towards(bottom, Z)
+    corner_vertex = next(
+        "Vertex%d" % index
+        for index, vertex in enumerate(bottom.Shape.Vertexes, start=1)
+        if any(vertex.Point.isEqual(other.Point, 1e-3) for other in bottom.Shape.getElement(top).Vertexes)
+    )
+    hole = make_drill_hole((bottom, top), corner_vertex)
+    doc.recompute()
+    faces = [face_towards(right, -X), face_towards(right, Z)]
+    box = doc.addObject("App::Part", "Box")
+    box.addObject(right)
+    doc.recompute()
+    count = len(doc.Objects)
+    on_hole = make_end_miter_profile(hole, [right])
+    listed = make_end_miter_profile(hole.Name, [(right.Name, faces)], doc=doc)
+    path = make_end_miter_profile(hole, [(box, "%s.%s" % (right.Name, faces[0]))])
+    refused_path = refused(lambda: make_end_miter_profile(hole, [(box, "%s.Face99" % right.Name)]), doc)
+    return {
+        "hole": hole.Name,
+        "created": len(doc.Objects) - count,
+        "body": [obj.TrimmedBody.Name for obj in (on_hole, listed, path)],
+        "boundary": [
+            [[link[0].Name, list(link[1])] for link in obj.TrimmingBoundary] for obj in (on_hole, listed, path)
+        ],
+        "faces": faces,
+        "right": right.Name,
+        "refused path": refused_path,
+    }
+
+
+@scenario
 def notch():
     from freecad.maxproframe.create_notch_tool import make_notch_profile
 
@@ -189,8 +227,13 @@ def drill_hole():
         for index, vertex in enumerate(bottom.Shape.Vertexes, start=1)
         if any(vertex.Point.isEqual(other.Point, 1e-3) for other in face_shape.Vertexes)
     ]
+    on_plane = [
+        "Vertex%d" % index
+        for index, vertex in enumerate(bottom.Shape.Vertexes, start=1)
+        if abs((vertex.Point - face_shape.CenterOfMass).dot(Z)) <= 1e-3
+    ]
     off_face = next(
-        "Vertex%d" % index for index in range(1, len(bottom.Shape.Vertexes) + 1) if "Vertex%d" % index not in on_face
+        "Vertex%d" % index for index in range(1, len(bottom.Shape.Vertexes) + 1) if "Vertex%d" % index not in on_plane
     )
     curved = next(
         "Face%d" % index for index, f in enumerate(right.Shape.Faces, 1) if not isinstance(f.Surface, Part.Plane)
@@ -201,6 +244,8 @@ def drill_hole():
         "face": refused(lambda: make_drill_hole((A, "Face99"), on_face[0], doc=doc), doc),
         "vertex": refused(lambda: make_drill_hole((bottom, (face,)), "Vertex999"), doc),
         "off face": refused(lambda: make_drill_hole((bottom, (face,)), off_face), doc),
+        "faces": refused(lambda: make_drill_hole((bottom, (face, "Face1")), on_face[0]), doc),
+        "no face": refused(lambda: make_drill_hole((bottom, ()), on_face[0]), doc),
     }
     count = len(doc.Objects)
     by_name = make_drill_hole((A, face), on_face[0], doc=doc)
@@ -219,9 +264,53 @@ def drill_hole():
         "vertex": by_name.ReferenceVertex,
         "face": face,
         "on face": on_face,
+        "on plane": on_plane,
         "off face": off_face,
         "curved": curved,
         "cut": round(bottom.Shape.Volume - by_name.Shape.Volume, 3),
+    }
+
+
+@scenario
+def drill_hole_coplanar():
+    # An IPE: the two faces under its top flange, one each side of the web, lie in one plane. The hole is placed from
+    # a vertex of the other face, moved to the middle of the face it drills.
+    from freecad.maxproframe.drill_hole import make_drill_hole
+
+    doc = App.newDocument("HeadlessDrillCoplanar")
+    path = doc.addObject("Sketcher::SketchObject", "Path")
+    path.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(300, 0, 0)))
+    doc.recompute()
+    (beam,) = profile_factory.make_profile([(path, ["Edge1"])], "IPE", "100", doc=doc)
+    doc.recompute()
+    down = [
+        (index, face)
+        for index, face in enumerate(beam.Shape.Faces, start=1)
+        if isinstance(face.Surface, Part.Plane) and face.normalAt(0, 0).getAngle(-Z) < 1e-6
+    ]
+    top = max(face.CenterOfMass.z for _, face in down)
+    (index, face), (_, other) = [(i, f) for i, f in down if abs(f.CenterOfMass.z - top) < 1e-6]
+
+    def at(vertex, shape):
+        return any(vertex.Point.isEqual(corner.Point, 1e-6) for corner in shape.Vertexes)
+
+    vertex_index, vertex = next(
+        (i, v) for i, v in enumerate(beam.Shape.Vertexes, start=1) if at(v, other) and not at(v, face)
+    )
+    count = len(doc.Objects)
+    hole = make_drill_hole((beam, "Face%d" % index), "Vertex%d" % vertex_index)
+    hole.OffsetAlong = abs(face.CenterOfMass.x - vertex.Point.x)
+    hole.OffsetAcross = abs(face.CenterOfMass.y - vertex.Point.y)
+    doc.recompute()
+    return {
+        "created": len(doc.Objects) - count,
+        "status": status(hole),
+        "vertex": hole.ReferenceVertex,
+        "expected vertex": "Vertex%d" % vertex_index,
+        "beam": beam.Name,
+        "base": [hole.baseObject[0].Name, list(hole.baseObject[1])],
+        "face": "Face%d" % index,
+        "cut": round(beam.Shape.Volume - hole.Shape.Volume, 3),
     }
 
 
@@ -241,6 +330,7 @@ def tab_interlock():
         "face": refused(lambda: make_tab_interlock(trim.Name, wall, B, "Face99", doc=doc), doc),
         "tip": refused(lambda: make_tab_interlock(trim, wall, rail, rail_face, Tip="Pointy"), doc),
         "setting": refused(lambda: make_tab_interlock(trim, wall, rail, rail_face, Colour=1), doc),
+        "faces": refused(lambda: make_tab_interlock(trim, (wall, "Face1"), rail, rail_face), doc),
     }
     count = len(doc.Objects)
     obj = make_tab_interlock(trim.Name, wall, B, rail_face, doc=doc, Count=2, Length=3.0)
@@ -373,6 +463,18 @@ class HeadlessTrimsTest(unittest.TestCase):
         self.assertEqual([[b], [a]], result["boundary"])
         self.assertEqual(0.5, result["gap"])
 
+    def test_end_miter_on_a_drill_hole_with_list_and_path_boundaries(self):
+        # Pinning: the body check of make_target_joint (a cutout or drill hole is a body), the sub-element forms.
+        result = self.scenario("end_miter_forms")
+        hole, right, faces = result["hole"], result["right"], result["faces"]
+
+        self.assertEqual(3, result["created"])
+        self.assertEqual([hole] * 3, result["body"])
+        self.assertEqual([[[right, [""]]], [[right, faces]], [["Box", [f"{right}.{faces[0]}"]]]], result["boundary"])
+        self.assertRefused(
+            result["refused path"], rf"^'{right}\.Face99' is not a sub-element of {right} \('Right'\)\. Valid: "
+        )
+
     def test_notch(self):
         result = self.scenario("notch")
         refusals = result["refusals"]
@@ -413,17 +515,28 @@ class HeadlessTrimsTest(unittest.TestCase):
         self.assertRefused(refusals["object"], NO_OBJECT.format("Profle", "HeadlessDrillHole", a))
         self.assertRefused(refusals["not a piece"], r"^Path is not a profile$")
         self.assertRefused(refusals["face"], NOT_A_FACE.format("Face99", re.escape(f"{a} ('Bottom')")))
+        self.assertRefused(refusals["faces"], rf"^expected one face name such as 'Face3', got \['{face}', 'Face1'\]$")
+        self.assertRefused(refusals["no face"], r"^expected one face name such as 'Face3', got \[\]$")
         self.assertRefused(refusals["vertex"], rf"^'Vertex999' is not a vertex of {a} \('Bottom'\)\. Valid: ")
-        on_face = ", ".join(result["on face"])
+        on_plane = ", ".join(result["on plane"])
         self.assertRefused(
             refusals["off face"],
-            rf"^Unknown vertex of {face} of {a} \('Bottom'\) '{result['off face']}'\. Valid: {on_face}$",
+            rf"^Unknown vertex on the plane of {face} of {a} \('Bottom'\) '{result['off face']}'\. Valid: {on_plane}$",
         )
         self.assertIn(f"Drill Hole: {result['curved']} of Right is not planar.", result["curved status"])
         self.assertEqual(1, result["created"])
         self.assertEqual(["Valid"], result["status"])
         self.assertEqual([a, [face]], result["base"])
         self.assertEqual(result["on face"][0], result["vertex"])
+        self.assertGreater(result["cut"], 0.0)
+
+    def test_drill_hole_from_a_vertex_on_the_plane_of_the_face_that_is_no_corner_of_it(self):
+        result = self.scenario("drill_hole_coplanar")
+
+        self.assertEqual(1, result["created"])
+        self.assertEqual(["Valid"], result["status"])
+        self.assertEqual(result["expected vertex"], result["vertex"])
+        self.assertEqual([result["beam"], [result["face"]]], result["base"])
         self.assertGreater(result["cut"], 0.0)
 
     def test_tab_interlock(self):
@@ -436,6 +549,8 @@ class HeadlessTrimsTest(unittest.TestCase):
         self.assertRefused(refusals["face"], NOT_A_FACE.format("Face99", re.escape(f"{b} ('Rail')")))
         self.assertRefused(refusals["tip"], r"'Pointy'.*Square, Chamfer,? (or )?Round")
         self.assertRefused(refusals["setting"], r"^Unknown tab settings: Colour; give Count, FingerWidth, Tip")
+        # Pinning: one face name each.
+        self.assertRefused(refusals["faces"], r"is not a face of .*\. Valid: Face1\.\.Face\d+$")
         # The Interlock and its two pieces.
         self.assertEqual(3, result["created"])
         self.assertEqual(["Valid", "Valid", "Valid"], result["status"])

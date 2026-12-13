@@ -135,6 +135,16 @@ def is_piece_on_another(obj):
     return any(prop in getattr(obj, "PropertiesList", ()) for prop in PIECE_LINKS)
 
 
+# How a recompute running now had its chance to follow (``PieceFollower._followed``): before it started, at its first
+# object (FreeCAD 1.1.4 without the GUI), at its first object where it did follow.
+_BEFORE = "before"
+_FIRST_OBJECT = "first object"
+_FOLLOWED_AT_FIRST_OBJECT = "followed at first object"
+# Names of the documents whose followers are computed again now, when their recompute is over: what that computes is
+# not a recompute of the document for any follower (each observer is another ``PieceFollower``).
+_COMPUTING_AGAIN = set()
+
+
 class PieceFollower:
     """A document observer that has ``follow(doc)`` link the newest pieces of ``doc``, only when that may be needed.
 
@@ -149,9 +159,12 @@ class PieceFollower:
 
     FreeCAD 1.1.4 without the GUI (freecadcmd) never calls ``slotBeforeRecomputeDocument``
     (odd/tasks/headless-factories.md, L10 and L13): there it runs once the recompute has computed its first object,
-    the new piece, and the objects relinked are computed later in that same recompute. A recompute that computes
-    nothing follows nothing, nor does the recompute of one object; the mark stays for the next one. It runs once per
-    recompute either way.
+    the new piece, and the objects relinked are computed later in that same recompute. A follower that recompute had
+    already computed (or failed to compute) against the piece it linked before, and is left touched, is computed once
+    more when the recompute is over (L18). A recompute that computes nothing follows nothing, nor does the recompute
+    of one object; the mark stays for the next one. It runs once per recompute either way. A recompute that ends
+    without ``slotRecomputedDocument`` (it raised) does not keep the next ones from following: what happens in the
+    document outside a recompute shows that it is over.
     """
 
     # The properties of an object that follows its pieces (``is_follower``) naming the pieces it starts from.
@@ -159,8 +172,9 @@ class PieceFollower:
 
     def __init__(self):
         self._waiting = set()
-        # Names of the documents whose recompute running now has had its chance to follow.
-        self._followed = set()
+        # Names of the documents whose recompute running now has had its chance to follow: name -> how (``_BEFORE``,
+        # ``_FIRST_OBJECT``, or ``_FOLLOWED_AT_FIRST_OBJECT`` when it did follow there).
+        self._followed = {}
         # While ``follow`` runs: what it writes marks nothing, or each follow would ask for the next one.
         self._following = False
 
@@ -178,6 +192,7 @@ class PieceFollower:
     def wait(self, doc):
         """Mark ``doc``: follow its pieces before its next recompute."""
         self._waiting.add(doc.Name)
+        self._over_unless_recomputing(doc)
 
     def is_waiting(self, doc):
         return doc.Name in self._waiting
@@ -216,27 +231,58 @@ class PieceFollower:
             self.wait(doc)
 
     def slotBeforeRecomputeDocument(self, doc):
-        self._followed.add(doc.Name)
+        self._followed[doc.Name] = _BEFORE
         self._follow_if_waiting(doc)
 
     def slotRecomputedObject(self, obj):
         # Where FreeCAD does not call ``slotBeforeRecomputeDocument``: at the first object the recompute computed.
         # Not at the recompute of one object (``obj.recompute()``), which the document is not ``Recomputing`` for.
         doc = getattr(obj, "Document", None)
-        if doc is None or not getattr(doc, "Recomputing", False) or doc.Name in self._followed:
+        if doc is None or doc.Name in _COMPUTING_AGAIN:
             return
-        self._followed.add(doc.Name)
-        self._follow_if_waiting(doc)
+        if not getattr(doc, "Recomputing", False):
+            self._over_unless_recomputing(doc)
+            return
+        if doc.Name in self._followed:
+            return
+        self._followed[doc.Name] = _FIRST_OBJECT
+        if self._follow_if_waiting(doc):
+            self._followed[doc.Name] = _FOLLOWED_AT_FIRST_OBJECT
 
     def slotRecomputedDocument(self, doc):
-        self._followed.discard(doc.Name)
+        # Removed first: the followers computed again here start no other round.
+        if self._followed.pop(doc.Name, None) == _FOLLOWED_AT_FIRST_OBJECT:
+            self._recompute_touched_followers(doc)
+
+    def _recompute_touched_followers(self, doc):
+        """Compute once more each follower of ``doc`` the recompute left touched: it was computed before the follow
+        relinked it, against the piece it linked then, and FreeCAD does not compute it again in that recompute."""
+        _COMPUTING_AGAIN.add(doc.Name)
+        try:
+            for obj in [obj for obj in doc.Objects if self.is_follower(obj) and "Touched" in obj.State]:
+                # Recomputing still: the document is not recomputed again here (FreeCAD ignores that), the object is.
+                # As the recompute does with an object it computed, it is no longer touched, and the objects using it
+                # are.
+                if obj.recompute():
+                    obj.purgeTouched()
+                    for user in obj.InList:
+                        user.touch()
+        finally:
+            _COMPUTING_AGAIN.discard(doc.Name)
+
+    def _over_unless_recomputing(self, doc):
+        """Forget that a recompute of ``doc`` followed at its first object once ``doc`` is not recomputing: one that
+        ended without ``slotRecomputedDocument`` would keep the next ones from following."""
+        if self._followed.get(doc.Name, _BEFORE) != _BEFORE and not getattr(doc, "Recomputing", False):
+            del self._followed[doc.Name]
 
     def _follow_if_waiting(self, doc):
+        """Run ``follow(doc)`` when ``doc`` is marked; returns whether it ran."""
         if doc.Name not in self._waiting:
-            return
+            return False
         self._waiting.discard(doc.Name)
         if not self.concerns(doc):
-            return
+            return False
         self._following = True
         try:
             self.follow(doc)
@@ -247,7 +293,8 @@ class PieceFollower:
             raise
         finally:
             self._following = False
+        return True
 
     def slotDeletedDocument(self, doc):
         self._waiting.discard(doc.Name)
-        self._followed.discard(doc.Name)
+        self._followed.pop(doc.Name, None)

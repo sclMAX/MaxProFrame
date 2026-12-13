@@ -11,6 +11,8 @@ import unittest
 from test_headless_factories import BUILDERS
 from test_headless_import import REPO, run_in_freecadcmd
 
+from freecad.maxproframe import observers
+
 SCENARIOS = r"""
 import json
 import traceback
@@ -91,6 +93,60 @@ def bar_folds_new_cutout():
     }
 
 
+class StateAt:
+    # The State of ``watched`` when the recompute has computed ``at``.
+    def __init__(self, watched, at):
+        self.watched, self.at, self.state = watched, at, None
+
+    def slotRecomputedObject(self, obj):
+        if obj.Name == self.at.Name and self.state is None:
+            self.state = list(self.watched.State)
+
+
+@scenario
+def touched_bar_folds_new_cutout():
+    # The bar is touched (a setting of its corner changed) before the cutout is made: the recompute computes the bar
+    # before the new cutout, against the tube it linked (it fails then: ``bar at cutout``), and the bar is computed
+    # again once the recompute is over.
+    from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
+    from freecad.maxproframe.unfolded_geometry import CornerSettings
+
+    doc, path, bottom, right = frame("FollowTouchedBar")
+    settings = CornerSettings(outer_radius=5.0, k_factor=0.4, key=False)
+    bar = folded_bar.make_folded_bar([bottom, right], settings, doc=doc)
+    doc.recompute()
+    bar.Corners[0].OuterRadius = 6.0
+    hole = doc.addObject("Sketcher::SketchObject", "Hole")
+    hole.Placement.Base = App.Vector(0, 0, 25)
+    hole.addGeometry(Part.Circle(App.Vector(150, 0, 0), App.Vector(0, 0, 1), 5.0))
+    index, face = next(
+        (index, face)
+        for index, face in enumerate(bottom.Shape.Faces, start=1)
+        if isinstance(face.Surface, Part.Plane) and face.normalAt(0, 0).getAngle(App.Vector(0, 0, 1)) < 1e-6
+    )
+    cutout = make_extruded_cutout(hole, (bottom, f"Face{index}"))
+    # In the top wall of the bottom tube: where the hole is, and away from it.
+    wall = face.CenterOfMass.z - 1.0
+    at = StateAt(bar, cutout)
+    App.addDocumentObserver(at)
+    try:
+        follows = follows_during(doc.recompute)
+    finally:
+        App.removeDocumentObserver(at)
+    return {
+        "follows": follows,
+        "bar at cutout": at.state,
+        "segments": [obj.Name for obj in bar.Segments],
+        "cutout": cutout.Name,
+        "status": bar.getStatusString(),
+        "hole cut": not bar.Shape.isInside(App.Vector(150, 0, wall), 1e-6, True),
+        "wall kept": bar.Shape.isInside(App.Vector(100, 0, wall), 1e-6, True),
+        "cutout shown": cutout.Visibility,
+        "touched": touched(doc),
+        "follows next": follows_during(doc.recompute),
+    }
+
+
 @scenario
 def pattern_follows_new_trim():
     from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
@@ -141,6 +197,19 @@ class HeadlessFollowTest(unittest.TestCase):
         self.assertEqual([], result["touched"])
         self.assertEqual(0, result["follows next"], "a recompute with nothing new follows nothing")
 
+    def test_touched_folded_bar_folds_a_new_cutout_at_one_recompute(self):
+        result = self.scenario("touched_bar_folds_new_cutout")
+
+        self.assertIn("Invalid", result["bar at cutout"], "the recompute computes the touched bar first")
+        self.assertEqual(1, result["follows"])
+        self.assertEqual([result["cutout"], "Profile001"], result["segments"])
+        self.assertEqual("Valid", result["status"])
+        self.assertTrue(result["hole cut"], "the bar folds the cut of the cutout")
+        self.assertTrue(result["wall kept"], "the bar keeps the wall away from the cutout")
+        self.assertFalse(result["cutout shown"], "the bar hides the piece it folds")
+        self.assertEqual([], result["touched"])
+        self.assertEqual(0, result["follows next"], "a recompute with nothing new follows nothing")
+
     def test_profile_pattern_follows_a_new_trim_at_one_recompute(self):
         result = self.scenario("pattern_follows_new_trim")
 
@@ -149,6 +218,162 @@ class HeadlessFollowTest(unittest.TestCase):
         self.assertEqual(["Valid", "Valid"], result["status"])
         self.assertEqual([], result["touched"])
         self.assertEqual(0, result["follows next"], "a recompute with nothing new follows nothing")
+
+
+class FakeDoc:
+    """What ``PieceFollower`` reads on a document."""
+
+    def __init__(self, name="Doc"):
+        self.Name = name
+        self.Recomputing = False
+        self.Restoring = False
+        self.Objects = []
+
+
+class FakeObj:
+    """An object of ``doc``: a follower (``follower``) or a piece; ``recompute`` signals ``observer`` as FreeCAD does."""
+
+    def __init__(self, doc, name, follower=False, observer=None):
+        self.Document = doc
+        self.Name = name
+        self.follower = follower
+        self.observer = observer
+        self.State = []
+        self.InList = []
+        self.PropertiesList = ["TrimmedBody"]
+        self.recomputes = 0
+        doc.Objects.append(self)
+
+    def recompute(self):
+        self.recomputes += 1
+        self.observer.slotRecomputedObject(self)
+        return True
+
+    def purgeTouched(self):
+        self.State = [state for state in self.State if state != "Touched"]
+
+    def touch(self):
+        if "Touched" not in self.State:
+            self.State.append("Touched")
+
+
+class Follower(observers.PieceFollower):
+    """Counts its follows."""
+
+    def __init__(self):
+        super().__init__()
+        self.follows = 0
+
+    def follow(self, doc):
+        self.follows += 1
+
+    def concerns(self, doc):
+        return True
+
+    def is_follower(self, obj):
+        return obj.follower
+
+
+class FollowerSlotsTest(unittest.TestCase):
+    """The slots of ``PieceFollower`` called as FreeCAD calls them, with and without ``slotBeforeRecomputeDocument``."""
+
+    def setUp(self):
+        self.observer = Follower()
+        self.doc = FakeDoc()
+        self.piece = FakeObj(self.doc, "Piece", observer=self.observer)
+
+    def new_piece(self):
+        # A trim, cutout or hole made outside a recompute: its link marks the document.
+        self.observer.slotChangedObject(self.piece, "TrimmedBody")
+
+    def recompute_without_before(self, ends=True):
+        # FreeCAD 1.1.4 without the GUI: the objects computed, then the end (none when the recompute raised).
+        self.doc.Recomputing = True
+        for obj in list(self.doc.Objects):
+            self.observer.slotRecomputedObject(obj)
+        if ends:
+            self.observer.slotRecomputedDocument(self.doc)
+        self.doc.Recomputing = False
+
+    def test_a_new_piece_after_a_recompute_that_did_not_end_is_followed(self):
+        self.new_piece()
+        self.recompute_without_before(ends=False)
+        self.assertEqual(1, self.observer.follows)
+
+        self.new_piece()
+        self.recompute_without_before()
+
+        self.assertEqual(2, self.observer.follows)
+
+    def test_the_recompute_of_one_object_after_a_recompute_that_did_not_end_lets_the_next_one_follow(self):
+        self.new_piece()
+        self.doc.Recomputing = True
+        self.observer.slotRecomputedObject(self.piece)
+        # Marked during that recompute (a follow that failed marks again), which then raised.
+        self.observer.wait(self.doc)
+        self.doc.Recomputing = False
+        self.piece.observer.slotRecomputedObject(self.piece)
+
+        self.recompute_without_before()
+
+        self.assertEqual(2, self.observer.follows)
+
+    def test_a_mark_during_a_recompute_without_before_waits_for_the_next_recompute(self):
+        # Pinning: once per recompute, as before.
+        self.new_piece()
+        self.doc.Recomputing = True
+        self.observer.slotRecomputedObject(self.piece)
+        self.observer.wait(self.doc)
+        self.observer.slotRecomputedObject(self.piece)
+        self.observer.slotRecomputedDocument(self.doc)
+        self.doc.Recomputing = False
+        self.assertEqual(1, self.observer.follows)
+
+        self.recompute_without_before()
+
+        self.assertEqual(2, self.observer.follows)
+
+    def test_with_before_a_recompute_follows_once_and_computes_nothing_again(self):
+        # Pinning: the GUI and FreeCAD 26.3 path is unchanged.
+        bar = FakeObj(self.doc, "Bar", follower=True, observer=self.observer)
+        bar.State = ["Touched"]
+        self.new_piece()
+        self.doc.Recomputing = True
+        self.observer.slotBeforeRecomputeDocument(self.doc)
+        self.observer.wait(self.doc)
+        for obj in self.doc.Objects:
+            self.observer.slotRecomputedObject(obj)
+        self.observer.slotRecomputedDocument(self.doc)
+        self.doc.Recomputing = False
+
+        self.assertEqual(1, self.observer.follows)
+        self.assertEqual(0, bar.recomputes)
+        self.assertTrue(self.observer.is_waiting(self.doc), "the mark made during the recompute waits for the next")
+
+    def test_a_follower_left_touched_by_a_recompute_that_followed_is_computed_once_more(self):
+        bar = FakeObj(self.doc, "Bar", follower=True, observer=self.observer)
+        user = FakeObj(self.doc, "Unfolded", observer=self.observer)
+        bar.InList = [user]
+        self.new_piece()
+        self.doc.Recomputing = True
+        self.observer.slotRecomputedObject(self.piece)
+        # The bar failed: computed against the piece it linked before the follow. A mark made then waits.
+        bar.State = ["Touched", "Invalid"]
+        self.observer.wait(self.doc)
+        self.observer.slotRecomputedDocument(self.doc)
+
+        self.assertEqual(1, bar.recomputes)
+        self.assertNotIn("Touched", bar.State)
+        self.assertIn("Touched", user.State, "what uses the bar computes at the next recompute")
+        self.assertEqual(0, user.recomputes)
+        self.assertEqual(1, self.observer.follows, "the bar computed again is no recompute that follows")
+        self.assertTrue(self.observer.is_waiting(self.doc))
+        self.doc.Recomputing = False
+
+        self.recompute_without_before()
+
+        self.assertEqual(2, self.observer.follows)
+        self.assertEqual(1, bar.recomputes, "nothing left touched: nothing computed again")
 
 
 if __name__ == "__main__":
