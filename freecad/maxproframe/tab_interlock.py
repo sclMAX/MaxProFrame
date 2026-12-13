@@ -47,11 +47,13 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe._utils import (
+    check_subelement,
     get_childrens_from_extrudedcutout,
     is_foldedbar,
     is_tab_piece,
     is_trimmedbody,
     piece_stack,
+    resolve_object,
     restore_custom_profile_link,
 )
 from freecad.maxproframe.drill_hole import MISSING_ELEMENT_PREFIX, _element, _on_plane, _show_unless_built_on
@@ -770,10 +772,22 @@ def tab_order(first, second, **settings):
 
 
 def make_tab_interlock(
-    crossbar_piece, crossbar_sub, rail_piece, rail_sub, crossbar_point=None, rail_point=None, **settings
-):
+    crossbar_piece: "App.DocumentObject | str",
+    crossbar_sub: str,
+    rail_piece: "App.DocumentObject | str",
+    rail_sub: str,
+    crossbar_point: "App.Vector | None" = None,
+    rail_point: "App.Vector | None" = None,
+    *,
+    doc: "App.Document | None" = None,
+    **settings,
+) -> "App.DocumentObject":
     """A Tabs Interlock between the face ``crossbar_sub`` of ``crossbar_piece`` (the wall that carries the tabs) and
     the face ``rail_sub`` of ``rail_piece`` (the rail face the slots go through), with its _Tb and _Sl pieces.
+
+    Each piece is an object or its Name (``crossbar_piece`` in ``doc``, by default the active document, ``rail_piece``
+    in the document of the crossbar piece), each face a name such as "Face3"; ValueError naming the valid ones for a
+    Name in no object or a sub-element that is no face of its piece. Lengths in mm, points in global coordinates.
 
     The faces are found on the newest piece of each tube, which the new pieces go on. A piece may be a Folded Bar: the
     face clicked on it, at the clicked global point ``crossbar_point`` or ``rail_point`` (the 3D view gives it; without
@@ -783,9 +797,13 @@ def make_tab_interlock(
     no T joint the tabs fit (``tab_geometry.check``), when the crossbar is a tube of a Folded Bar and the joint is not
     at a free end of the bar, or when the two faces already have tabs. Run it in the caller's transaction and
     recompute the document afterwards: a bar folds the new pieces then. ``tab_order`` tells which of two faces
-    clicked is the crossbar's.
+    clicked is the crossbar's. No transaction.
     """
     _unknown_settings(settings)
+    crossbar_piece = resolve_object(crossbar_piece, doc)
+    rail_piece = resolve_object(rail_piece, crossbar_piece.Document)
+    crossbar_sub = check_subelement(crossbar_piece, crossbar_sub, "Face")
+    rail_sub = check_subelement(rail_piece, rail_sub, "Face")
     located = _located(crossbar_piece, crossbar_sub, rail_piece, rail_sub, crossbar_point, rail_point)
     _check(located, settings)
 

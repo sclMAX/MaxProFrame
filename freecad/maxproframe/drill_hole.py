@@ -11,11 +11,16 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe._utils import (
+    check_choice,
+    check_subelement,
     get_childrens_from_extrudedcutout,
     get_profile_from_extrudedcutout,
     is_extrudedcutout,
     is_foldedbar,
+    is_profile,
     is_trimmedbody,
+    name_and_label,
+    resolve_object,
     restore_length,
 )
 from freecad.maxproframe.extruded_cutout import (
@@ -47,11 +52,43 @@ REFERENCE_TOLERANCE = 0.001
 MISSING_ELEMENT_PREFIX = "?"
 
 
-def make_drill_hole(selected_face, vertex):
-    """A drill hole on the face ``selected_face`` (object, (face name,)) placed from ``vertex``.
+def _checked_face(selected_face, vertex, doc):
+    """((object, (face name,)), vertex name) of ``selected_face`` and ``vertex`` once checked (``make_drill_hole``)."""
+    selected_object, faces = selected_face
+    selected_object = resolve_object(selected_object, doc)
+    if not (is_profile(selected_object) or is_trimmedbody(selected_object) or is_extrudedcutout(selected_object)):
+        raise ValueError(translate("MaxProFrame", "{} is not a profile").format(selected_object.Label))
+    faces = [faces] if isinstance(faces, str) else list(faces)
+    if len(faces) != 1:
+        raise ValueError(f"expected one face name such as 'Face3', got {faces}")
+    face = check_subelement(selected_object, faces[0], "Face")
+    vertex = check_subelement(selected_object, vertex, "Vertex")
+    shape = selected_object.Shape
+    face_shape = shape.getElement(face)
+    if not isinstance(face_shape.Surface, Part.Plane):
+        # Made as before: its recompute fails with the reason (DrillHole.reference).
+        return (selected_object, (face,)), vertex
+    normal = face_shape.normalAt(0, 0)
+    on_plane = [
+        f"Vertex{index}" for index, found in enumerate(shape.Vertexes, 1) if _on_plane(face_shape, normal, found.Point)
+    ]
+    check_choice(vertex, on_plane, f"vertex on the plane of {face} of {name_and_label(selected_object)}")
+    return (selected_object, (face,)), vertex
 
-    It is in the folder or Part/Body holding the object of the face.
+
+def make_drill_hole(selected_face: "tuple", vertex: str, *, doc: "App.Document | None" = None) -> "App.DocumentObject":
+    """A drill hole on the face ``selected_face`` placed from ``vertex``.
+
+    ``selected_face``: (object or its Name in ``doc``, by default the active document; "Face3" or ("Face3",)), a
+    planar face of a profile, or of a trim, cutout or drill hole made from one. ``vertex``: "Vertex5", a vertex of
+    that object on the plane of the face (a corner of the face, or of another face in its plane). The hole is
+    ``DEFAULT_DIAMETER`` mm across, at the vertex until its offsets (mm) are set. It is in the folder or Part/Body
+    holding the object of the face. ValueError, before anything is made, for a Name in no object, an object that is
+    no profile, more than one face name, a sub-element that is not one or a vertex off the plane of a planar face
+    (the message names the valid ones). A face that is not planar is made, and its recompute fails with the reason.
+    No transaction, no recompute.
     """
+    selected_face, vertex = _checked_face(selected_face, vertex, doc)
     selected_object = selected_face[0]
     obj = selected_object.Document.addObject("Part::FeaturePython", f"{selected_object.Name}_Dh")
     # Named after the object, labelled after its label, as cutouts are (_Ex).

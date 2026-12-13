@@ -95,8 +95,7 @@ def make_extruded_cutout(
     ``Sketch`` property is set, a recompute cuts nothing and reports on the console that the sketch is missing.
 
     A face of a Folded Bar stands for the face of the tube under the global ``point`` (``tube_face``): the cutout
-    cuts that tube and the bar folds it at the next recompute of the document. Without the GUI (freecadcmd) the bar
-    does not see the new piece by itself: run ``folded_bar.follow_new_pieces(doc)`` before that recompute. The
+    cuts that tube and the bar folds it at the next recompute of the document, with or without the GUI. The
     sketch joins the folder or Part/Body holding the object of the face, then the cutout does, before either links to
     anything. A face already resolved by ``tube_face`` is kept as it is, without ``point``. ValueError, before
     anything is made, for a point on a bend of a bar. No transaction, no recompute.
@@ -136,7 +135,7 @@ def make_cutout_sketch(
 
     The outline is external geometry, so construction: it builds no wire of the cut. A face of a Folded Bar stands
     for the face of the tube under the global ``point`` (``tube_face``), and the cutout made with the sketch goes on
-    that tube (see make_extruded_cutout for the bar folding it without the GUI). ValueError, before anything is made,
+    that tube, which the bar folds at the next recompute. ValueError, before anything is made,
     for a point on a bend. No transaction, no recompute.
     """
     obj, face = tube_face(obj, face, point)

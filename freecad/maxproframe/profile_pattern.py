@@ -773,8 +773,8 @@ def follow_newest_pieces(doc):
     """Link the copies of every pattern of ``doc`` to the newest piece of its chain; touch the patterns relinked.
 
     A trim, cutout or drill hole made from the piece later links the piece, not the pattern, and one removed leaves
-    the copies linking nothing: relinked before the recompute (``NewestPieceObserver``), it computes them before the
-    patterns that place them.
+    the copies linking nothing: relinked at the next recompute (``NewestPieceObserver``, also without the GUI), that
+    recompute computes them before the patterns that place them.
     """
     for obj in doc.Objects:
         if not is_profile_pattern(obj) or obj.Piece is None:
