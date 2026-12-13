@@ -10,6 +10,10 @@ GUI opens again as it was saved.
 
 The other kinds of MaxProFrame objects (``KINDS``), each built in a freecadcmd child and opened here, open as the same
 document built in the GUI shows them.
+
+T7c (L40): every kind built and saved in the GUI opens with the view state it was saved with, restore_view attaching
+nothing; a frame merged into a saved document opens as its own file saves it, not as the target file does; a file
+whose saved visibility cannot be read opens its pieces shown, with one message.
 """
 
 import os
@@ -17,6 +21,8 @@ import shutil
 import sys
 import tempfile
 import unittest
+import zipfile
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import FreeCAD as App
@@ -454,9 +460,74 @@ class HeadlessDocumentInGuiTest(unittest.TestCase):
         self.assertFalse(doc.getObject("Frame").ViewObject.Visibility)
 
     def test_parts_without_maxproframe_pieces_open_as_freecad_opens_them(self):
-        # Pinning: a Part holding a Box opens as an empty Part does.
+        # Pinning: a Part holding a Box opens as an empty Part does: hidden on FreeCAD 1.1.4, which opens every object
+        # of a file without view data hidden (L35, L39). The Part holding the frame opens shown
+        # (test_the_part_holding_the_frame_opens_shown).
         doc = self.open(self.scripted)
-        self.assertEqual(doc.getObject("Empty").ViewObject.Visibility, doc.getObject("Other").ViewObject.Visibility)
+        opened = {name: doc.getObject(name).ViewObject.Visibility for name in ("Other", "Empty")}
+        if App.Version()[:3] == ["1", "1", "4"]:
+            self.assertEqual({"Other": False, "Empty": False}, opened)
+        else:
+            self.assertEqual(opened["Empty"], opened["Other"])
+
+    def merge(self, source, *taken):
+        """A saved document, in which ``taken`` were Boxes saved hidden and then deleted, with ``source`` merged."""
+        target = App.newDocument("Target")
+        self.addCleanup(App.closeDocument, target.Name)
+        for name in taken:
+            target.addObject("Part::Box", name)
+        target.recompute()
+        settle()
+        for name in taken:
+            target.getObject(name).ViewObject.Visibility = False
+        target.saveAs(os.path.join(tempfile.mkdtemp(dir=self.scratch), "target.FCStd"))
+        for name in taken:
+            target.removeObject(name)
+        target.mergeProject(source)
+        settle()
+        for name in taken:
+            # The merged object has the Name the target file saves hidden.
+            merged = target.getObject(name)
+            self.assertIsNotNone(merged, name)
+            self.assertNotEqual("Part::Box", merged.TypeId, name)
+        return target
+
+    def test_a_frame_merged_into_a_saved_document_opens_as_its_own_file_saves_it(self):
+        # L40: on merge the target document's file saves other objects under the same Names.
+        names = self.names
+        doc = self.merge(self.path, names["miters"][1], "Frame")
+        self.assertEqual(shown_unless_hidden(doc, names), visibility(doc, names))
+        self.assertTrue(doc.getObject("Frame").ViewObject.Visibility)
+
+    def test_a_piece_a_script_hid_stays_hidden_merged(self):
+        doc = self.merge(self.scripted)
+        expected = {name: shown for name, (shown, _) in shown_unless_hidden(doc, self.names).items()}
+        expected[self.names["miters"][1]] = False
+        self.assertEqual(expected, {name: shown for name, (shown, _) in visibility(doc, self.names).items()})
+
+    def test_a_file_whose_visibility_cannot_be_read_opens_its_pieces_shown_with_one_message(self):
+        # L40: read before any view provider is attached; one message for the file, no error per object.
+        from freecad.maxproframe import view_restore
+
+        copy = os.path.join(tempfile.mkdtemp(dir=self.scratch), "unreadable.FCStd")
+        shutil.copyfile(self.path, copy)
+        with (
+            patch.object(view_restore.safe_xml, "fromstring", side_effect=ValueError("XML not read: test")),
+            patch.object(App.Console, "PrintError") as error,
+            patch.object(App.Console, "PrintWarning") as warning,
+        ):
+            doc = self.open(copy)
+        self.assertEqual([], error.call_args_list)
+        messages = [call.args[0] for call in warning.call_args_list if "MaxProFrame" in call.args[0]]
+        self.assertEqual(1, len(messages), messages)
+        self.assertIn(copy, messages[0])
+        expected = view_providers()
+        self.assertEqual(
+            {name: expected[role] for role, name in by_role(self.names)},
+            {name: type(doc.getObject(name).ViewObject.Proxy) for _, name in by_role(self.names)},
+        )
+        self.assertEqual(shown_unless_hidden(doc, self.names), visibility(doc, self.names))
+        self.assertTrue(doc.getObject("Frame").ViewObject.Visibility)
 
 
 class GuiDocumentTest(unittest.TestCase):
@@ -505,6 +576,123 @@ class GuiDocumentTest(unittest.TestCase):
         settle()
         opened = views(doc)
         self.assertEqual(saved, opened)
+
+
+# View state set by hand in the GUI before saving (L40): {kind: {Name: {view property: value}}}. A Folded Corner is an
+# App::FeaturePython: its view has no ShapeColor, so it is hidden instead and its Folded Bar coloured.
+RED, BLUE = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
+HAND_SET = {
+    "frame": {
+        "Frame": {"Visibility": False},
+        "Profile_001_Mt": {"Visibility": False},
+        "Profile_000": {"ShapeColor": RED},
+    },
+    "folded": {
+        "FoldedCorner": {"Visibility": False},
+        "FoldedBar": {"ShapeColor": BLUE},
+        "UnfoldedBar": {"Visibility": False},
+        "Profile_000": {"ShapeColor": RED},
+    },
+    "pattern": {"Profile_000": {"ShapeColor": RED}},
+    "line": {"Profile_000": {"Visibility": False}},
+    "custom": {"Profile_000": {"ShapeColor": BLUE}},
+    "tabs": {"Profile_000_Tr_Tb": {"Visibility": False}},
+    "fingers": {"Profile_001_Mt_Fg": {"Visibility": False}},
+}
+
+
+def view_state(doc):
+    """{Name: (view provider class, shown, shape colour to two decimals or None)} of every object of ``doc``."""
+    return {
+        obj.Name: (
+            type(getattr(obj.ViewObject, "Proxy", None)),
+            obj.ViewObject.Visibility,
+            grey(obj.ViewObject) if hasattr(obj.ViewObject, "ShapeColor") else None,
+        )
+        for obj in doc.Objects
+    }
+
+
+class GuiSavedKindsTest(unittest.TestCase):
+    """Pinning (L40): every kind built and saved in the GUI, its view state set by hand, opens as saved; FreeCAD
+    restores each view provider before onDocumentRestored (none is missing nor an int), so restore_view attaches none.
+    """
+
+    maxDiff = None
+
+    def test_every_kind_saved_in_the_gui_opens_with_its_saved_view_state(self):
+        from freecad.maxproframe import view_restore
+
+        scratch = tempfile.mkdtemp(prefix="mpf_gui_kinds_")
+        self.addCleanup(shutil.rmtree, scratch, True)
+        scope = {}
+        exec(compile(KINDS_SOURCE, "KINDS", "exec"), scope)
+        builders = {**scope["KINDS"], "frame": build_here}
+        for kind, build in builders.items():
+            with self.subTest(kind=kind):
+                doc = App.newDocument("Saved_" + kind)
+                build(doc)
+                settle()
+                for name, properties in HAND_SET.get(kind, {}).items():
+                    for prop, value in properties.items():
+                        setattr(doc.getObject(name).ViewObject, prop, value)
+                settle()
+                saved = view_state(doc)
+                path = os.path.join(scratch, kind + ".FCStd")
+                doc.saveAs(path)
+                App.closeDocument(doc.Name)
+                settle()
+
+                with patch.object(view_restore, "_view_provider", wraps=view_restore._view_provider) as attached:
+                    doc = App.openDocument(path)
+                    self.addCleanup(App.closeDocument, doc.Name)
+                    settle()
+                self.assertEqual([], [call.args[0].Name for call in attached.call_args_list])
+                self.assertEqual(saved, view_state(doc))
+
+
+class SavedVisibilityTest(unittest.TestCase):
+    """L40: a file whose saved visibility cannot be read opens its objects shown, with one message for the file."""
+
+    def setUp(self):
+        self.scratch = tempfile.mkdtemp(prefix="mpf_saved_visibility_")
+        self.addCleanup(shutil.rmtree, self.scratch, True)
+
+    def craft(self, name, document=None):
+        """A file ``name`` in the scratch directory: a zip holding ``document`` as Document.xml, or not a zip."""
+        path = os.path.join(self.scratch, name)
+        if document is None:
+            with open(path, "wb") as handle:
+                handle.write(b"not a zip")
+            return path
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr(*document)
+        return path
+
+    def test_an_unreadable_file_opens_its_objects_shown_with_one_message(self):
+        from freecad.maxproframe.view_restore import saved_visibility
+
+        no_bool = (
+            '<Document><ObjectData><Object name="Box"><Properties>'
+            '<Property name="Visibility" type="App::PropertyBool"/>'
+            "</Properties></Object></ObjectData></Document>"
+        )
+        files = {
+            "not a zip": self.craft("not_a_zip.FCStd"),
+            "no Document.xml": self.craft("no_document.FCStd", ("GuiDocument.xml", "<Document/>")),
+            "malformed Document.xml": self.craft("malformed.FCStd", ("Document.xml", "<Document")),
+            "Visibility without a Bool": self.craft("no_bool.FCStd", ("Document.xml", no_bool)),
+        }
+        for case, path in files.items():
+            with self.subTest(case=case), patch.object(App.Console, "PrintWarning") as warning:
+                objs = [
+                    SimpleNamespace(Name=name, State=[], Visibility=False, Document=SimpleNamespace(FileName=path))
+                    for name in ("Box", "Box001")
+                ]
+                self.assertEqual([True, True], [saved_visibility(obj) for obj in objs])
+                messages = [call.args[0] for call in warning.call_args_list]
+                self.assertEqual(1, len(messages), messages)
+                self.assertIn(path, messages[0])
 
 
 class ViewProvidersTest(unittest.TestCase):

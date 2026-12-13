@@ -58,7 +58,7 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: b4789b4
 - [x] T5 docs: docs page for the scripting API, CHANGELOG — commit: 2085aa8
 - [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: f7a4a3e
-- [ ] T7c S2/S7/L40: GUI-saved documents of every kind reopen unchanged (int proxy); saved visibility only from the document's own file (merge/import safe); read failure falls back before attaching; Part pinning absolute — commit: -
+- [x] T7c S2/S7/L40: GUI-saved documents of every kind reopen unchanged (int proxy); saved visibility only from the document's own file (merge/import safe); read failure falls back before attaching; Part pinning absolute — commit: see git log (fix(gui): keep GUI-saved)
 - [x] T7b S2/S7/L36: restore honours saved visibility; every VIEW_PROVIDERS entry resolved and opened headless in a test; tab/slot/finger pieces hide their base headless; plus Max's answers on colour / Part / sketch — commit: 8687fc3
 - [x] T7 S2/S7/L33: documents built headless open in the GUI with MaxProFrame view providers (tree nesting, icons, hidden bases) — commit: 522d446
 - [x] T4d S2/L32: pin vertex and pointless-edge refusals of make_tab_interlock / make_miter_fingers as InterlockError (fix if not); guard the BOM row read in test_scripting_doc — commit: 44fc2cb
@@ -284,3 +284,9 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   WARNING R3-saved-visibility-reads-target-file (on merge/import into a saved document the lookup reads the target
   file's Document.xml); SUGGESTION restore half-done when the file read fails (read first, fall back to True, no
   per-object reprint), weak Part pinning equality. Task T7c.
+- L41 T7c writer (mxm0qxwv): probe on 1.1.4: GUI-saved files of every kind already have their MaxProFrame view
+  provider at onDocumentRestored (never int/None); headless files give None (Folded Corner int). Pinned with a test that
+  saves every kind in the GUI with hand-set view state and reopens it unchanged. Merged objects ("Importing" state) keep
+  their own Visibility (FreeCAD gives Python no source path). Read errors of Document.xml fall back to shown with one
+  warning per file, resolved before attaching. Part pinning absolute on 1.1.4. test_headless_gui_restore 29/29 + 4
+  modules OK.

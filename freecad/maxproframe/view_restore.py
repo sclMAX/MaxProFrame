@@ -12,7 +12,8 @@ trim as FreeCAD updates its view, a cutout, drill hole or interlock piece as the
 colour of the Create Profile panel, and the Parts and groups holding the object are shown unless the file saves them
 hidden. The proxies call it from ``onDocumentRestored``: by then FreeCAD has restored the view providers saved with
 the document, and a view provider set once the document is open is never attached. An object that has its view
-provider (a document saved by the GUI) is left as it is. An error is reported on the console and the document opens.
+provider (a document saved by the GUI, every kind: T7c, L40) is left as it is. An error is reported on the console and
+the document opens.
 """
 
 import functools
@@ -74,22 +75,37 @@ def replaced(obj):
 @functools.lru_cache(maxsize=1)
 def _saved(path, _stamp):
     """{Name: Visibility} of the objects of the Document.xml of the .FCStd file at ``path``. ``_stamp`` tells the
-    file saved again: it is read once per document opened, not once per object."""
-    with zipfile.ZipFile(path) as archive:
-        root = safe_xml.fromstring(archive.read("Document.xml"))
-    return {
-        obj.get("name"): prop.find("Bool").get("value") == "true"
-        for obj in root.iterfind("ObjectData/Object")
-        for prop in obj.iterfind("Properties/Property[@name='Visibility']")
-    }
+    file saved again: it is read once per document opened, not once per object. {} when it cannot be read, reported
+    once on the console."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            root = safe_xml.fromstring(archive.read("Document.xml"))
+        saved = {}
+        for obj in root.iterfind("ObjectData/Object"):
+            for prop in obj.iterfind("Properties/Property[@name='Visibility']"):
+                value = prop.find("Bool")
+                if value is None:
+                    raise ValueError(f"the Visibility of {obj.get('name')} has no Bool")
+                saved[obj.get("name")] = value.get("value") == "true"
+        return saved
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as error:
+        App.Console.PrintWarning(
+            f"MaxProFrame: the saved visibility of {path} was not read, its pieces open shown unless another is made"
+            f" from them: {error}\n"
+        )
+        return {}
 
 
 def saved_visibility(obj):
-    """The ``Visibility`` the file ``obj`` opens from saves for it; True when no file saves one.
+    """The ``Visibility`` the file ``obj`` opens from saves for it; True when no file saves one or it cannot be read.
 
     The file is read: as FreeCAD 1.1.4 opens a document, it hides every object before reading the view data saved
     with it, and a file saved without the GUI has none, so ``obj.Visibility`` is False by ``onDocumentRestored``.
+    An object merged or imported into a document (Merge project, ``mergeProject``) keeps the ``Visibility`` its own
+    file saves: FreeCAD does not hide it, and does not tell that file; the document's file saves other objects.
     """
+    if "Importing" in obj.State:
+        return obj.Visibility
     path = obj.Document.FileName
     if not os.path.isfile(path):
         return True
@@ -117,9 +133,11 @@ def _restore(obj):
     provider = _view_provider(obj)
     if provider is None:
         return
+    # Read before anything changes: an error leaves the object as FreeCAD restored it.
+    shown = saved_visibility(obj) and not replaced(obj)
     provider(view)
     _show_groups(obj)
-    view.Visibility = saved_visibility(obj) and not replaced(obj)
+    view.Visibility = shown
     from freecad.maxproframe.profile import PROFILE_COLOR, ViewProviderProfile
 
     if isinstance(view.Proxy, ViewProviderProfile):
