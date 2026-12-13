@@ -53,6 +53,7 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T3b S5: describe follow-ups from L11 (R3-001 cutout/slot faces as ends, R3-002 edge/vertex face refs in path form, R3-003 extra trim boundaries, R3-004 rotated container test) + T2b readability R2-001..R2-005 — commit: -
 - [x] FA follow-up A: PieceFollower headless (observers.py), only needed on FreeCAD 1.1.4 (L13) — commit: -
 - [x] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: -
+- [ ] T4b S2/S3: review follow-ups L18 (headless follow ordering and stuck _followed, drill vertex on plane, end miter body predicate, normalized sub-elements) — commit: -
 - [ ] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: -
 - [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
 
@@ -118,7 +119,7 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   modules OK. Parent decision on the open question: accept "end" = the face reaches the piece's A/B extreme (1e-4 mm);
   known limit recorded: stepped Notch faces that do not reach the extreme and the second face of a double miter read as
   role "cut" with end null (follow-up FB if an agent needs them).
-- L15 (MaxFCAgent, AGENT_API v1 fixed): ADR /home/max/Documentos/Desarrollo/FreeCAD/MaxFCAgent/docs/adr/0001-agent-api-v1.md
+- L15 (MaxFCAgent, AGENT_API v1 fixed): ADR MaxFCAgent repository: docs/adr/0001-agent-api-v1.md
   (feat/phase1-core 9343c81, local only). "freecad/maxproframe/agent_tools.py, with AGENT_API = 1 and TOOLS = [{id, doc,
   input (JSON-schema subset), fn: "module:function" relative to the package, mutating? (default true), example?}].
   Optional describe(obj, sub=None) and SKILL = "<markdown path>". Never import MaxFCAgent or init_gui; keep heavy imports
@@ -140,3 +141,11 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   exceeded the 30-min tool limit (no hang). Kept: a curved Drill Hole face is refused at recompute, not up front
   (pinned by test_drill_hole_geometry). Behaviour change: invalid bodies/joints/off-face vertices now raise ValueError
   and create nothing.
+- L18 Native review (lineage review-36b9c09d25073972, range df07e88..6eceab7, escalated item 3, lenses
+  risk/resilience/reliability): approved and acknowledged. Advisory: R1-001 absolute local paths in this log (fixed);
+  WARNING R3-follow-first-object-may-be-follower + R4-headless-follow-mid-recompute (1.1.4 headless: a touched
+  follower that sorts before the new piece computes against its stale link; not folded until a second recompute);
+  WARNING R3-followed-set-sticks (a recompute that ends without slotRecomputedDocument leaves the doc in _followed and
+  disables the headless follow); WARNING R3-drill-vertex-corner-only (make_drill_hole now refuses a coplanar vertex
+  that is not a corner of the face); SUGGESTION R3-end-miter-body-predicate, R3-subelement-normalization-discarded
+  (tab_interlock, drill_hole raw sub-elements; multi-name face tuple gives a bare unpacking error).
