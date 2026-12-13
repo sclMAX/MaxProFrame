@@ -7,7 +7,15 @@ import FreeCADGui as Gui
 import Part
 from PySide import QtCore, QtGui
 
-from freecad.maxproframe._utils import is_extrudedcutout, is_foldedbar, is_profile, is_trimmedbody
+from freecad.maxproframe._utils import (
+    check_choice,
+    check_subelement,
+    is_extrudedcutout,
+    is_foldedbar,
+    is_profile,
+    is_trimmedbody,
+    resolve_object,
+)
 from freecad.maxproframe.create_end_miter_tool import (
     GAP_DELAY_MS,
     _alive,
@@ -57,6 +65,9 @@ DISCARDED_MIN_VOLUME = 1e-6
 # Highlight lines: width in pixels, and how far, in mm, a curved edge may stray from its line.
 HIGHLIGHT_WIDTH = 3
 HIGHLIGHT_DEFLECTION = 0.5
+
+# The joints a trim makes: the TrimmedProfileType values of trimmed_profile.TrimmedProfile.
+JOINTS = ("Notch", "End Miter", "Extend Cut")
 
 # The trim previewing a profile, and (body, visibility) of the bodies it hides, as they were before.
 _Preview = namedtuple("_Preview", ("obj", "profile", "visibility"))
@@ -125,11 +136,31 @@ def trimmed_body_problem(fp, obj):
     return None
 
 
-def make_target_joint(body, target, joint):
+def make_target_joint(
+    body: "App.DocumentObject | str",
+    target: "tuple",
+    joint: str,
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
     """A ``joint`` trim of ``body`` against ``target``, placed in the body's own container.
 
-    ``target`` is (object, face names): one face, or none for a whole profile.
+    ``body``: the piece to trim (a profile, or a trim, cutout or drill hole made from one) or its Name in ``doc`` (by
+    default the active document); the target Name is looked up in the document of the body. ``target`` is (object or
+    its Name, face names): one face ("Face3", ("Face3",), or a path such as "Box.Face3" into a Part or link), or none
+    (()) for a whole profile. ``joint``: one of JOINTS. ValueError, before anything is made, for a Name in no object,
+    a body that is no profile, a sub-element that is no face of the target or an unknown joint (the message names
+    the valid ones). No transaction, no recompute.
     """
+    body = resolve_object(body, doc)
+    problem = trimmed_body_problem(None, body)
+    if problem is not None:
+        raise ValueError(problem)
+    target_obj, faces = target
+    target_obj = resolve_object(target_obj, body.Document)
+    faces = [faces] if isinstance(faces, str) else list(faces)
+    target = (target_obj, [check_subelement(target_obj, face, "Face") for face in faces])
+    check_choice(joint, JOINTS, "joint")
     obj = body.Document.addObject("Part::FeaturePython", f"{body.Name}_Tr")
     # The tree shows the profile it trims, e.g. Profile_TC40x40x1.5_001_Tr.
     obj.Label = f"{body.Label}_Tr"
@@ -144,9 +175,15 @@ def make_target_joint(body, target, joint):
     return obj
 
 
-def make_extend_cut_profile(body, target, gap=0.0):
-    """Extend Cut of ``body`` up to ``target`` (a face or a whole profile, see make_target_joint)."""
-    obj = make_target_joint(body, target, "Extend Cut")
+def make_extend_cut_profile(
+    body: "App.DocumentObject | str", target: "tuple", gap: float = 0.0, *, doc: "App.Document | None" = None
+) -> "App.DocumentObject":
+    """Extend Cut of ``body`` up to ``target`` (a face or a whole profile), ``gap`` mm short of it.
+
+    ``body``, ``target``, ``doc`` and the ValueError before anything is made: see make_target_joint. No transaction,
+    no recompute.
+    """
+    obj = make_target_joint(body, target, "Extend Cut", doc=doc)
     obj.TrimGap = gap
     return obj
 

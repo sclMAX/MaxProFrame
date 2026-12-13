@@ -51,8 +51,9 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T2b S2+S3+S4 (commit 6e2f82f): review/verify follow-ups (R3-001 parametric line sub forms, R2-pattern-doc-rebind, R3-002/L8 populate_ids messages and tests, R3-003..R3-005, suggestions) + AddExtrudeCutout and RecomputeFrameForgeObjects factories — commit: -
 - [x] T3 S5: describe(obj, sub) — commit: 297c8f6 (19/19 tests; wall field per L9)
 - [x] T3b S5: describe follow-ups from L11 (R3-001 cutout/slot faces as ends, R3-002 edge/vertex face refs in path form, R3-003 extra trim boundaries, R3-004 rotated container test) + T2b readability R2-001..R2-005 — commit: -
-- [ ] FA follow-up A: PieceFollower headless (observers.py), only needed on FreeCAD 1.1.4 (L13) — commit: -
-- [ ] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: -
+- [x] FA follow-up A: PieceFollower headless (observers.py), only needed on FreeCAD 1.1.4 (L13) — commit: -
+- [x] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: -
+- [ ] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: -
 - [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
 
 Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
@@ -117,3 +118,25 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   modules OK. Parent decision on the open question: accept "end" = the face reaches the piece's A/B extreme (1e-4 mm);
   known limit recorded: stepped Notch faces that do not reach the extreme and the second face of a double miter read as
   role "cut" with end null (follow-up FB if an agent needs them).
+- L15 (MaxFCAgent, AGENT_API v1 fixed): ADR /home/max/Documentos/Desarrollo/FreeCAD/MaxFCAgent/docs/adr/0001-agent-api-v1.md
+  (feat/phase1-core 9343c81, local only). "freecad/maxproframe/agent_tools.py, with AGENT_API = 1 and TOOLS = [{id, doc,
+  input (JSON-schema subset), fn: "module:function" relative to the package, mutating? (default true), example?}].
+  Optional describe(obj, sub=None) and SKILL = "<markdown path>". Never import MaxFCAgent or init_gui; keep heavy imports
+  inside the functions. The core calls fn(**params). It adds doc= only if fn accepts doc, and warnings=[] only if fn
+  accepts warnings [...] params, doc and warnings are reserved names. No transactions and no recompute [...]
+  ValueError -> invalid_params. Any other exception -> execution_error [...] Results must be JSON-safe.
+  DocumentObject, Vector, Placement and Quantity are converted for you; anything else fails." Phase 2 tools:
+  "make_profile, find_profiles, end miter / trim, make_bom_from_objects, describe, and a skill for the frame workflow."
+  This lifts S8's "not now" for agent_tools.py (task T6).
+- L16 FA writer (mxllt2ai): 1.1.4 headless fires only slotRecomputedObject (Recomputing True) and
+  slotRecomputedDocument during a recompute. PieceFollower now also follows at the first slotRecomputedObject of a
+  document recompute that had no slotBeforeRecomputeDocument (_followed set, Recomputing guard); GUI and 26.3 paths
+  unchanged; relinked objects recompute in the same recompute. test_headless_follow 2/2 + 15 observer/bar/pattern
+  modules OK. Parent removed the follow_new_pieces requirement from the cutout docstrings. T5 docs to update:
+  docs/features/recompute-and-observers/{states.md:138-139, flows.md:116, README.md:93}.
+- L17 T4 writer (mxllt2aa/mxlnd0o1): End Miter, Notch, Extend Cut/target joint, Drill Hole, Tab Interlock, Miter
+  Fingers (also tuple form), Folded Corner: hints, doc=, Names, up-front ValueError; make_tabs/make_fingers hints only.
+  test_headless_trims 7/7 RED->GREEN + 63 existing modules OK. First run stalled: a 64-module loop in one bash call
+  exceeded the 30-min tool limit (no hang). Kept: a curved Drill Hole face is refused at recompute, not up front
+  (pinned by test_drill_hole_geometry). Behaviour change: invalid bodies/joints/off-face vertices now raise ValueError
+  and create nothing.

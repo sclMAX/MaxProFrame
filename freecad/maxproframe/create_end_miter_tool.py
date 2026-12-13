@@ -5,7 +5,14 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
-from freecad.maxproframe._utils import is_extrudedcutout, is_foldedbar, is_profile, is_trimmedbody
+from freecad.maxproframe._utils import (
+    check_subelement,
+    is_extrudedcutout,
+    is_foldedbar,
+    is_profile,
+    is_trimmedbody,
+    resolve_object,
+)
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
@@ -184,9 +191,44 @@ def _global_point(obj, point):
     return group.getGlobalPlacement().multVec(point) if group is not None else point
 
 
-def make_end_miter_profile(trimmed_body=None, trimming_boundary=None, extend=True, gap=0.0):
-    """End Miter of ``trimmed_body`` against every boundary, placed in the body's own container."""
-    doc = trimmed_body.Document if trimmed_body is not None else App.ActiveDocument
+def _boundary(item, doc):
+    """The trimming boundary ``item`` with its object found and its sub-elements checked (``make_end_miter_profile``)."""
+    if not isinstance(item, (tuple, list)):
+        return resolve_object(item, doc)
+    obj, subs = item
+    obj = resolve_object(obj, doc)
+    for sub in [subs] if isinstance(subs, str) else subs:
+        if sub:
+            check_subelement(obj, sub)
+    return (obj, subs)
+
+
+def make_end_miter_profile(
+    trimmed_body: "App.DocumentObject | str | None" = None,
+    trimming_boundary: "list | None" = None,
+    extend: bool = True,
+    gap: float = 0.0,
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
+    """End Miter of ``trimmed_body`` against every boundary, placed in the body's own container.
+
+    ``trimmed_body``: the piece to miter (a profile, or a trim, cutout or drill hole made from one) or its Name in
+    ``doc`` (by default the active document); None makes an End Miter without a body in ``doc``. The boundary Names
+    are looked up in the document of the body. ``trimming_boundary``: the pieces it is mitered against, each an object
+    or its Name, or (object or its Name, sub-element: "" for the whole object, "Face3", a list of them, or a path
+    such as "Box.Face3" into a Part or link). ``extend``: the miter extends the body up to the joint. ``gap`` (mm):
+    the clearance left at the joint. ValueError, before anything is made, for a Name in no object, a body that is no
+    profile or a sub-element that is not one (the message names the valid ones). No transaction, no recompute.
+    """
+    if trimmed_body is not None:
+        trimmed_body = resolve_object(trimmed_body, doc)
+        if not (is_profile(trimmed_body) or is_trimmedbody(trimmed_body) or is_extrudedcutout(trimmed_body)):
+            raise ValueError(translate("MaxProFrame", "{} is not a profile").format(trimmed_body.Label))
+        doc = trimmed_body.Document
+    elif doc is None:
+        doc = App.ActiveDocument
+    trimming_boundary = [_boundary(item, doc) for item in trimming_boundary or []]
 
     name = "TrimmedProfile" if trimmed_body is None else f"{trimmed_body.Name}_Mt"
     trimmed_profile = doc.addObject("Part::FeaturePython", name)
@@ -201,7 +243,7 @@ def make_end_miter_profile(trimmed_body=None, trimming_boundary=None, extend=Tru
     if getattr(trimmed_profile, "ViewObject", None) is not None:
         ViewProviderTrimmedProfile(trimmed_profile.ViewObject)
     trimmed_profile.TrimmedBody = trimmed_body
-    trimmed_profile.TrimmingBoundary = trimming_boundary or []
+    trimmed_profile.TrimmingBoundary = trimming_boundary
     trimmed_profile.MiterExtend = extend
     trimmed_profile.MiterGap = gap
 

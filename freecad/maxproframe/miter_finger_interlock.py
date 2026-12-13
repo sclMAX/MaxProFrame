@@ -40,7 +40,7 @@ from collections import namedtuple
 import FreeCAD as App
 import Part
 
-from freecad.maxproframe._utils import is_trimmedbody, piece_stack
+from freecad.maxproframe._utils import check_subelement, is_trimmedbody, piece_stack, resolve_object
 from freecad.maxproframe.extruded_cutout import along_extent
 from freecad.maxproframe.ff_tools import place_in_container_of, translate
 from freecad.maxproframe.folded_bar import bar_chain, folding_bar
@@ -582,10 +582,24 @@ def _piece_maker(role):
     return make
 
 
-def make_miter_fingers(first, second, **settings):
+def _miter_face(face, doc):
+    """``face`` as a ``MiterFace``, its piece found and its face checked (``make_miter_fingers``)."""
+    piece, sub, *point = face
+    piece = resolve_object(piece, doc)
+    return MiterFace(piece, check_subelement(piece, sub, "Face"), point[0] if point else None)
+
+
+def make_miter_fingers(
+    first: "MiterFace | tuple", second: "MiterFace | tuple", *, doc: "App.Document | None" = None, **settings
+) -> "App.DocumentObject":
     """A Fingers Interlock at the End Miter corner between the tubes of the faces ``first`` and ``second``
     (``MiterFace``: the inner wall of each tube; the first one owns the first finger, D3), with a finger piece (_Fg) on
     each tube.
+
+    Each face is a ``MiterFace`` or a tuple (piece or its Name, "Face3"[, global point or None]): the Name of
+    ``first`` is looked up in ``doc`` (by default the active document), that of ``second`` in the document of the first
+    piece; ValueError naming the valid ones for a Name in no object or a sub-element that is no face of its piece.
+    Lengths in mm.
 
     The faces are found on the newest piece of each tube, which the new pieces go on. ``settings`` are by property
     name (``Count=3``, ``Clearance=0.2``: ``interlock.FINGER_PROPERTIES``); another name raises ValueError. Raises
@@ -593,9 +607,11 @@ def make_miter_fingers(first, second, **settings):
     bar not at a free end of it, a corner that already has fingers, a tube without its End Miter against the other
     (S6), End Miters with different gaps, faces that are not the inner walls of the corner or fingers that do not fit it
     (``miter_finger_geometry.check``). Run it in the caller's transaction and recompute the document afterwards: a bar
-    folds the new pieces then.
+    folds the new pieces then. No transaction.
     """
     _unknown_settings(settings)
+    first = _miter_face(first, doc)
+    second = _miter_face(second, first.piece.Document)
     located = _located(first, second)
     _check(located, settings)
 
