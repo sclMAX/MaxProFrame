@@ -81,7 +81,9 @@ class ResolveObjectTest(ReferenceProbe):
 
         message = self.refused(lambda: resolve_object("MyBx", self.doc))
 
-        self.assertEqual(f"No object named 'MyBx' in document '{self.doc.Name}'. Valid: Box ('MyBox')", message)
+        self.assertEqual(
+            f"No object named or labelled 'MyBx' in document '{self.doc.Name}'. Valid: Box ('MyBox')", message
+        )
 
     def test_none_a_number_or_bytes_is_no_reference(self):
         for ref in (None, 3, 2.5, b"Box"):

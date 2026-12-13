@@ -19,7 +19,8 @@ from test_headless_import import REPO, run_in_freecadcmd
 PACKAGE = "freecad.maxproframe"
 ID = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$")
 ENTRY_KEYS = {"id", "doc", "input", "fn", "mutating", "example"}
-RESERVED = {"document", "doc", "warnings"}
+# Names a tool's params may not take: the ADR's (document, doc, warnings) and L15's (params, doc, warnings).
+RESERVED = {"params", "document", "doc", "warnings"}
 SCHEMA_KEYS = {"type", "properties", "required", "items", "enum", "minimum", "maximum", "additionalProperties"}
 TYPES = {
     "object": lambda v: isinstance(v, dict),
@@ -31,6 +32,14 @@ TYPES = {
     "null": lambda v: v is None,
 }
 READ_ONLY = {"find_profiles"}
+# The schema properties whose description names a factory default, and the factory function that owns it.
+STATED_DEFAULTS = {
+    ("make_profile", "alignment"): "profile_factory:make_profile",
+    ("end_miter", "extend"): "create_end_miter_tool:make_end_miter_profile",
+    ("make_bom", "stock_length"): "create_bom:make_bom_from_objects",
+    ("make_bom", "kerf"): "create_bom:make_bom_from_objects",
+}
+STATED_DEFAULT = re.compile(r"the factory default \(currently ([^)]*)\)")
 # The core's describe tool, which hands MaxProFrame objects to agent_tools.describe (MaxFCAgent tools/describe.py).
 CORE_DESCRIBE = {
     "type": "object",
@@ -77,6 +86,26 @@ def schema_nodes(schema, path="input"):
         yield from schema_nodes(schema["items"], f"{path}.items")
     if isinstance(schema.get("additionalProperties"), dict):
         yield from schema_nodes(schema["additionalProperties"], f"{path}.additionalProperties")
+
+
+def stated(default):
+    """``default`` as a schema description writes it."""
+    if isinstance(default, bool):
+        return json.dumps(default)
+    if isinstance(default, tuple):
+        return ", ".join(default)
+    return f"{default:g} mm"
+
+
+def column(letter):
+    """Index in a row of ``agent_tools.make_bom`` of the cell of column ``letter``."""
+    return ord(letter) - ord("A")
+
+
+def factory(path):
+    """The factory function of ``path`` ("module:function" in the package)."""
+    module, name = path.split(":")
+    return getattr(importlib.import_module(f"{PACKAGE}.{module}"), name)
 
 
 def skill_text(module):
@@ -136,11 +165,65 @@ class AdapterStructureTest(unittest.TestCase):
                 parameters = inspect.signature(function).parameters
                 kinds = {param.kind for param in parameters.values()}
                 self.assertFalse(kinds & {inspect.Parameter.VAR_KEYWORD, inspect.Parameter.VAR_POSITIONAL})
-                params = {key: param for key, param in parameters.items() if key not in ("doc", "warnings")}
+                params = {key: param for key, param in parameters.items() if key not in RESERVED}
                 schema = entry["input"]
                 self.assertEqual(set(schema["properties"]), set(params))
                 required = {key for key, param in params.items() if param.default is inspect.Parameter.empty}
                 self.assertEqual(required, set(schema.get("required", [])))
+
+    def test_params_left_out_are_left_to_the_factory(self):
+        from unittest import mock
+
+        sheet = mock.Mock(getNonEmptyCells=mock.Mock(return_value=[]))
+        # tool: (factory, the required params, the factory call they make), the factory returning ``returns``.
+        calls = {
+            "make_profile": (
+                "profile_factory:make_profile",
+                {"edges": [{"name": "Path"}], "family": "Square Hollow"},
+                mock.call([("Path", [])], "Square Hollow", doc=None, warnings=None),
+            ),
+            "end_miter": (
+                "create_end_miter_tool:make_end_miter_profile",
+                {"trimmed_body": "Bottom", "trimming_boundary": [{"name": "Right"}]},
+                mock.call("Bottom", [("Right", "")], doc=None),
+            ),
+            "notch": (
+                "create_notch_tool:make_notch_profile",
+                {"body": "Bottom", "target": "Right"},
+                mock.call("Bottom", "Right", doc=None),
+            ),
+            "extend_cut": (
+                "create_extend_cut_tool:make_extend_cut_profile",
+                {"body": "Bottom", "target": {"name": "Right"}},
+                mock.call("Bottom", ("Right", ()), doc=None),
+            ),
+            "make_bom": ("create_bom:make_bom_from_objects", {"objects": ["Bottom"]}, mock.call(["Bottom"], doc=None)),
+        }
+        self.assertEqual(set(self.tools) - READ_ONLY, set(calls))
+        for tool_id, (path, params, expected) in calls.items():
+            with self.subTest(tool=tool_id):
+                module, name = path.split(":")
+                with mock.patch(f"{PACKAGE}.{module}.{name}", return_value=(sheet, None)) as made:
+                    getattr(self.module, tool_id)(**params)
+                self.assertEqual([expected], made.call_args_list)
+
+    def test_stated_defaults_are_the_factory_defaults(self):
+        # Pinning (R2-adapter-duplicated-defaults): a default a description names is the factory's.
+        found = {}
+        for tool_id, entry in self.tools.items():
+            for name, node in entry["input"]["properties"].items():
+                match = STATED_DEFAULT.search(node.get("description", ""))
+                if match:
+                    found[(tool_id, name)] = match[1]
+        self.assertEqual(set(STATED_DEFAULTS), set(found))
+        for (tool_id, name), path in STATED_DEFAULTS.items():
+            with self.subTest(tool=tool_id, param=name):
+                default = inspect.signature(factory(path)).parameters[name].default
+                self.assertEqual(stated(default), found[(tool_id, name)])
+
+    def test_find_profiles_limit_is_said_not_to_cap_the_family_list(self):
+        limit = self.tools["find_profiles"]["input"]["properties"]["limit"]["description"]
+        self.assertIn("not the family list", limit)
 
     def test_alignment_names_are_the_profile_anchors(self):
         from freecad.maxproframe.profile import ANCHOR_X, ANCHOR_Y
@@ -319,6 +402,58 @@ def worked_example():
 
 
 @scenario
+def placed_profile_and_miter_options():
+    from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
+
+    doc = App.newDocument("PlacedSkill")
+    path = doc.addObject("Sketcher::SketchObject", "Path")
+    path.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(300, 0, 0)))
+    path.addGeometry(Part.LineSegment(App.Vector(300, 0, 0), App.Vector(300, 200, 0)))
+    doc.recompute()
+    placed = {
+        "edges": [{"name": "Path", "sub": "Edge1"}],
+        "family": "Square Hollow",
+        "size": "Shop 40x30",
+        "dims": {"width": 40, "height": 30, "thickness": 3, "radius1": 6, "radius2": 3, "weight": 3.3},
+        "alignment": {"x": "Left", "y": "Top"},
+        "offset_x": 5.0,
+        "offset_y": -2.5,
+        "rotation": 90.0,
+        "mirror_h": True,
+        "mirror_v": True,
+        "make_fillet": True,
+        "pre_extend": True,
+    }
+    (profile,) = call("maxproframe.make_profile", placed, doc)["profiles"]
+    plain = {"edges": [{"name": "Path", "sub": "Edge2"}], "family": "Square Hollow", "size": "40x3.0"}
+    (other,) = call("maxproframe.make_profile", plain, doc)["profiles"]
+    miters = [
+        call("maxproframe.end_miter", params, doc)["miter"]
+        for params in (
+            {"trimmed_body": profile["name"], "trimming_boundary": [{"name": other["name"]}], "extend": False,
+             "gap": 2.0},
+            {"trimmed_body": other["name"], "trimming_boundary": [{"name": profile["name"]}]},
+        )
+    ]
+    obj = doc.getObject(profile["name"])
+    defaults = inspect.signature(make_end_miter_profile).parameters
+    return {
+        "status": obj.getStatusString(),
+        "section": [obj.Family, obj.SizeName, obj.Material],
+        "dims": [obj.ProfileWidth, obj.ProfileHeight, obj.Thickness, obj.RadiusLarge, obj.RadiusSmall],
+        "weight": obj.LinearWeight,
+        "fillet": obj.MakeFillet,
+        "anchor": [obj.AnchorX, obj.AnchorY],
+        "offset": [obj.OffsetX.Value, obj.OffsetY.Value],
+        "rotation": obj.RotationAngle,
+        "mirror": [obj.MirrorH, obj.MirrorV],
+        "extended": [obj.OffsetA, obj.OffsetB],
+        "miters": [[o.MiterExtend, o.MiterGap.Value] for o in (doc.getObject(m["name"]) for m in miters)],
+        "factory": [defaults["extend"].default, defaults["gap"].default],
+    }
+
+
+@scenario
 def notch_and_extend_cut():
     doc = App.newDocument("TrimSkill")
     path = doc.addObject("Sketcher::SketchObject", "Path")
@@ -379,7 +514,7 @@ print("HEADLESS-RESULT " + json.dumps(results))
 """
 
 # Valid options in the messages of _utils.resolve_object, check_subelement and check_choice.
-NO_OBJECT = r"No object named '{}' in document '\w+'\. (Valid|Closest): .*\b{}\b"
+NO_OBJECT = r"No object named or labelled '{}' in document '\w+'\. (Valid|Closest): .*\b{}\b"
 NOT_A_FACE = r"'{}' is not a face of {} \('[^']+'\)\. Valid: Face1\.\.Face\d+$"
 
 
@@ -388,6 +523,7 @@ class HeadlessAgentToolsTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.module = importlib.import_module(PACKAGE + ".agent_tools")
         prelude = f"import freecad\nfreecad.__path__.insert(0, {str(REPO / 'freecad')!r})\n"
         cls.results = run_in_freecadcmd(prelude + SCENARIOS, timeout=600)
 
@@ -433,12 +569,17 @@ class HeadlessAgentToolsTest(unittest.TestCase):
                 self.assertEqual("miter", treatment["type"], (piece["name"], end))
                 self.assertAlmostEqual(45.0, treatment["angle"], places=3, msg=(piece["name"], end))
         bom = steps[10]["result"]
-        # BOM rows 3-6: Length in column E, Name (label) in column N.
-        bom_lengths = {row[13]: float(row[4]) for row in bom["bom_rows"][2:6]}
+        # The cells make_bom's doc names, under their titles.
+        first = self.module.BOM_FIRST_PIECE_ROW - 1
+        length, name = (column(self.module.BOM_COLUMNS[title]) for title in ("Length", "Name"))
+        self.assertEqual(["Length", "Name"], [bom["bom_rows"][first - 1][index] for index in (length, name)])
+        bom_lengths = {row[name]: float(row[length]) for row in bom["bom_rows"][first : first + 4]}
         self.assertEqual({piece["label"]: round(piece["length"], 1) for piece in described}, bom_lengths)
-        # Cut list rows of pieces, under the titles of row 1: Length in column D, Quantity in H.
-        cut_rows = [row for row in bom["cut_list_rows"][1:] if len(row) >= 8 and row[7]]
-        cut_lengths = sorted(float(row[3]) for row in cut_rows for _ in range(int(row[7])))
+        # Cut list rows of pieces, under the titles of row 1.
+        length, quantity = (column(self.module.CUT_LIST_COLUMNS[title]) for title in ("Length", "Quantity"))
+        self.assertEqual(["Length", "Quantity"], [bom["cut_list_rows"][0][index] for index in (length, quantity)])
+        cut_rows = [row for row in bom["cut_list_rows"][1:] if len(row) > quantity and row[quantity]]
+        cut_lengths = sorted(float(row[length]) for row in cut_rows for _ in range(int(row[quantity])))
         self.assertEqual(sorted(round(piece["length"], 1) for piece in described), cut_lengths)
         self.assertEqual(bom["cut_list"]["name"], bom["bom"]["name"] + "_CutList")
 
@@ -474,6 +615,27 @@ class HeadlessAgentToolsTest(unittest.TestCase):
         self.assertEqual(result["matches"], len(query["profiles"]))
         self.assertEqual({"40x3.0"}, {entry["size"] for entry in query["profiles"]} & {"40x3.0"})
 
+    def test_make_profile_places_the_section_as_given(self):
+        # Pinning (R3-agent-alignment-unproved): every placement param reaches the Profile.
+        result = self.scenario("placed_profile_and_miter_options")
+        self.assertEqual("Valid", result["status"])
+        self.assertEqual(["Square Hollow", "Shop 40x30", ""], result["section"])
+        self.assertEqual([40.0, 30.0, 3.0, 6.0, 3.0], result["dims"])
+        self.assertEqual(3.3, result["weight"])
+        self.assertTrue(result["fillet"])
+        self.assertEqual(["Left", "Top"], result["anchor"])
+        self.assertEqual([5.0, -2.5], result["offset"])
+        self.assertEqual(90.0, result["rotation"])
+        self.assertEqual([True, True], result["mirror"])
+        self.assertEqual([40.0, 40.0], result["extended"], "pre_extend: max(width, height) at both ends")
+
+    def test_end_miter_takes_extend_and_gap_and_leaves_them_to_the_factory(self):
+        # Pinning (R3-end-miter-positional-args).
+        result = self.scenario("placed_profile_and_miter_options")
+        given, left_out = result["miters"]
+        self.assertEqual([False, 2.0], given)
+        self.assertEqual(result["factory"], left_out)
+
     def test_notch_and_extend_cut_take_described_references(self):
         result = self.scenario("notch_and_extend_cut")
         bottom, right = result["names"]
@@ -495,23 +657,37 @@ import freecad
 
 freecad.__path__.insert(0, {package!r})
 freecad.__path__.append({agent!r})
+def shape_of(result):
+    # What this test reads of discover(): (adapters, skipped), each adapter with its name and (tool id, ...) tools.
+    found, skipped = result
+    return {{
+        "loaded": {{a.name: sorted(tool[0] for tool in a.tools) for a in found}},
+        "skipped": [entry for entry in skipped if entry["name"] == "maxproframe"],
+    }}
+
+
 try:
     from freecad.maxfcagent import adapters
 except Exception as error:
-    print("HEADLESS-RESULT " + json.dumps({{"skip": "%s: %s" % (type(error).__name__, error)}}))
+    print("HEADLESS-RESULT " + json.dumps({{"skip": "does not import: %s: %s" % (type(error).__name__, error)}}))
 else:
-    found, skipped = adapters.discover()
-    print("HEADLESS-RESULT " + json.dumps({{
-        "loaded": {{a.name: sorted(tool[0] for tool in a.tools) for a in found}},
-        "skipped": [entry for entry in skipped if entry["name"] == "maxproframe"],
-    }}))
+    if not callable(getattr(adapters, "discover", None)):
+        result = {{"skip": "its adapters module has no discover()"}}
+    else:
+        found = adapters.discover()
+        try:
+            result = shape_of(found)
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
+            result = {{"skip": "its discover() API differs: %s: %s" % (type(error).__name__, error)}}
+    print("HEADLESS-RESULT " + json.dumps(result))
 """
 
 
 class MaxFCAgentDiscoveryTest(unittest.TestCase):
     """Optional: MaxFCAgent's own discovery loads the adapter, from a checkout beside this one (MAXFCAGENT_CHECKOUT).
 
-    MaxProFrame does not depend on MaxFCAgent: without the checkout, or when it does not import here, this is skipped.
+    MaxProFrame does not depend on MaxFCAgent: without the checkout, when it does not import here, or when its
+    ``adapters.discover`` is not the API this test reads (the checkout is not pinned), this is skipped with the reason.
     """
 
     def test_maxfcagent_loads_the_adapter(self):
@@ -521,7 +697,7 @@ class MaxFCAgentDiscoveryTest(unittest.TestCase):
         script = DISCOVERY.format(package=str(REPO / "freecad"), agent=os.path.join(checkout, "freecad"))
         result = run_in_freecadcmd(script)
         if "skip" in result:
-            self.skipTest(f"MaxFCAgent does not import here: {result['skip']}")
+            self.skipTest(f"MaxFCAgent at {checkout}: {result['skip']}")
         from freecad.maxproframe.agent_tools import TOOLS
 
         self.assertEqual([], result["skipped"])

@@ -7,7 +7,8 @@ code; the factories are imported inside the functions, on the first call, so tha
 The core validates the params against ``input``, calls ``fn(**params)`` with ``doc=`` and ``warnings=`` when the
 function takes them, owns the transaction and recomputes after a mutating tool: nothing here opens a transaction or
 recomputes. A ValueError (the agent's invalid_params) names the wrong param and the valid options. Results are dicts;
-the core turns the document objects in them into {"name", "label"}.
+the core turns the document objects in them into {"name", "label"}. A param the agent leaves out is not passed on:
+the factory's own default applies, so the defaults live in the factories only.
 """
 
 import re
@@ -19,8 +20,19 @@ SKILL = "agent/skill.md"
 ALIGN_X = ["Left", "Center", "Right"]
 ALIGN_Y = ["Bottom", "Center", "Top"]
 
+# The cells of the sheets make_bom returns that its doc names, by title, as create_bom writes them (the BOM titles are
+# in the row above its first piece row, the cut list titles in row 1).
+BOM_FIRST_PIECE_ROW = 3
+BOM_COLUMNS = {"Length": "E", "Name": "N"}
+CUT_LIST_COLUMNS = {"Length": "D", "Quantity": "H"}
+
 _NAME = "Object Name, as the results and describe give it, or its Label (a Label two objects share is refused)."
 _SUBS = {"type": ["string", "array"], "items": {"type": "string"}}
+
+
+def _columns(columns):
+    """ "Length in column E, Name in column N" of ``columns``."""
+    return ", ".join(f"{title} in column {letter}" for title, letter in columns.items())
 
 
 def _reference(sub):
@@ -43,6 +55,11 @@ def _subs(ref, whole):
     return [sub] if isinstance(sub, str) else sub
 
 
+def _given(**params):
+    """The ``params`` the agent gave: those left out (None) are not passed, so the factory default applies."""
+    return {name: value for name, value in params.items() if value is not None}
+
+
 TOOLS = [
     {
         "id": "find_profiles",
@@ -57,7 +74,11 @@ TOOLS = [
             "properties": {
                 "family": {"type": "string", "description": "Exact catalog family; unknown: the closest are named."},
                 "query": {"type": "string", "description": "Text the size or family name contains."},
-                "limit": {"type": "integer", "minimum": 1, "description": "Most sizes returned (default 50)."},
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Most sizes returned (default 50); not the family list, which is never cut.",
+                },
             },
         },
         "fn": "agent_tools:find_profiles",
@@ -94,7 +115,8 @@ TOOLS = [
                     "type": "object",
                     "additionalProperties": False,
                     "required": ["x", "y"],
-                    "description": "Where the edge runs through the section; default Center, Center.",
+                    "description": "Where the edge runs through the section; left out: the factory default "
+                    "(currently Center, Center).",
                     "properties": {"x": {"type": "string", "enum": ALIGN_X}, "y": {"type": "string", "enum": ALIGN_Y}},
                 },
                 "offset_x": {"type": "number", "description": "mm"},
@@ -126,7 +148,10 @@ TOOLS = [
                     "description": "The pieces it is mitered against {name, sub}.",
                     "items": _reference("Left out or '': the whole piece; else a face such as 'Face3' or a list."),
                 },
-                "extend": {"type": "boolean", "description": "Extend the piece up to the joint (default true)."},
+                "extend": {
+                    "type": "boolean",
+                    "description": "Extend the piece up to the joint; left out: the factory default (currently true).",
+                },
                 "gap": {"type": "number", "description": "Clearance at the joint, mm."},
             },
         },
@@ -175,8 +200,8 @@ TOOLS = [
         "doc": "Write the BOM spreadsheet of pieces, links, groups, Parts or fusions, and their cut list when "
         "cut_list: the last piece of each chain (the End Miter, not its profile), or the group holding them. "
         "Lengths in mm, angles in degrees. Returns the sheets and their rows as written: bom_rows[0] is row 1, "
-        "bom_rows[i][0] column A (BOM piece rows from row 3: Length in column E, Name in N; cut list rows: Length "
-        "in D, Quantity in H).",
+        f"bom_rows[i][0] column A (BOM piece rows from row {BOM_FIRST_PIECE_ROW}: {_columns(BOM_COLUMNS)}; cut list "
+        f"rows: {_columns(CUT_LIST_COLUMNS)}).",
         "input": {
             "type": "object",
             "additionalProperties": False,
@@ -188,8 +213,14 @@ TOOLS = [
                 "include_links": {"type": "boolean"},
                 "group": {"type": "boolean", "description": "One row per identical piece or link."},
                 "cut_list": {"type": "boolean"},
-                "stock_length": {"type": "number", "description": "Bar length, mm (default 6000)."},
-                "kerf": {"type": "number", "description": "Saw cut, mm (default 1)."},
+                "stock_length": {
+                    "type": "number",
+                    "description": "Bar length, mm; left out: the factory default (currently 6000 mm).",
+                },
+                "kerf": {
+                    "type": "number",
+                    "description": "Saw cut, mm; left out: the factory default (currently 1 mm).",
+                },
                 "bom_spreadsheet": {"type": "string", "description": "Existing sheet to rewrite. " + _NAME},
                 "cutlist_spreadsheet": {"type": "string", "description": "Existing sheet to rewrite. " + _NAME},
             },
@@ -222,13 +253,13 @@ def make_profile(
     material=None,
     dims=None,
     alignment=None,
-    offset_x=0.0,
-    offset_y=0.0,
-    rotation=0.0,
-    mirror_h=False,
-    mirror_v=False,
+    offset_x=None,
+    offset_y=None,
+    rotation=None,
+    mirror_h=None,
+    mirror_v=None,
     make_fillet=None,
-    pre_extend=False,
+    pre_extend=None,
     parent=None,
     doc=None,
     warnings=None,
@@ -236,11 +267,9 @@ def make_profile(
     from freecad.maxproframe import profile_factory
     from freecad.maxproframe._utils import resolve_object
 
-    options = {} if alignment is None else {"alignment": (alignment["x"], alignment["y"])}
-    profiles = profile_factory.make_profile(
-        [(edge["name"], _subs(edge, [])) for edge in edges],
-        family,
-        size,
+    # make_fillet null ("as the catalog family") is the factory default: left out as well.
+    options = _given(
+        size=size,
         material=material,
         dims=dims,
         offset_x=offset_x,
@@ -250,50 +279,55 @@ def make_profile(
         mirror_v=mirror_v,
         make_fillet=make_fillet,
         pre_extend=pre_extend,
-        parent=None if parent is None else resolve_object(parent, doc),
-        doc=doc,
-        warnings=warnings,
-        **options,
     )
-    return {"profiles": profiles}
+    if alignment is not None:
+        options["alignment"] = (alignment["x"], alignment["y"])
+    if parent is not None:
+        options["parent"] = resolve_object(parent, doc)
+    # No sub: [], which make_profile takes for every edge of the path object.
+    edges = [(edge["name"], _subs(edge, [])) for edge in edges]
+    return {"profiles": profile_factory.make_profile(edges, family, doc=doc, warnings=warnings, **options)}
 
 
-def end_miter(trimmed_body, trimming_boundary, extend=True, gap=0.0, doc=None):
+def end_miter(trimmed_body, trimming_boundary, extend=None, gap=None, doc=None):
     from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 
+    # No sub: "", which make_end_miter_profile takes (and TrimmingBoundary keeps) for the whole piece.
     boundaries = [(ref["name"], ref.get("sub", "")) for ref in trimming_boundary]
-    return {"miter": make_end_miter_profile(trimmed_body, boundaries, extend, gap, doc=doc)}
+    options = _given(extend=extend, gap=gap)
+    return {"miter": make_end_miter_profile(trimmed_body, boundaries, doc=doc, **options)}
 
 
-def notch(body, target, gap=0.0, doc=None):
+def notch(body, target, gap=None, doc=None):
     from freecad.maxproframe.create_notch_tool import make_notch_profile
 
-    return {"notch": make_notch_profile(body, target, gap, doc=doc)}
+    return {"notch": make_notch_profile(body, target, doc=doc, **_given(gap=gap))}
 
 
-def extend_cut(body, target, gap=0.0, doc=None):
+def extend_cut(body, target, gap=None, doc=None):
     from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 
-    return {"extend_cut": make_extend_cut_profile(body, (target["name"], _subs(target, ())), gap, doc=doc)}
+    # No sub: (), which make_target_joint takes for the whole profile.
+    target = (target["name"], _subs(target, ()))
+    return {"extend_cut": make_extend_cut_profile(body, target, doc=doc, **_given(gap=gap))}
 
 
 def make_bom(
     objects,
     name=None,
-    full_parent_path=False,
-    include_links=False,
-    group=False,
-    cut_list=False,
-    stock_length=6000.0,
-    kerf=1.0,
+    full_parent_path=None,
+    include_links=None,
+    group=None,
+    cut_list=None,
+    stock_length=None,
+    kerf=None,
     bom_spreadsheet=None,
     cutlist_spreadsheet=None,
     doc=None,
 ):
     from freecad.maxproframe.create_bom import make_bom_from_objects
 
-    bom, cuts = make_bom_from_objects(
-        objects,
+    options = _given(
         name=name,
         full_parent_path=full_parent_path,
         include_links=include_links,
@@ -303,8 +337,8 @@ def make_bom(
         kerf=kerf,
         bom_spreadsheet=bom_spreadsheet,
         cutlist_spreadsheet=cutlist_spreadsheet,
-        doc=doc,
     )
+    bom, cuts = make_bom_from_objects(objects, doc=doc, **options)
     return {
         "bom": bom,
         "bom_rows": _rows(bom),
@@ -314,7 +348,8 @@ def make_bom(
 
 
 def _rows(sheet):
-    """The text of each cell of ``sheet`` as written (without the quote that keeps it text): rows[r - 1][column]."""
+    """The text of each cell of ``sheet`` as written (without the quote that keeps it text): the cell of row r and
+    column c (A = 1) is rows[r - 1][c - 1], so A1 is rows[0][0]."""
     rows = []
     for address in sheet.getNonEmptyCells():
         letters, number = re.fullmatch(r"([A-Z]+)([0-9]+)", address).groups()

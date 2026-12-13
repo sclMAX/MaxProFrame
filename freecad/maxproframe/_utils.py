@@ -493,7 +493,7 @@ def resolve_object(ref: "FreeCAD.DocumentObject | str", doc: "FreeCAD.Document |
     else:
         options = "Valid: "
     listed = ", ".join(name_and_label(candidate) for candidate in objects) or "none"
-    raise ValueError(f"No object named '{ref}' in document '{doc.Name}'. {options}{listed}")
+    raise ValueError(f"No object named or labelled '{ref}' in document '{doc.Name}'. {options}{listed}")
 
 
 def check_subelement(obj: "FreeCAD.DocumentObject", sub: str, kind: "str | None" = None) -> str:
