@@ -328,6 +328,7 @@ def tab_interlock():
         "crossbar": refused(lambda: make_tab_interlock("Trimm", wall, B, rail_face, doc=doc), doc),
         "rail": refused(lambda: make_tab_interlock(trim.Name, wall, "Rial", rail_face, doc=doc), doc),
         "face": refused(lambda: make_tab_interlock(trim.Name, wall, B, "Face99", doc=doc), doc),
+        "edge": refused(lambda: make_tab_interlock(trim.Name, wall, B, "Edge1", doc=doc), doc),
         "tip": refused(lambda: make_tab_interlock(trim, wall, rail, rail_face, Tip="Pointy"), doc),
         "setting": refused(lambda: make_tab_interlock(trim, wall, rail, rail_face, Colour=1), doc),
         "faces": refused(lambda: make_tab_interlock(trim, (wall, "Face1"), rail, rail_face), doc),
@@ -360,6 +361,7 @@ def miter_fingers():
     refusals = {
         "piece": refused(lambda: make_miter_fingers(("Mitre", face_a), second, doc=doc), doc),
         "face": refused(lambda: make_miter_fingers(first, (miter_b.Name, "Face99"), doc=doc), doc),
+        "edge": refused(lambda: make_miter_fingers(first, (miter_b.Name, "Edge1"), doc=doc), doc),
         "tip": refused(lambda: make_miter_fingers(first, second, doc=doc, Tip="Pointy"), doc),
         "setting": refused(lambda: make_miter_fingers(first, second, doc=doc, Colour=1), doc),
     }
@@ -421,6 +423,10 @@ print("HEADLESS-RESULT " + json.dumps(results))
 # Messages of _utils.resolve_object, check_subelement and check_choice.
 NO_OBJECT = r"No object named or labelled '{}' in document '{}'\. (Valid|Closest): .*{}"
 NOT_A_FACE = r"'{}' is not a face of {}\. Valid: Face1\.\.Face\d+$"
+NOT_AN_ELEMENT = r"'{}' is not a sub-element of {}\. Valid: Face1\.\.Face\d+, Edge1\.\.Edge\d+, Vertex1\.\.Vertex\d+$"
+# An edge given for a face of an interlock: the refusal the Interlock panel shows (L28).
+NO_FLAT = "There is no T joint between Crossbar and Rail: pick a flat face of each tube."
+NOT_INNER = "The faces of Bottom and Right are not the inner walls of an End Miter corner between them."
 
 
 class HeadlessTrimsTest(unittest.TestCase):
@@ -437,9 +443,9 @@ class HeadlessTrimsTest(unittest.TestCase):
         self.assertNotIn("error", result, result.get("trace"))
         return result
 
-    def assertRefused(self, refusal, pattern):
-        """``refusal`` is a ValueError whose message matches ``pattern`` and that left the document as it was."""
-        self.assertEqual("ValueError", refusal["type"], refusal["message"])
+    def assertRefused(self, refusal, pattern, kind="ValueError"):
+        """``refusal`` is a ``kind`` error whose message matches ``pattern`` and that left the document as it was."""
+        self.assertEqual(kind, refusal["type"], refusal["message"])
         self.assertRegex(refusal["message"], pattern)
         self.assertTrue(refusal["unchanged"], refusal["message"])
 
@@ -546,11 +552,12 @@ class HeadlessTrimsTest(unittest.TestCase):
 
         self.assertRefused(refusals["crossbar"], NO_OBJECT.format("Trimm", "HeadlessTabs", a))
         self.assertRefused(refusals["rail"], NO_OBJECT.format("Rial", "HeadlessTabs", b))
-        self.assertRefused(refusals["face"], NOT_A_FACE.format("Face99", re.escape(f"{b} ('Rail')")))
+        self.assertRefused(refusals["edge"], f"^{re.escape(NO_FLAT)}$", "InterlockError")
+        self.assertRefused(refusals["face"], NOT_AN_ELEMENT.format("Face99", re.escape(f"{b} ('Rail')")))
         self.assertRefused(refusals["tip"], r"'Pointy'.*Square, Chamfer,? (or )?Round")
         self.assertRefused(refusals["setting"], r"^Unknown tab settings: Colour; give Count, FingerWidth, Tip")
         # Pinning: one face name each.
-        self.assertRefused(refusals["faces"], r"is not a face of .*\. Valid: Face1\.\.Face\d+$")
+        self.assertRefused(refusals["faces"], NOT_AN_ELEMENT.format(r"\('Face\d+', 'Face1'\)", ".*"))
         # The Interlock and its two pieces.
         self.assertEqual(3, result["created"])
         self.assertEqual(["Valid", "Valid", "Valid"], result["status"])
@@ -563,7 +570,8 @@ class HeadlessTrimsTest(unittest.TestCase):
         a, b = result["names"]
 
         self.assertRefused(refusals["piece"], NO_OBJECT.format("Mitre", "HeadlessMiterFingers", a))
-        self.assertRefused(refusals["face"], NOT_A_FACE.format("Face99", re.escape(f"{b}_Mt ('Right_Mt')")))
+        self.assertRefused(refusals["edge"], f"^{re.escape(NOT_INNER)}$", "InterlockError")
+        self.assertRefused(refusals["face"], NOT_AN_ELEMENT.format("Face99", re.escape(f"{b}_Mt ('Right_Mt')")))
         self.assertRefused(refusals["tip"], r"'Pointy'.*Square, Chamfer,? (or )?Round")
         self.assertRefused(refusals["setting"], r"^Unknown finger settings: Colour; give Count, FingerWidth, Tip")
         self.assertEqual(3, result["created"])

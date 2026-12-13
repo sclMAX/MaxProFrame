@@ -55,8 +55,10 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: 6eceab7
 - [x] T4b S2/S3: review follow-ups L18 (headless follow ordering and stuck _followed, drill vertex on plane, end miter body predicate, normalized sub-elements) — commit: c2cce40
 - [x] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: d4c1a4d
-- [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: see next commit
-- [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
+- [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: b4789b4
+- [x] T5 docs: docs page for the scripting API, CHANGELOG — commit: 2085aa8
+- [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: see git log (fix(interlock))
+- [ ] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: -
 
 Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
 Slice boundary: dc9f77b + 75b6fc2 + T1 commit already exceed ~400 authored lines (~2000); delivery shape decided when publishing.
@@ -196,3 +198,24 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   MaxFCAgent); adapter forwards only given params (defaults pinned against the factories); placement/miter option
   tests; BOM columns named once; miss message "No object named or labelled". 14 modules OK. Parent updated
   scripting.md and recompute-and-observers docs to match.
+- L26 Native review (lineage review-27ffcc954394b56e, range 68293f7..2085aa8, escalated item 3, 4 lenses): approved and
+  acknowledged. WARNING R3-users-of-refailing-follower-recomputed / R4-refollow-user-of-failed-follower
+  (observers.py:277-282: a user already Touched by the main recompute is recomputed even when its follower failed
+  again, and purged as valid against the failed shape; claim R4 truncated at 1 KiB); WARNING
+  R2-scripting-doc-bom-layout-duplicated (tests/test_scripting_doc.py:31-41 hard-codes BOM columns and a 100-row
+  bound); SUGGESTION test comment "returns", T6b SHA placeholder (fixed).
+- L27 (MaxFCAgent): "The ADR is canonical: the reserved names are "document", "doc" and "warnings". [...] "params" in
+  my earlier message was a slip; it is not reserved". Gate on FreeCAD 26.3 through their registry (against 68293f7):
+  the skill's worked example passes unchanged (4 End Miters 45/45 at A and B, lengths 640/440/640/440, BOM and cut list
+  match describe, one undo step). Note: BOM/cut-list text cells use the locale decimal comma ("45,0"); length cells
+  are plain numbers. T6c adds: RESERVED and docs follow the ADR set; skill/tool doc mention the decimal comma.
+- L28 (Max, user report): "Si intentu usar interlock y selecciono una cara y un edge sale este error por consola:
+  [...] tab_interlock.py, line 806, in make_tab_interlock / rail_sub = check_subelement(rail_piece, rail_sub, "Face")
+  [...] ValueError: 'Edge203' is not a face of FoldedBar. Valid: Face1..Face144". Regression of 6eceab7: the panel
+  catches only InterlockError, the new up-front Face check raises a plain ValueError. Task T4c.
+- L29 T4c writer (mxlrjh7x): reproduced the user's traceback at panel level. On a Folded Bar the panel's tab_order /
+  miter_order map a clicked edge to the tube face under the point (segment_at) and accept the pair, then 6eceab7's
+  up-front Face check raised a plain ValueError past `except InterlockError`. Fix: make_tab_interlock and
+  make_miter_fingers check only that the sub-element exists; a non-face reaches _located (InterlockError on straight
+  tubes, the face under the point on a Folded Bar, as before 6eceab7). Missing sub-elements stay ValueError. 8 modules
+  OK.

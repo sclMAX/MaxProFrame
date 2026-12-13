@@ -7,22 +7,30 @@ either order, on straight pieces, trims and Folded Bars. A refused pair makes no
 disabled. The Tabs fields are the Fingers ones, Depth and Flip hidden, with the tab Length (Automatic: the rail wall
 thickness); they update the Interlock live. The settings last kept start the next Interlock of the same kind. Apply and
 continue, Cancel and editing by double click work as for Fingers.
+
+An edge clicked as one of the two faces (odd/tasks/headless-factories.md, T4c: L28) never lets an exception out of the
+panel: on a straight tube it is no flat face and the panel says so; on a Folded Bar it stands for the face of the tube
+under the clicked point, as a face clicked there does.
 """
+
+import sys
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from PySide import QtWidgets
 from test_folded_bar_panel import keep_params
-from test_folded_bar_tools import BEND_MESSAGE, face_at
+from test_folded_bar_tools import BEND_MESSAGE, ON_FACE, face_at
 from test_interlock_panel import InterlockPanelFixture
-from test_tab_interlock_folded_bar import CROSSBAR_UP, RAIL_BELOW, RIGHT_OUTER, TOP_UNDER, TabsOnBarFixture
-from test_unfolded_geometry import T
+from test_tab_interlock_folded_bar import CROSSBAR_UP, LEGS, RAIL_BELOW, RIGHT_OUTER, TOP_UNDER, TabsOnBarFixture
+from test_unfolded_geometry import PLAIN, T, bend
 
 from freecad.maxproframe._utils import piece_stack
 from freecad.maxproframe.ff_tools import get_param_group
+from freecad.maxproframe.folded_bar import make_folded_bar
 from freecad.maxproframe.interlock import interlock_settings
 from freecad.maxproframe.interlock_geometry import FingerSettings, TabSettings
-from freecad.maxproframe.profile_pattern import newest_piece
+from freecad.maxproframe.profile_pattern import global_shape, newest_piece
 from freecad.maxproframe.tab_interlock import make_tab_interlock, tab_pieces
 
 Y = App.Vector(0, 1, 0)
@@ -64,6 +72,22 @@ NO_END = "There is no T joint between Crossbar and Rail: Crossbar does not end o
 SAME_TUBE = "Both faces are on Crossbar: click a wall of the crossbar and the face of the rail it butts against."
 MISFIT = "The tabs of the T joint between Crossbar and Rail do not fit: make them fewer or narrower."
 TWICE = "The T joint between Crossbar and Rail already has tabs on that face: {}."
+NO_FLAT = "There is no T joint between Crossbar and Rail: pick a flat face of each tube."
+# Rounded corners of a tube: an edge where a flat wall meets a rounded corner lies on one flat face only.
+FILLET = {"MakeFillet": True, "RadiusLarge": 4.0, "RadiusSmall": 2.0}
+# The edge of the top face of the rail of ``straight_t`` along its z = 25 side; on rounded legs, where the bottom face
+# of the top tube meets its rounded corner.
+RAIL_TOP_EDGE = App.Vector(50, -500, 25)
+TOP_UNDER_EDGE = App.Vector(100, 175, 21)
+
+
+def edge_at(obj, point):
+    """Name of the edge of ``obj`` the global ``point`` lies on (the first one), or None."""
+    vertex = Part.Vertex(point)
+    for index, edge in enumerate(global_shape(obj).Edges, 1):
+        if edge.distToShape(vertex)[0] <= ON_FACE:
+            return f"Edge{index}"
+    return None
 
 
 class TabPanelFixture(InterlockPanelFixture, TabsOnBarFixture):
@@ -82,6 +106,29 @@ class TabPanelFixture(InterlockPanelFixture, TabsOnBarFixture):
 
     def names(self):
         return sorted(obj.Name for obj in self.doc.Objects)
+
+    def rounded(self, *tubes):
+        """``tubes`` with the rounded corners ``FILLET``."""
+        for tube in tubes:
+            for prop, value in FILLET.items():
+                setattr(tube, prop, value)
+        self.doc.recompute()
+        return tubes
+
+    def click_edge(self, obj, point):
+        """Click the edge of ``obj`` through ``point``, at that point, as the 3D view gives it."""
+        edge = edge_at(obj, point)
+        self.assertIsNotNone(edge, f"{point} is on no edge of {obj.Label}")
+        Gui.Selection.addSelection(self.doc.Name, obj.Name, edge, point.x, point.y, point.z)
+        self.events()
+
+    def escaped(self):
+        """The exceptions a Qt callback lets out from now to the end of the test."""
+        errors = []
+        hook = sys.excepthook
+        sys.excepthook = lambda kind, error, trace: errors.append(f"{kind.__name__}: {error}")
+        self.addCleanup(setattr, sys, "excepthook", hook)
+        return errors
 
     def assertTabsFields(self, panel, tabs):
         form = panel.form
@@ -262,6 +309,42 @@ class TabPickTest(TabPanelFixture):
         (made,) = self.interlocks()
         self.assertEqual(TabSettings(count=2, tab_width=20.0), interlock_settings(made))
         self.assertAccepts(panel)
+
+    def test_an_edge_of_a_straight_tube_is_no_flat_face_and_makes_nothing(self):
+        rail, _, trim = self.straight_t()
+        names = self.names()
+        errors = self.escaped()
+        panel = self.run_command()
+
+        self.click(trim, CROSS_EAST)
+        self.click_edge(rail, RAIL_TOP_EDGE)
+
+        self.assertEqual([], errors)
+        self.assertRefused(panel, NO_FLAT)
+        self.assertEqual(names, self.names())
+        self.assertFalse(panel._transaction_open)
+
+    def test_an_edge_clicked_on_a_folded_bar_stands_for_the_face_under_it(self):
+        # L28: a face, then an edge of a Folded Bar of tubes with rounded corners.
+        right, top, left = self.rounded(*self.frame(edges=LEGS))
+        bar = make_folded_bar([right, top, left], bend(**PLAIN))
+        self.assertOneSolid(bar)
+        (crossbar,) = self.rounded(self.loose(CROSSBAR_UP, "Crossbar"))
+        trim = self.trimmed(crossbar, top, -Y)
+        undos = len(self.doc.UndoNames)
+        errors = self.escaped()
+        panel = self.run_command()
+
+        self.click(trim, App.Vector(175, 50, 0))
+        self.click_edge(bar, TOP_UNDER_EDGE)
+
+        self.assertEqual([], errors)
+        self.assertAccepts(panel)
+        (made,) = self.interlocks()
+        self.assertTabsMade(made, crossbar, top, trim, top)
+        self.assertTrue(panel.accept())
+        self.assertEqual(undos + 1, len(self.doc.UndoNames))
+        self.assertEqual("Create Interlock", self.doc.UndoNames[0])
 
     def test_a_second_interlock_on_the_same_faces_is_refused(self):
         rail, crossbar, trim = self.straight_t()
