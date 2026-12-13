@@ -1,0 +1,503 @@
+---
+title: Scripting MaxProFrame without the GUI
+owner: sclMAX
+sources:
+  - freecad/maxproframe/profile_factory.py
+  - freecad/maxproframe/describe.py
+  - freecad/maxproframe/_utils.py
+  - freecad/maxproframe/create_end_miter_tool.py
+  - freecad/maxproframe/create_extend_cut_tool.py
+  - freecad/maxproframe/create_notch_tool.py
+  - freecad/maxproframe/create_extruded_cutout_tool.py
+  - freecad/maxproframe/drill_hole.py
+  - freecad/maxproframe/folded_bar.py
+  - freecad/maxproframe/folded_corner.py
+  - freecad/maxproframe/interlock.py
+  - freecad/maxproframe/tab_interlock.py
+  - freecad/maxproframe/miter_finger_interlock.py
+  - freecad/maxproframe/profile_pattern.py
+  - freecad/maxproframe/create_link.py
+  - freecad/maxproframe/parametric_line.py
+  - freecad/maxproframe/populate_ids.py
+  - freecad/maxproframe/create_bom.py
+  - freecad/maxproframe/observers.py
+  - freecad/maxproframe/agent_tools.py
+  - freecad/maxproframe/agent/skill.md
+verified: 68293f7
+status: current
+---
+
+# Scripting MaxProFrame without the GUI
+
+The modeling and output commands of MaxProFrame have a public Python function behind them, a *factory*, that takes
+explicit inputs instead of the selection and the task panel. Scripts and AI agents call these functions to build
+frames, cuts, holes, folded bars and the BOM, with or without the GUI. Create Balloons, Refresh Balloons, Piece Table
+and the library manager still need the GUI. This page covers the conventions they share, each factory, `describe()`,
+a complete example, and the adapter for MaxFCAgent.
+
+## Running under freecadcmd
+
+`freecadcmd` is FreeCAD without the GUI. It runs a Python file given on its command line:
+
+```bash
+freecadcmd frame.py
+# From the AppImage:
+./FreeCAD_1.1.4-Linux-x86_64-py311.AppImage freecadcmd frame.py
+```
+
+With MaxProFrame installed (Addon Manager or the `Mod` folder), the factories import as
+`freecad.maxproframe.<module>`. To run a checkout that is not installed, put it first on the package path:
+
+```python
+import freecad
+
+freecad.__path__.insert(0, "/path/to/MaxProFrame/freecad")
+```
+
+These modules import without `FreeCADGui` (`tests/test_headless_import.py` checks them): `profile_factory`,
+`describe`, `create_end_miter_tool`, `create_extend_cut_tool`, `create_notch_tool`, `create_extruded_cutout_tool`,
+`drill_hole`, `folded_bar`, `folded_corner`, `interlock`, `tab_interlock`, `miter_finger_interlock`,
+`profile_pattern`, `create_link`, `parametric_line`, `populate_ids`, `create_bom`, `library_manager`,
+`section_library`, `profile` and `agent_tools`. With the GUI, the same calls work in FreeCAD's Python console: the
+task panels call these functions too.
+
+Save the result with `doc.saveAs("/path/to/frame.FCStd")`.
+
+## Conventions
+
+### References
+
+- **An object** is the document object itself or a string. A string is looked up in `doc` (by default the active
+  document): first as a Name, then as a Label. A Label that two objects share is refused, and the message lists
+  their Names; Names are always unique, so prefer them.
+- **A sub-element** is a name of the object's shape: `"EdgeN"`, `"FaceN"` or `"VertexN"`. A path into a Part or a
+  Link, such as `"Box.Edge3"`, names the element of the object it ends at. Names are checked against the shape, so
+  recompute the object before you reference its elements.
+- **A reference to an element** is a pair: `(object, "Face3")`. Some factories also take a list of names, such as
+  `make_profile`'s `(sketch, ["Edge1", "Edge3"])`; each signature below gives the form.
+- **Round trip.** Every reference `describe()` returns, `{"name": Name, "label": Label, "sub": "Face3"}`, gives
+  `(ref["name"], ref["sub"])`, which the factories accept unchanged where they take an element, paths included.
+- When a factory takes several objects, it may look up the later Names in the document of the first object; its
+  docstring says which.
+
+### Units and coordinates
+
+Lengths are in mm, angles in degrees and linear weights in kg/m. Points, such as the `point=` of a click on a Folded
+Bar and every point `describe()` returns, are global coordinates: the placements of the Parts and Bodies holding an
+object are applied.
+
+### Errors
+
+A wrong input raises `ValueError` before anything is created, and the message names the valid options, or the
+closest ones when there are many:
+
+```text
+Unknown family 'Square Holow'. Closest: Square Hollow, ...
+'Edge9' is not an edge of Sketch. Valid: Edge1..Edge4
+No object named or labelled 'Profile_00' in document 'Frame'. Closest: Profile_000, ...
+```
+
+Fix the argument and call again: the document is as it was. The interlock factories raise `InterlockError`, a
+`ValueError`, for a joint the fingers or tabs do not fit. Some problems only show at recompute, such as a Drill Hole
+on a face that is not planar or a Folded Bar whose pieces do not fold: the object is made and its recompute reports
+the reason.
+
+### Transactions and recompute
+
+The factories open no transaction and, except where a section below says so, do not recompute: the caller owns both.
+
+```python
+doc.openTransaction("Frame")  # optional: one Undo step
+profiles = make_profile([(sketch, [])], "Square Hollow", "40x3.0")
+doc.commitTransaction()
+doc.recompute()
+```
+
+Recompute before the next factory reads the new objects' shapes (their faces, edges, vertices or length). After a
+recompute, Folded Bars and Profile Patterns have followed the new trims, cutouts and holes made on their pieces, also
+under `freecadcmd` on FreeCAD 1.1.4 ([recompute and observers](features/recompute-and-observers/README.md)).
+
+### Warnings
+
+A factory that has something to tell without failing takes a keyword-only `warnings` list and appends plain
+strings to it. Today that is `make_profile`, when a `parent` such as a Body does not accept profiles:
+
+```python
+notes = []
+make_profile([(sketch, [])], "Square Hollow", "40x3.0", parent=body, warnings=notes)
+print(notes)  # ['Body (PartDesign::Body) does not accept profiles: ... was placed in ...']
+```
+
+## Factories
+
+Signatures are as in the code, without the type hints. Where a factory takes `doc`, it is keyword-only and defaults
+to the active document.
+
+### Profiles and catalog (`profile_factory`)
+
+```python
+find_profiles(family=None, query=None) -> list[dict]
+make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("Center", "Center"),
+             offset_x=0.0, offset_y=0.0, rotation=0.0, mirror_h=False, mirror_v=False, make_fillet=None,
+             pre_extend=False, parent=None, doc=None, warnings=None) -> list
+```
+
+- `find_profiles` lists the catalog sizes, one dict per library, family and size: `material` (the library name),
+  `family`, `canonical_family`, `size`, `fillet` and `dims` (`width`, `height`, `thickness`, `flange_thickness`,
+  `radius1`, `radius2`, `lip_length` in mm, `weight` in kg/m). `family` is an exact catalog family; `query` keeps the
+  sizes whose size or family name contains it, ignoring case.
+- `make_profile` makes one Profile per edge and returns them in input order. `edges` is a list of
+  `(object, ["Edge1", ...])`; an empty list stands for every edge of a sketch, wire, `Part::Line` or parametric
+  line. Without `dims`, `family` and `size` are catalog names and `material` picks the library (by default the first
+  one holding them). With `dims`, the catalog is not read: `family` is a section family and `dims` holds the
+  dimensions it needs. `alignment` is `(x, y)` with `"Left"`/`"Center"`/`"Right"` and `"Bottom"`/`"Center"`/`"Top"`
+  (or 0, 1, 2). Each profile goes beside its path, or into `parent` (a Part or group). Custom sections from a library
+  still need the Create Profiles panel.
+
+```python
+from freecad.maxproframe.profile_factory import find_profiles, make_profile
+
+sizes = find_profiles("Square Hollow", query="40x")
+profiles = make_profile([(sketch, ["Edge1", "Edge3"])], "Square Hollow", "40x3.0", alignment=("Center", "Bottom"))
+flat = make_profile([("Sketch", [])], "Flat Sections", dims={"width": 50, "height": 5})
+```
+
+### Cuts: End Miter, Notch, Extend / Cut
+
+```python
+create_end_miter_tool.make_end_miter_profile(trimmed_body=None, trimming_boundary=None, extend=True, gap=0.0, *, doc=None)
+create_notch_tool.make_notch_profile(body, target, gap=0.0, *, doc=None)
+create_extend_cut_tool.make_extend_cut_profile(body, target, gap=0.0, *, doc=None)
+create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
+```
+
+- The body is the piece to cut: a profile, or a trim, cutout or hole made from one. The new trim is now the piece:
+  later cuts, holes and the BOM take it.
+- `make_end_miter_profile` miters the body against every piece in `trimming_boundary`: each an object, or
+  `(object, sub)` with `""` for the whole piece, a face name, a list of them or a path. At a frame corner, give it
+  the two neighbours. Its Name is `<body>_Mt`.
+- `make_notch_profile` fits the body around the whole `target` profile, `gap` mm all around.
+- `make_extend_cut_profile` extends or cuts the body up to `target`: `(object, "Face3")` for a face, or
+  `(object, ())` for the whole profile.
+- `make_target_joint` makes any of the three, `joint` being `"Notch"`, `"End Miter"` or `"Extend Cut"`, with the
+  `target` form of `make_extend_cut_profile`. The Notch and Extend / Cut Names are `<body>_Tr`.
+
+```python
+from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
+from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile, make_target_joint
+from freecad.maxproframe.create_notch_tool import make_notch_profile
+
+miter = make_end_miter_profile("Profile_000", ["Profile_003", "Profile_001"], gap=0.5)
+notch = make_notch_profile("Profile_004", "Profile_000", 1.0)
+cut = make_extend_cut_profile("Profile_005", ("Profile_001", "Face3"))
+joint = make_target_joint("Profile_006", ("Profile_001", ()), "End Miter")
+```
+
+### Holes and cutouts
+
+```python
+drill_hole.make_drill_hole(selected_face, vertex, *, doc=None)
+create_extruded_cutout_tool.make_cutout_sketch(obj, face, *, point=None)
+create_extruded_cutout_tool.make_extruded_cutout(sketch, selected_face, *, point=None)
+```
+
+- `make_drill_hole` places a hole on a planar face, `(object, "Face3")`, from `vertex`, a vertex of the same object
+  on the plane of that face. Set its `Diameter`, `OffsetAlong` and `OffsetAcross` (mm) afterwards.
+- `make_cutout_sketch` makes a sketch on `face` of `obj`, holding the face outline as construction geometry. Draw the
+  closed wires to cut in it, then `make_extruded_cutout(sketch, (obj, "Face3"))` cuts them.
+- On a Folded Bar, a face of the bar stands for the face of the tube under the global `point=`, and the bar folds
+  the cut at the next recompute. A point on a bend is refused.
+
+```python
+import FreeCAD as App
+import Part
+
+from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, make_extruded_cutout
+from freecad.maxproframe.drill_hole import make_drill_hole
+
+hole = make_drill_hole(("Profile_000_Mt", "Face3"), "Vertex5")
+hole.Diameter, hole.OffsetAlong, hole.OffsetAcross = 8.0, 30.0, 20.0
+
+sketch = make_cutout_sketch(bar, "Face12", point=App.Vector(250, 0, 20))
+sketch.addGeometry(Part.Circle(App.Vector(0, 0, 0), App.Vector(0, 0, 1), 6))
+cutout = make_extruded_cutout(sketch, (bar, "Face12"), point=App.Vector(250, 0, 20))
+```
+
+### Folded Bars and interlocks
+
+```python
+folded_bar.make_folded_bar(selection, corners, open_corner=None, open_settings=None, *, doc=None)
+folded_bar.make_unfolded_bar(folded_bar, *, doc=None)
+folded_corner.make_folded_corner(container_of, piece_a, piece_b, settings, open_corner=False, *, doc=None)
+interlock.make_interlock(bar, piece_a, piece_b, *, doc=None, **values)
+tab_interlock.make_tab_interlock(crossbar_piece, crossbar_sub, rail_piece, rail_sub, crossbar_point=None,
+                                 rail_point=None, *, doc=None, **settings)
+miter_finger_interlock.make_miter_fingers(first, second, *, doc=None, **settings)
+```
+
+- `make_folded_bar` folds the tube pieces of `selection` (the first one starts the bar). `corners` is one
+  `unfolded_geometry.CornerSettings` for every corner, or one per corner in chain order; `open_corner` is the pair
+  where a closed frame opens. It makes a Folded Corner per corner and **recomputes the document**.
+- `make_unfolded_bar` makes the straight development of a bar, from X = 0 along +X, and **recomputes the document**.
+- `make_folded_corner` makes one corner of a bar; `make_folded_bar` already calls it for each corner.
+- `make_interlock` adds fingers or tabs at a corner of a Folded Bar, with its properties by name (`Count=5`,
+  `Tip="Chamfer"`, `Clearance=0.4`). An unknown property or value leaves the document as it was. Recompute to fold
+  it into the bar.
+- `make_tab_interlock` makes tabs on the wall `crossbar_sub` of the crossbar and slots in the face `rail_sub` of the
+  rail, at a T joint; `make_miter_fingers` makes fingers at a corner of two End Miters, each face given as
+  `(piece, "Face3")` or `(piece, "Face3", point)`. Settings by name (`interlock.TAB_PROPERTIES`,
+  `interlock.FINGER_PROPERTIES`).
+
+```python
+from freecad.maxproframe.folded_bar import make_folded_bar, make_unfolded_bar
+from freecad.maxproframe.interlock import make_interlock
+from freecad.maxproframe.miter_finger_interlock import make_miter_fingers
+from freecad.maxproframe.tab_interlock import make_tab_interlock
+from freecad.maxproframe.unfolded_geometry import CornerSettings
+
+bar = make_folded_bar(["Profile_000", "Profile_001", "Profile_002"], CornerSettings(outer_radius=8.0))
+flat = make_unfolded_bar(bar)
+fingers = make_interlock(bar, "Profile_000", "Profile_001", Count=3)
+tabs = make_tab_interlock("Crossbar", "Face2", "Rail", "Face4", Count=2)
+corner = make_miter_fingers(("Profile_000_Mt", "Face7"), ("Profile_001_Mt", "Face9"), Count=3)
+```
+
+### Patterns, links and lines
+
+```python
+profile_pattern.make_profile_pattern(piece, edge, mode="Count and pitch", count=1, pitch=100.0,
+                                     sense="Edge sense", faces=(), *, doc=None)
+create_link.makeLink(source, *, doc=None)
+parametric_line.make_line_from_vertex(vertex, direction, length, custom=None, recompute=True, plane=None,
+                                      angle=None, *, doc=None)
+parametric_line.make_line_between_vertices(vertex1, vertex2, *, doc=None)
+```
+
+- `make_profile_pattern` copies `piece` along the straight `edge` (`(object, "Edge3")`) as `App::Link`s, made at
+  the next recompute. `mode` is `"Count and pitch"` (`count` copies `pitch` mm apart, `sense` `"Edge sense"`,
+  `"Inverted"` or `"Symmetric"`) or `"Between faces"` (`count` copies spread between the two `faces`). The pattern
+  goes in the document of the piece; a piece object from another document than `doc` is refused.
+- `makeLink` makes an attachable MaxProFrame Link to `source`, labelled `<label>_Link`, and **recomputes `doc`**.
+- `make_line_from_vertex` draws a parametric line from `(object, "Vertex1")`, `length` mm along `direction`: `"+X"`
+  ... `"-Z"`, `"Custom"` (the global vector `custom`) or `"Angle"` (`angle` degrees in the global `plane` `"XY"`,
+  `"XZ"` or `"YZ"`). It recomputes `doc` unless `recompute=False`.
+- `make_line_between_vertices` joins two vertices, follows them when they move, and **recomputes `doc`**.
+
+```python
+from freecad.maxproframe.create_link import makeLink
+from freecad.maxproframe.parametric_line import make_line_between_vertices, make_line_from_vertex
+from freecad.maxproframe.profile_pattern import make_profile_pattern
+
+pattern = make_profile_pattern("Profile_004_Tr", ("Outline", "Edge1"), count=4, pitch=150.0)
+link = makeLink("Frame")
+post = make_line_from_vertex(("Outline", "Vertex1"), "+Z", 750.0, recompute=False)
+brace = make_line_between_vertices(("Outline", "Vertex1"), ("Outline", "Vertex3"))
+```
+
+### Piece IDs, BOM and cut list
+
+```python
+populate_ids.populate_ids(sel_profiles, sel_links, doc_profiles, doc_links, numbering_type, allow_duplicated,
+                          group_ids_for_identical, include_part_count_in_pid, keep_existing, numbering_scheme,
+                          start_number="1", start_letter="A", profiles_prefix="", links_prefix="", *, doc=None) -> None
+populate_ids.reset_ids(profiles, links, *, doc=None) -> list[tuple[obj, str]]
+create_bom.make_bom_from_objects(objects, *, name=None, full_parent_path=False, include_links=False, group=False,
+                                 cut_list=False, stock_length=6000.0, kerf=1.0, bom_spreadsheet=None,
+                                 cutlist_spreadsheet=None, doc=None) -> tuple[sheet, sheet | None]
+create_bom.make_bom(profiles_data, links_data, bom_name="BOM", spreadsheet=None, *, doc=None) -> sheet
+create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None, *, doc=None) -> sheet
+```
+
+- `populate_ids` writes the `PID` of the given pieces and links, as Populate IDs does. Expand groups and Parts first
+  with `_utils.get_profiles_and_links_from_object`; `doc_profiles`/`doc_links` are the pieces and links whose IDs
+  are taken already (`_utils.get_profiles_and_links_from_document`). `numbering_type` is a key of
+  `populate_ids.NUMBERING_MODES` (`"all_numbers"`, `"all_letters"`, ...), `numbering_scheme` one of
+  `NUMBERING_SCHEMES` (`"fill_selection"`, `"fill_document"`, `"continue_document"`, `"start_at"`). A prefix that
+  would read back as part of the ID (`"P"` before letters, a digit or `" x"` before numbers) and, with `"start_at"`,
+  a start value that is not a whole number from 1 or letters A-Z are refused with `ValueError`.
+- `reset_ids` clears the IDs, as Reset IDs does, and returns each object changed with the ID it had.
+- `make_bom_from_objects` writes the BOM of pieces, links, groups, Parts or fusions, as Create BOM does, and with
+  `cut_list=True` the cut list in `stock_length` bars with `kerf`. The BOM sheet is `name` (by default
+  `<label>_BOM` for one object, else `BOM`), the cut list `<name>_CutList`; `bom_spreadsheet` and
+  `cutlist_spreadsheet` rewrite existing sheets. It returns both sheets.
+- `make_bom` and `make_cut_list` are the lower-level writers it uses (rows of `create_bom.traverse_assembly`, bars of
+  `best_fit.best_fit_decreasing`); each returns its sheet.
+
+```python
+from freecad.maxproframe._utils import get_profiles_and_links_from_document
+from freecad.maxproframe.create_bom import make_bom_from_objects
+from freecad.maxproframe.populate_ids import populate_ids, reset_ids
+
+pieces, links = get_profiles_and_links_from_document(doc=doc)
+populate_ids(
+    pieces, links, pieces, links,
+    numbering_type="all_numbers", allow_duplicated=False, group_ids_for_identical=True,
+    include_part_count_in_pid=False, keep_existing=False, numbering_scheme="fill_document",
+)
+bom, cut_list = make_bom_from_objects(["Frame"], cut_list=True, stock_length=6000.0, kerf=2.0)
+cleared = reset_ids(pieces, links)
+```
+
+### Recompute MaxProFrame objects
+
+```python
+_utils.recompute_frame_objects(*, doc=None) -> list
+```
+
+Recomputes the profiles, trims and cutouts of `doc`, each after the frame objects it is made from, as the
+**Recompute MaxProFrame objects** command does, and returns them in the order they were recomputed (a piece once
+per piece made from it). It does not recompute the document: Folded Bars, patterns and other objects are left as
+they are, so prefer `doc.recompute()` in scripts.
+
+```python
+from freecad.maxproframe._utils import recompute_frame_objects
+
+recomputed = recompute_frame_objects(doc=doc)
+```
+
+## describe()
+
+```python
+describe.describe(obj, subelement=None, *, doc=None) -> dict
+```
+
+`describe` tells what an object is in frame terms, as plain JSON data (str, float, int, bool, None, lists and dicts).
+It changes nothing in the document. Numbers are rounded to 6 decimals.
+
+Every object gives:
+
+| Key | Value |
+|---|---|
+| `name`, `label` | The object's Name and Label. |
+| `type` | `"Profile"`, `"EndMiter"`, `"Notch"`, `"ExtendCut"`, `"ExtrudedCutout"`, `"DrillHole"`, `"FoldedBar"`, `"Link"`, ... else the FreeCAD TypeId. |
+| `frame`, `units` | `"global"`, and `{"length": "mm", "angle": "deg"}`. |
+| `bound_box` | `{"min": [x, y, z], "max": [x, y, z]}` in global coordinates, or None without a shape. |
+| `linked` | A Link only: the reference of the object it links. |
+
+A piece (a Profile, or a trim, cutout or hole made from one) adds:
+
+| Key | Value |
+|---|---|
+| `family`, `section_family`, `size`, `material`, `width`, `height` | The section; `family` is the catalog family as `make_profile` takes it. |
+| `length` | The cut length the cut list gives. |
+| `profile`, `base`, `derived` | References: the profile under the piece, the piece it is made from (None for a Profile), the pieces made from it. |
+| `axes` | Global unit vectors of the section: `x` across the width, `y` across the height, `z` along the axis from end A to end B. |
+| `start`, `end` | The points of the path line level with ends A and B. |
+| `path` | The path edge (reference with `sub`), its `length`, and `points` `{"A": [...], "B": [...]}`. |
+| `ends` | `{"A": [...], "B": [...]}`: the treatments of each end, from the profile up: `bevel` (`angle_y`, `angle_x`), `miter` (`boundary`, `angle` from a square cut, `gap`, `extend`), `extend_cut` (`boundary`, `angle`, `gap`), `notch` (`boundary`, `gap`), each with `by`, the object making it. |
+| `unresolved_treatments` | Treatments whose end cannot be read, each with a `reason`. Empty on a well-formed frame. |
+| `cutouts`, `holes` | `{by, type, face, sketch, cut_type}` and `{by, face, vertex, diameter, count, cut_type}`. |
+| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute). |
+
+**End A** is the end the cut list and the `BevelACut` properties call A: the lower position along the piece's axis
+(`axes.z` runs from A to B). It is not necessarily the first vertex of the path edge: `path.points` tells which path
+point is at A. On an End Miter, the `CuttingAngleA`/`CuttingAngleB` properties follow the order of the trimming
+boundaries, not the ends ([#221](https://github.com/sclMAX/MaxProFrame/issues/221)): read the angles of each end
+from `ends.A` and `ends.B`.
+
+With `subelement` (`"Face2"`, `"Edge5"`, `"Vertex1"`, or a path such as `"Profile.Face2"` on a Part or Link), the result adds
+`subelement`: its `sub`, `type` (`"Face"`, `"Edge"` or `"Vertex"`), `center` (global) and, on a piece, `owner` and
+`nearest_end` (`"A"` or `"B"`). A face adds:
+
+| Key | Value |
+|---|---|
+| `role` | `"end"`: a face looking along the axis that reaches end A or B (given in `end`). `"side"`: a face of the profile along the axis. `"cut"`: a flat face a cut made inside the piece, such as a wall of a slot or a cutout. None: a curved face across the axis, such as a round hole. |
+| `end` | `"A"` or `"B"` for an end face, else None. |
+| `side` | Where a side or cut face looks: its outward normal, `"left"`, `"right"`, `"bottom"` or `"top"`. |
+| `layer` | `"outer"` on the outline of the section, `"inner"` on the other faces of the profile. |
+| `wall` | The wall of a rectangular section the face belongs to. The inner face of the top wall of a tube looks to the `"bottom"` side, and its wall is `"top"`. None for end faces and round, open or custom sections. |
+| `reason` | Why one of them is None. |
+
+An edge or a vertex adds `faces` (each face it bounds, with its `sub` in the same form as the given one and the
+fields above), `end` (the end of its end faces, if one), `sides` and `walls`.
+
+References round-trip: give `(ref["name"], ref["sub"])` from any reference in the result back to a factory, or
+`ref["name"]` alone where it takes an object.
+
+```python
+from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
+from freecad.maxproframe.describe import describe
+
+info = describe("Profile_001_Mt", "Face3")
+face = info["subelement"]
+if face["role"] == "side" and face["layer"] == "outer":
+    make_extend_cut_profile("Profile_005", (face["owner"]["name"], face["sub"]))
+```
+
+## Worked example
+
+A 600 x 400 mm rectangular frame of 40 x 40 x 3 square tube, mitered at its four corners, with its BOM and cut list.
+Save it as `frame.py` and run `freecadcmd frame.py`. CI runs this block as it is (`tests/test_scripting_doc.py`).
+
+```python
+import FreeCAD as App
+import Part
+
+from freecad.maxproframe.create_bom import make_bom_from_objects
+from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
+from freecad.maxproframe.describe import describe
+from freecad.maxproframe.profile_factory import find_profiles, make_profile
+
+doc = App.newDocument("Frame")
+
+# The path: a 600 x 400 rectangle. Its edges are Edge1..Edge4: bottom, right, top, left.
+sketch = doc.addObject("Sketcher::SketchObject", "Outline")
+corners = [App.Vector(0, 0, 0), App.Vector(600, 0, 0), App.Vector(600, 400, 0), App.Vector(0, 400, 0)]
+for i in range(4):
+    sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+doc.recompute()
+
+# The section: read the size names from the catalog instead of guessing them.
+print("Sizes:", [entry["size"] for entry in find_profiles("Square Hollow", query="40x3")])
+
+# One profile per edge, in edge order: profiles[0] is on Edge1.
+profiles = make_profile([(sketch, [])], "Square Hollow", "40x3.0")
+doc.recompute()
+
+# One End Miter per profile, against the two profiles it meets at its corners.
+miters = []
+for i, profile in enumerate(profiles):
+    neighbours = [profiles[i - 1], profiles[(i + 1) % 4]]
+    miters.append(make_end_miter_profile(profile, neighbours))
+doc.recompute()
+
+# Check: each piece has one 45 degree miter at each end.
+for miter in miters:
+    info = describe(miter)
+    angles = {end: [cut["angle"] for cut in info["ends"][end]] for end in "AB"}
+    print(info["label"], info["length"], "mm", angles)
+
+# The BOM and the cut list of the four mitered pieces, in 6 m bars.
+bom, cut_list = make_bom_from_objects(miters, name="Frame_BOM", cut_list=True, stock_length=6000.0)
+doc.recompute()
+print("Sheets:", bom.Name, cut_list.Name)
+```
+
+It prints two pieces of 640 mm and two of 440 mm, each with one 45 degree miter at end A and one at end B, and the
+sheets `Frame_BOM` and `Frame_BOM_CutList`. Add `doc.saveAs("/path/to/frame.FCStd")` to keep the document.
+
+## Agents (MaxFCAgent)
+
+[MaxFCAgent](https://github.com/sclMAX/MaxFCAgent) drives FreeCAD for AI agents through workbench adapters.
+`freecad/maxproframe/agent_tools.py` is MaxProFrame's adapter: it implements
+[AGENT_API v1](https://github.com/sclMAX/MaxFCAgent/blob/main/docs/adr/0001-agent-api-v1.md) (`AGENT_API = 1`). It
+imports nothing heavy until a tool runs, never imports MaxFCAgent or the GUI, and only translates JSON params into
+calls of the factories above.
+
+| Tool | Factory |
+|---|---|
+| `maxproframe.find_profiles` | `find_profiles`, capped by `limit` (default 50): `{profiles, total, truncated}`; without a filter, the families with their size counts. |
+| `maxproframe.make_profile` | `make_profile`, with `edges` as `{name, sub}` references and `alignment` as `{x, y}`. |
+| `maxproframe.end_miter` | `make_end_miter_profile`. |
+| `maxproframe.notch` | `make_notch_profile`. |
+| `maxproframe.extend_cut` | `make_extend_cut_profile`, with `target` as a `{name, sub}` reference. |
+| `maxproframe.make_bom` | `make_bom_from_objects`, plus the rows of each sheet as written. |
+
+The module-level `describe` hook is `describe()`: MaxFCAgent's own `describe` tool hands MaxProFrame objects to it.
+The skill for agents, with the frame workflow and a worked example in tool calls, is
+[`freecad/maxproframe/agent/skill.md`](../freecad/maxproframe/agent/skill.md) (`SKILL`).
+
+The core calls `fn(**params)`, adding `doc=` and `warnings=` only to functions that take them, so `params`, `document`,
+`doc` and `warnings` are reserved names that no tool input uses. The core owns the transaction (one Undo step per call or
+batch) and recomputes after each mutating tool; the adapter does neither. A `ValueError` becomes the agent's
+`invalid_params`, any other exception `execution_error`.

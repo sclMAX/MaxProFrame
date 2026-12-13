@@ -151,6 +151,8 @@ The Addon Manager shows an update when a new version is published. Each version 
 
 The [tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md) walks through a complete frame step by step, and the [profile task panel reference](https://github.com/sclMAX/MaxProFrame/blob/main/docs/commands.md) explains alignment, offsets and per-edge settings.
 
+To build frames from a Python script or an AI agent, without the GUI, see the [scripting guide](https://github.com/sclMAX/MaxProFrame/blob/main/docs/scripting.md).
+
 ### Keyboard shortcuts
 
 Every shortcut is **M** followed by one letter: press M, release it, then press the letter.

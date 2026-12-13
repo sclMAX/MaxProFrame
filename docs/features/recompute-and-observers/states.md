@@ -120,8 +120,8 @@ The mark is the document's name in `PieceFollower._waiting`. Which triggers appl
 stateDiagram-v2
     [*] --> Unmarked
     Unmarked --> Marked: wait(doc)
-    Marked --> Following: before recompute [concerns(doc)]
-    Marked --> Unmarked: before recompute [not concerns(doc)]
+    Marked --> Following: recompute starts [concerns(doc)]
+    Marked --> Unmarked: recompute starts [not concerns(doc)]
     Following --> Unmarked: follow(doc) returns
     Following --> Marked: follow(doc) raises
     Marked --> [*]: document deleted
@@ -135,10 +135,22 @@ stateDiagram-v2
 | Unmarked | Marked | An object is restored into the document (open, paste, duplicate) | document `Restoring` | `PieceFollower.slotCreatedObject` |
 | Unmarked | Marked | `Visibility` of a piece made on another changes; an `OWN_LINKS` property of a follower is set | not `Recomputing`, not `Restoring`, not inside `follow` (`_following`) | `PieceFollower.slotChangedObject` |
 | Unmarked | Marked | Undo or Redo | — | `PieceFollower.slotUndoDocument`, `slotRedoDocument` |
-| Marked | Following | The document starts a recompute | `concerns(doc)` | `PieceFollower.slotBeforeRecomputeDocument` (removes the mark first) |
-| Marked | Unmarked | The document starts a recompute | not `concerns(doc)` | `slotBeforeRecomputeDocument` |
+| Marked | Following | The document starts a recompute: `slotBeforeRecomputeDocument` with the GUI and on FreeCAD 26.3; on FreeCAD 1.1.4 under `freecadcmd`, where that slot never fires, the first `slotRecomputedObject` of a document recompute (document `Recomputing`) | `concerns(doc)`; once per recompute (`_followed`) | `PieceFollower.slotBeforeRecomputeDocument`, `slotRecomputedObject`, `_follow_if_waiting` (removes the mark first) |
+| Marked | Unmarked | The document starts a recompute, as above | not `concerns(doc)` | `slotBeforeRecomputeDocument`, `slotRecomputedObject`, `_follow_if_waiting` |
 | Following | Marked | `follow(doc)` raises | — | Marked again and re-raised, so FreeCAD reports it in the Report view and the next recompute retries |
 | any | (gone) | The document is deleted | — | `PieceFollower.slotDeletedDocument` |
+
+**Follow at the first object (FreeCAD 1.1.4 headless).** `_followed` records, per document, how the recompute
+running now had its chance to follow: before it started, at its first object, or followed at its first object. A
+recompute of one object (`obj.recompute()`, document not `Recomputing`) follows nothing and keeps the mark for the
+next document recompute. When the follow ran at the first object, followers that recompute had already computed
+against the piece they linked before stay touched; at `slotRecomputedDocument` each of them is recomputed once,
+followed by every object using it, in dependency order (`_recompute_touched_followers`, guarded by `_COMPUTING_AGAIN` so that it starts no other follow). The record heals
+itself: a recompute that raised before `slotRecomputedDocument` leaves it behind, and the next thing done in the
+document outside a recompute (`wait`, or a `slotRecomputedObject` while the document is not `Recomputing`) removes
+it (`_over_unless_recomputing`), so a stale record does not turn the follow off; the `PieceFollower` docstring gives
+the exact retry. With the GUI and on FreeCAD 26.3 the record is set by `slotBeforeRecomputeDocument` and the
+first-object path does nothing.
 
 ## Qt wrapper of a Python-owned top-level widget
 

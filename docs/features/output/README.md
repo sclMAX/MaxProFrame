@@ -31,7 +31,7 @@ defined in the [glossary](../../glossary.md).
 | Command | Name in the UI, shortcut | Does | Code |
 |---|---|---|---|
 | `MaxProFrame_PopulateIDs` | Populate IDs, `M, U` | Task panel. Writes a piece ID (`PID`) on the selected profiles and links, with numbering options. | `populate_ids_tool.py:PopulateIDsCommand`, `PopulateIDsTaskPanel`; `populate_ids.py:populate_ids` |
-| `MaxProFrame_ResetIDs` | Reset IDs | Asks for confirmation, then clears the IDs of the selection. | `populate_ids_tool.py:ResetIDsCommand`, `ids_to_clear` |
+| `MaxProFrame_ResetIDs` | Reset IDs | Asks for confirmation, then clears the IDs of the selection. | `populate_ids_tool.py:ResetIDsCommand`; `populate_ids.py:ids_to_clear`, `reset_ids` |
 | `MaxProFrame_CreateBalloons` | Create Balloons, `M, O` | One TechDraw balloon with the ID of each piece of a view that has none yet. | `create_edit_balloons_tool.py:CreateBalloonsCommand`, `create_balloons` |
 | `MaxProFrame_RefreshBalloons` | Refresh Balloons | Moves the arrows to their pieces and rewrites the texts with the current IDs. | `create_edit_balloons_tool.py:RefreshBalloonsCommand`, `refresh_balloons` |
 | `MaxProFrame_CreatePieceTable` | Piece Table | Spreadsheet of the pieces of one or more views (one row per ID), shown on the page; refreshed when run again on the same views. | `create_piece_table_tool.py:CreatePieceTableCommand`; `piece_table.py:table_rows`, `write_table` |
@@ -97,7 +97,7 @@ flowchart TB
 | PopulateIDsTaskPanel | Loads `populate_ids.ui`, restores the options from the preferences, takes the selection when it opens, validates the first letter and prefixes on OK, saves the options, calls `populate_ids`. Transaction "Populate IDs". | `populate_ids_tool.py:PopulateIDsTaskPanel` |
 | populate_ids | Picks the reserved IDs, the strategy and the generators, groups identical pieces, writes `PID` and the optional count. | `populate_ids.py:populate_ids`, `IdGenerator`, `group_identical_profiles`, `update_counts` |
 | set_profile_pid, sync_copies | Write an ID on the profile a piece is made from (its *source*) and on the selected piece, then on its pattern copies. | `populate_ids.py:set_profile_pid`, `profile_source`, `sync_copies` |
-| ResetIDsCommand | Counts the IDs to clear, asks Yes/No, clears them in transaction "Reset IDs", lists them in the Report view. | `populate_ids_tool.py:ResetIDsCommand`, `ids_to_clear`, `own_pid` |
+| ResetIDsCommand | Counts the IDs to clear, asks Yes/No, clears them in transaction "Reset IDs", lists them in the Report view. | `populate_ids_tool.py:ResetIDsCommand`; `populate_ids.py:ids_to_clear`, `reset_ids`, `own_pid` |
 | Balloon commands | Find the pieces of a view, create a `TechDraw::DrawViewBalloon` per piece with an ID and no balloon, or re-place existing balloons. | `create_edit_balloons_tool.py:create_balloons`, `create_balloon`, `place_balloon`, `refresh_balloons` |
 | ViewPicker | Waits for one click on a TechDraw view (Esc or a selection outside TechDraw cancels); shared by the balloon and piece table commands. | `create_edit_balloons_tool.py:ViewPicker`, `pick_view`, `cancel_view_pick` |
 | apply_in_transaction | Runs a change as one undo step; on an exception aborts it and reports the error. | `create_edit_balloons_tool.py:apply_in_transaction` |

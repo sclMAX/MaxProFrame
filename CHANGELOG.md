@@ -1,5 +1,24 @@
 ## Changelog
 
+* Unreleased
+
+  MaxProFrame can be scripted without the GUI, by Python scripts and by AI agents such as [MaxFCAgent](https://github.com/sclMAX/MaxFCAgent). See the new [scripting guide](https://github.com/sclMAX/MaxProFrame/blob/main/docs/scripting.md).
+
+  **Improvements**
+  - **Headless scripting API**: every command has a public function with explicit inputs instead of the selection and the task panel. `make_profile` creates profiles on sketch edges from a catalog family and size, or from dimensions, and `find_profiles` lists the catalog sizes. `describe` tells what a piece is in frame terms, as plain data in global coordinates: its family, size, length, the cuts at its ends A and B, and for a face, edge or vertex which end or side of the piece it is. Objects are given by Name or Label, elements as `"Face3"` or a path such as `"Box.Edge3"`, and every reference `describe` returns goes back in unchanged. A wrong input raises `ValueError` naming the valid options, or the closest ones, before anything is created. Lengths are in mm and angles in degrees; the functions open no transaction and leave the recompute to the caller.
+  - **Runs under `freecadcmd`**: the modules that hold these functions import in FreeCAD without the GUI; registering a command no longer needs it.
+  - **Adapter for AI agents**: `agent_tools.py` implements [AGENT_API v1](https://github.com/sclMAX/MaxFCAgent/blob/main/docs/adr/0001-agent-api-v1.md) of MaxFCAgent: tools to query the catalog, create profiles, miter, notch and extend or cut pieces and write the BOM, a `describe` hook, and a skill with the frame workflow.
+
+  **Fixes**
+  - **Folded Bars and Profile Patterns follow new pieces without the GUI on FreeCAD 1.1.4**: a trim, cutout or drill hole made on a tube of a Folded Bar, or on the piece of a pattern, by a script under `freecadcmd` is folded or copied at the next recompute, as with the GUI. FreeCAD 1.1.4 without the GUI does not announce a recompute before it starts, so they did not follow it.
+
+  **Changes for scripts that call the functions directly**
+  - `populate_ids` refuses, with `ValueError` and before writing any ID, a prefix that would read back as part of the ID (`"P"` before letters, a digit or `" x"` before numbers) and, with `"start_at"`, a start number that is not a whole number from 1 or a start letter that is not letters A-Z.
+  - `make_interlock` removes the Interlock it made when it refuses its values, leaving the document as it was.
+  - `make_bom` and `make_cut_list` return the sheet they wrote.
+  - The End Miter, Notch, Extend / Cut, Drill Hole, Interlock and Folded Corner functions refuse a body that is no profile, an unknown joint or a drill vertex off the plane of the face with `ValueError`, and create nothing.
+  - `make_profile_pattern` refuses a piece given as an object of another document than `doc`; the pattern is made in the document of the piece.
+
 * v1.17.4 (2026-12-12)
 
   **Documentation**

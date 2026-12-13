@@ -42,7 +42,7 @@ stateDiagram-v2
 | Numbered | Numbered (new value) | OK in Populate IDs | *Keep existing IDs* off (with it on, pieces with an ID are dropped from the selection) | `populate_ids` (`if keep_existing`) |
 | any | Counted | OK in Populate IDs | *Group IDs* and *Include Count* both on | `populate_ids` → `update_counts` → `set_piece_pid`, `set_link_pid` |
 | Counted (unselected piece) | Counted (new count) | Populate IDs on other pieces | piece carries an ID just assigned, or an ID the selection left and it shows a count | `update_counts` (`base in assigned or base in vacated and pid != base`) |
-| Numbered / Counted | NoID | Reset IDs, answer Yes | selection has at least one own `PID` to clear | `ResetIDsCommand.Activated`, `ids_to_clear`, `set_profile_pid(o, "")` |
+| Numbered / Counted | NoID | Reset IDs, answer Yes | selection has at least one own `PID` to clear | `ResetIDsCommand.Activated` → `populate_ids.reset_ids` (`ids_to_clear`, `set_profile_pid(o, "")`) |
 | any | previous | Undo | — | transactions "Populate IDs", "Reset IDs" |
 
 Where the value lives:
