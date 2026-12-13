@@ -35,7 +35,8 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
   face")." Adjustment (L3): JSON-safe primitives only. L5: "Every reference that describe() returns (object Name
   plus sub-element name) must be accepted unchanged by the make_* factories. [...] Include both Name and Label."
   "Coordinates in describe: global coordinates in mm (Placement resolved through parent Part/Body containers). State
-  the frame explicitly in the output, e.g. "frame": "global"."
+  the frame explicitly in the output, e.g. "frame": "global"." L7: describe() emits sub-element references in the
+  same form check_subelement accepts (including link paths such as "Box.Edge3").
 - S6 (T6) "Headless catalog query. Confirm that library_manager.get_all_profiles() (library_manager.py:1513) works
   without the GUI. If useful, add a thin find_profiles(family=None, query=None) -> list[dict]."
 - S7 (T7) "Headless guarantee. The factory, describe and catalog modules must import under freecadcmd without
@@ -45,8 +46,9 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 
 ## Tasks
 - [x] T0 S0+S7: add_command guard + freecadcmd import test (inline) — commit: dc9f77b (RED: 5 modules AttributeError addCommand; GREEN test_headless_import, test_command_types, test_compat_regression on 1.1.4; assess medium, under_budget, not due)
-- [x] T1 S1+S6: make_profile + catalog lookup (find_profiles), panel calls it; module freecad/maxproframe/profile_factory.py — commit: see git log, the commit after 75b6fc2 (writer: test_profile_factory 24/24 RED->GREEN, 35 existing modules OK; independent verify mxl1ffwp: S1/S6/S7/S8 met, 112 tests, no blocking; parent added dims-not-a-number ValueError (RED->GREEN) + 6 pinning tests, 31/31)
+- [x] T1 S1+S6: make_profile + catalog lookup (find_profiles), panel calls it; module freecad/maxproframe/profile_factory.py — commit: 37f891c (writer: test_profile_factory 24/24 RED->GREEN, 35 existing modules OK; independent verify mxl1ffwp: S1/S6/S7/S8 met, 112 tests, no blocking; parent added dims-not-a-number ValueError (RED->GREEN) + 6 pinning tests, 31/31)
 - [x] T2 S2: per-command factory audit and gaps (Link, PopulateIDs, FoldedBar, ParametricLine, BOM doc param, Balloons) — commit: 75b6fc2 (writer: shared _utils helpers resolve_object/check_subelement/check_choice/name_and_label; Link lazy GUI imports + ProfilePattern headless recompute; reset_ids, make_line_between_vertices, make_bom_from_objects extracted; test_headless_factories 17/17, ~60 existing modules OK. Deferred per L5: Balloons, RefreshBalloons, PieceTable. Reported gaps: AddExtrudeCutout command logic (create_extruded_cutout_tool.py:755-790, ~25 lines), RecomputeFrameForgeObjects (utilities.py:56-76), ExtendCut/EndMiter/Notch/DrillHole/TabInterlock/MiterFingers factories not yet run headless)
+- [ ] T2b S2+S3+S4: review/verify follow-ups (R3-001 parametric line sub forms, R2-pattern-doc-rebind, R3-002/L8 populate_ids messages and tests, R3-003..R3-005, suggestions) + AddExtrudeCutout and RecomputeFrameForgeObjects factories — commit: -
 - [ ] T3 S5: describe(obj, sub) — commit: -
 - [ ] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: -
 - [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
@@ -72,3 +74,13 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   T1 land (T7 is part of T0 here).
 - L4 Survey evidence (FreeCADCmd 26.3, GuiUp 0): 14/19 modules import; the 5 failures all come from
   `Gui.addCommand`; a hand-built Profile without ViewProviderProfile recomputes Valid.
+- L6 Native review (lineage review-0762a8b5821da5bd, range ad2e4b2..37f891c, escalated item 3, lenses risk/reliability/readability): approved and acknowledged (authority burned). 11 advisory findings, non-blocking: R2-duplicated-freecadcmd-runner, R2-families-arg, R2-hardcoded-profile-name, R2-pattern-doc-rebind (WARNING), R2-reset-ids-result-discarded, R2-task-log-missing-sha (fixed in this file), R3-001 parametric line command sub-element forms (WARNING), R3-002 populate_ids stricter for direct callers (WARNING), R3-003, R3-004, R3-005.
+- L7 (MaxFCAgent, 2026-12-12): all T1 deviations accepted (size optional with dims; family required; make_fillet and
+  pre_extend; Body parent falls back with a warning; Custom Profile raises ValueError for now). "check_subelement
+  accepting link paths ("Box.Edge3") is useful; please make describe() emit the same form, so references round-trip."
+  They will warn before their T5 holds freecad-agents.lock for several minutes per part.
+- L8 Independent verify of T2 (mxl2hi0e, 34 modules OK): no regression for existing callers; S7/S8 met; S3/S4 met for
+  T2 (rest is T4); S2 partly met: AddExtrudeCutout folded-bar pick + container placement only in the command
+  (create_extruded_cutout_tool.py:756-772) and RecomputeFrameForgeObjects (utilities.py:66+) not extracted. Parent
+  decision: fill both in T2b together with the native review warnings (R3-001, R2-pattern-doc-rebind, R3-002 pinning)
+  and the suggestions; populate_ids bad start value message must list valid options (L5).
