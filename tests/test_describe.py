@@ -246,6 +246,29 @@ class TestTreatments(DescribeCase):
             notched["ends"], {"A": [], "B": [{"type": "notch", "by": ref(notch), "boundary": ref(beam), "gap": 0.0}]}
         )
 
+    def test_every_boundary_of_a_trim_is_reported(self):
+        beam, top, cut, notch = self.tee()
+        post = cut.TrimmedBody
+        # A Notch cuts against its first boundary only; one given more (by hand, an older file) still names each.
+        notch.TrimmingBoundary = [(beam, ""), (post, "")]
+        self.doc.recompute()
+        self.assertEqual((notch.getStatusString(), len(notch.TrimmingBoundary)), ("Valid", 2))
+
+        result = self.describe(notch)
+
+        notching = {"type": "notch", "by": ref(notch), "gap": 0.0}
+        self.assertEqual(result["ends"], {"A": [], "B": [{**notching, "boundary": ref(beam)}]})
+        self.assertEqual(
+            result["unresolved_treatments"],
+            [
+                {
+                    **notching,
+                    "boundary": ref(post),
+                    "reason": "a Notch cuts against its first boundary only: this one cuts nothing",
+                }
+            ],
+        )
+
     def holed(self):
         """A drill hole on the top face of a profile, then a sketch cutout on the top face of that hole piece."""
         from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
@@ -412,6 +435,20 @@ class TestSubElements(DescribeCase):
         self.assertTrue(result["walls"])
         self.assertEqual(result["walls"], sorted({face["wall"] for face in result["faces"] if face["wall"]}))
 
+    def test_faces_of_an_edge_or_vertex_given_by_a_path_keep_that_path(self):
+        from freecad.maxproframe._utils import check_subelement
+
+        for element in ("Vertex1", "Edge1"):
+            sub = f"{self.profile.Name}.{element}"
+
+            faces = self.describe(self.part, sub)["subelement"]["faces"]
+
+            direct = self.describe(self.profile, element)["subelement"]["faces"]
+            self.assertTrue(direct)
+            self.assertEqual(faces, [{**face, "sub": f"{self.profile.Name}.{face['sub']}"} for face in direct])
+            for face in faces:
+                self.assertEqual(check_subelement(self.part, face["sub"]), face["sub"])
+
     def test_link_path_sub_element_round_trips(self):
         from freecad.maxproframe._utils import check_subelement
 
@@ -434,6 +471,62 @@ class TestSubElements(DescribeCase):
             module().describe("NoSuchProfile", doc=self.doc)
         self.assertIn("NoSuchProfile", str(caught.exception))
         self.assertEqual(before, self.snapshot())
+
+
+class TestCutFaces(DescribeCase):
+    def slotted(self):
+        """A 100 x 10 mm slot through the top wall only of a profile along X (0 -> 300), on its axis."""
+        from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
+
+        (profile,) = self.profiles(self.sketch(((0, 0, 0), (300, 0, 0))), "Edge1")
+        top = face_name(profile, Z, lambda center: abs(center.z - 20) < 1e-6)
+        slot = self.doc.addObject("Sketcher::SketchObject", "Slot")
+        slot.Placement = App.Placement(App.Vector(0, 0, 20), App.Rotation())
+        corners = [(100, -5), (200, -5), (200, 5), (100, 5)]
+        for start, end in zip(corners, corners[1:] + corners[:1]):
+            slot.addGeometry(Part.LineSegment(App.Vector(*start, 0), App.Vector(*end, 0)), False)
+        self.doc.recompute()
+        cutout = make_extruded_cutout(slot, (profile, (top,)))
+        cutout.CutType = "One wall"
+        self.doc.recompute()
+        self.assertEqual(cutout.getStatusString(), "Valid")
+        self.assertAlmostEqual(profile.Shape.Volume - cutout.Shape.Volume, 100 * 10 * 3, places=3)
+        return cutout
+
+    def test_slot_walls_are_cut_faces_of_the_wall_they_go_through(self):
+        cutout = self.slotted()
+        faces = {
+            # End A is at x = 300: the wall at x = 100 looks towards it, the one at x = 200 towards end B.
+            "looks to A": face_name(cutout, X, lambda center: abs(center.x - 100) < 1e-6),
+            "looks to B": face_name(cutout, -X, lambda center: abs(center.x - 200) < 1e-6),
+            # Local X (right) is global -Y.
+            "looks right": face_name(cutout, -Y, lambda center: abs(center.y - 5) < 1e-6),
+            "looks left": face_name(cutout, Y, lambda center: abs(center.y + 5) < 1e-6),
+        }
+
+        described = {key: self.describe(cutout, sub)["subelement"] for key, sub in faces.items()}
+
+        self.assertEqual(
+            {
+                key: [item[field] for field in ("role", "end", "side", "layer", "wall")]
+                for key, item in described.items()
+            },
+            {
+                "looks to A": ["cut", None, None, None, "top"],
+                "looks to B": ["cut", None, None, None, "top"],
+                "looks right": ["cut", None, "right", None, "top"],
+                "looks left": ["cut", None, "left", None, "top"],
+            },
+        )
+
+    def test_the_end_faces_of_a_slotted_piece_stay_its_ends(self):
+        cutout = self.slotted()
+        at_a = face_name(cutout, X, lambda center: abs(center.x - 300) < 1e-6)
+        at_b = face_name(cutout, -X, lambda center: abs(center.x) < 1e-6)
+
+        described = [self.describe(cutout, sub)["subelement"] for sub in (at_a, at_b)]
+
+        self.assertEqual([(item["role"], item["end"]) for item in described], [("end", "A"), ("end", "B")])
 
 
 class TestOtherObjects(DescribeCase):

@@ -455,15 +455,20 @@ def make_profile_pattern(
 
     ``piece``: the profile, trim, cutout or Folded Bar to copy, or its Name in ``doc`` (by default the active
     document). One rule for documents: the piece is found first, then every other Name is looked up, and the
-    pattern made, in the document of the piece; ``doc`` only finds a piece given by its Name. ``edge``: (object or
-    its Name, "EdgeN"; a path such as "Box.Edge3" into a Part or link). ``mode``: one of MODES. Count and pitch:
-    ``count`` copies ``pitch`` mm apart (center to center), along the edge, against it or on both sides (``sense``,
-    one of SENSES). Between faces: ``count`` copies spread between the two ``faces``, each (object or its Name,
+    pattern made, in the document of the piece; a piece given as an object of another document than ``doc`` is
+    refused. ``edge``: (object or its Name, "EdgeN"; a path such as "Box.Edge3" into a Part or link). ``mode``: one
+    of MODES. Count and pitch: ``count`` copies ``pitch`` mm apart (center to center), along the edge, against it or
+    on both sides (``sense``, one of SENSES). Between faces: ``count`` copies spread between the two ``faces``, each (object or its Name,
     "FaceN"). It joins the folder or Part/Body holding the piece before it links to anything, as its copies do.
-    ValueError, before anything is made, for a Name in no object, a sub-element that is not one, or an unknown mode
-    or sense. No transaction, no recompute.
+    ValueError, before anything is made, for a Name in no object, a piece of another document than ``doc``, a
+    sub-element that is not one, or an unknown mode or sense. No transaction, no recompute.
     """
     piece = resolve_object(piece, doc)
+    if doc is not None and piece.Document.Name != doc.Name:
+        raise ValueError(
+            f"The piece '{piece.Name}' is in the document '{piece.Document.Name}', not in the given document "
+            f"'{doc.Name}'."
+        )
     doc = piece.Document
     edge_obj = resolve_object(edge[0], doc)
     edge = (edge_obj, check_subelement(edge_obj, edge[1], "Edge"))

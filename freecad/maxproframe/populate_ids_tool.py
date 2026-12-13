@@ -339,9 +339,9 @@ class ResetIDsCommand:
             for s in sel:
                 get_profiles_and_links_from_object(sel_profiles, sel_links, s)
 
-            cleared = ids_to_clear(sel_profiles, sel_links)
+            to_clear = ids_to_clear(sel_profiles, sel_links)
             title = translate("MaxProFrame", "Reset IDs")
-            if not cleared:
+            if not to_clear:
                 message = translate("MaxProFrame", "The selection has no IDs to reset.")
                 App.Console.PrintMessage("{}: {}\n".format(title, message[:1].lower() + message[1:]))
                 Gui.getMainWindow().statusBar().showMessage(message, STATUS_TIMEOUT_MS)
@@ -352,7 +352,7 @@ class ResetIDsCommand:
                 title,
                 translate("MaxProFrame", "Reset the IDs of the selection?")
                 + "\n\n"
-                + translate("MaxProFrame", "IDs to clear: {}. Undo (Ctrl+Z) restores them.").format(len(cleared)),
+                + translate("MaxProFrame", "IDs to clear: {}. Undo (Ctrl+Z) restores them.").format(len(to_clear)),
                 QtGui.QMessageBox.Yes | QtGui.QMessageBox.No,
                 QtGui.QMessageBox.No,
             )
@@ -360,6 +360,7 @@ class ResetIDsCommand:
                 return
 
             App.ActiveDocument.openTransaction("Reset IDs")
+            # The report lists what reset_ids cleared.
             cleared = reset_ids(sel_profiles, sel_links)
             App.ActiveDocument.commitTransaction()
             # App.ActiveDocument.recompute()

@@ -198,6 +198,34 @@ class PopulateIdsTest(unittest.TestCase):
                 self.assertEqual(["5", "6", "C"], self.pids())
 
 
+class IdGeneratorStartTest(unittest.TestCase):
+    """IdGenerator holds the start-value rule populate_ids applies: one rule, one message (L11 R2-002)."""
+
+    def test_a_first_value_that_is_no_id_raises_the_populate_ids_message(self):
+        from freecad.maxproframe.populate_ids import IdGenerator
+
+        cases = {
+            ("number", "0"): "start number must be a whole number ≥ 1, got '0'",
+            ("number", "x"): "start number must be a whole number ≥ 1, got 'x'",
+            ("number", True): "start number must be a whole number ≥ 1, got True",
+            ("letter", "1"): "start letter must be letters A-Z, such as A or AA, got '1'",
+            ("letter", ""): "start letter must be letters A-Z, such as A or AA, got ''",
+        }
+        for (mode, value), message in cases.items():
+            with self.subTest(mode=mode, value=value):
+                with self.assertRaises(ValueError) as caught:
+                    IdGenerator(set(), mode, "start_at", value)
+                self.assertEqual(message, str(caught.exception))
+
+    def test_a_valid_first_value_starts_the_numbering(self):
+        # Pinning: the forms populate_ids already accepts.
+        from freecad.maxproframe.populate_ids import IdGenerator
+
+        for mode, value, first in (("number", " 7 ", "7"), ("number", 7, "7"), ("letter", " c ", "C")):
+            with self.subTest(mode=mode, value=value):
+                self.assertEqual(first, IdGenerator(set(), mode, "start_at", value).next())
+
+
 class InterlockRefusalTest(unittest.TestCase):
     """make_interlock refused inside an App::Part: no object, no Part member and no Interlocks entry is left."""
 

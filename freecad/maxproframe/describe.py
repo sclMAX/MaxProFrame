@@ -4,6 +4,7 @@ Headless: no GUI, no transaction, no recompute, nothing in the document changes.
 """
 
 import re
+from typing import NamedTuple
 
 import FreeCAD as App
 import Part
@@ -35,10 +36,14 @@ TRIMS = {"End Miter": ("EndMiter", "miter"), "Notch": ("Notch", "notch"), "Exten
 SIDES = {(0, 1): "right", (0, -1): "left", (1, 1): "top", (1, -1): "bottom"}
 # Rectangular sections, hollow or solid: each flat side face lies on one of their four walls.
 WALLED_FAMILIES = ("Square Hollow", "Rectangular Hollow", "Square", "Flat Sections")
+# The hollow ones: a face a cut makes inside one of their walls (Thickness thick) belongs to that wall.
+HOLLOW_FAMILIES = ("Square Hollow", "Rectangular Hollow")
 X, Y, Z = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)
 
 
-def describe(obj: "App.DocumentObject | str", subelement: "str | None" = None, *, doc: "App.Document | None" = None):
+def describe(
+    obj: "App.DocumentObject | str", subelement: "str | None" = None, *, doc: "App.Document | None" = None
+) -> dict:
     """What ``obj`` is in frame terms, as a dict of JSON primitives (str, float, int, bool, None, lists, dicts).
 
     ``obj`` is a document object or its Name, looked up in ``doc`` (by default the active document). ``subelement``
@@ -61,15 +66,18 @@ def describe(obj: "App.DocumentObject | str", subelement: "str | None" = None, *
     - "length": the cut length of the cut list (property Length), else the profile length;
     - "profile", "base" (the piece it is made from, None for a Profile) and "derived" (pieces made from it): references;
     - "axes": global unit vectors of the section frame: "x" across the width (right), "y" across the height (top),
-      "z" along the axis from end A to end B. End A is the end MaxProFrame itself calls A (BevelACut, CuttingAngleA,
-      the cut list): the lowest axial position. It is not necessarily the first vertex of the path edge: "path"
+      "z" along the axis from end A to end B. End A is the end the cut list and BevelACut call A: the lowest axial
+      position. CuttingAngleA is the angle of that end only on a plain Profile (on an End Miter its angles follow
+      the order of the trimming boundaries). End A is not necessarily the first vertex of the path edge: "path"
       "points" gives which path point is at A and which at B;
     - "start" and "end": the points of the path line level with ends A and B of the piece;
     - "path": the edge the profile is drawn on (reference with "sub"), its "length" and its "points" {"A", "B"};
     - "ends": {"A": [...], "B": [...]}, the treatments of each end, from the profile up to this piece. Each has "type"
       and "by" (the object making it): "bevel" ("angle_y", "angle_x": BevelACutY/X or BevelBCutY/X), "miter"
       ("boundary", "angle" from a square cut, "gap", "extend"), "extend_cut" ("boundary", "angle", "gap"), "notch"
-      ("boundary", "gap"). A treatment whose end cannot be read goes in "unresolved_treatments" with a "reason";
+      ("boundary", "gap"), one per trimming boundary. A treatment whose end cannot be read, or a boundary the trim
+      does not cut against (a Notch or an Extend / Cut uses its first one only), goes in "unresolved_treatments"
+      with a "reason";
     - "cutouts": {"by", "type", "face", "sketch", "cut_type"} and "holes": {"by", "face", "vertex", "diameter",
       "count", "cut_type"}, from the profile up to this piece.
 
@@ -77,14 +85,22 @@ def describe(obj: "App.DocumentObject | str", subelement: "str | None" = None, *
 
     "subelement" holds "sub" (as given), "type" ("Face", "Edge" or "Vertex"), "center" (point; the point of a vertex)
     and, for an element of a piece, "nearest_end" ("A" or "B") and "owner" (the piece, a reference). A face adds
-    "role" ("end", "side" or None), "end" ("A"/"B" for an end face, by the way it looks along the axis), "side"
-    (where a side face looks to, its outward normal: "left", "right", "bottom", "top"), "layer" ("outer" on the
-    outline of the section, else "inner"), "wall" (the wall of a rectangular section, hollow or solid, the side face
-    belongs to: the inner face of the top wall of a tube looks to the "bottom" side, its wall is "top"; None for an end
-    face and on round, open or custom sections), and "reason" when one of them is None for lack of a reliable answer
-    (a curved or slanted face, a section without walls). An edge or a vertex adds "faces" (each face it bounds, with
-    its "sub" and the fields above), "end" (the end of the end faces among them, None unless one), "sides" and
-    "walls" (those of its side faces).
+    "role", "end", "side", "layer", "wall", and "reason" when one of them is None for lack of a reliable answer (a
+    curved or slanted face, a section without walls):
+
+    - "role": "end" for a face looking along the axis that reaches end A or B of the piece (its "end"); "side" for a
+      face of the profile itself along the axis; "cut" for a flat face a cut made inside the piece (a wall of a slot
+      or of a cutout), its "end" and "layer" None; None for a curved face across the axis (a round hole);
+    - "side": where a side or cut face looks to, its outward normal ("left", "right", "bottom", "top");
+    - "layer": "outer" on the outline of the section, "inner" on the other faces of the profile;
+    - "wall": the wall of a rectangular section, hollow or solid, a side face belongs to (the inner face of the top
+      wall of a tube looks to the "bottom" side, its wall is "top"), or of a hollow one whose thickness holds a cut
+      face (both walls of a slot through the top wall: "top"); None for an end face and on round, open or custom
+      sections.
+
+    An edge or a vertex adds "faces" (each face it bounds, with its "sub" in the form of the given one, a path
+    included, and the fields above), "end" (the end of the end faces among them, None unless one), "sides" and
+    "walls" (those of its side and cut faces).
     """
     obj = resolve_object(obj, doc)
     if subelement is not None:
@@ -252,16 +268,18 @@ def _trim_treatments(item):
             source, subs = proxy.getTarget(item)
             edge = source.getSubObject(subs[0])
             tangent = edge.tangentAt(edge.FirstParameter)
-            # The inward direction of a plane points into the member: along the edge at its first point.
-            planes = proxy.miter_planes(item)
-            for entry, plane in zip(entries, planes):
+            # One plane per boundary; a count that differs is an error, not a shorter list.
+            planes = list(zip(entries, proxy.miter_planes(item), strict=True))
+            for entry, plane in planes:
                 entry.update(angle=_number(plane.cut_angle()), extend=bool(item.MiterExtend))
-            return [(entry, plane.inward.dot(tangent) > 0, None) for entry, plane in zip(entries, planes)]
+            # The inward direction of a plane points into the member: along the edge at its first point.
+            return [(entry, plane.inward.dot(tangent) > 0, None) for entry, plane in planes]
         # The end a Notch or an Extend / Cut moves is the one it does not keep.
         far_start = proxy.kept_end(item)[0]
         if kind == "extend_cut":
             entries[0]["angle"] = _number(proxy.extend_cut_plane(item).cut_angle())
-        return [(entries[0], not far_start, None)]
+        unused = f"a {item.TrimmedProfileType} cuts against its first boundary only: this one cuts nothing"
+        return [(entries[0], not far_start, None)] + [(entry, None, unused) for entry in entries[1:]]
     except Exception as error:
         return [(entry, None, f"{type(error).__name__}: {error}") for entry in entries]
 
@@ -305,20 +323,21 @@ def _subelement(obj, sub):
     if profile is None or not is_profile(profile):
         return data
     shape = _in_profile_frame(profile, owner, owner.Shape)
-    section = _in_profile_frame(profile, profile, profile.Shape).BoundBox
-    family = profile.Family
-    box = shape.BoundBox
+    box = shape.optimalBoundingBox(False)
+    frame = _section_frame(profile, box)
     shape_element = shape.getElement(element)
     z = _center(shape_element).z
     data["owner"] = _ref(owner)
     data["nearest_end"] = "A" if z - box.ZMin <= box.ZMax - z else "B"
     if data["type"] == "Face":
-        data.update(_face_role(shape_element, section, family))
+        data.update(_face_role(shape_element, frame))
         return data
+    # The faces are named as the element was: through the same path into a Part or link.
+    prefix = f"{path}." if path else ""
     faces = []
     for face in shape.ancestorsOfType(shape_element, Part.Face):
         index = next(i for i, other in enumerate(shape.Faces, 1) if other.isSame(face))
-        faces.append({"sub": f"Face{index}", **_face_role(face, section, family)})
+        faces.append({"sub": f"{prefix}Face{index}", **_face_role(face, frame)})
     ends = {face["end"] for face in faces if face["end"]}
     data["faces"] = faces
     data["end"] = ends.pop() if len(ends) == 1 else None
@@ -327,23 +346,53 @@ def _subelement(obj, sub):
     return data
 
 
-def _face_role(face, section, family):
-    """{"role", "end", "side", "layer", "wall"[, "reason"]} of ``face`` of a piece in the frame of its profile.
+class _SectionFrame(NamedTuple):
+    """What a face of a piece is told by, all in the frame of its profile."""
 
-    ``section`` is the bounding box of the profile in that frame, ``family`` its section family.
+    section: "App.BoundBox"  # bounding box of the profile
+    family: str  # section family of the profile
+    thickness: float  # wall thickness of the profile (Thickness)
+    planes: list  # (outward normal, offset along it) of each flat side face of the profile itself
+    ends: tuple  # (ZMin, ZMax) of the piece: its ends A and B along the axis
+
+
+def _section_frame(profile, box):
+    """The _SectionFrame of a piece of ``profile`` whose bounding box in the frame of the profile is ``box``."""
+    shape = _in_profile_frame(profile, profile, profile.Shape)
+    planes = []
+    for face in shape.Faces:
+        if is_flat_face(face):
+            normal = face_normal(face)
+            if abs(normal.z) <= AXIS_TOLERANCE:
+                planes.append((normal, normal.dot(face.CenterOfMass)))
+    return _SectionFrame(shape.BoundBox, profile.Family, profile.Thickness, planes, (box.ZMin, box.ZMax))
+
+
+def _face_role(face, frame):
+    """{"role", "end", "side", "layer", "wall"[, "reason"]} of ``face`` of a piece, in the frame of its profile.
+
+    ``frame`` is the _SectionFrame of the piece.
     """
     role = {"role": None, "end": None, "side": None, "layer": None, "wall": None}
+    section, family = frame.section, frame.family
     if is_flat_face(face):
         normal = face_normal(face)
         if abs(normal.z) > AXIS_TOLERANCE:
-            return {**role, "role": "end", "end": "A" if normal.z < 0 else "B"}
+            end = _end_reached(face, normal, frame)
+            if end is not None:
+                return {**role, "role": "end", "end": end}
+            # Looking along the axis inside the piece: a wall of a slot or a cutout.
+            return {**role, "role": "cut", **_wall_holding(face, frame)}
         role["role"] = "side"
         for axis in (0, 1):
             if abs(normal[axis]) >= 1 - AXIS_TOLERANCE:
                 sign = 1 if normal[axis] > 0 else -1
+                side = SIDES[(axis, sign)]
                 limit = (section.XMax, section.YMax) if sign > 0 else (section.XMin, section.YMin)
                 outer = abs(face.CenterOfMass[axis] - limit[axis]) <= POSITION_TOLERANCE
-                role.update(side=SIDES[(axis, sign)], layer="outer" if outer else "inner")
+                if not outer and not _on_profile(face, normal, frame):
+                    return {**role, "role": "cut", "side": side, **_wall_holding(face, frame)}
+                role.update(side=side, layer="outer" if outer else "inner")
                 if family not in WALLED_FAMILIES:
                     return {**role, "reason": f"{family} section: round, open or custom, no walls"}
                 # An inner face looks away from its wall, into the hollow.
@@ -365,3 +414,46 @@ def _face_role(face, section, family):
         "layer": "outer" if outer else "inner",
         "reason": "curved face: no single side or wall",
     }
+
+
+def _end_reached(face, normal, frame):
+    """The end ("A" or "B") the flat ``face`` looks to along the axis when it reaches that end of the piece, else None.
+
+    A slot or a cutout away from the ends has walls looking along the axis too: they reach neither end.
+    """
+    box = face.optimalBoundingBox(False)
+    low, high = frame.ends
+    if normal.z < 0:
+        return "A" if box.ZMin <= low + POSITION_TOLERANCE else None
+    return "B" if box.ZMax >= high - POSITION_TOLERANCE else None
+
+
+def _on_profile(face, normal, frame):
+    """Whether the flat side ``face`` (outward ``normal``) lies on a side face of the profile, not on one a cut made."""
+    offset = normal.dot(face.CenterOfMass)
+    return any(
+        (normal - other).Length <= AXIS_TOLERANCE and abs(offset - other_offset) <= POSITION_TOLERANCE
+        for other, other_offset in frame.planes
+    )
+
+
+def _wall_holding(face, frame):
+    """{"wall": the wall of a hollow rectangular section whose thickness holds the cut ``face``}, else a "reason"."""
+    if frame.family not in WALLED_FAMILIES:
+        return {"reason": f"{frame.family} section: round, open or custom, no walls"}
+    if frame.family not in HOLLOW_FAMILIES:
+        return {"reason": f"{frame.family} section: solid, a cut inside it is in no wall"}
+    section, reach, center = frame.section, frame.thickness + POSITION_TOLERANCE, face.CenterOfMass
+    walls = [
+        wall
+        for wall, inside in (
+            ("top", center.y >= section.YMax - reach),
+            ("bottom", center.y <= section.YMin + reach),
+            ("right", center.x >= section.XMax - reach),
+            ("left", center.x <= section.XMin + reach),
+        )
+        if inside
+    ]
+    if len(walls) == 1:
+        return {"wall": walls[0]}
+    return {"reason": "cut face in a corner or across the hollow of the section: no single wall"}

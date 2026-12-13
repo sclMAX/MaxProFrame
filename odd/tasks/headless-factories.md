@@ -48,9 +48,10 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T0 S0+S7: add_command guard + freecadcmd import test (inline) — commit: dc9f77b (RED: 5 modules AttributeError addCommand; GREEN test_headless_import, test_command_types, test_compat_regression on 1.1.4; assess medium, under_budget, not due)
 - [x] T1 S1+S6: make_profile + catalog lookup (find_profiles), panel calls it; module freecad/maxproframe/profile_factory.py — commit: 37f891c (writer: test_profile_factory 24/24 RED->GREEN, 35 existing modules OK; independent verify mxl1ffwp: S1/S6/S7/S8 met, 112 tests, no blocking; parent added dims-not-a-number ValueError (RED->GREEN) + 6 pinning tests, 31/31)
 - [x] T2 S2: per-command factory audit and gaps (Link, PopulateIDs, FoldedBar, ParametricLine, BOM doc param, Balloons) — commit: 75b6fc2 (writer: shared _utils helpers resolve_object/check_subelement/check_choice/name_and_label; Link lazy GUI imports + ProfilePattern headless recompute; reset_ids, make_line_between_vertices, make_bom_from_objects extracted; test_headless_factories 17/17, ~60 existing modules OK. Deferred per L5: Balloons, RefreshBalloons, PieceTable. Reported gaps: AddExtrudeCutout command logic (create_extruded_cutout_tool.py:755-790, ~25 lines), RecomputeFrameForgeObjects (utilities.py:56-76), ExtendCut/EndMiter/Notch/DrillHole/TabInterlock/MiterFingers factories not yet run headless)
-- [x] T2b S2+S3+S4: review/verify follow-ups (R3-001 parametric line sub forms, R2-pattern-doc-rebind, R3-002/L8 populate_ids messages and tests, R3-003..R3-005, suggestions) + AddExtrudeCutout and RecomputeFrameForgeObjects factories — commit: -
-- [ ] T3 S5: describe(obj, sub) — commit: -
-- [ ] T6 follow-up A: PieceFollower headless (observers.py) — commit: -
+- [x] T2b S2+S3+S4 (commit 6e2f82f): review/verify follow-ups (R3-001 parametric line sub forms, R2-pattern-doc-rebind, R3-002/L8 populate_ids messages and tests, R3-003..R3-005, suggestions) + AddExtrudeCutout and RecomputeFrameForgeObjects factories — commit: -
+- [x] T3 S5: describe(obj, sub) — commit: 297c8f6 (19/19 tests; wall field per L9)
+- [x] T3b S5: describe follow-ups from L11 (R3-001 cutout/slot faces as ends, R3-002 edge/vertex face refs in path form, R3-003 extra trim boundaries, R3-004 rotated container test) + T2b readability R2-001..R2-005 — commit: -
+- [ ] FA follow-up A: PieceFollower headless (observers.py), only needed on FreeCAD 1.1.4 (L13) — commit: -
 - [ ] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: -
 - [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
 
@@ -95,3 +96,24 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   does not follow new trims/cutouts/holes headless. Parent decision B: cutout docstrings tell headless callers to run
   folded_bar.follow_new_pieces(doc) before recompute; follow-up A (fix PieceFollower headless, check 26.3) recorded.
   Other follow-ups: check_subelement messages show mapped names (";g1;SKT.Edge1"); kept populate_ids start-value rule.
+- L11 Native review (lineage review-ba0548a4f00284f4, range 37f891c..297c8f6, escalated item 3): approved and
+  acknowledged. Advisory: R2-001 reset_ids result still unused, R2-002 start rule duplicated vs IdGenerator, R2-003
+  pattern doc silently ignored, R2-004 double tube_face path, R2-005 sketch None undocumented, R2-006 T6 label clash
+  (renamed FA), R2-007 T3 not logged (fixed); describe: R3-001 cutout/slot axial faces reported as ends, R3-002
+  edge/vertex face refs not in path form, R3-003 extra trim boundaries dropped, R3-004 no rotated-container test.
+- L12 Independent verify of T2b+T3 (mxl4hytb): no blocking; S2-S5, S7, S8 met. Probe: trapezoid frame of 4 mitered
+  Square Hollow in a moved and rotated Part: describe lengths and A/B angles equal the cut list. Advisory: F1 on End
+  Miters CuttingAngleA/B follow boundary order, not end order (trimmed_profile.py:781-790; pre-existing), so the
+  describe docstring claim "A = CuttingAngleA" holds only for plain Profiles; F2 populate_ids accepts a bad start
+  letter when no links are numbered (documented); F3 make_extruded_cutout moves the sketch for every direct caller;
+  F4 profile_pattern Names looked up in the piece's document. Probe tests copied to tests/test_describe_frame_probe.py
+  for T3b to clean up and commit.
+- L13 (MaxFCAgent probe, FreeCADCmd 26.3.0 build bdfd04f headless): slotBeforeRecomputeDocument DOES fire on recompute
+  (unlike 1.1.4); also slotRecomputedDocument, slotCreatedObject, slotDeletedObject, slotChangedObject,
+  slotBeforeChangeObject, slotRecomputedObject, undo/redo, slotDeletedDocument, transaction slots; NOT
+  slotRelabelObject nor slotActivateDocument. So FA (PieceFollower headless) only concerns 1.1.4 (CI stable target).
+  Issue #221 opened by MaxFCAgent at Max's request: End Miter CuttingAngleA/B in boundary order (out of scope here).
+- L14 T3b writer (mxl4u587): items 1-11 done; test_describe 23, probe 6, headless_factories 22, helpers 15 + 14 other
+  modules OK. Parent decision on the open question: accept "end" = the face reaches the piece's A/B extreme (1e-4 mm);
+  known limit recorded: stepped Notch faces that do not reach the extreme and the second face of a double miter read as
+  role "cut" with end null (follow-up FB if an agent needs them).
