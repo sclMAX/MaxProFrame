@@ -58,8 +58,9 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: b4789b4
 - [x] T5 docs: docs page for the scripting API, CHANGELOG — commit: 2085aa8
 - [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: f7a4a3e
-- [x] T7 S2/S7/L33: documents built headless open in the GUI with MaxProFrame view providers (tree nesting, icons, hidden bases) — commit: see git log (fix(gui): headless documents)
-- [x] T4d S2/L32: pin vertex and pointless-edge refusals of make_tab_interlock / make_miter_fingers as InterlockError (fix if not); guard the BOM row read in test_scripting_doc — commit: see git log (test(interlock))
+- [ ] T7b S2/S7/L36: restore honours saved visibility; every VIEW_PROVIDERS entry resolved and opened headless in a test; tab/slot/finger pieces hide their base headless; plus Max's answers on colour / Part / sketch — commit: -
+- [x] T7 S2/S7/L33: documents built headless open in the GUI with MaxProFrame view providers (tree nesting, icons, hidden bases) — commit: 522d446
+- [x] T4d S2/L32: pin vertex and pointless-edge refusals of make_tab_interlock / make_miter_fingers as InterlockError (fix if not); guard the BOM row read in test_scripting_doc — commit: 44fc2cb
 - [x] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: 51bc3c2
 
 Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
@@ -256,3 +257,8 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   91 regression modules OK (last ones in pairs), reproducer from MaxFCAgent opens nested and hidden. Open: profile
   colour, headless App::Part opens hidden (FreeCAD's own), cutout sketch visible headless, tab/slot/finger pieces hide
   their base only with the GUI (tab_interlock.py:438-441).
+- L36 Native review (lineage review-94129aa4319dc49e, range 51bc3c2..522d446, escalated item 3): approved and
+  acknowledged. WARNING R3/R4-restore-overrides-saved-visibility (restore_view ignores the Visibility saved headless:
+  a piece a script hid opens shown, a replaced base a script showed opens hidden; permanent after a GUI save);
+  WARNING R3-view-restore-mapping-unproved (9 of 13 VIEW_PROVIDERS entries never opened in a test; a wrong class
+  name would raise AttributeError while such a document opens); SUGGESTION StopIteration in interlock_on_a_bar.
