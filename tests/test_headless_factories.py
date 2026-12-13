@@ -119,7 +119,7 @@ def pattern():
         "mode": refused(lambda: make_profile_pattern("Profile", ("Path", "Edge1"), mode="Diagonal", doc=doc), doc),
         "sense": refused(lambda: make_profile_pattern("Profile", ("Path", "Edge1"), sense="Sideways", doc=doc), doc),
         "edge": refused(lambda: make_profile_pattern("Profile", ("Path", "Edge9"), doc=doc), doc),
-        "piece": refused(lambda: make_profile_pattern("Slat", ("Path", "Edge1"), doc=doc), doc),
+        "piece": refused(lambda: make_profile_pattern("Slab", ("Path", "Edge1"), doc=doc), doc),
     }
     obj = make_profile_pattern("Profile", ("Path", "Edge1"), count=3, pitch=200.0, doc=doc)
     doc.recompute()
@@ -474,7 +474,7 @@ class HeadlessFactoriesTest(unittest.TestCase):
                 "mode": "Unknown mode 'Diagonal'. Valid: Count and pitch, Between faces",
                 "sense": "Unknown sense 'Sideways'. Valid: Edge sense, Inverted, Symmetric",
                 "edge": "'Edge9' is not an edge of Path. Valid: Edge1",
-                "piece": "No object named 'Slat' in document 'HeadlessPattern'. Valid: Path, Path001, Profile ('Slat')",
+                "piece": "No object named 'Slab' in document 'HeadlessPattern'. Valid: Path, Path001, Profile ('Slat')",
             },
             {key: refusal["message"] for key, refusal in result["refusals"].items()},
         )

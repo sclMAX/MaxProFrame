@@ -455,12 +455,13 @@ def name_and_label(obj) -> str:
 
 
 def resolve_object(ref: "FreeCAD.DocumentObject | str", doc: "FreeCAD.Document | None" = None):
-    """The document object ``ref`` stands for: the object itself, or its Name (not its Label) in ``doc``.
+    """The document object ``ref`` stands for: the object itself, or its Name or Label in ``doc``.
 
-    A Name is looked up in ``doc``, by default the active document. Anything else but None, a number or bytes is
-    taken as the object (callers and tests may give stand-ins). ValueError when the Name is in no object of the
-    document (the message lists the objects, or the closest Names and Labels when there are many), when there is no
-    document, or for None, a number or bytes.
+    A string is looked up in ``doc``, by default the active document: as a Name first, then as a Label. Anything else
+    but None, a number or bytes is taken as the object (callers and tests may give stand-ins). ValueError when no
+    object has that Name or Label (the message lists the objects, or the closest Names and Labels when there are
+    many), when two or more objects share that Label (the message lists them), when there is no document, or for
+    None, a number or bytes.
     """
     if ref is None or isinstance(ref, (Number, bytes)):
         raise ValueError(f"Expected a document object or its Name, got {type(ref).__name__}: {ref!r}")
@@ -472,6 +473,14 @@ def resolve_object(ref: "FreeCAD.DocumentObject | str", doc: "FreeCAD.Document |
     obj = doc.getObject(ref)
     if obj is not None:
         return obj
+    labelled = doc.getObjectsByLabel(ref)
+    if len(labelled) == 1:
+        return labelled[0]
+    if labelled:
+        listed = ", ".join(name_and_label(candidate) for candidate in labelled)
+        raise ValueError(
+            f"Label '{ref}' names {len(labelled)} objects in document '{doc.Name}': {listed}. Pass one of their Names."
+        )
     objects = doc.Objects
     if len(objects) > MAX_LISTED_OPTIONS:
         by_text = {}

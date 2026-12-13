@@ -46,12 +46,42 @@ class ResolveObjectTest(ReferenceProbe):
     def test_a_name_is_looked_up_in_the_document(self):
         self.assertIs(self.box, resolve_object("Box", self.doc))
 
-    def test_a_label_is_no_name_and_the_message_lists_the_objects(self):
+    def test_a_label_resolves(self):
         self.box.Label = "MyBox"
 
-        message = self.refused(lambda: resolve_object("MyBox", self.doc))
+        self.assertIs(self.box, resolve_object("MyBox", self.doc))
 
-        self.assertEqual(f"No object named 'MyBox' in document '{self.doc.Name}'. Valid: Box ('MyBox')", message)
+    def test_a_name_wins_over_another_objects_label(self):
+        self.box.Label = "Crate"
+        other = self.doc.addObject("Part::Box", "Other")
+        other.Label = "Box"
+
+        self.assertIs(self.box, resolve_object("Box", self.doc))
+        self.assertIs(other, resolve_object("Other", self.doc))
+
+    def test_a_label_two_objects_share_is_refused_naming_both(self):
+        params = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+        before = params.GetBool("DuplicateLabels", False)
+        params.SetBool("DuplicateLabels", True)
+        self.addCleanup(params.SetBool, "DuplicateLabels", before)
+        other = self.doc.addObject("Part::Box", "Other")
+        self.box.Label = other.Label = "Twin"
+        self.assertEqual(["Twin", "Twin"], [self.box.Label, other.Label])
+
+        message = self.refused(lambda: resolve_object("Twin", self.doc))
+
+        self.assertEqual(
+            f"Label 'Twin' names 2 objects in document '{self.doc.Name}': Box ('Twin'), Other ('Twin'). "
+            "Pass one of their Names.",
+            message,
+        )
+
+    def test_a_miss_names_the_objects_by_name_and_label(self):
+        self.box.Label = "MyBox"
+
+        message = self.refused(lambda: resolve_object("MyBx", self.doc))
+
+        self.assertEqual(f"No object named 'MyBx' in document '{self.doc.Name}'. Valid: Box ('MyBox')", message)
 
     def test_none_a_number_or_bytes_is_no_reference(self):
         for ref in (None, 3, 2.5, b"Box"):

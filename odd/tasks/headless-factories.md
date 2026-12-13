@@ -53,8 +53,8 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T3b S5: describe follow-ups from L11 (R3-001 cutout/slot faces as ends, R3-002 edge/vertex face refs in path form, R3-003 extra trim boundaries, R3-004 rotated container test) + T2b readability R2-001..R2-005 — commit: -
 - [x] FA follow-up A: PieceFollower headless (observers.py), only needed on FreeCAD 1.1.4 (L13) — commit: -
 - [x] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: -
-- [ ] T4b S2/S3: review follow-ups L18 (headless follow ordering and stuck _followed, drill vertex on plane, end miter body predicate, normalized sub-elements) — commit: -
-- [ ] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: -
+- [x] T4b S2/S3: review follow-ups L18 (headless follow ordering and stuck _followed, drill vertex on plane, end miter body predicate, normalized sub-elements) — commit: -
+- [x] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: -
 - [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
 
 Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
@@ -149,3 +149,28 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   disables the headless follow); WARNING R3-drill-vertex-corner-only (make_drill_hole now refuses a coplanar vertex
   that is not a corner of the face); SUGGESTION R3-end-miter-body-predicate, R3-subelement-normalization-discarded
   (tab_interlock, drill_hole raw sub-elements; multi-name face tuple gives a bare unpacking error).
+- L19 T6 writer (mxlppxlk): agent_tools.py (AGENT_API 1; TOOLS find_profiles, make_profile, end_miter, notch,
+  extend_cut, make_bom, describe; module describe hook; SKILL agent/skill.md with a worked 600x400 frame example).
+  test_agent_tools 10/10 (incl. optional discovery through the MaxFCAgent checkout), test_headless_import OK; one-off
+  run of both skill blocks through MaxFCAgent's real registry: adapter loaded, 45/45 at every end, 640/440 lengths.
+  Parent added "agent/*.md" to pyproject package-data (setuptools builds would drop the skill otherwise). Deviations
+  and questions sent to MaxFCAgent: {name, sub} refs, Names only (ADR says Name or Label), describe param "obj",
+  additionalProperties false, skill path; core skill test, sketch outside a Body, find_profiles size limit.
+- L20 (MaxFCAgent answers on agent_tools): ids and {name, sub} OK. "Labels: please accept Labels too: resolve by Name
+  first, then by Label, and on a miss raise ValueError that lists the closest matches. [...] If your resolve_object
+  helper takes the change cheaply, put it there once." "Drop the maxproframe.describe TOOL and keep the module-level
+  describe hook." additionalProperties false: yes. Skill examples run in our CI only. No sketch tool in the adapter
+  (the core adds one). find_profiles: "cap it. Add limit (default 50), return {profiles, total, truncated}, and with no
+  filter at all return the family list with counts instead of sizes." This supersedes the earlier "Label is not a
+  reference" behaviour (S1/L5 tests).
+- L21 T4b writer (mxlppxlh): all L18 items. Follow ordering bug reproduced (RED: touched bar computed before the new
+  cutout -> gp_Dir zero norm); fix: after a first-object follow, slotRecomputedDocument recomputes each follower left
+  touched once (obj.recompute + purgeTouched; nested doc.recompute is a no-op there), guarded by _COMPUTING_AGAIN;
+  _followed is now a per-recompute mark that self-heals; drill accepts any on-plane vertex; end miter uses
+  trimmed_body_problem; normalized sub-elements; multi-name drill face tuple refused. test_headless_follow 8,
+  test_headless_trims 9 + 13 modules OK. Known: users of a re-computed follower stay touched until the next recompute.
+- L22 T6 L20 follow-up (mxlq69ox, mxlqdpmy): describe TOOL dropped (core describe dispatches to the hook);
+  find_profiles wrapper limit 50 with {profiles,total,truncated} / no-filter {families,total}; _utils.resolve_object
+  resolves Name, then Label (shared Label refused listing "Name ('Label')"); the old "Label is not a reference" tests
+  rewritten; test_headless_factories pattern refusal now uses a real miss. test_agent_tools 12, helpers 18,
+  profile_factory 34, headless_factories 22 OK.

@@ -255,9 +255,14 @@ class TestMakeProfileErrors(FactoryCase):
         self.doc.recompute()
         self.assert_rejected(self.make(edges=[(box, [])]), "Box")
 
-    def test_label_is_not_a_reference(self):
+    def test_label_is_a_reference(self):
+        # L20: a string is a Name first, then a Label.
         self.sketch.Label = "MyPath"
-        self.assert_rejected(self.make(edges=[("MyPath", ["Edge1"])]), "MyPath", "Path ('MyPath')")
+
+        (profile,) = self.make(edges=[("MyPath", ["Edge1"])])()
+
+        self.assertEqual(profile.Target[0], self.sketch)
+        self.assertEqual(tuple(profile.Target[1]), ("Edge1",))
 
     def test_empty_edge_list(self):
         self.assert_rejected(self.make(edges=[]), "at least one edge")
