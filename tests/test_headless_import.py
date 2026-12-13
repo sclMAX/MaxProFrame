@@ -29,6 +29,7 @@ HEADLESS_MODULES = (
     "parametric_line",
     "populate_ids",
     "profile",
+    "profile_factory",
     "profile_pattern",
     "section_library",
     "tab_interlock",

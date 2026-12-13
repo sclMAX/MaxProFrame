@@ -25,19 +25,15 @@ from freecad.maxproframe.ff_tools import (
     FormProxy,
     add_command,
     get_param_group,
-    move_profile_to_parent_if_supported,
-    nearest_group,
     place_in_container_of,
     translate,
 )
 from freecad.maxproframe.library_manager import LibraryManager, get_canonical_family
-from freecad.maxproframe.parametric_line import ParametricLine
-from freecad.maxproframe.profile import (
-    FIXED_SECTION_FAMILIES,
-    Profile,
-    ViewProviderCustomProfile,
-    ViewProviderProfile,
-)
+from freecad.maxproframe.profile import FIXED_SECTION_FAMILIES
+from freecad.maxproframe.profile_factory import build_profile
+from freecad.maxproframe.profile_factory import is_container as _is_container
+from freecad.maxproframe.profile_factory import is_path_source as _is_path_source
+from freecad.maxproframe.profile_factory import place_beside_source
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, is_alive, release_layout_item_wrappers
 from freecad.maxproframe.section_library import (
     find_existing_section_sketch,
@@ -1570,23 +1566,6 @@ def _guard_reconciliation(method):
     return guarded
 
 
-def _is_container(obj):
-    """Parts, Bodies and groups: their shape's edge names do not resolve to a child."""
-    return hasattr(obj, "hasExtension") and obj.hasExtension("App::GroupExtension")
-
-
-def _is_path_source(obj):
-    """Whole objects that stand for a path: sketches, 2D objects, parametric lines and bare wires."""
-    if _is_container(obj):
-        return False
-    if hasattr(obj, "isDerivedFrom") and obj.isDerivedFrom("Part::Part2DObject"):
-        return True
-    if isinstance(getattr(obj, "Proxy", None), ParametricLine):
-        return True
-    shape = getattr(obj, "Shape", None)
-    return bool(getattr(shape, "Edges", None)) and not shape.Faces and not shape.Solids
-
-
 _SECTION_CONTROLS = (
     "combo_material",
     "combo_family",
@@ -2634,13 +2613,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
 
     def _place_beside_source(self, profile, source):
         """In place: a profile joins its source's own group, or the nearest enclosing group that accepts it."""
-        group = nearest_group(source) if source is not None else None
-        while group is not None:
-            move_profile_to_parent_if_supported(profile, group)
-            if profile in group.Group:
-                return
-            # A Body rejects profiles; climb to the Part or folder that holds it.
-            group = nearest_group(group)
+        place_beside_source(profile, source)
 
     @_guard_reconciliation
     def _place_previews_in_place(self):
@@ -2706,99 +2679,48 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     if hasattr(self, "_session_imported_sketches"):
                         self._session_imported_sketches.add((target_doc.Name, custom_profile_sketch.Name))
 
-        # Create an object in current document
-        obj = None
-        try:
-            target_doc = self._profile_target_document(sketch)
-            obj = target_doc.addObject("Part::FeaturePython", name)
-            obj.addExtension("Part::AttachExtensionPython")
+        props = self._get_properties_for_edge(sketch, edge)
+        form = self.form_proxy
+        dims = {
+            "width": form.sb_width.value(),
+            "height": form.sb_height.value(),
+            "thickness": form.sb_main_thickness.value(),
+            "flange_thickness": form.sb_flange_thickness.value(),
+            "radius1": form.sb_radius1.value(),
+            "radius2": form.sb_radius2.value(),
+            "weight": form.sb_weight.value(),
+        }
+        if canonical_family == "C" and hasattr(form, "sb_lip_length"):
+            dims["lip_length"] = form.sb_lip_length.value()
 
-            if getattr(obj, "ViewObject", None) is not None:
-                obj.ViewObject.Transparency = 80
-                obj.ViewObject.ShapeColor = (0.0, 0.8, 0.0)
-
-            # move it to the sketch's parent if possible
-            self._place_beside_source(obj, sketch)
-
-            if sketch is not None and edge is not None:
-                # Tuple assignment for edge
-                feature = sketch
-                link_sub = (feature, (edge))
-                obj.MapMode = "NormalToEdge"
-
-                try:
-                    obj.AttachmentSupport = (feature, edge)
-                except AttributeError:  # for Freecad <= 0.21 support
-                    obj.Support = (feature, edge)
-
-            else:
-                link_sub = None
-
-            props = self._get_properties_for_edge(sketch, edge)
-            init_offset = 0.0
-            if props.get("pre_extend", self.form_proxy.cb_pre_extend.isChecked()):
-                init_offset = max(self.form_proxy.sb_width.value(), self.form_proxy.sb_height.value())
-
-            obj.MapPathParameter = 1
-
-            kwargs = {
-                "init_mirror_h": props.get("mirror_h", self.form_proxy.cb_mirror_h.isChecked()),
-                "init_mirror_v": props.get("mirror_v", self.form_proxy.cb_mirror_v.isChecked()),
-                "init_rotation": props.get("rotation", self.get_rotation()),
-                "init_offset_x": props.get("offset_x", self.form_proxy.sb_offset_x.value()),
-                "init_offset_y": props.get("offset_y", self.form_proxy.sb_offset_y.value()),
-                "init_offset_a": init_offset,
-                "init_offset_b": init_offset,
-                "catalog_family": selected_family,
-            }
-            if canonical_family == "Custom Profile" and custom_profile_sketch is not None:
-                kwargs["custom_profile"] = custom_profile_sketch
-            if canonical_family == "C" and hasattr(self.form_proxy, "sb_lip_length"):
-                kwargs["init_lip_length"] = self.form_proxy.sb_lip_length.value()
-
-            anchor_x, anchor_y = props.get("anchor", self.get_anchor())
-            Profile(
-                obj,
-                self.form_proxy.sb_width.value(),
-                self.form_proxy.sb_height.value(),
-                self.form_proxy.sb_main_thickness.value(),
-                self.form_proxy.sb_flange_thickness.value(),
-                self.form_proxy.sb_radius1.value(),
-                self.form_proxy.sb_radius2.value(),
-                self.form_proxy.sb_length.value(),
-                self.form_proxy.sb_weight.value(),
-                self.form_proxy.sb_unitprice.value(),
-                self.form_proxy.cb_make_fillet.isChecked(),  # and self.form_proxy.family.currentText() not in ["Flat Sections", "Square", "Round Bar"],
-                anchor_x,
-                anchor_y,
-                material_name,
-                canonical_family,
-                self.form_proxy.combo_size.currentText(),
-                self.form_proxy.cb_combined_bevel.isChecked(),
-                link_sub,
-                **kwargs,
-            )
-
-            if custom_profile_sketch is not None:
-                # Library sections are shared sources, not children of each profile's Part.
-                obj.CustomProfile = custom_profile_sketch
-
-            # Create a ViewObject in current GUI
-            if getattr(obj, "ViewObject", None) is not None:
-                if canonical_family == "Custom Profile":
-                    ViewProviderCustomProfile(obj.ViewObject)
-                else:
-                    ViewProviderProfile(obj.ViewObject)
-
-            return obj
-
-        except Exception:
-            if obj is not None and hasattr(obj, "Name"):
-                try:
-                    App.ActiveDocument.removeObject(obj.Name)
-                except Exception:
-                    pass
-            raise
+        obj = build_profile(
+            self._profile_target_document(sketch),
+            name,
+            sketch,
+            edge,
+            material=material_name,
+            family=canonical_family,
+            catalog_family=selected_family,
+            size=form.combo_size.currentText(),
+            dims=dims,
+            make_fillet=form.cb_make_fillet.isChecked(),
+            anchor=props.get("anchor", self.get_anchor()),
+            rotation=props.get("rotation", self.get_rotation()),
+            offset_x=props.get("offset_x", form.sb_offset_x.value()),
+            offset_y=props.get("offset_y", form.sb_offset_y.value()),
+            mirror_h=props.get("mirror_h", form.cb_mirror_h.isChecked()),
+            mirror_v=props.get("mirror_v", form.cb_mirror_v.isChecked()),
+            pre_extend=props.get("pre_extend", form.cb_pre_extend.isChecked()),
+            combined_bevel=form.cb_combined_bevel.isChecked(),
+            length=form.sb_length.value(),
+            unit_price=form.sb_unitprice.value(),
+            custom_profile=custom_profile_sketch if canonical_family == "Custom Profile" else None,
+        )
+        # Previews stay see-through and green until the panel is accepted.
+        if getattr(obj, "ViewObject", None) is not None:
+            obj.ViewObject.Transparency = 80
+            obj.ViewObject.ShapeColor = (0.0, 0.8, 0.0)
+        return obj
 
     def _selection_signature(self):
         if not hasattr(Gui, "Selection"):
