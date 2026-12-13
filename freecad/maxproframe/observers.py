@@ -146,6 +146,12 @@ class PieceFollower:
     document that ``concerns`` the follower, ``follow(doc)`` runs and the mark goes; one that fails stays marked for
     the next recompute. No other recompute runs it. A command that makes a piece and recomputes in its own Undo step
     has the relink in that step, so one Undo takes back both.
+
+    FreeCAD 1.1.4 without the GUI (freecadcmd) never calls ``slotBeforeRecomputeDocument``
+    (odd/tasks/headless-factories.md, L10 and L13): there it runs once the recompute has computed its first object,
+    the new piece, and the objects relinked are computed later in that same recompute. A recompute that computes
+    nothing follows nothing, nor does the recompute of one object; the mark stays for the next one. It runs once per
+    recompute either way.
     """
 
     # The properties of an object that follows its pieces (``is_follower``) naming the pieces it starts from.
@@ -153,6 +159,8 @@ class PieceFollower:
 
     def __init__(self):
         self._waiting = set()
+        # Names of the documents whose recompute running now has had its chance to follow.
+        self._followed = set()
         # While ``follow`` runs: what it writes marks nothing, or each follow would ask for the next one.
         self._following = False
 
@@ -208,6 +216,22 @@ class PieceFollower:
             self.wait(doc)
 
     def slotBeforeRecomputeDocument(self, doc):
+        self._followed.add(doc.Name)
+        self._follow_if_waiting(doc)
+
+    def slotRecomputedObject(self, obj):
+        # Where FreeCAD does not call ``slotBeforeRecomputeDocument``: at the first object the recompute computed.
+        # Not at the recompute of one object (``obj.recompute()``), which the document is not ``Recomputing`` for.
+        doc = getattr(obj, "Document", None)
+        if doc is None or not getattr(doc, "Recomputing", False) or doc.Name in self._followed:
+            return
+        self._followed.add(doc.Name)
+        self._follow_if_waiting(doc)
+
+    def slotRecomputedDocument(self, doc):
+        self._followed.discard(doc.Name)
+
+    def _follow_if_waiting(self, doc):
         if doc.Name not in self._waiting:
             return
         self._waiting.discard(doc.Name)
@@ -226,3 +250,4 @@ class PieceFollower:
 
     def slotDeletedDocument(self, doc):
         self._waiting.discard(doc.Name)
+        self._followed.discard(doc.Name)

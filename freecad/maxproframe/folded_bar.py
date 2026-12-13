@@ -245,10 +245,11 @@ def folding_bar(piece, other_than=None):
 def follow_new_pieces(doc):
     """Have every Folded Bar of ``doc`` fold the newest piece of each of its tubes; relinked bars recompute next.
 
-    A trim, cutout or drill hole made on a tube of a bar later links the tube, not the bar: run before the next
-    recompute of the document (``NewPieceObserver``), the bar then recomputes after the new piece in that same
-    recompute, folds it and hides it. A segment whose piece was removed folds its tube again, or the piece left on it
-    (``bar_tubes``); one whose tube was removed is dropped.
+    A trim, cutout or drill hole made on a tube of a bar later links the tube, not the bar: run at the next recompute
+    of the document (``NewPieceObserver``, also without the GUI), the bar then recomputes after the new piece in that
+    same recompute, folds it and hides it. A script may still call it itself before the recompute. A segment whose
+    piece was removed folds its tube again, or the piece left on it (``bar_tubes``); one whose tube was removed is
+    dropped.
     """
     for obj in list(doc.Objects):
         try:
