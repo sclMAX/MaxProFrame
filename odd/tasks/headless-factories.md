@@ -314,3 +314,7 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   orders, cores, hash seeds): test_profile_pattern_resize face-lost case; in CI FreeCAD kept the mapped face name
   (toponaming nondeterminism), none of this slice's code runs there. Shard 2 timeout predates the slice (main push run
   49168581327); PR #231 moves stable to 5 shards.
+- L46 Native review (lineage review-033770069fea07e5, f0b3c8b..0511961): approved. WARNING
+  R3-claimchildren-hide-branch-unproved: no test shows a shown base hidden again when the tree lists it (parent
+  checked: hide is imported at module level in drill_hole.py:18, extruded_cutout.py:17, tab_interlock.py:52, so no
+  swallowed NameError); SUGGESTION settle_tree has no positive signal that claimChildren ran.
