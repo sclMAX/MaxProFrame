@@ -11,7 +11,14 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe import observers
-from freecad.maxproframe._utils import get_profile_from_trimmedbody, is_profile, is_profile_pattern
+from freecad.maxproframe._utils import (
+    check_choice,
+    check_subelement,
+    get_profile_from_trimmedbody,
+    is_profile,
+    is_profile_pattern,
+    resolve_object,
+)
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, place_in_container_of, translate
 from freecad.maxproframe.version import __version__ as ff_version
 
@@ -433,12 +440,35 @@ def newest_piece(piece):
     return found[0] if len(found) == 1 else piece
 
 
-def make_profile_pattern(piece, edge, mode=COUNT_AND_PITCH, count=1, pitch=DEFAULT_PITCH, sense=EDGE_SENSE, faces=()):
-    """A Profile Pattern of ``piece`` along the straight edge ``edge`` (object, sub-element).
+def make_profile_pattern(
+    piece: "App.DocumentObject | str",
+    edge: "tuple[App.DocumentObject | str, str]",
+    mode: str = COUNT_AND_PITCH,
+    count: int = 1,
+    pitch: float = DEFAULT_PITCH,
+    sense: str = EDGE_SENSE,
+    faces: "tuple | list" = (),
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
+    """A Profile Pattern of ``piece`` along the straight edge ``edge``: one App::Link per copy, made at recompute.
 
-    It joins the folder or Part/Body holding the piece before it links to anything, as its copies do.
-    ``faces`` are the two (object, face) limits of Between faces.
+    ``piece``: the profile, trim, cutout or Folded Bar to copy, or its Name in ``doc`` (by default the document of
+    an object given, else the active one). ``edge``: (object or its Name, "EdgeN"; a path such as "Box.Edge3" into a
+    Part or link). ``mode``: one of MODES. Count and pitch: ``count`` copies ``pitch`` mm apart (center to center),
+    along the edge, against it or on both sides (``sense``, one of SENSES). Between faces: ``count`` copies spread
+    between the two ``faces``, each (object or its Name, "FaceN"). It joins the folder or Part/Body holding the piece
+    before it links to anything, as its copies do. ValueError, before anything is made, for a Name in no object, a
+    sub-element that is not one, or an unknown mode or sense. No transaction, no recompute.
     """
+    piece = resolve_object(piece, doc)
+    doc = doc if doc is not None else piece.Document
+    edge_obj = resolve_object(edge[0], doc)
+    edge = (edge_obj, check_subelement(edge_obj, edge[1], "Edge"))
+    faces = [(resolve_object(face_obj, doc), face) for face_obj, face in faces]
+    faces = [(face_obj, check_subelement(face_obj, face, "Face")) for face_obj, face in faces]
+    check_choice(mode, MODES, "mode")
+    check_choice(sense, SENSES, "sense")
     doc = piece.Document
     obj = doc.addObject("App::FeaturePython", f"{piece.Name}_Pattern")
     obj.Label = f"{piece.Label}_Pattern"

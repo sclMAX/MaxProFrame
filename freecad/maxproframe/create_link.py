@@ -1,16 +1,22 @@
 import os
 
-import AttachmentEditor.TaskAttachmentEditor as TaskAttachmentEditor
 import FreeCAD as App
-import FreeCADGui as Gui
 
-from freecad.maxproframe._utils import getRootObject
+from freecad.maxproframe._utils import getRootObject, resolve_object
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, add_command
 from freecad.maxproframe.version import __version__ as ff_version
 
 
-def makeLink(source):
-    doc = App.ActiveDocument
+def makeLink(source: "App.DocumentObject | str", *, doc: "App.Document | None" = None) -> "App.DocumentObject":
+    """A MaxProFrame Link to ``source`` in ``doc``, labelled ``<source label>_Link``, then ``doc`` is recomputed.
+
+    ``source``: the object to link, or its Name (looked up in ``doc``). ``doc``: the document the link is made in, by
+    default the active one. The link carries an attachment (``MapMode`` "Deactivated": it stays where ``source`` is
+    until attached), a ``MaxProFrameVersion`` and an empty ``PID``. No transaction, no GUI: the command opens the
+    attachment editor on it. ValueError for a Name in no object of ``doc``.
+    """
+    doc = doc if doc is not None else App.ActiveDocument
+    source = resolve_object(source, doc)
 
     link = add_link(doc, source.Label + "_Link")
     link.LinkedObject = source
@@ -60,9 +66,15 @@ class LinkCommand:
         }
 
     def IsActive(self):
+        import FreeCADGui as Gui
+
         return bool(App.ActiveDocument) and bool(Gui.Selection.getSelection())
 
     def Activated(self):
+        # The attachment editor needs the GUI: imported here, so makeLink and add_link run without it.
+        import AttachmentEditor.TaskAttachmentEditor as TaskAttachmentEditor
+        import FreeCADGui as Gui
+
         sel = Gui.Selection.getSelection()
         if not sel:
             return

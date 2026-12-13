@@ -5,7 +5,6 @@ from itertools import groupby
 
 import Assembly
 import FreeCAD
-import FreeCADGui as Gui
 import Part
 from PySide import QtCore
 
@@ -22,7 +21,9 @@ from freecad.maxproframe._utils import (
     is_profile,
     is_trimmedbody,
     is_unfoldedbar,
+    resolve_object,
 )
+from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
 from freecad.maxproframe.cut_ends import ONE_SQUARE, PARALLELOGRAM, TRAPEZOID, cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
 
@@ -245,11 +246,26 @@ def group_links(links_data):
     return out_list
 
 
-def make_bom(profiles_data, links_data, bom_name="BOM", spreadsheet=None):
-    doc = FreeCAD.ActiveDocument
+def make_bom(
+    profiles_data: "list[dict]",
+    links_data: "list[dict]",
+    bom_name: str = "BOM",
+    spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
+    *,
+    doc: "FreeCAD.Document | None" = None,
+) -> "FreeCAD.DocumentObject":
+    """Write the BOM rows of ``profiles_data`` and ``links_data`` (``traverse_assembly``, maybe grouped) and the legend.
+
+    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name, rewritten from A1), else into a new sheet named
+    ``bom_name`` in ``doc`` (by default the active document). Lengths are in mm, angles in degrees. Returns the sheet.
+    No transaction, no recompute.
+    """
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
 
     if spreadsheet is None:
         spreadsheet = doc.addObject("Spreadsheet::Sheet", bom_name)
+    else:
+        spreadsheet = resolve_object(spreadsheet, doc)
 
     spreadsheet.set("A1", translate("MaxProFrame", "Profiles"))
 
@@ -312,6 +328,7 @@ def make_bom(profiles_data, links_data, bom_name="BOM", spreadsheet=None):
             row += 1
 
     write_legend(spreadsheet, row + 2)
+    return spreadsheet
 
 
 def decimal_text(value):
@@ -375,11 +392,25 @@ def write_legend(spreadsheet, row):
         spreadsheet.set("B" + str(row + offset), translate("MaxProFrame", text))
 
 
-def make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None):
-    doc = FreeCAD.ActiveDocument
+def make_cut_list(
+    sorted_stocks: "dict[str, list]",
+    cutlist_name: str = "CutList",
+    spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
+    *,
+    doc: "FreeCAD.Document | None" = None,
+) -> "FreeCAD.DocumentObject":
+    """Write the cutting plan ``sorted_stocks`` ({"<material>_<family>_<size>": bars of ``best_fit_decreasing``}).
+
+    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name, rewritten from A1), else into a new sheet named
+    ``cutlist_name`` in ``doc`` (by default the active document). Lengths are in mm, angles in degrees. Returns the
+    sheet. No transaction, no recompute.
+    """
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
 
     if spreadsheet is None:
         spreadsheet = doc.addObject("Spreadsheet::Sheet", cutlist_name)
+    else:
+        spreadsheet = resolve_object(spreadsheet, doc)
 
     spreadsheet.set("A1", translate("MaxProFrame", "Material"))
     spreadsheet.set("B1", translate("MaxProFrame", "Stock"))
@@ -432,3 +463,89 @@ def make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None):
         row += 1
 
     write_legend(spreadsheet, row + 1)
+    return spreadsheet
+
+
+def is_bom_source(obj):
+    """Whether a BOM lists ``obj``: a piece or a link, or a group, Part or fusion holding them."""
+    return (
+        is_fusion(obj)
+        or is_part(obj)
+        or is_group(obj)
+        or is_profile(obj)
+        or is_trimmedbody(obj)
+        or is_extrudedcutout(obj)
+        or is_foldedbar(obj)
+        or is_link(obj)
+    )
+
+
+def make_bom_from_objects(
+    objects: "list[FreeCAD.DocumentObject | str]",
+    *,
+    name: "str | None" = None,
+    full_parent_path: bool = False,
+    include_links: bool = False,
+    group: bool = False,
+    cut_list: bool = False,
+    stock_length: float = 6000.0,
+    kerf: float = 1.0,
+    bom_spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
+    cutlist_spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
+    doc: "FreeCAD.Document | None" = None,
+) -> "tuple[FreeCAD.DocumentObject, FreeCAD.DocumentObject | None]":
+    """The BOM of ``objects``, and their cut list when ``cut_list``, as the Create BOM command makes them.
+
+    ``objects``: pieces (profiles, trims, cutouts, Folded Bars), links, and groups, Parts or fusions holding them;
+    each an object or its Name in ``doc`` (by default the active document). ``name``: the BOM sheet name, by default
+    "<label>_BOM" for one object, else "BOM"; the cut list is "<name>_CutList". ``full_parent_path``: the Parent
+    column names every level. ``include_links``: list the links too. ``group``: one row per identical piece or link.
+    ``stock_length`` and ``kerf`` (mm): the bars the cut list fits pieces in, and the saw cut. ``bom_spreadsheet`` and
+    ``cutlist_spreadsheet``: existing sheets (or their Names) to rewrite instead of new ones.
+
+    Returns (BOM sheet, cut list sheet or None). ValueError, before anything is written, for a Name in no object or an
+    object a BOM cannot list. No transaction, no recompute.
+    """
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
+    objects = [resolve_object(obj, doc) for obj in objects]
+    wrong = [obj.Name for obj in objects if not is_bom_source(obj)]
+    if wrong:
+        raise ValueError(
+            "Not a piece, group, Part or fusion: {}. A BOM lists profiles, trims, cutouts, Folded Bars and links, "
+            "alone or in groups, Parts or fusions.".format(", ".join(wrong))
+        )
+    if bom_spreadsheet is not None:
+        bom_spreadsheet = resolve_object(bom_spreadsheet, doc)
+    if cutlist_spreadsheet is not None:
+        cutlist_spreadsheet = resolve_object(cutlist_spreadsheet, doc)
+    if not name:
+        name = f"{objects[0].Label}_BOM" if len(objects) == 1 else "BOM"
+
+    profiles_data = []
+    links_data = []
+    for obj in objects:
+        traverse_assembly(profiles_data, links_data, obj, full_parent_path=full_parent_path)
+
+    if group:
+        bom_data = group_profiles(profiles_data)
+        links_data = group_links(links_data)
+    else:
+        bom_data = profiles_data
+
+    if not include_links:
+        links_data = []
+
+    bom = make_bom(bom_data, links_data, bom_name=name, spreadsheet=bom_spreadsheet, doc=doc)
+    if not cut_list:
+        return bom, None
+
+    grouped_profiles = defaultdict(list)
+    for p in profiles_data:
+        grouped_profiles[(p["family"], p["material"], p["size_name"])].append(p)
+
+    sorted_stocks = {}
+    for k, members in grouped_profiles.items():
+        parts = [CutPart(p["label"], float(p["length"]), kerf, p) for p in members]
+        sorted_stocks[f"{k[1]}_{k[0]}_{k[2]}"] = best_fit_decreasing(stock_length, parts)
+
+    return bom, make_cut_list(sorted_stocks, cutlist_name=name + "_CutList", spreadsheet=cutlist_spreadsheet, doc=doc)

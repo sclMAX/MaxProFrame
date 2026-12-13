@@ -25,6 +25,9 @@ on each tube (``miter_finger_interlock``), removed with it; no bar folds it (``o
 
 import os
 
+import FreeCAD as App
+
+from freecad.maxproframe._utils import check_choice, is_foldedbar, name_and_label, resolve_object
 from freecad.maxproframe.ff_tools import ICONPATH, place_in_container_of, translate
 from freecad.maxproframe.folded_chain import base_profile
 from freecad.maxproframe.interlock_geometry import FINGERS, KINDS, SQUARE, TABS, TIPS, FingerSettings, TabSettings
@@ -374,18 +377,44 @@ class ViewProviderInterlock:
         return None
 
 
-def make_interlock(bar, piece_a, piece_b, **values):
+def _check_values(obj, values):
+    """ValueError for a name of ``values`` that is no property of ``obj``, or a value its enumeration does not list."""
+    for name, value in values.items():
+        check_choice(name, obj.PropertiesList, "Interlock property")
+        if obj.getTypeIdOfProperty(name) == "App::PropertyEnumeration":
+            check_choice(value, obj.getEnumerationsOfProperty(name), name)
+
+
+def make_interlock(
+    bar: "App.DocumentObject | str",
+    piece_a: "App.DocumentObject | str",
+    piece_b: "App.DocumentObject | str",
+    *,
+    doc: "App.Document | None" = None,
+    **values,
+) -> "App.DocumentObject":
     """An Interlock of the Folded Bar ``bar`` at the corner between the pieces ``piece_a`` and ``piece_b``.
 
-    It links their profiles (``base_profile``: a trim, cutout or drill hole made on one later keeps it), takes
-    ``values`` by property name (``Count=5``, ``Tip="Chamfer"``), joins the folder or Part holding ``bar`` and is
-    appended to its ``Interlocks``. Recompute the document to fold it into the bar.
+    Each an object or its Name in ``doc`` (by default the active document). It links their profiles
+    (``base_profile``: a trim, cutout or drill hole made on one later keeps it), takes ``values`` by property name
+    (``Count=5``, ``Tip="Chamfer"``; lengths such as ``Clearance=0.4`` in mm), joins the folder or Part holding
+    ``bar`` and is appended to its ``Interlocks``. ValueError, leaving the document as it was, for a Name in no
+    object, a ``bar`` that is no Folded Bar, an unknown property or a value its enumeration does not list (``Kind``:
+    one of KINDS, ``Tip``: one of TIPS). No transaction: recompute the document to fold it into the bar.
     """
+    bar, piece_a, piece_b = (resolve_object(obj, doc) for obj in (bar, piece_a, piece_b))
+    if not is_foldedbar(bar):
+        raise ValueError(f"{name_and_label(bar)} is not a Folded Bar.")
     doc = bar.Document
     obj = doc.addObject("App::FeaturePython", "Interlock")
     # Before it links anything: a Part receiving it would pull in what it links.
     place_in_container_of(obj, bar)
     Interlock(obj)
+    try:
+        _check_values(obj, values)
+    except ValueError:
+        doc.removeObject(obj.Name)
+        raise
     if getattr(obj, "ViewObject", None) is not None:
         ViewProviderInterlock(obj.ViewObject)
     piece_a, piece_b = base_profile(piece_a) or piece_a, base_profile(piece_b) or piece_b

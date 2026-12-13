@@ -4,17 +4,19 @@ import re
 from collections import Counter, defaultdict
 
 import FreeCAD as App
-import FreeCADGui as Gui
 
 from freecad.maxproframe._utils import (
+    check_choice,
     get_profile_from_extrudedcutout,
     get_profile_from_trimmedbody,
     is_extrudedcutout,
     is_foldedbar,
     is_pattern_link,
     is_trimmedbody,
+    resolve_object,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
+from freecad.maxproframe.version import __version__ as ff_version
 
 # The optional count populate_ids appends to an ID: "12 x3".
 COUNT_SUFFIX = re.compile(r" x[1-9][0-9]*\Z")
@@ -27,6 +29,13 @@ NUMBERING_MODES = {
     "all_letters": ("letter", "letter"),
     "number_for_profiles_letters_for_links": ("number", "letter"),
     "letters_for_profiles_number_for_links": ("letter", "number"),
+}
+# Numbering schemes, in the order of the Populate IDs panel, and the IdGenerator strategy of each.
+NUMBERING_SCHEMES = {
+    "fill_selection": "fill_gaps",
+    "fill_document": "fill_gaps",
+    "continue_document": "continue",
+    "start_at": "start_at",
 }
 
 
@@ -299,22 +308,88 @@ def set_link_pid(link, pid):
         link.PID = pid
 
 
+def check_prefix(prefix, mode, kind):
+    """ValueError when IDs of ``mode`` with ``prefix`` read back as other IDs; ``kind``: "profiles" or "links"."""
+    if ambiguous_prefix(prefix, mode):
+        raise ValueError(
+            f"The {kind} prefix '{prefix}' cannot end in a {'letter' if mode == 'letter' else 'digit'} "
+            f"when its IDs use {mode}s."
+        )
+    if count_like_prefix(prefix, mode):
+        raise ValueError(
+            f'The {kind} prefix \'{prefix}\' cannot end in " x" when its IDs use numbers: "{prefix}" + "3" reads back '
+            f"as {prefix[:-2]} with a count of 3."
+        )
+
+
+def add_link_properties(link: "App.DocumentObject") -> None:
+    """Give a link the ``PID`` and ``MaxProFrameVersion`` of a MaxProFrame Link when it lacks them.
+
+    Links have no specific proxy: call it on a link made outside MaxProFrame before ``populate_ids`` numbers it (an
+    App::Link without its own ``PID`` reads the one of what it links).
+    """
+    if not hasattr(link, "PID"):
+        link.addProperty(
+            "App::PropertyString",
+            "PID",
+            "MaxProFrame",
+            "Profile ID",
+        ).PID = ""
+
+    if not hasattr(link, "MaxProFrameVersion"):
+        link.addProperty(
+            "App::PropertyString",
+            "MaxProFrameVersion",
+            "MaxProFrame",
+            "MaxProFrame version used to create the object",
+        ).MaxProFrameVersion = ff_version
+
+
 def populate_ids(
-    sel_profiles,
-    sel_links,
-    doc_profiles,
-    doc_links,
-    numbering_type,
-    allow_duplicated,
-    group_ids_for_identical,
-    include_part_count_in_pid,
-    keep_existing,
-    numbering_scheme,
-    start_number="1",
-    start_letter="A",
-    profiles_prefix="",
-    links_prefix="",
-):
+    sel_profiles: "list[App.DocumentObject | str]",
+    sel_links: "list[App.DocumentObject | str]",
+    doc_profiles: "list[App.DocumentObject]",
+    doc_links: "list[App.DocumentObject]",
+    numbering_type: str,
+    allow_duplicated: bool,
+    group_ids_for_identical: bool,
+    include_part_count_in_pid: bool,
+    keep_existing: bool,
+    numbering_scheme: str,
+    start_number: str = "1",
+    start_letter: str = "A",
+    profiles_prefix: str = "",
+    links_prefix: str = "",
+    *,
+    doc: "App.Document | None" = None,
+) -> None:
+    """Write the ``PID`` of the pieces ``sel_profiles`` and of the links ``sel_links``, as Populate IDs does.
+
+    ``sel_profiles``: profiles, trims, cutouts, Folded Bars and Profile Pattern copies (a copy is numbered through
+    the piece it copies); ``sel_links``: other App::Link objects with a ``PID`` (``add_link_properties``). Each is
+    an object or its Name in ``doc`` (by default the active document); expand groups, Parts and fusions first with
+    ``get_profiles_and_links_from_object``. ``doc_profiles`` and ``doc_links``: the pieces and links of the whole
+    document whose IDs are taken already (``get_profiles_and_links_from_document``).
+
+    ``numbering_type``: a key of ``NUMBERING_MODES``; ``numbering_scheme``: a key of ``NUMBERING_SCHEMES``.
+    ``start_number`` ("1") and ``start_letter`` ("A") start the "start_at" scheme. A prefix goes before every ID
+    of its kind. ``group_ids_for_identical`` gives identical pieces one ID, ``include_part_count_in_pid`` appends
+    their count (" x3"), ``keep_existing`` numbers only the pieces without an ID. ValueError, before anything is
+    written, for a Name in no object, an unknown numbering type or scheme, or a prefix that reads back as another ID.
+    No transaction, no recompute.
+    """
+    sel_profiles = [resolve_object(obj, doc) for obj in sel_profiles]
+    sel_links = [resolve_object(obj, doc) for obj in sel_links]
+    profiles_mode, links_mode = NUMBERING_MODES[check_choice(numbering_type, list(NUMBERING_MODES), "numbering type")]
+    strategy = NUMBERING_SCHEMES[check_choice(numbering_scheme, list(NUMBERING_SCHEMES), "numbering scheme")]
+    check_prefix(profiles_prefix, profiles_mode, "profiles")
+    check_prefix(links_prefix, links_mode, "links")
+    start_values = {"number": start_number, "letter": start_letter}
+    if strategy == "start_at":
+        # A first number or letter that is no ID raises ValueError here, before anything is written.
+        for mode in {profiles_mode, links_mode}:
+            IdGenerator(set(), mode, strategy, start_values[mode])
+
     # A Profile Pattern copy is numbered through the piece it copies: it takes that ID.
     sel_profiles = originals(sel_profiles)
 
@@ -343,19 +418,6 @@ def populate_ids(
                 profiles_used -= {getattr(o, "PID", "") for o in sel_profiles if getattr(o, "PID", "")}
                 links_used -= {getattr(o, "PID", "") for o in sel_links if getattr(o, "PID", "")}
 
-    if numbering_scheme in ["fill_selection", "fill_document"]:
-        strategy = "fill_gaps"
-    elif numbering_scheme == "continue_document":
-        strategy = "continue"
-    elif numbering_scheme == "start_at":
-        strategy = "start_at"
-    else:
-        raise ValueError("Wrong numbering_scheme")
-
-    if numbering_type not in NUMBERING_MODES:
-        raise ValueError("Wrong numbering_type")
-    profiles_mode, links_mode = NUMBERING_MODES[numbering_type]
-    start_values = {"number": start_number, "letter": start_letter}
     if profiles_mode == links_mode:
         # One numbering for both kinds: an ID is unique among the profiles and links that carry its prefix.
         profiles_used = links_used = profiles_used | links_used
@@ -408,3 +470,65 @@ def populate_ids(
             set_profile_pid(sp, gen_profiles.next())
         for sl in sel_links:
             sl.PID = gen_links.next()
+
+
+def own_pid(obj):
+    """The PID property of ``obj`` itself, else "".
+
+    A link Populate IDs never numbered has none, and an App::Link reads the PID of what it links.
+    """
+    return obj.PID if "PID" in obj.PropertiesList else ""
+
+
+def ids_to_clear(profiles, links):
+    """The objects Reset IDs changes, with their current ID: a trim or cutout and its source profile both.
+
+    A Profile Pattern copy is reset through the piece it copies (see set_profile_pid): that piece, its profile and
+    the copies left showing an ID cleared are changed too.
+    """
+    written, candidates = set(), []
+    for obj in profiles:
+        piece = obj.LinkedObject if is_pattern_link(obj) and obj.LinkedObject is not None else obj
+        source = profile_source(piece)
+        written.update((piece.Name, source.Name))
+        candidates += [obj, piece, source, *pattern_copies(source)]
+
+    def changed(obj):
+        if obj.Name in written:
+            return True
+        # A copy takes the ID of the piece it copies once that is cleared.
+        linked = obj.LinkedObject if is_pattern_link(obj) else None
+        return linked is not None and (linked.Name in written or not own_pid(linked))
+
+    cleared, seen = [], set()
+    for obj in [o for o in candidates if changed(o)] + list(links):
+        pid = own_pid(obj)
+        if pid and obj.Name not in seen:
+            seen.add(obj.Name)
+            cleared.append((obj, pid))
+    return cleared
+
+
+def reset_ids(
+    profiles: "list[App.DocumentObject | str]",
+    links: "list[App.DocumentObject | str]",
+    *,
+    doc: "App.Document | None" = None,
+) -> "list[tuple[App.DocumentObject, str]]":
+    """Clear the IDs of the pieces ``profiles`` and of the links ``links``, as Reset IDs does.
+
+    Each is an object or its Name in ``doc`` (by default the active document); expand groups, Parts and fusions
+    first with ``get_profiles_and_links_from_object``. A trim or cutout is cleared on its source profile too, a
+    Profile Pattern copy through the piece it copies. Returns ``ids_to_clear``: each object changed with the ID it
+    had. ValueError, before anything is cleared, for a Name in no object. No transaction, no recompute.
+    """
+    profiles = [resolve_object(obj, doc) for obj in profiles]
+    links = [resolve_object(obj, doc) for obj in links]
+    cleared = ids_to_clear(profiles, links)
+    # A trim or cutout copies its ID from the source profile: clear it there too.
+    for obj in profiles:
+        set_profile_pid(obj, "")
+    for obj in links:
+        if own_pid(obj):
+            obj.PID = ""
+    return cleared
