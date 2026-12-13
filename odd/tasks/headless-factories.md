@@ -58,7 +58,8 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: b4789b4
 - [x] T5 docs: docs page for the scripting API, CHANGELOG — commit: 2085aa8
 - [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: f7a4a3e
-- [x] T7b S2/S7/L36: restore honours saved visibility; every VIEW_PROVIDERS entry resolved and opened headless in a test; tab/slot/finger pieces hide their base headless; plus Max's answers on colour / Part / sketch — commit: see git log (fix(gui): restore honours)
+- [ ] T7c S2/S7/L40: GUI-saved documents of every kind reopen unchanged (int proxy); saved visibility only from the document's own file (merge/import safe); read failure falls back before attaching; Part pinning absolute — commit: -
+- [x] T7b S2/S7/L36: restore honours saved visibility; every VIEW_PROVIDERS entry resolved and opened headless in a test; tab/slot/finger pieces hide their base headless; plus Max's answers on colour / Part / sketch — commit: 8687fc3
 - [x] T7 S2/S7/L33: documents built headless open in the GUI with MaxProFrame view providers (tree nesting, icons, hidden bases) — commit: 522d446
 - [x] T4d S2/L32: pin vertex and pointless-edge refusals of make_tab_interlock / make_miter_fingers as InterlockError (fix if not); guard the BOM row read in test_scripting_doc — commit: 44fc2cb
 - [x] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: 51bc3c2
@@ -277,3 +278,9 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   test_headless_gui_restore 24, test_profile_factory 35 + 82 modules OK (pairs). Not kept: a replaced base a script
   showed on purpose (the trim/cutout/hole view providers re-hide it, also for GUI-saved files; pre-existing).
   Open: non-MaxProFrame objects of headless files open hidden on 1.1.4; cutout/hole colour after restore.
+- L40 Native review (lineage review-a94c47fdea736cf0, range a274af6..8687fc3, escalated item 3): approved and
+  acknowledged. WARNING R3-int-proxy-gui-saved-unproved (an int proxy is treated as missing; no test proves a
+  GUI-saved document, e.g. with a Folded Bar/Corner, never reaches that branch and keeps its saved view state);
+  WARNING R3-saved-visibility-reads-target-file (on merge/import into a saved document the lookup reads the target
+  file's Document.xml); SUGGESTION restore half-done when the file read fails (read first, fall back to True, no
+  per-object reprint), weak Part pinning equality. Task T7c.
