@@ -307,3 +307,10 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
 - L44 Published (Max chose the chain): PRs #222 (01, base main) #223 #224 #225 #226 #227 #228 #229 #230 (09, head
   feat/headless-factories), each based on its parent branch with Chain Context and a dependency diagram. CI runs on
   #222 now; each child gets CI when retargeted to main after its parent merges.
+- L45 PR #230 CI (run 49171751061) red. Fixed: test_opening_leaves_the_document_unmodified failed on CI timing:
+  ~0.16 s after an open the tree calls ViewProviderDrillHole.claimChildren, which wrote Visibility=False to an
+  already-hidden base and marked the document Modified (also for GUI-saved documents, pre-existing). _utils.hide now
+  writes only when shown, and the drill/cutout/interlock-piece view providers use it. Not reproduced locally (many
+  orders, cores, hash seeds): test_profile_pattern_resize face-lost case; in CI FreeCAD kept the mapped face name
+  (toponaming nondeterminism), none of this slice's code runs there. Shard 2 timeout predates the slice (main push run
+  49168581327); PR #231 moves stable to 5 shards.

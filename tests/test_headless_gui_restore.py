@@ -20,6 +20,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from types import SimpleNamespace
@@ -31,6 +32,10 @@ from test_headless_import import REPO, run_in_freecadcmd
 
 # The shape colour the Create Profile panel gives a profile (L37).
 GREY = (0.44, 0.47, 0.5)
+
+# Seconds the GUI event loop runs after an open: FreeCAD 1.1.4 lists an opened document in the tree on a timer (about
+# 0.15 s), and only then do the view providers claim, and hide, their children.
+TREE_DELAY = 1.0
 
 # The frame, built the same way in the freecadcmd child and here. ``build(doc)`` returns the Names of its objects.
 FRAME = """
@@ -280,6 +285,15 @@ def settle():
     QtWidgets.QApplication.processEvents()
 
 
+def settle_tree():
+    """Run the GUI event loop for TREE_DELAY: the tree lists the document opened and its view providers claim their
+    children, as they do a moment after any open, however fast the machine."""
+    deadline = time.monotonic() + TREE_DELAY
+    while time.monotonic() < deadline:
+        settle()
+        time.sleep(0.02)
+
+
 def build_here(doc):
     scope = {}
     exec(compile(FRAME, "FRAME", "exec"), scope)
@@ -370,7 +384,7 @@ class HeadlessDocumentInGuiTest(unittest.TestCase):
             # colours of the sketches then, with or without MaxProFrame. Opened once here, the tests see what opening
             # it does.
             doc = App.openDocument(cls.path)
-            settle()
+            settle_tree()
             App.closeDocument(doc.Name)
             settle()
 
@@ -423,7 +437,23 @@ class HeadlessDocumentInGuiTest(unittest.TestCase):
         self.assertEqual(shown_unless_hidden(doc, self.names), visibility(doc, self.names))
 
     def test_opening_leaves_the_document_unmodified(self):
+        # Also once the tree lists it: a view provider hiding a child already hidden would mark it modified.
         doc = self.open(self.path)
+        settle_tree()
+        self.assertFalse(Gui.getDocument(doc.Name).Modified)
+        self.assertEqual([], [obj.Name for obj in doc.Objects if "Touched" in obj.State])
+
+    def test_opening_a_frame_saved_in_the_gui_leaves_it_unmodified(self):
+        # The view providers claim their children whatever saved the file.
+        doc = App.newDocument("GuiFrame")
+        build_here(doc)
+        settle_tree()
+        path = os.path.join(tempfile.mkdtemp(dir=self.scratch), "gui_frame.FCStd")
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        settle()
+        doc = self.open(path)
+        settle_tree()
         self.assertFalse(Gui.getDocument(doc.Name).Modified)
         self.assertEqual([], [obj.Name for obj in doc.Objects if "Touched" in obj.State])
 

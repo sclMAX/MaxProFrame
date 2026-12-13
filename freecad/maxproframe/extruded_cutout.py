@@ -563,8 +563,7 @@ class ViewProviderExtrudedCutout:
         if len(childrens) > 0:
             for child in childrens:
                 if child:
-                    # if hasattr("ViewObject", child)
-                    child.ViewObject.Visibility = False
+                    hide(child)
         return childrens
 
     def onChanged(self, vp, prop):

@@ -623,8 +623,7 @@ class ViewProviderDrillHole(ViewProviderExtrudedCutout):
         base = self.Object.baseObject[0] if self.Object.baseObject else None
         if base is None:
             return []
-        if getattr(base, "ViewObject", None) is not None:
-            base.ViewObject.Visibility = False
+        hide(base)
         return [base]
 
     def onDelete(self, fp, sub):
