@@ -81,7 +81,7 @@ The full CI policy, pinned runtimes and how to reproduce each job are in [docs/c
 | Workflow | Trigger | Jobs | What it proves |
 |---|---|---|---|
 | `.github/workflows/ci.yml` "CI" | PR to `main`, push to `main`, `workflow_dispatch` | `format` (Black, isort via `ci/check_format.py`, `ruff check freecad`, `bandit -ll -r freecad`); `targets` (reads `ci/targets.json`); `test` (one job per target shard, `ci/run_tests.py`); `native` (one gate per target) | Formatting and lint of changed files, the native suite on every pinned target |
-| `.github/workflows/nightly.yml` "Nightly native flakiness" | daily cron `17 4 * * *`, `workflow_dispatch` | `flakiness`: the stable suite in all its shards, 1–9 times in order plus one shuffled run | Flaky tests on the stable target |
+| `.github/workflows/nightly.yml` "Nightly native flakiness" | daily cron `17 4 * * *`, `workflow_dispatch` | `flakiness`: the stable suite in all its shards, 1–7 times in order plus one shuffled run | Flaky tests on the stable target |
 | `.github/workflows/weekly-bump.yml` "Weekly FreeCAD bump" | Wednesday cron `23 6 * * 3`, `workflow_dispatch` | `detect` (read-only, `ci/bump_weekly.py detect`), `open-pr` (write, `ci/bump_weekly.py apply`, opens a PR) | Keeps the pinned weekly FreeCAD in `ci/targets.json` current |
 
 ```mermaid
