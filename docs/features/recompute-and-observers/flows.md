@@ -113,7 +113,11 @@ sequenceDiagram
     D->>O: slotChangedObject(TrimmedBody)
     O->>O: wait(doc) (not Restoring)
     C->>D: recompute()
-    D->>O: slotBeforeRecomputeDocument(doc)
+    alt GUI, or FreeCAD 26.3
+        D->>O: slotBeforeRecomputeDocument(doc)
+    else FreeCAD 1.1.4 under freecadcmd
+        D->>O: slotRecomputedObject(first object computed)
+    end
     alt document holds a Folded Bar
         O->>D: follow_new_pieces(doc)
         alt follow raises
@@ -124,11 +128,18 @@ sequenceDiagram
         O->>O: mark dropped, nothing done
     end
     D-->>C: recompute continues with the relinked bar
+    opt followed at the first object
+        D->>O: slotRecomputedDocument(doc)
+        O->>D: recompute once each bar the recompute left touched
+    end
 ```
 
 A command that makes a piece and recomputes within its own Undo step gets the relink in that same step, so one Undo
 takes back both (`observers.py:PieceFollower` docstring). While `follow` runs, `_following` is set, so the links it
-writes do not mark the document again.
+writes do not mark the document again. On FreeCAD 1.1.4 under `freecadcmd`, where `slotBeforeRecomputeDocument`
+never fires, the follow runs at the first object the recompute computes; a bar computed before the relink is
+recomputed once when the recompute ends, then the objects using it ([states](states.md#piecefollower-document-mark-per-follower-per-document)). The GUI and FreeCAD 26.3 keep the
+before-recompute path.
 
 ## Last document closes, or the workbench changes
 

@@ -68,6 +68,7 @@ These guides predate the architecture docs and stay where they are; the document
 |---|---|
 | [tutorial.md](tutorial.md) | A complete frame, step by step. |
 | [commands.md](commands.md) | The Create Profiles task panel: library, placement, per-edge settings. |
+| [scripting.md](scripting.md) | Scripting without the GUI: the factories, `describe()`, a worked example under `freecadcmd`, the MaxFCAgent adapter. |
 | [custom-profiles.md](custom-profiles.md) | Custom sections from sketches. |
 | [angle-fillet-validation.md](angle-fillet-validation.md) | Fillet checks for angle profiles. |
 | [folder-libraries.md](folder-libraries.md) | Portable folder libraries. |

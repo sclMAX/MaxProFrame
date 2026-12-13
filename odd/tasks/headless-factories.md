@@ -55,7 +55,7 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: 6eceab7
 - [x] T4b S2/S3: review follow-ups L18 (headless follow ordering and stuck _followed, drill vertex on plane, end miter body predicate, normalized sub-elements) — commit: c2cce40
 - [x] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: d4c1a4d
-- [ ] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: -
+- [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: see next commit
 - [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
 
 Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
@@ -184,3 +184,15 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   miter predicate call/comment, _followed state docstring, miss message wording after Labels, _rows docstring index,
   whole-reference sentinels, discovery test unpinned, end_miter positional args, find_profiles limit ignored in family
   mode, task-log SHAs (fixed).
+- L24 T5 writer (mxlqouyp): docs/scripting.md (headless API, describe, worked frame example run by
+  tests/test_scripting_doc.py 2/2, Agents section), recompute-and-observers docs for the 1.1.4 headless follow,
+  output docs Reset IDs references, docs/README.md + README.md links, CHANGELOG Unreleased. README main-branch link
+  test fails only until docs/scripting.md is tracked. To re-check after T6b: states.md "Follow at the first object"
+  (users recomputed too), stuck-mark wording, scripting.md tool table/reserved names.
+- L25 T6b writer (mxlqouyn): followers' users recomputed in dependency order in the same pass (Unfolded Bar holds
+  the cut after one recompute); stuck mark analysed from FreeCAD 1.1.4 Document.cpp: only a non-Base C++ exception
+  can strand it, never a double follow, healed within two recomputes (pinned, documented); 26.3-safe follow test;
+  RESERVED = params, document, doc, warnings (ADR file says document, L15 said params: union kept, asked
+  MaxFCAgent); adapter forwards only given params (defaults pinned against the factories); placement/miter option
+  tests; BOM columns named once; miss message "No object named or labelled". 14 modules OK. Parent updated
+  scripting.md and recompute-and-observers docs to match.
