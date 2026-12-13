@@ -10,6 +10,7 @@
   - **Adapter for AI agents**: `agent_tools.py` implements [AGENT_API v1](https://github.com/sclMAX/MaxFCAgent/blob/main/docs/adr/0001-agent-api-v1.md) of MaxFCAgent: tools to query the catalog, create profiles, miter, notch and extend or cut pieces and write the BOM, a `describe` hook, and a skill with the frame workflow.
 
   **Fixes**
+  - **Documents built without the GUI open as MaxProFrame documents**: a file a script or an agent saved under `freecadcmd` now opens in the GUI with MaxProFrame's icons, the pieces nested under their miters and cuts, the replaced profiles hidden, the profile grey of the Create Profile panel, and its Part shown. Before, it opened with generic Part icons, a flat tree and the base profiles showing through the mitered pieces. Documents saved in the GUI open as before.
   - **Folded Bars and Profile Patterns follow new pieces without the GUI on FreeCAD 1.1.4**: a trim, cutout or drill hole made on a tube of a Folded Bar, or on the piece of a pattern, by a script under `freecadcmd` is folded or copied at the next recompute, as with the GUI. FreeCAD 1.1.4 without the GUI does not announce a recompute before it starts, so they did not follow it.
 
   **Changes for scripts that call the functions directly**

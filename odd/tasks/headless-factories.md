@@ -296,3 +296,11 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   Closing state: all tasks done; follow-ups not started: non-MaxProFrame objects of headless files open hidden on
   1.1.4, cutout/hole colour after restore, the L42 suggestions, issue #220 (CI SIGSEGV), issue #221 (CuttingAngleA/B).
   Delivery: ~9.8k authored lines in 24 commits; strategy ask-on-risk, decided when Max asks to publish.
+- L43 (Max): delivery "cadena de PRs" -> chain_strategy=stacked-to-main on the verified default branch main.
+  Slices (consecutive commit ranges, one cohesive work unit each): 01 dc9f77b..75b6fc2 factories; 02 37f891c..31383fd
+  make_profile; 03 6e2f82f review follow-ups; 04 297c8f6..df07e88 describe; 05 e5df571..c2cce40 headless follow +
+  trims contract; 06 d4c1a4d..b4789b4 agent adapter; 07 2085aa8 docs; 08 f7a4a3e..44fc2cb interlock fix + agent
+  follow-ups; 09 522d446..tip GUI restore + changelog. One slicing pass: slices exceed 400 lines because each is one
+  behaviour with its tests; splitting further would separate code from its tests. CI runs only on PRs to main, so
+  each child gets CI when retargeted after its parent merges. Slice 05 carries the 6eceab7 interlock regression that
+  slice 08 fixes: merge 05..08 without a release in between.
