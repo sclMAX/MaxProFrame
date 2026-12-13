@@ -58,7 +58,7 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: b4789b4
 - [x] T5 docs: docs page for the scripting API, CHANGELOG — commit: 2085aa8
 - [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: see git log (fix(interlock))
-- [ ] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: -
+- [x] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: see git log (fix(agent): users of a failed follower)
 
 Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
 Slice boundary: dc9f77b + 75b6fc2 + T1 commit already exceed ~400 authored lines (~2000); delivery shape decided when publishing.
@@ -219,3 +219,14 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   make_miter_fingers check only that the sub-element exists; a non-face reaches _located (InterlockError on straight
   tubes, the face under the point on a Folded Bar, as before 6eceab7). Missing sub-elements stay ValueError. 8 modules
   OK.
+- L30 Suite SIGSEGV investigation (mxlrwaf1): both full-suite crashes are the pre-existing PySide stale-object
+  use-after-free (native QMetaObject::Connection::~Connection / PySide::getHiddenDataFromQObject). Main (ad2e4b2)
+  crashed in both shards too; the same order on the same branch code crashed once and passed once; the crashing
+  modules pass alone. The branch adds no Qt connect/disconnect; its new test modules shift the shard split and GC
+  timing so the crash comes earlier locally. Verdict: pre-existing intermittent (same class as #62, #69, #220), not a
+  branch regression. Main's order-sensitive crash near test_profile_edit_state.TestCustomProfileEditState is a lead.
+- L31 (MaxFCAgent, Phase 2 eval on FreeCAD 26.3 headless against d4c1a4d + b4789b4): Claude Code (claude-opus-5-5),
+  MCP tools only, prompt "Welded rectangular frame: 600 x 400 mm measured on the centreline of the tubes, made of
+  40x40x3 square hollow tube, with all four corners mitered at 45°; then create its bill of materials and cut list."
+  3/3 runs passed the strict checker (4 pieces 45/45, no unresolved treatments, 640/640/440/440, BOM and cut list
+  match); 12 tool calls, 31-62 s, ~USD 0.57 per run; no errors from MaxProFrame tools. Phase 2 exit criterion met.

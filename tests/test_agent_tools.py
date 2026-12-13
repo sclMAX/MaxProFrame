@@ -19,8 +19,8 @@ from test_headless_import import REPO, run_in_freecadcmd
 PACKAGE = "freecad.maxproframe"
 ID = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$")
 ENTRY_KEYS = {"id", "doc", "input", "fn", "mutating", "example"}
-# Names a tool's params may not take: the ADR's (document, doc, warnings) and L15's (params, doc, warnings).
-RESERVED = {"params", "document", "doc", "warnings"}
+# Names a tool's params may not take: the ADR's, which is canonical (L27: "params" is not reserved).
+RESERVED = {"document", "doc", "warnings"}
 SCHEMA_KEYS = {"type", "properties", "required", "items", "enum", "minimum", "maximum", "additionalProperties"}
 TYPES = {
     "object": lambda v: isinstance(v, dict),
@@ -175,7 +175,7 @@ class AdapterStructureTest(unittest.TestCase):
         from unittest import mock
 
         sheet = mock.Mock(getNonEmptyCells=mock.Mock(return_value=[]))
-        # tool: (factory, the required params, the factory call they make), the factory returning ``returns``.
+        # tool: (factory, the required params, the factory call they make); every factory mocked returns (sheet, None).
         calls = {
             "make_profile": (
                 "profile_factory:make_profile",

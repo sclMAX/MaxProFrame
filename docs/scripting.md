@@ -497,7 +497,7 @@ The module-level `describe` hook is `describe()`: MaxFCAgent's own `describe` to
 The skill for agents, with the frame workflow and a worked example in tool calls, is
 [`freecad/maxproframe/agent/skill.md`](../freecad/maxproframe/agent/skill.md) (`SKILL`).
 
-The core calls `fn(**params)`, adding `doc=` and `warnings=` only to functions that take them, so `params`, `document`,
-`doc` and `warnings` are reserved names that no tool input uses. The core owns the transaction (one Undo step per call or
+The core calls `fn(**params)`, adding `doc=` and `warnings=` only to functions that take them, so `document`, `doc`
+and `warnings` are reserved names that no tool input uses. The core owns the transaction (one Undo step per call or
 batch) and recomputes after each mutating tool; the adapter does neither. A `ValueError` becomes the agent's
 `invalid_params`, any other exception `execution_error`.
