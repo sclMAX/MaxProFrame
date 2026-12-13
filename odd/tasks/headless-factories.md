@@ -290,3 +290,9 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   their own Visibility (FreeCAD gives Python no source path). Read errors of Document.xml fall back to shown with one
   warning per file, resolved before attaching. Part pinning absolute on 1.1.4. test_headless_gui_restore 29/29 + 4
   modules OK.
+- L42 Native review (lineage review-4d97deb438bf0184, range f7f33c1..82ad833, escalated item 3): approved and
+  acknowledged; SUGGESTIONs only (a failed read is cached silently for the same file stamp; GuiSavedKindsTest should
+  register closeDocument cleanup; read-before-attach ordering unpinned).
+  Closing state: all tasks done; follow-ups not started: non-MaxProFrame objects of headless files open hidden on
+  1.1.4, cutout/hole colour after restore, the L42 suggestions, issue #220 (CI SIGSEGV), issue #221 (CuttingAngleA/B).
+  Delivery: ~9.8k authored lines in 24 commits; strategy ask-on-risk, decided when Max asks to publish.
