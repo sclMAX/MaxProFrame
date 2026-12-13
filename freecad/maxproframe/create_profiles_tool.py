@@ -29,7 +29,7 @@ from freecad.maxproframe.ff_tools import (
     translate,
 )
 from freecad.maxproframe.library_manager import LibraryManager, get_canonical_family
-from freecad.maxproframe.profile import FIXED_SECTION_FAMILIES
+from freecad.maxproframe.profile import FIXED_SECTION_FAMILIES, PROFILE_COLOR
 from freecad.maxproframe.profile_factory import build_profile
 from freecad.maxproframe.profile_factory import is_container as _is_container
 from freecad.maxproframe.profile_factory import is_path_source as _is_path_source
@@ -2294,7 +2294,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             for o in self._objects.values():
                 if getattr(o, "ViewObject", None) is not None:
                     o.ViewObject.Transparency = 0
-                    o.ViewObject.ShapeColor = (0.44, 0.47, 0.5)
+                    o.ViewObject.ShapeColor = PROFILE_COLOR
 
             target_doc.commitTransaction()
             target_doc.recompute()

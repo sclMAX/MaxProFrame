@@ -16,6 +16,7 @@ from freecad.maxproframe.profile import (
     ANCHOR_X,
     ANCHOR_Y,
     FIXED_SECTION_FAMILIES,
+    PROFILE_COLOR,
     Profile,
     ViewProviderCustomProfile,
     ViewProviderProfile,
@@ -375,6 +376,8 @@ def make_profile(
     the Create Profile panel does; a given Part or group receives the profiles. A group rejecting profiles (a Body)
     hands them to the nearest group holding it, and a note goes to ``warnings`` when a list is given.
 
+    In the GUI each profile has the colour the Create Profile panel gives (``profile.PROFILE_COLOR``).
+
     Every input is checked before anything is created: ValueError naming the valid options (or the closest ones)
     for an unknown family, size, material, object, edge or alignment (a name or the int 0, 1 or 2), or naming the
     argument for a rotation or offset that is not a number, and nothing is added. No transaction, no recompute.
@@ -430,6 +433,9 @@ def make_profile(
             )
             created.append(obj)
             obj.Label = label
+            if getattr(obj, "ViewObject", None) is not None:
+                # The colour the Create Profile panel gives as it is accepted; without the GUI, restore_view.
+                obj.ViewObject.ShapeColor = PROFILE_COLOR
             if parent is not None and obj not in parent.Group and warnings is not None:
                 holder = nearest_group(obj)
                 warnings.append(

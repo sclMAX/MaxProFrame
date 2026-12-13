@@ -58,7 +58,7 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: b4789b4
 - [x] T5 docs: docs page for the scripting API, CHANGELOG — commit: 2085aa8
 - [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: f7a4a3e
-- [ ] T7b S2/S7/L36: restore honours saved visibility; every VIEW_PROVIDERS entry resolved and opened headless in a test; tab/slot/finger pieces hide their base headless; plus Max's answers on colour / Part / sketch — commit: -
+- [x] T7b S2/S7/L36: restore honours saved visibility; every VIEW_PROVIDERS entry resolved and opened headless in a test; tab/slot/finger pieces hide their base headless; plus Max's answers on colour / Part / sketch — commit: see git log (fix(gui): restore honours)
 - [x] T7 S2/S7/L33: documents built headless open in the GUI with MaxProFrame view providers (tree nesting, icons, hidden bases) — commit: 522d446
 - [x] T4d S2/L32: pin vertex and pointless-edge refusals of make_tab_interlock / make_miter_fingers as InterlockError (fix if not); guard the BOM row read in test_scripting_doc — commit: 44fc2cb
 - [x] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: 51bc3c2
@@ -262,3 +262,18 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   a piece a script hid opens shown, a replaced base a script showed opens hidden; permanent after a GUI save);
   WARNING R3-view-restore-mapping-unproved (9 of 13 VIEW_PROVIDERS entries never opened in a test; a wrong class
   name would raise AttributeError while such a document opens); SUGGESTION StopIteration in interlock_on_a_bar.
+- L37 (Max's answers for T7b): profile colour: "Mismo gris que el panel (Recomendado)"; headless App::Part:
+  "Mostrar la Part al abrir (Recomendado)" (only Parts holding MaxProFrame pieces, from a file without view
+  providers); cutout sketch: "Ocultarlo también sin GUI (Recomendado)".
+- L38 (MaxFCAgent, 26.3 GUI check of 522d446): a copy of the P4 part.FCStd (built headless before the fix) opened in
+  the FreeCAD 26.3 GUI with MaxProFrame: Profile_000..003 ViewProviderProfile hidden; Profile_*_Mt
+  ViewProviderTrimmedProfile visible, each claiming its profile (nested tree); nothing touched; every icon resolves.
+  26.3 behaves the same as 1.1.4.
+- L39 T7b writer (mxlzb2g4): FreeCAD 1.1.4 hides every object of a headless file before onDocumentRestored, so the
+  saved Visibility is read from Document.xml (cached); shown = saved and not replaced. Restore guarded per object;
+  int ViewObject.Proxy counts as missing (fixed the Folded Corner, a 522d446 bug found by the new kinds test).
+  profile.PROFILE_COLOR shared by panel, make_profile (GUI) and restore; Parts/groups above restored pieces shown
+  unless saved hidden; cutout sketch hidden headless; tab/slot/finger pieces hide their base headless.
+  test_headless_gui_restore 24, test_profile_factory 35 + 82 modules OK (pairs). Not kept: a replaced base a script
+  showed on purpose (the trim/cutout/hole view providers re-hide it, also for GUI-saved files; pre-existing).
+  Open: non-MaxProFrame objects of headless files open hidden on 1.1.4; cutout/hole colour after restore.

@@ -49,6 +49,7 @@ import Part
 from freecad.maxproframe._utils import (
     check_subelement,
     get_childrens_from_extrudedcutout,
+    hide,
     is_foldedbar,
     is_tab_piece,
     is_trimmedbody,
@@ -437,8 +438,7 @@ class _InterlockPiece(ExtrudedCutout):
         if under is None:
             return
         for child in get_childrens_from_extrudedcutout(under):
-            if getattr(child, "ViewObject", None) is not None:
-                child.ViewObject.Visibility = False
+            hide(child)
         made = None
         links = _detach_faces(fp)
         try:

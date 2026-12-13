@@ -1,9 +1,15 @@
-"""A document built without the GUI opens in the GUI as if built there (odd/tasks/headless-factories.md, T7, L33).
+"""A document built without the GUI opens in the GUI as if built there (odd/tasks/headless-factories.md, T7, L33;
+T7b, L36, L37).
 
 A frame in a Part (four End Miters, a Drill Hole on one, a Cutout on another) is built and saved by the factories in a
 freecadcmd child (``run_in_freecadcmd``), then opened here, in the GUI: every MaxProFrame object has its MaxProFrame
 view provider, the trims nest their profile in the tree, the pieces a trim, hole or cutout is made from are hidden,
-and opening leaves the document unmodified. The same frame built in the GUI opens again as it was saved.
+the Part holding them is shown, the profiles have the Create Profile grey, and opening leaves the document
+unmodified. What a script hid or showed after the factories opens as the file saves it. The same frame built in the
+GUI opens again as it was saved.
+
+The other kinds of MaxProFrame objects (``KINDS``), each built in a freecadcmd child and opened here, open as the same
+document built in the GUI shows them.
 """
 
 import os
@@ -11,10 +17,14 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
 from test_headless_import import REPO, run_in_freecadcmd
+
+# The shape colour the Create Profile panel gives a profile (L37).
+GREY = (0.44, 0.47, 0.5)
 
 # The frame, built the same way in the freecadcmd child and here. ``build(doc)`` returns the Names of its objects.
 FRAME = """
@@ -72,6 +82,20 @@ def build(doc):
     }
 """
 
+# What a script does to the frame after the factories (T7b, L36): it hides a piece and shows a profile its End Miter
+# replaces again, as a file saved before the factories hid anything (522d446) saves it too, and hides the Part.
+# Beside the frame, Parts without MaxProFrame pieces.
+SCRIPT = """
+def script(doc, names):
+    doc.getObject(names["miters"][1]).Visibility = False
+    doc.getObject(names["profiles"][1]).Visibility = True
+    doc.getObject("Frame").Visibility = False
+    other = doc.addObject("App::Part", "Other")
+    other.addObject(doc.addObject("Part::Box", "Box"))
+    doc.addObject("App::Part", "Empty")
+    doc.recompute()
+"""
+
 CHILD = """
 import json, traceback
 import FreeCAD as App
@@ -80,14 +104,167 @@ freecad.__path__.insert(0, {package!r})
 results = {{"gui_up": bool(App.GuiUp)}}
 try:
     exec(compile({frame!r}, "FRAME", "exec"))
+    exec(compile({script!r}, "SCRIPT", "exec"))
     doc = App.newDocument("HeadlessFrame")
     results["names"] = build(doc)
     results["visibility"] = {{obj.Name: obj.Visibility for obj in doc.Objects}}
     doc.saveAs({path!r})
+    doc = App.newDocument("ScriptedFrame")
+    script(doc, build(doc))
+    doc.saveAs({scripted!r})
 except BaseException:
     results["error"] = traceback.format_exc()
 print("HEADLESS-RESULT " + json.dumps(results))
 """
+
+# The other kinds of MaxProFrame objects, built the same way in a freecadcmd child and here: ``KINDS[kind](doc)``.
+KINDS_SOURCE = """
+import FreeCAD as App
+import Part
+
+from freecad.maxproframe.profile_factory import make_profile
+
+X, Y = App.Vector(1, 0, 0), App.Vector(0, 1, 0)
+
+
+def path(doc, *edges, name="Path"):
+    sketch = doc.addObject("Sketcher::SketchObject", name)
+    for a, b in edges:
+        sketch.addGeometry(Part.LineSegment(App.Vector(*a), App.Vector(*b)))
+    doc.recompute()
+    return sketch
+
+
+def tubes(sketch):
+    made = make_profile([(sketch, [])], "Square Hollow", "40x3.0")
+    sketch.Document.recompute()
+    return made
+
+
+def face_towards(obj, direction):
+    # Name of the planar face of ``obj`` whose outward normal runs along ``direction``, farthest that way.
+    faces = [
+        (face.CenterOfMass.dot(direction), "Face%d" % index)
+        for index, face in enumerate(obj.Shape.Faces, start=1)
+        if isinstance(face.Surface, Part.Plane) and face.normalAt(0, 0).getAngle(direction) < 1e-6
+    ]
+    return max(faces)[1]
+
+
+def folded(doc):
+    # A Folded Bar of an L in a folder, its Folded Corner and its Unfolded Bar.
+    from freecad.maxproframe.folded_bar import make_folded_bar, make_unfolded_bar
+    from freecad.maxproframe.unfolded_geometry import CornerSettings
+
+    folder = doc.addObject("App::DocumentObjectGroup", "Folder")
+    sketch = path(doc, ((0, 0, 0), (300, 0, 0)), ((300, 0, 0), (300, 200, 0)))
+    folder.addObject(sketch)
+    bottom, right = tubes(sketch)
+    bar = make_folded_bar([bottom, right], CornerSettings(outer_radius=8.0, k_factor=0.4, key=False), doc=doc)
+    doc.recompute()
+    make_unfolded_bar(bar.Name, doc=doc)
+    doc.recompute()
+
+
+def tabs(doc):
+    # A Tabs Interlock with its tabs and slots pieces, on a T: Crossbar cut to Rail.
+    from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
+    from freecad.maxproframe.tab_interlock import make_tab_interlock
+
+    crossbar, rail = tubes(path(doc, ((0, 0, 0), (300, 0, 0)), ((300, -200, 0), (300, 200, 0))))
+    trim = make_extend_cut_profile(crossbar, (rail, (face_towards(rail, -X),)))
+    doc.recompute()
+    make_tab_interlock(trim.Name, face_towards(trim, Y), rail.Name, face_towards(rail, -X), doc=doc)
+    doc.recompute()
+
+
+def fingers(doc):
+    # A Fingers Interlock with its finger pieces, on an L of two End Miters.
+    from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
+    from freecad.maxproframe.miter_finger_interlock import make_miter_fingers
+
+    bottom, right = tubes(path(doc, ((0, 0, 0), (300, 0, 0)), ((300, 0, 0), (300, 200, 0))))
+    miter_a = make_end_miter_profile(bottom, [right], True, 0.0)
+    miter_b = make_end_miter_profile(right, [bottom], True, 0.0)
+    doc.recompute()
+    make_miter_fingers((miter_a.Name, face_towards(miter_a, Y)), (miter_b.Name, face_towards(miter_b, -X)), doc=doc)
+    doc.recompute()
+
+
+def pattern(doc):
+    # A Profile Pattern of three slats along a guide.
+    from freecad.maxproframe.profile_pattern import make_profile_pattern
+
+    guide = path(doc, ((0, 0, 0), (0, 1000, 0)), name="Guide")
+    (slat,) = tubes(path(doc, ((0, 0, 0), (300, 0, 0))))
+    make_profile_pattern(slat, (guide, "Edge1"), count=3, pitch=200.0)
+    doc.recompute()
+
+
+def line(doc):
+    # A Parametric Line up from the end of a sketch, with a profile on it.
+    from freecad.maxproframe.parametric_line import make_line_from_vertex
+
+    upright = make_line_from_vertex((path(doc, ((0, 0, 0), (300, 0, 0))), "Vertex2"), "+Z", 100.0, doc=doc)
+    doc.recompute()
+    tubes(upright)
+
+
+def custom(doc):
+    # A Custom Profile of a 20 x 30 rectangle, as the Create Profile panel builds it.
+    from freecad.maxproframe.profile_factory import CUSTOM_FAMILY, DIM_NAMES, build_profile
+
+    corners = [(0, 0, 0), (20, 0, 0), (20, 30, 0), (0, 30, 0)]
+    section = path(doc, *zip(corners, corners[1:] + corners[:1]), name="Section")
+    build_profile(
+        doc,
+        "Profile_000",
+        path(doc, ((0, 0, 0), (300, 0, 0))),
+        "Edge1",
+        material="",
+        family=CUSTOM_FAMILY,
+        catalog_family=CUSTOM_FAMILY,
+        size="Section",
+        dims={name: 0.0 for name in DIM_NAMES if name != "lip_length"},
+        make_fillet=False,
+        custom_profile=section,
+    )
+    doc.recompute()
+
+
+KINDS = {"folded": folded, "tabs": tabs, "fingers": fingers, "pattern": pattern, "line": line, "custom": custom}
+"""
+
+KINDS_CHILD = """
+import json, os, traceback
+import FreeCAD as App
+import freecad
+freecad.__path__.insert(0, {package!r})
+results = {{"gui_up": bool(App.GuiUp)}}
+exec(compile({kinds!r}, "KINDS", "exec"))
+for kind, build in KINDS.items():
+    try:
+        doc = App.newDocument("Headless_" + kind)
+        build(doc)
+        results[kind] = {{
+            "invalid": [obj.Name for obj in doc.Objects if not obj.isValid()],
+            "visibility": {{obj.Name: obj.Visibility for obj in doc.Objects}},
+        }}
+        doc.saveAs(os.path.join({scratch!r}, kind + ".FCStd"))
+    except BaseException:
+        results[kind] = {{"error": traceback.format_exc()}}
+print("HEADLESS-RESULT " + json.dumps(results))
+"""
+
+# The view providers each kind has among its objects.
+KIND_VIEW_PROVIDERS = {
+    "folded": {"ViewProviderFoldedBar", "ViewProviderFoldedCorner", "ViewProviderUnfoldedBar", "ViewProviderProfile"},
+    "tabs": {"ViewProviderInterlock", "ViewProviderTabPiece", "ViewProviderSlotPiece", "ViewProviderTrimmedProfile"},
+    "fingers": {"ViewProviderInterlock", "ViewProviderFingerPiece", "ViewProviderTrimmedProfile"},
+    "pattern": {"ViewProviderProfilePattern", "ViewProviderProfile"},
+    "line": {"ParametricLineViewProvider", "ViewProviderProfile"},
+    "custom": {"ViewProviderCustomProfile"},
+}
 
 
 def settle():
@@ -146,6 +323,30 @@ def views(doc):
     return {obj.Name: (type(getattr(obj.ViewObject, "Proxy", None)), obj.ViewObject.Visibility) for obj in doc.Objects}
 
 
+def is_maxproframe(obj):
+    return type(getattr(obj, "Proxy", None)).__module__.startswith("freecad.maxproframe.")
+
+
+def tree(doc):
+    """{Name: (view provider class name, shown, Names it nests)} of every MaxProFrame object of ``doc``. The view of
+    each is read before any nests: nesting hides what some of them nest."""
+    objs = [obj for obj in doc.Objects if is_maxproframe(obj)]
+    shown = {obj.Name: obj.ViewObject.Visibility for obj in objs}
+    return {
+        obj.Name: (
+            type(getattr(obj.ViewObject, "Proxy", None)).__name__,
+            shown[obj.Name],
+            [child.Name for child in obj.ViewObject.claimChildren()],
+        )
+        for obj in objs
+    }
+
+
+def grey(view):
+    """The shape colour of ``view`` rounded to two decimals, as GREY reads."""
+    return tuple(round(channel, 2) for channel in view.ShapeColor[:3])
+
+
 class HeadlessDocumentInGuiTest(unittest.TestCase):
     maxDiff = None
 
@@ -153,7 +354,10 @@ class HeadlessDocumentInGuiTest(unittest.TestCase):
     def setUpClass(cls):
         cls.scratch = tempfile.mkdtemp(prefix="mpf_headless_gui_")
         cls.path = os.path.join(cls.scratch, "headless_frame.FCStd")
-        script = CHILD.format(package=str(REPO / "freecad"), frame=FRAME, path=cls.path)
+        cls.scripted = os.path.join(cls.scratch, "scripted_frame.FCStd")
+        script = CHILD.format(
+            package=str(REPO / "freecad"), frame=FRAME, script=SCRIPT, path=cls.path, scripted=cls.scripted
+        )
         cls.results = run_in_freecadcmd(script, timeout=600)
         if "error" not in cls.results:
             # FreeCAD 1.1.4 marks the first document with a sketch a process opens modified: it sets the line and point
@@ -217,6 +421,43 @@ class HeadlessDocumentInGuiTest(unittest.TestCase):
         self.assertFalse(Gui.getDocument(doc.Name).Modified)
         self.assertEqual([], [obj.Name for obj in doc.Objects if "Touched" in obj.State])
 
+    def test_headless_cutout_saves_its_sketch_hidden(self):
+        # L37: the GUI hides it as the tree lists it under the cutout.
+        self.assertFalse(self.results["visibility"][self.names["sketch"]])
+
+    def test_the_part_holding_the_frame_opens_shown(self):
+        # L37: FreeCAD opens every object of a file without view data hidden.
+        doc = self.open(self.path)
+        self.assertTrue(doc.getObject("Frame").ViewObject.Visibility)
+
+    def test_profiles_open_with_the_create_profile_grey(self):
+        doc = self.open(self.path)
+        colours = {name: grey(doc.getObject(name).ViewObject) for name in self.names["profiles"]}
+        self.assertEqual(dict.fromkeys(self.names["profiles"], GREY), colours)
+
+    def test_a_piece_a_script_hid_opens_hidden(self):
+        doc = self.open(self.scripted)
+        names = self.names
+        expected = {name: shown for name, (shown, _) in shown_unless_hidden(doc, names).items()}
+        expected[names["miters"][1]] = False
+        self.assertEqual(expected, {name: shown for name, (shown, _) in visibility(doc, names).items()})
+
+    def test_a_replaced_profile_saved_shown_opens_hidden(self):
+        # Pinning: shown by a script, or by a file saved before the factories hid it (522d446, L33). Its End Miter
+        # hides it again in the GUI as FreeCAD updates the view of the opened document (trimmed_profile.updateData).
+        doc = self.open(self.scripted)
+        self.assertFalse(doc.getObject(self.names["profiles"][1]).ViewObject.Visibility)
+
+    def test_a_part_the_file_saves_hidden_stays_hidden(self):
+        # Pinning: the script hid the Part.
+        doc = self.open(self.scripted)
+        self.assertFalse(doc.getObject("Frame").ViewObject.Visibility)
+
+    def test_parts_without_maxproframe_pieces_open_as_freecad_opens_them(self):
+        # Pinning: a Part holding a Box opens as an empty Part does.
+        doc = self.open(self.scripted)
+        self.assertEqual(doc.getObject("Empty").ViewObject.Visibility, doc.getObject("Other").ViewObject.Visibility)
+
 
 class GuiDocumentTest(unittest.TestCase):
     """A frame built in the GUI: the factories set the view and the saved Visibility alike, and it opens as saved."""
@@ -237,6 +478,20 @@ class GuiDocumentTest(unittest.TestCase):
     def test_gui_factories_hide_the_view_and_the_saved_visibility_alike(self):
         self.assertEqual(shown_unless_hidden(self.doc, self.names), visibility(self.doc, self.names))
 
+    def test_a_part_a_gui_saved_file_stores_hidden_stays_hidden(self):
+        # Pinning (L37): only a file without view data has its Part shown.
+        settle()
+        self.doc.getObject("Frame").ViewObject.Visibility = False
+        path = os.path.join(self.scratch, "hidden_part.FCStd")
+        self.doc.saveAs(path)
+        App.closeDocument(self.doc.Name)
+        self.doc = None
+
+        doc = App.openDocument(path)
+        self.addCleanup(App.closeDocument, doc.Name)
+        settle()
+        self.assertFalse(doc.getObject("Frame").ViewObject.Visibility)
+
     def test_gui_document_opens_as_saved(self):
         settle()
         path = os.path.join(self.scratch, "gui_frame.FCStd")
@@ -250,6 +505,122 @@ class GuiDocumentTest(unittest.TestCase):
         settle()
         opened = views(doc)
         self.assertEqual(saved, opened)
+
+
+class ViewProvidersTest(unittest.TestCase):
+    def test_every_view_provider_entry_names_an_existing_class(self):
+        # Pinning (L36): a wrong name would raise AttributeError while a document opens.
+        import importlib
+
+        from freecad.maxproframe.view_restore import PACKAGE, VIEW_PROVIDERS
+
+        names = {name for pair in VIEW_PROVIDERS.items() for name in pair} | {"profile:ViewProviderCustomProfile"}
+        for name in sorted(names):
+            module, cls = name.split(":")
+            with self.subTest(name=name):
+                self.assertTrue(isinstance(getattr(importlib.import_module(f"{PACKAGE}.{module}"), cls), type))
+
+
+class HeadlessKindsInGuiTest(unittest.TestCase):
+    """Each of ``KINDS`` built without the GUI opens as the same document built in the GUI shows it."""
+
+    maxDiff = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch = tempfile.mkdtemp(prefix="mpf_headless_kinds_")
+        script = KINDS_CHILD.format(package=str(REPO / "freecad"), kinds=KINDS_SOURCE, scratch=cls.scratch)
+        cls.results = run_in_freecadcmd(script, timeout=600)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.scratch, ignore_errors=True)
+
+    def result(self, kind):
+        self.assertFalse(self.results["gui_up"], "freecadcmd must run without the GUI")
+        result = self.results[kind]
+        self.assertNotIn("error", result, result.get("error"))
+        self.assertEqual([], result["invalid"])
+        return result
+
+    def open(self, kind):
+        doc = App.openDocument(os.path.join(self.scratch, kind + ".FCStd"))
+        self.addCleanup(App.closeDocument, doc.Name)
+        settle()
+        return doc
+
+    def built_here(self, kind):
+        scope = {}
+        exec(compile(KINDS_SOURCE, "KINDS", "exec"), scope)
+        doc = App.newDocument("Gui_" + kind)
+        self.addCleanup(App.closeDocument, doc.Name)
+        scope["KINDS"][kind](doc)
+        settle()
+        return doc
+
+    def check(self, kind):
+        """The kind opens as built in the GUI: view providers, shown or hidden, nesting; saved hidden alike."""
+        saved = self.result(kind)["visibility"]
+        here = self.built_here(kind)
+        expected = tree(here)
+        made_here = {obj.Name: obj.Visibility for obj in here.Objects if obj.Name in expected}
+        opened = tree(self.open(kind))
+        self.assertLessEqual(KIND_VIEW_PROVIDERS[kind], {provider for provider, _, _ in opened.values()})
+        self.assertEqual(expected, opened)
+        self.assertEqual(made_here, {name: saved[name] for name in made_here})
+
+    def test_folded_bar_with_its_corner_and_unfolded_bar(self):
+        self.check("folded")
+
+    def test_the_folder_holding_a_folded_bar_opens_shown(self):
+        self.result("folded")
+        self.assertTrue(self.open("folded").getObject("Folder").ViewObject.Visibility)
+
+    def test_tabs_interlock_with_its_pieces(self):
+        self.check("tabs")
+
+    def test_fingers_interlock_with_its_pieces(self):
+        self.check("fingers")
+
+    def test_profile_pattern(self):
+        # Pinning: already opened so before T7b.
+        self.check("pattern")
+
+    def test_parametric_line(self):
+        # Pinning: already opened so before T7b.
+        self.check("line")
+
+    def test_custom_profile(self):
+        # Pinning: already opened so before T7b.
+        self.check("custom")
+
+    def test_an_error_restoring_a_view_is_reported_and_the_document_opens(self):
+        # The Interlock restores its pieces after itself: one failing object leaves the others restored.
+        self.result("tabs")
+        from freecad.maxproframe import view_restore
+
+        replaced = view_restore.replaced
+
+        def failing(obj):
+            if obj.Name.startswith("Interlock"):
+                raise RuntimeError("no view today")
+            return replaced(obj)
+
+        with (
+            patch.object(view_restore, "replaced", side_effect=failing),
+            patch.object(App.Console, "PrintError") as error,
+        ):
+            doc = self.open("tabs")
+        interlock = next(obj for obj in doc.Objects if obj.Name.startswith("Interlock"))
+        reported = "".join(call.args[0] for call in error.call_args_list)
+        self.assertIn(interlock.Label, reported)
+        self.assertIn("no view today", reported)
+        pieces = {
+            type(obj.ViewObject.Proxy).__name__
+            for obj in doc.Objects
+            if type(getattr(obj, "Proxy", None)).__name__ in ("TabPiece", "SlotPiece")
+        }
+        self.assertEqual({"ViewProviderTabPiece", "ViewProviderSlotPiece"}, pieces)
 
 
 if __name__ == "__main__":

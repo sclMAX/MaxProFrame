@@ -423,13 +423,19 @@ def interlock_on_a_bar():
 
     # A straight edge along Bottom whose center lies on one flat face only: where a wall meets a rounded corner.
     edge = next(
-        "Edge%d" % index
-        for index, shape in enumerate(bar.Shape.Edges, start=1)
-        if isinstance(shape.Curve, Part.Line)
-        and 50 < shape.CenterOfMass.x < 250
-        and abs(shape.CenterOfMass.y) < 20
-        and len(flat_faces_through(shape.CenterOfMass)) == 1
+        (
+            "Edge%d" % index
+            for index, shape in enumerate(bar.Shape.Edges, start=1)
+            if isinstance(shape.Curve, Part.Line)
+            and 50 < shape.CenterOfMass.x < 250
+            and abs(shape.CenterOfMass.y) < 20
+            and len(flat_faces_through(shape.CenterOfMass)) == 1
+        ),
+        None,
     )
+    if edge is None:
+        # Said by the test, before any refusal.
+        return {"status": status(bar), "edge": None, "refusals": {}}
     subs = {"vertex": ("Vertex1", None), "vertex at its point": ("Vertex1", vertex), "edge": (edge, None)}
     refusals = {}
     for kind, (sub, point) in subs.items():
@@ -439,7 +445,7 @@ def interlock_on_a_bar():
         refusals["fingers " + kind] = refused(
             lambda: make_miter_fingers((post.Name, wall), (bar.Name, sub, point), doc=doc), doc
         )
-    return {"refusals": refusals, "status": status(bar)}
+    return {"refusals": refusals, "status": status(bar), "edge": edge}
 
 
 @scenario
@@ -649,6 +655,9 @@ class HeadlessTrimsTest(unittest.TestCase):
         refusals = result["refusals"]
 
         self.assertEqual(["Valid"], result["status"])
+        self.assertIsNotNone(
+            result["edge"], "The bar has no straight edge along Bottom whose center lies on one flat face only."
+        )
         for factory in ("tabs", "fingers"):
             for kind in ("vertex", "vertex at its point"):
                 with self.subTest(factory=factory, kind=kind):
