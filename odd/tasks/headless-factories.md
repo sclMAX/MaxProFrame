@@ -50,11 +50,12 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T2 S2: per-command factory audit and gaps (Link, PopulateIDs, FoldedBar, ParametricLine, BOM doc param, Balloons) — commit: 75b6fc2 (writer: shared _utils helpers resolve_object/check_subelement/check_choice/name_and_label; Link lazy GUI imports + ProfilePattern headless recompute; reset_ids, make_line_between_vertices, make_bom_from_objects extracted; test_headless_factories 17/17, ~60 existing modules OK. Deferred per L5: Balloons, RefreshBalloons, PieceTable. Reported gaps: AddExtrudeCutout command logic (create_extruded_cutout_tool.py:755-790, ~25 lines), RecomputeFrameForgeObjects (utilities.py:56-76), ExtendCut/EndMiter/Notch/DrillHole/TabInterlock/MiterFingers factories not yet run headless)
 - [x] T2b S2+S3+S4 (commit 6e2f82f): review/verify follow-ups (R3-001 parametric line sub forms, R2-pattern-doc-rebind, R3-002/L8 populate_ids messages and tests, R3-003..R3-005, suggestions) + AddExtrudeCutout and RecomputeFrameForgeObjects factories — commit: -
 - [x] T3 S5: describe(obj, sub) — commit: 297c8f6 (19/19 tests; wall field per L9)
-- [x] T3b S5: describe follow-ups from L11 (R3-001 cutout/slot faces as ends, R3-002 edge/vertex face refs in path form, R3-003 extra trim boundaries, R3-004 rotated container test) + T2b readability R2-001..R2-005 — commit: -
-- [x] FA follow-up A: PieceFollower headless (observers.py), only needed on FreeCAD 1.1.4 (L13) — commit: -
-- [x] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: -
-- [x] T4b S2/S3: review follow-ups L18 (headless follow ordering and stuck _followed, drill vertex on plane, end miter body predicate, normalized sub-elements) — commit: -
-- [x] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: -
+- [x] T3b S5: describe follow-ups from L11 (R3-001 cutout/slot faces as ends, R3-002 edge/vertex face refs in path form, R3-003 extra trim boundaries, R3-004 rotated container test) + T2b readability R2-001..R2-005 — commit: df07e88
+- [x] FA follow-up A: PieceFollower headless (observers.py), only needed on FreeCAD 1.1.4 (L13) — commit: e5df571
+- [x] T4 S3+S4: results, warnings collectors, type hints and docstrings on public factories — commit: 6eceab7
+- [x] T4b S2/S3: review follow-ups L18 (headless follow ordering and stuck _followed, drill vertex on plane, end miter body predicate, normalized sub-elements) — commit: c2cce40
+- [x] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: d4c1a4d
+- [ ] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: -
 - [ ] T5 docs: docs page for the scripting API, CHANGELOG — commit: -
 
 Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
@@ -174,3 +175,12 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   resolves Name, then Label (shared Label refused listing "Name ('Label')"); the old "Label is not a reference" tests
   rewritten; test_headless_factories pattern refusal now uses a real miss. test_agent_tools 12, helpers 18,
   profile_factory 34, headless_factories 22 OK.
+- L23 Native review (lineage review-f52a51b7b2e58b79, range dfa4094..d4c1a4d, escalated item 3, lenses
+  risk/resilience/readability/reliability): approved and acknowledged. WARNING: R2-adapter-duplicated-defaults,
+  R2-reserved-names-mismatch (tests reserve "document" instead of "params"), R3-agent-alignment-unproved,
+  R3-touched-bar-test-version-bound (precondition fails on 26.3), R4-refollow-users-left-stale (users of a
+  re-computed follower stay stale after one recompute; breaks the agent's one-recompute contract),
+  R4-stuck-mark-immediate-retry (claim omitted by the 8 KiB limit). SUGGESTION: BOM column layout duplicated, end
+  miter predicate call/comment, _followed state docstring, miss message wording after Labels, _rows docstring index,
+  whole-reference sentinels, discovery test unpinned, end_miter positional args, find_profiles limit ignored in family
+  mode, task-log SHAs (fixed).
