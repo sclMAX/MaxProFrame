@@ -96,7 +96,7 @@ class IdGenerator:
         """
         mode: "number" or "letter"
         strategy: "start_at", "continue", "fill_gaps"
-        start_value: string, e.g. "1" or "A"
+        start_value: string, e.g. "1" or "A"; with "start_at", ValueError from check_start when it is no first ID
         prefix: put before every ID; only the used IDs that carry it are reserved
         """
         self.mode = mode
@@ -127,8 +127,7 @@ class IdGenerator:
 
         # Initialize cursor
         if strategy == "start_at":
-            if start_value is None:
-                raise ValueError("start_value required for start_at")
+            check_start(start_value, mode)
             self.cursor = self.to_int(start_value)
 
         elif strategy == "continue":
@@ -325,6 +324,8 @@ def check_prefix(prefix, mode, kind):
 def check_start(value, mode):
     """ValueError naming the valid form when ``value`` cannot be the first ID of the ``mode`` numbering.
 
+    The one start-value rule: IdGenerator applies it to its "start_at" value.
+
     A number is a whole number from 1 ("1" or 1); a letter is letters A-Z in either case ("A", "aa").
     """
     if mode == "number":
@@ -418,11 +419,6 @@ def populate_ids(
     shared = (links_mode, links_prefix) == (profiles_mode, profiles_prefix)
     profiles_numbered = bool(sel_profiles) or (shared and bool(sel_links))
     links_numbered = bool(sel_links) and not shared
-    if strategy == "start_at":
-        # A first number or letter that is no ID raises ValueError here, before anything is written.
-        for mode, numbered in ((profiles_mode, profiles_numbered), (links_mode, links_numbered)):
-            if numbered:
-                check_start(start_values[mode], mode)
 
     if allow_duplicated:
         profiles_used = set()
@@ -445,6 +441,8 @@ def populate_ids(
     if profiles_mode == links_mode:
         # One numbering for both kinds: an ID is unique among the profiles and links that carry its prefix.
         profiles_used = links_used = profiles_used | links_used
+    # With "start_at", a first number or letter that is no ID raises ValueError (check_start) when its generator is
+    # made, here, before anything is written.
     gen_profiles = gen_links = None
     if profiles_numbered:
         gen_profiles = IdGenerator(

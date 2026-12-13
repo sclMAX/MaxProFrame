@@ -73,7 +73,7 @@ def tube_face(
 
     A face of a Folded Bar stands for the face of the tube under the global ``point`` (mm; None: the center of the
     face), as a click on the bar does (``folded_bar.segment_at``). ValueError with the reason for a point on a bend.
-    Any other object keeps its face.
+    Any other object keeps its face: a face resolved once resolves to itself, whatever ``point``.
     """
     if not is_foldedbar(obj):
         return obj, face
@@ -91,11 +91,15 @@ def make_extruded_cutout(
 ) -> "App.DocumentObject":
     """A cutout of the face ``selected_face`` (object, "FaceN" or ["FaceN"]) by ``sketch``, as Cutout / Hole makes it.
 
+    ``sketch``: the sketch whose closed wires are cut, or None to make the cutout before its sketch: until its
+    ``Sketch`` property is set, a recompute cuts nothing and reports on the console that the sketch is missing.
+
     A face of a Folded Bar stands for the face of the tube under the global ``point`` (``tube_face``): the cutout
     cuts that tube and the bar folds it at the next recompute of the document. Without the GUI (freecadcmd) the bar
     does not see the new piece by itself: run ``folded_bar.follow_new_pieces(doc)`` before that recompute. The
     sketch joins the folder or Part/Body holding the object of the face, then the cutout does, before either links to
-    anything. ValueError, before anything is made, for a point on a bend of a bar. No transaction, no recompute.
+    anything. A face already resolved by ``tube_face`` is kept as it is, without ``point``. ValueError, before
+    anything is made, for a point on a bend of a bar. No transaction, no recompute.
     """
     selected_face = tube_face(*selected_face, point)
     selected_object = selected_face[0]
@@ -793,7 +797,8 @@ class AddExtrudedCutoutCommandClass:
         selected_face = [selected_object, face_selection.SubElementNames[0]]
         points = face_selection.PickedPoints
         try:
-            # A face of a Folded Bar stands for the face of the tube under the picked point.
+            # A face of a Folded Bar stands for the face of the tube under the picked point. Resolved here, once, so
+            # a bend is refused before the transaction opens; make_extruded_cutout keeps the tube face it is given.
             selected_face = list(tube_face(*selected_face, points[0] if points else None))
         except ValueError as error:
             raise FrameForgeException(str(error)) from None

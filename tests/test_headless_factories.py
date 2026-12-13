@@ -291,7 +291,7 @@ def hole_sketch(doc, name, center):
 def pattern_documents():
     from freecad.maxproframe.profile_pattern import make_profile_pattern
 
-    # The given document also has a "Path": the edge Name is still read in the document of the piece.
+    # The active document also has a "Path": the edge Name is still read in the document of the piece.
     given = App.newDocument("HeadlessPatternGiven")
     sketch(given, ((0, 0, 0), (0, 500, 0)))
     home = App.newDocument("HeadlessPatternHome")
@@ -299,10 +299,13 @@ def pattern_documents():
     slat = tube(home, sketch(home, ((0, 0, 0), (300, 0, 0))), "Edge1", "Slat")
     App.setActiveDocument(given.Name)
     given_names, home_count = names(given), len(home.Objects)
-    by_object = make_profile_pattern(slat, ("Path", "Edge1"), count=2, pitch=200.0, doc=given)
+    # A piece of another document than the one given is refused, not made in the document of the piece.
+    other_document = refused(lambda: make_profile_pattern(slat, ("Path", "Edge1"), doc=given), home)
+    by_object = make_profile_pattern(slat, ("Path", "Edge1"), count=2, pitch=200.0)
     by_name = make_profile_pattern("Profile", ("Path", "Edge1"), count=2, pitch=300.0, doc=home)
     home.recompute()
     return {
+        "other document": other_document,
         "given unchanged": names(given) == given_names,
         "created": len(home.Objects) - home_count,
         "documents": [obj.Document.Name for obj in (by_object, by_name)],
@@ -365,7 +368,7 @@ def cutout_profile():
 
 @scenario
 def cutout_folded_bar():
-    from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, make_extruded_cutout
+    from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, make_extruded_cutout, tube_face
     from freecad.maxproframe.folded_bar import follow_new_pieces, make_folded_bar
     from freecad.maxproframe.unfolded_geometry import CornerSettings
 
@@ -387,6 +390,9 @@ def cutout_folded_bar():
     local = sketch_on_tube.Placement.inverse().multVec(on_bottom)
     sketch_on_tube.addGeometry(Part.Circle(App.Vector(local.x, local.y, 0), up, 5.0))
     panel_cutout = make_extruded_cutout(sketch_on_tube, (bar, [face_towards(bar, on_bottom, up)]), point=on_bottom)
+    # The command resolves the tube face once and passes it on: a tube face resolves to itself.
+    resolved = tube_face(bar, [face_towards(bar, on_right, up)], on_right)
+    resolved_again = tube_face(*resolved)
     # One face and one sketch preselected: the cutout of the tube face under the point.
     direct_cutout = make_extruded_cutout(free, [bar, face_towards(bar, on_right, up)], point=on_right)
     # Without the GUI the bar is told of its new pieces (the GUI does it before the recompute).
@@ -401,6 +407,7 @@ def cutout_folded_bar():
             [obj.baseObject[0].Name, list(obj.baseObject[1])] for obj in (panel_cutout, direct_cutout)
         ],
         "tube faces": [face_towards(bottom, on_bottom, up), face_towards(right, on_right, up)],
+        "resolved": [[obj.Name, face] for obj, face in (resolved, resolved_again)],
         "bar in out lists": [bar in obj.OutList for obj in (sketch_on_tube, panel_cutout, direct_cutout)],
         "segments": sorted(obj.Name for obj in bar.Segments),
         "cutouts": sorted([panel_cutout.Name, direct_cutout.Name]),
@@ -578,6 +585,14 @@ class HeadlessFactoriesTest(unittest.TestCase):
     def test_profile_pattern_reads_names_and_is_made_in_the_document_of_the_piece(self):
         result = self.scenario("pattern_documents")
 
+        self.assertEqual(
+            {
+                "message": "The piece 'Profile' is in the document 'HeadlessPatternHome', not in the given document "
+                "'HeadlessPatternGiven'.",
+                "unchanged": True,
+            },
+            result["other document"],
+        )
         self.assertTrue(result["given unchanged"])
         # Two patterns of two copies each.
         self.assertEqual(6, result["created"])
@@ -627,6 +642,8 @@ class HeadlessFactoriesTest(unittest.TestCase):
         self.assertEqual([["Profile", [bottom_face]]], result["support"])
         self.assertEqual(["Profile"], result["external"])
         self.assertEqual([["Profile", [bottom_face]], ["Profile001", [right_face]]], result["bases"])
+        # Pinning (R2-004): the invariant the Cutout / Hole command relies on to resolve the face once.
+        self.assertEqual([["Profile001", right_face]] * 2, result["resolved"])
         self.assertEqual([False, False, False], result["bar in out lists"])
         # The bar folds both cutouts at the recompute of the document.
         self.assertEqual(result["cutouts"], result["segments"])

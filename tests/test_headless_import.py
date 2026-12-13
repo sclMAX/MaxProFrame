@@ -20,6 +20,7 @@ HEADLESS_MODULES = (
     "create_extruded_cutout_tool",
     "create_link",
     "create_notch_tool",
+    "describe",
     "drill_hole",
     "folded_bar",
     "folded_corner",
