@@ -34,10 +34,12 @@ from test_tab_interlock_panel import (
     RAIL_TOP,
     TabPanelFixture,
 )
+from test_unfolded_geometry import PLAIN, bend
 
 from freecad.maxproframe import create_interlock_tool
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.ff_tools import get_param_group
+from freecad.maxproframe.folded_bar import make_folded_bar
 from freecad.maxproframe.interlock import interlock_settings, is_miter_interlock
 from freecad.maxproframe.interlock_geometry import FingerSettings
 from freecad.maxproframe.miter_finger_interlock import MiterFace, make_miter_fingers, miter_pieces
@@ -74,6 +76,8 @@ NO_FINGER = "The interlock of the corner between {} and {} needs at least 2 fing
 OFF_RAIL = "do not fall on the flat part"
 DEPTH_REFUSED = "The finger depth of the corner between TubeA and TubeB must be between 2 and 24.9 mm."
 NOT_INNER = "The faces of {} and {} are not the inner walls of an End Miter corner between them."
+# On the user's layout with rounded corners: where the inner wall of the right tube meets its rounded corner.
+RIGHT_INNER_EDGE = App.Vector(275, 100, 21)
 # The tooltips of the fields at a miter corner.
 COUNT_TIP = "Number of fingers, at least 2; the tube of the first face clicked owns the first one"
 FLIP_TIP = "Swap the tubes: the tube of the second face clicked owns the first finger"
@@ -248,6 +252,32 @@ class MiterPickTest(MiterPanelFixture):
         self.assertTrue(panel.accept())
         self.close_dialog()
         self.assertEqual([made], self.interlocks())
+
+    def test_an_edge_clicked_on_a_folded_bar_stands_for_the_inner_wall_under_it(self):
+        # L28 (odd/tasks/headless-factories.md): a face, then an edge of the bar, on tubes with rounded corners.
+        bottom, right, top, left = self.rounded(*self.frame())
+        bar = make_folded_bar([right, top, left], bend(**PLAIN))
+        miters = (
+            make_end_miter_profile(bottom, [right, left], True, 0.0),
+            make_end_miter_profile(right, [bottom], True, 0.0),
+            make_end_miter_profile(left, [bottom], True, 0.0),
+        )
+        self.doc.recompute()
+        self.assertEqual([miters[1], top, miters[2]], list(bar.Segments))
+        undos = len(self.doc.UndoNames)
+        errors = self.escaped()
+        panel = self.run_command()
+
+        self.click(miters[0], BOTTOM_INNER)
+        self.click_edge(bar, RIGHT_INNER_EDGE)
+
+        self.assertEqual([], errors)
+        self.assertAccepts(panel)
+        (made,) = self.interlocks()
+        self.assertMiterFingers(made, bottom, right, miters[0], miters[1])
+        self.assertTrue(panel.accept())
+        self.assertEqual(undos + 1, len(self.doc.UndoNames))
+        self.assertEqual("Create Interlock", self.doc.UndoNames[0])
 
     def test_a_missing_end_miter_or_unequal_gaps_say_what_to_do_and_make_nothing(self):
         a, b, miter_a, plain_b = self.straight_corner(only=0)

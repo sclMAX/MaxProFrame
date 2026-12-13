@@ -27,7 +27,8 @@ Model welded frames from catalog profiles: a path sketch, one profile per edge, 
    (`role: "end"`, `end: "A"`) or a side (`side`, `layer`, `wall`).
 6. **BOM and cut list.** `maxproframe.make_bom` with the End Miters (or the group holding them) and
    `"cut_list": true`. It returns the sheets and `bom_rows` / `cut_list_rows` as written: compare their lengths with
-   describe.
+   describe. Length cells are plain numbers (`"640.0"`); text cells such as the angles and the cut list titles use the
+   decimal separator of FreeCAD's language (`"45,0"` in Spanish), so read angles from describe.
 
 ## Conventions
 

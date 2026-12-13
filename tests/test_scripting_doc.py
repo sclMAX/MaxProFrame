@@ -15,30 +15,37 @@ SECTION = re.compile(r"^## Worked example\n(.*?)(?=^## |\Z)", re.S | re.M)
 PYTHON_BLOCK = re.compile(r"^```python\n(.*?)^```", re.S | re.M)
 
 CHECKS = """
-import json, traceback
+import itertools, json, traceback
 import FreeCAD
 
 results = {"gui_up": bool(FreeCAD.GuiUp)}
 scope = {"__name__": "__main__"}
 try:
     exec(compile(EXAMPLE, "docs/scripting.md", "exec"), scope)
+    from freecad.maxproframe import agent_tools
     from freecad.maxproframe.describe import describe
+
+    def column(letter):
+        # Index in a row of agent_tools._rows of the cell of column ``letter``.
+        return ord(letter) - ord("A")
 
     doc, miters, bom, cut_list = scope["doc"], scope["miters"], scope["bom"], scope["cut_list"]
     results["invalid"] = [obj.Name for obj in doc.Objects if not obj.isValid()]
     results["described"] = [describe(miter) for miter in miters]
     results["sheets"] = [bom.Name, cut_list.Name]
-    # BOM piece rows from row 3: Length in column E, Name (label) in N, a text cell (its quote dropped).
-    rows = range(3, 3 + len(miters))
-    results["bom"] = {
-        bom.getContents("N%d" % row).removeprefix("'"): float(bom.getContents("E%d" % row)) for row in rows
-    }
-    # Cut list piece rows: Length in column D, Quantity in H.
+    # The sheets as the agent reads them: the BOM piece rows up to the first empty row, the cut list rows with a
+    # Quantity among every row written.
+    length, name = (column(agent_tools.BOM_COLUMNS[title]) for title in ("Length", "Name"))
+    pieces = list(itertools.takewhile(any, agent_tools._rows(bom)[agent_tools.BOM_FIRST_PIECE_ROW - 1 :]))
+    short = [row for row in pieces if len(row) <= max(name, length)]
+    if short:
+        raise AssertionError(f"BOM piece rows without a Name or Length cell: {short}")
+    results["bom"] = {row[name]: float(row[length]) for row in pieces}
+    length, quantity = (column(agent_tools.CUT_LIST_COLUMNS[title]) for title in ("Length", "Quantity"))
     cuts = []
-    for row in range(2, 100):
-        quantity = cut_list.getContents("H%d" % row)
-        if quantity.isdigit():
-            cuts += [float(cut_list.getContents("D%d" % row))] * int(quantity)
+    for row in agent_tools._rows(cut_list)[1:]:
+        if len(row) > quantity and row[quantity].isdigit():
+            cuts += [float(row[length])] * int(row[quantity])
     results["cut_list"] = sorted(cuts)
 except BaseException:
     results["error"] = traceback.format_exc()

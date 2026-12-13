@@ -167,7 +167,8 @@ class PieceFollower:
     the new piece, and the objects relinked are computed later in that same recompute. A follower that recompute had
     already computed (or failed to compute) against the piece it linked before, and is left touched, is computed once
     more when the recompute is over (L18), and then the objects using it (an Unfolded Bar), so that one recompute
-    leaves nothing touched (L23). A recompute that computes nothing follows nothing, nor does the recompute of one
+    leaves nothing touched (L23); the objects using one that fails again stay touched, as FreeCAD leaves the objects
+    using a failed one (L26). A recompute that computes nothing follows nothing, nor does the recompute of one
     object; the mark stays for the next one. It runs once per recompute either way.
 
     A recompute that ends without ``slotRecomputedDocument`` leaves its ``_followed`` mark. FreeCAD 1.1.4 always calls
@@ -269,17 +270,25 @@ class PieceFollower:
 
         The follower was computed before the follow relinked it, against the piece it linked then, and FreeCAD does
         not compute it again in that recompute, nor the objects using it, which it skipped or computed against the
-        follower as it was. Each is computed after the objects it uses, once, while it is touched: so are the objects
-        using one computed here, and not those of one that fails again, as in a recompute.
+        follower as it was. Each is computed after the objects it uses, once, while it is touched, and only when every
+        object of this pass it uses ended valid and untouched: so are the objects using one computed here; those
+        using one that fails again (directly or not) stay touched, even those the recompute had left touched, as
+        FreeCAD leaves the objects using a failed one (L26).
         """
         _COMPUTING_AGAIN.add(doc.Name)
         try:
             followers = [obj for obj in doc.Objects if self.is_follower(obj) and "Touched" in obj.State]
-            for obj in _with_users_in_order(followers):
+            ordered = _with_users_in_order(followers)
+            in_pass = {_key(obj) for obj in ordered}
+            for obj in ordered:
+                if "Touched" not in obj.State or any(
+                    _key(used) in in_pass and not _up_to_date(used) for used in obj.OutList
+                ):
+                    continue
                 # Recomputing still: the document is not recomputed again here (FreeCAD ignores that), the object is.
                 # As the recompute does with an object it computed, it is no longer touched, and the objects using it
                 # are.
-                if "Touched" in obj.State and obj.recompute():
+                if obj.recompute():
                     obj.purgeTouched()
                     for user in obj.InList:
                         user.touch()
@@ -325,7 +334,7 @@ def _with_users_in_order(objects):
     seen, finished = set(), []
 
     def visit(obj):
-        key = (obj.Document.Name, obj.Name)
+        key = _key(obj)
         if key in seen:
             return
         seen.add(key)
@@ -337,3 +346,13 @@ def _with_users_in_order(objects):
     for obj in objects:
         visit(obj)
     return finished[::-1]
+
+
+def _key(obj):
+    """What tells ``obj`` from every other object of every document."""
+    return (obj.Document.Name, obj.Name)
+
+
+def _up_to_date(obj):
+    """Whether ``obj`` is valid and not touched."""
+    return "Touched" not in obj.State and "Invalid" not in obj.State

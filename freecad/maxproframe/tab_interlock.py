@@ -787,23 +787,25 @@ def make_tab_interlock(
 
     Each piece is an object or its Name (``crossbar_piece`` in ``doc``, by default the active document, ``rail_piece``
     in the document of the crossbar piece), each face a name such as "Face3"; ValueError naming the valid ones for a
-    Name in no object or a sub-element that is no face of its piece. Lengths in mm, points in global coordinates.
+    Name in no object or a sub-element its piece has not. Lengths in mm, points in global coordinates.
 
     The faces are found on the newest piece of each tube, which the new pieces go on. A piece may be a Folded Bar: the
     face clicked on it, at the clicked global point ``crossbar_point`` or ``rail_point`` (the 3D view gives it; without
     it the center of the face), stands for the face of the tube of the bar under that point (``folded_bar.segment_at``).
     ``settings`` are by property name (``Count=3``, ``Length=3.0``: ``interlock.TAB_PROPERTIES``). Raises
-    InterlockError, before anything is made, for a click on a bend of a bar, two faces of one tube, when the faces make
-    no T joint the tabs fit (``tab_geometry.check``), when the crossbar is a tube of a Folded Bar and the joint is not
-    at a free end of the bar, or when the two faces already have tabs. Run it in the caller's transaction and
-    recompute the document afterwards: a bar folds the new pieces then. ``tab_order`` tells which of two faces
-    clicked is the crossbar's. No transaction.
+    InterlockError, before anything is made, for a sub-element that is no flat face of a tube (an edge: the refusal the
+    Interlock panel shows), a click on a bend of a bar, two faces of one tube, when the faces make no T joint the tabs
+    fit (``tab_geometry.check``), when the crossbar is a tube of a Folded Bar and the joint is not at a free end of the
+    bar, or when the two faces already have tabs. Run it in the caller's transaction and recompute the document
+    afterwards: a bar folds the new pieces then. ``tab_order`` tells which of two faces clicked is the crossbar's. No
+    transaction.
     """
     _unknown_settings(settings)
     crossbar_piece = resolve_object(crossbar_piece, doc)
     rail_piece = resolve_object(rail_piece, crossbar_piece.Document)
-    crossbar_sub = check_subelement(crossbar_piece, crossbar_sub, "Face")
-    rail_sub = check_subelement(rail_piece, rail_sub, "Face")
+    # Any kind: on a Folded Bar an edge stands for the face under its point; elsewhere _located refuses it.
+    crossbar_sub = check_subelement(crossbar_piece, crossbar_sub)
+    rail_sub = check_subelement(rail_piece, rail_sub)
     located = _located(crossbar_piece, crossbar_sub, rail_piece, rail_sub, crossbar_point, rail_point)
     _check(located, settings)
 

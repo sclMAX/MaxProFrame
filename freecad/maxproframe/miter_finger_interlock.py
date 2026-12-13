@@ -583,10 +583,13 @@ def _piece_maker(role):
 
 
 def _miter_face(face, doc):
-    """``face`` as a ``MiterFace``, its piece found and its face checked (``make_miter_fingers``)."""
+    """``face`` as a ``MiterFace``, its piece found and its sub-element checked (``make_miter_fingers``).
+
+    Any kind: on a Folded Bar an edge stands for the face under its point; elsewhere ``_located`` refuses it.
+    """
     piece, sub, *point = face
     piece = resolve_object(piece, doc)
-    return MiterFace(piece, check_subelement(piece, sub, "Face"), point[0] if point else None)
+    return MiterFace(piece, check_subelement(piece, sub), point[0] if point else None)
 
 
 def make_miter_fingers(
@@ -598,14 +601,14 @@ def make_miter_fingers(
 
     Each face is a ``MiterFace`` or a tuple (piece or its Name, "Face3"[, global point or None]): the Name of
     ``first`` is looked up in ``doc`` (by default the active document), that of ``second`` in the document of the first
-    piece; ValueError naming the valid ones for a Name in no object or a sub-element that is no face of its piece.
-    Lengths in mm.
+    piece; ValueError naming the valid ones for a Name in no object or a sub-element its piece has not. Lengths in mm.
 
-    The faces are found on the newest piece of each tube, which the new pieces go on. ``settings`` are by property
-    name (``Count=3``, ``Clearance=0.2``: ``interlock.FINGER_PROPERTIES``); another name raises ValueError. Raises
-    InterlockError, before anything is made, for a click on a bend of a Folded Bar, two faces of one tube, a tube of a
-    bar not at a free end of it, a corner that already has fingers, a tube without its End Miter against the other
-    (S6), End Miters with different gaps, faces that are not the inner walls of the corner or fingers that do not fit it
+    The faces are found on the newest piece of each tube, which the new pieces go on. ``settings`` are by property name
+    (``Count=3``, ``Clearance=0.2``: ``interlock.FINGER_PROPERTIES``); another name raises ValueError. Raises
+    InterlockError, before anything is made, for a sub-element that is no flat face of a tube (an edge: the refusal the
+    Interlock panel shows), a click on a bend of a Folded Bar, two faces of one tube, a tube of a bar not at a free end
+    of it, a corner that already has fingers, a tube without its End Miter against the other (S6), End Miters with
+    different gaps, faces that are not the inner walls of the corner or fingers that do not fit it
     (``miter_finger_geometry.check``). Run it in the caller's transaction and recompute the document afterwards: a bar
     folds the new pieces then. No transaction.
     """
