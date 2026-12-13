@@ -36,7 +36,10 @@ try:
     # The sheets as the agent reads them: the BOM piece rows up to the first empty row, the cut list rows with a
     # Quantity among every row written.
     length, name = (column(agent_tools.BOM_COLUMNS[title]) for title in ("Length", "Name"))
-    pieces = itertools.takewhile(any, agent_tools._rows(bom)[agent_tools.BOM_FIRST_PIECE_ROW - 1 :])
+    pieces = list(itertools.takewhile(any, agent_tools._rows(bom)[agent_tools.BOM_FIRST_PIECE_ROW - 1 :]))
+    short = [row for row in pieces if len(row) <= max(name, length)]
+    if short:
+        raise AssertionError(f"BOM piece rows without a Name or Length cell: {short}")
     results["bom"] = {row[name]: float(row[length]) for row in pieces}
     length, quantity = (column(agent_tools.CUT_LIST_COLUMNS[title]) for title in ("Length", "Quantity"))
     cuts = []

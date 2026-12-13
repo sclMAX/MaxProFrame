@@ -10,7 +10,8 @@ continue, Cancel and editing by double click work as for Fingers.
 
 An edge clicked as one of the two faces (odd/tasks/headless-factories.md, T4c: L28) never lets an exception out of the
 panel: on a straight tube it is no flat face and the panel says so; on a Folded Bar it stands for the face of the tube
-under the clicked point, as a face clicked there does.
+under the clicked point, as a face clicked there does. A vertex clicked on a straight tube is refused the same way
+(T4d: L32).
 """
 
 import sys
@@ -120,6 +121,12 @@ class TabPanelFixture(InterlockPanelFixture, TabsOnBarFixture):
         edge = edge_at(obj, point)
         self.assertIsNotNone(edge, f"{point} is on no edge of {obj.Label}")
         Gui.Selection.addSelection(self.doc.Name, obj.Name, edge, point.x, point.y, point.z)
+        self.events()
+
+    def click_vertex(self, obj, vertex):
+        """Click the vertex named ``vertex`` of ``obj``, at its point, as the 3D view gives it."""
+        point = global_shape(obj).getElement(vertex).Point
+        Gui.Selection.addSelection(self.doc.Name, obj.Name, vertex, point.x, point.y, point.z)
         self.events()
 
     def escaped(self):
@@ -318,6 +325,20 @@ class TabPickTest(TabPanelFixture):
 
         self.click(trim, CROSS_EAST)
         self.click_edge(rail, RAIL_TOP_EDGE)
+
+        self.assertEqual([], errors)
+        self.assertRefused(panel, NO_FLAT)
+        self.assertEqual(names, self.names())
+        self.assertFalse(panel._transaction_open)
+
+    def test_a_vertex_of_a_straight_tube_is_no_flat_face_and_makes_nothing(self):
+        rail, _, trim = self.straight_t()
+        names = self.names()
+        errors = self.escaped()
+        panel = self.run_command()
+
+        self.click(trim, CROSS_EAST)
+        self.click_vertex(rail, "Vertex1")
 
         self.assertEqual([], errors)
         self.assertRefused(panel, NO_FLAT)

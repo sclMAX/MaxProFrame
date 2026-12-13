@@ -329,6 +329,7 @@ def tab_interlock():
         "rail": refused(lambda: make_tab_interlock(trim.Name, wall, "Rial", rail_face, doc=doc), doc),
         "face": refused(lambda: make_tab_interlock(trim.Name, wall, B, "Face99", doc=doc), doc),
         "edge": refused(lambda: make_tab_interlock(trim.Name, wall, B, "Edge1", doc=doc), doc),
+        "vertex": refused(lambda: make_tab_interlock(trim.Name, wall, B, "Vertex1", doc=doc), doc),
         "tip": refused(lambda: make_tab_interlock(trim, wall, rail, rail_face, Tip="Pointy"), doc),
         "setting": refused(lambda: make_tab_interlock(trim, wall, rail, rail_face, Colour=1), doc),
         "faces": refused(lambda: make_tab_interlock(trim, (wall, "Face1"), rail, rail_face), doc),
@@ -362,6 +363,7 @@ def miter_fingers():
         "piece": refused(lambda: make_miter_fingers(("Mitre", face_a), second, doc=doc), doc),
         "face": refused(lambda: make_miter_fingers(first, (miter_b.Name, "Face99"), doc=doc), doc),
         "edge": refused(lambda: make_miter_fingers(first, (miter_b.Name, "Edge1"), doc=doc), doc),
+        "vertex": refused(lambda: make_miter_fingers(first, (miter_b.Name, "Vertex1"), doc=doc), doc),
         "tip": refused(lambda: make_miter_fingers(first, second, doc=doc, Tip="Pointy"), doc),
         "setting": refused(lambda: make_miter_fingers(first, second, doc=doc, Colour=1), doc),
     }
@@ -386,6 +388,58 @@ def miter_fingers():
     doc.recompute()
     made["faces status"] = status(obj, *miter_pieces(obj))
     return made
+
+
+@scenario
+def interlock_on_a_bar():
+    # A vertex, with and without its point, and an edge without a point, given for a face of a Folded Bar of Bottom
+    # and Right; the other face is a wall of a loose tube, Post (T4d: L32).
+    from freecad.maxproframe.folded_bar import make_folded_bar
+    from freecad.maxproframe.miter_finger_interlock import make_miter_fingers
+    from freecad.maxproframe.tab_interlock import make_tab_interlock
+    from freecad.maxproframe.unfolded_geometry import CornerSettings
+
+    doc, bottom, right, post = scene(
+        "HeadlessInterlockOnABar",
+        ((0, 0, 0), (300, 0, 0)),
+        ((300, 0, 0), (300, 200, 0)),
+        ((0, 100, 0), (200, 100, 0)),
+        labels=("Bottom", "Right", "Post"),
+    )
+    bar = make_folded_bar([bottom, right], CornerSettings(outer_radius=8.0, k_factor=0.4, key=False), doc=doc)
+    doc.recompute()
+    if bar.Shape.isNull():
+        # Said by the status check of the test, before any refusal.
+        return {"status": status(bar), "refusals": {}}
+    wall = face_towards(post, -Y)
+    vertex = bar.Shape.Vertexes[0].Point
+
+    def flat_faces_through(point):
+        return [
+            face
+            for face in bar.Shape.Faces
+            if isinstance(face.Surface, Part.Plane) and face.distToShape(Part.Vertex(point))[0] <= 1e-6
+        ]
+
+    # A straight edge along Bottom whose center lies on one flat face only: where a wall meets a rounded corner.
+    edge = next(
+        "Edge%d" % index
+        for index, shape in enumerate(bar.Shape.Edges, start=1)
+        if isinstance(shape.Curve, Part.Line)
+        and 50 < shape.CenterOfMass.x < 250
+        and abs(shape.CenterOfMass.y) < 20
+        and len(flat_faces_through(shape.CenterOfMass)) == 1
+    )
+    subs = {"vertex": ("Vertex1", None), "vertex at its point": ("Vertex1", vertex), "edge": (edge, None)}
+    refusals = {}
+    for kind, (sub, point) in subs.items():
+        refusals["tabs " + kind] = refused(
+            lambda: make_tab_interlock(post.Name, wall, bar.Name, sub, rail_point=point, doc=doc), doc
+        )
+        refusals["fingers " + kind] = refused(
+            lambda: make_miter_fingers((post.Name, wall), (bar.Name, sub, point), doc=doc), doc
+        )
+    return {"refusals": refusals, "status": status(bar)}
 
 
 @scenario
@@ -427,6 +481,14 @@ NOT_AN_ELEMENT = r"'{}' is not a sub-element of {}\. Valid: Face1\.\.Face\d+, Ed
 # An edge given for a face of an interlock: the refusal the Interlock panel shows (L28).
 NO_FLAT = "There is no T joint between Crossbar and Rail: pick a flat face of each tube."
 NOT_INNER = "The faces of Bottom and Right are not the inner walls of an End Miter corner between them."
+# A vertex of a Folded Bar given for a face: folded_bar.straight_part_message (T4d: L32).
+STRAIGHT_PART = "Click a straight part of the folded bar."
+# An edge along Bottom given without a point for a face of the bar: the face under its center, which Post runs along.
+ALONG = "There is no T joint between Post and Bottom: Post runs along the face of Bottom."
+NO_MITERS = (
+    "The fingers of the corner between Post and Bottom need an End Miter of each tube against the other: make them "
+    "with Miter Ends."
+)
 
 
 class HeadlessTrimsTest(unittest.TestCase):
@@ -553,6 +615,7 @@ class HeadlessTrimsTest(unittest.TestCase):
         self.assertRefused(refusals["crossbar"], NO_OBJECT.format("Trimm", "HeadlessTabs", a))
         self.assertRefused(refusals["rail"], NO_OBJECT.format("Rial", "HeadlessTabs", b))
         self.assertRefused(refusals["edge"], f"^{re.escape(NO_FLAT)}$", "InterlockError")
+        self.assertRefused(refusals["vertex"], f"^{re.escape(NO_FLAT)}$", "InterlockError")
         self.assertRefused(refusals["face"], NOT_AN_ELEMENT.format("Face99", re.escape(f"{b} ('Rail')")))
         self.assertRefused(refusals["tip"], r"'Pointy'.*Square, Chamfer,? (or )?Round")
         self.assertRefused(refusals["setting"], r"^Unknown tab settings: Colour; give Count, FingerWidth, Tip")
@@ -571,6 +634,7 @@ class HeadlessTrimsTest(unittest.TestCase):
 
         self.assertRefused(refusals["piece"], NO_OBJECT.format("Mitre", "HeadlessMiterFingers", a))
         self.assertRefused(refusals["edge"], f"^{re.escape(NOT_INNER)}$", "InterlockError")
+        self.assertRefused(refusals["vertex"], f"^{re.escape(NOT_INNER)}$", "InterlockError")
         self.assertRefused(refusals["face"], NOT_AN_ELEMENT.format("Face99", re.escape(f"{b}_Mt ('Right_Mt')")))
         self.assertRefused(refusals["tip"], r"'Pointy'.*Square, Chamfer,? (or )?Round")
         self.assertRefused(refusals["setting"], r"^Unknown finger settings: Colour; give Count, FingerWidth, Tip")
@@ -578,6 +642,19 @@ class HeadlessTrimsTest(unittest.TestCase):
         self.assertEqual(["Valid", "Valid", "Valid"], result["status"])
         self.assertEqual([a, b], result["pieces"])
         self.assertEqual(["Valid", "Valid", "Valid"], result["faces status"])
+
+    def test_interlock_refuses_a_vertex_or_a_pointless_edge_of_a_folded_bar(self):
+        # T4d (L32): never another exception than the InterlockError the Interlock panel shows.
+        result = self.scenario("interlock_on_a_bar")
+        refusals = result["refusals"]
+
+        self.assertEqual(["Valid"], result["status"])
+        for factory in ("tabs", "fingers"):
+            for kind in ("vertex", "vertex at its point"):
+                with self.subTest(factory=factory, kind=kind):
+                    self.assertRefused(refusals[f"{factory} {kind}"], f"^{re.escape(STRAIGHT_PART)}$", "InterlockError")
+        self.assertRefused(refusals["tabs edge"], f"^{re.escape(ALONG)}$", "InterlockError")
+        self.assertRefused(refusals["fingers edge"], f"^{re.escape(NO_MITERS)}$", "InterlockError")
 
     def test_folded_corner(self):
         result = self.scenario("folded_corner")
