@@ -360,7 +360,7 @@ class ResetIDsCommand:
                 return
 
             App.ActiveDocument.openTransaction("Reset IDs")
-            reset_ids(sel_profiles, sel_links)
+            cleared = reset_ids(sel_profiles, sel_links)
             App.ActiveDocument.commitTransaction()
             # App.ActiveDocument.recompute()
 

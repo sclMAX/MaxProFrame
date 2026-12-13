@@ -175,6 +175,29 @@ def get_profiles_and_links_from_document(*, doc: "FreeCAD.Document | None" = Non
     )
 
 
+def recompute_frame_objects(*, doc: "FreeCAD.Document | None" = None) -> list:
+    """Recompute the profiles, trims and cutouts of ``doc`` (by default the active document), each after the frame
+    objects it is made from, as Recompute MaxProFrame objects does; the rest of the document is left as it is.
+
+    Returns the objects in the order they were recomputed: a piece is recomputed, and listed, again for each piece
+    made from it. Each recompute is reported on the console. No transaction.
+    """
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
+    recomputed = []
+
+    def recursive_recompute(objs):
+        for obj in objs:
+            if is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj):
+                recursive_recompute(obj.OutList)
+                FreeCAD.Console.PrintMessage(f"{obj.Label} ...")
+                obj.recompute()
+                recomputed.append(obj)
+                FreeCAD.Console.PrintMessage("ok\n")
+
+    recursive_recompute(doc.Objects)
+    return recomputed
+
+
 # TODO move this code into TrimmedProfile ?
 def get_profile_from_trimmedbody(obj):
     if is_trimmedbody(obj):

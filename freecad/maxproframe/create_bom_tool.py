@@ -16,8 +16,6 @@ from freecad.maxproframe._utils import (
 from freecad.maxproframe.create_bom import is_bom_source, make_bom_from_objects
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
-    PROFILEIMAGES_PATH,
-    PROFILESPATH,
     QT_TRANSLATE_NOOP,
     UIPATH,
     add_command,
@@ -25,7 +23,6 @@ from freecad.maxproframe.ff_tools import (
     translate,
 )
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
-from freecad.maxproframe.trimmed_profile import TrimmedProfile, ViewProviderTrimmedProfile
 from freecad.maxproframe.ui_forms import load_form
 
 

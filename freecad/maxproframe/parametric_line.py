@@ -175,9 +175,14 @@ class ParametricLine:
 def _vertex(vertex, doc):
     """(object, "VertexN") of the reference ``vertex``, its object given or named in ``doc``; ValueError otherwise.
 
-    The vertex of an object not computed yet (a Box just added) is left to the recompute of the line.
+    The vertex is "VertexN" or, as a line's own Vertex1 and Vertex2 read back, a list or tuple of that one name. The
+    vertex of an object not computed yet (a Box just added) is left to the recompute of the line.
     """
     source, sub = vertex
+    if isinstance(sub, (list, tuple)):
+        if len(sub) != 1:
+            raise ValueError(f"Expected one vertex name, such as 'Vertex1' or ['Vertex1'], got {list(sub)!r}")
+        (sub,) = sub
     source = resolve_object(source, doc)
     if not Part.getShape(source).isNull():
         check_subelement(source, sub, "Vertex")
@@ -185,7 +190,7 @@ def _vertex(vertex, doc):
 
 
 def make_line_from_vertex(
-    vertex: "tuple[App.DocumentObject | str, str]",
+    vertex: "tuple[App.DocumentObject | str, str | list[str]]",
     direction: str,
     length: float,
     custom: "App.Vector | None" = None,
@@ -197,10 +202,10 @@ def make_line_from_vertex(
 ) -> "App.DocumentObject":
     """A parametric line in ``doc`` (by default the active document) from ``vertex``, ``length`` mm long.
 
-    ``vertex``: (object or its Name, "VertexN"). ``direction``: an axis of AXES ("+X" ... "-Z"), "Custom" along the
-    ``custom`` vector (global), or "Angle": ``angle`` degrees counterclockwise in the global ``plane`` ("XY", "XZ" or
-    "YZ") from its first axis. ``recompute``: recompute ``doc`` once made. ValueError, before anything is made, for
-    an unknown direction or plane, or a vertex that is not one. No transaction.
+    ``vertex``: (object or its Name, "VertexN" or ["VertexN"]). ``direction``: an axis of AXES ("+X" ... "-Z"),
+    "Custom" along the ``custom`` vector (global), or "Angle": ``angle`` degrees counterclockwise in the global
+    ``plane`` ("XY", "XZ" or "YZ") from its first axis. ``recompute``: recompute ``doc`` once made. ValueError, before
+    anything is made, for an unknown direction or plane, or a vertex that is not one. No transaction.
     """
     doc = doc if doc is not None else App.ActiveDocument
     vertex = _vertex(vertex, doc)
@@ -226,15 +231,15 @@ def make_line_from_vertex(
 
 
 def make_line_between_vertices(
-    vertex1: "tuple[App.DocumentObject | str, str]",
-    vertex2: "tuple[App.DocumentObject | str, str]",
+    vertex1: "tuple[App.DocumentObject | str, str | list[str]]",
+    vertex2: "tuple[App.DocumentObject | str, str | list[str]]",
     *,
     doc: "App.Document | None" = None,
 ) -> "App.DocumentObject":
     """A parametric line in ``doc`` (by default the active document) joining two vertices, then ``doc`` recomputed.
 
-    Each vertex: (object or its Name, "VertexN"); the line follows them when they move. ValueError, before anything is
-    made, for a vertex that is not one. No transaction.
+    Each vertex: (object or its Name, "VertexN" or ["VertexN"], the form a line's Vertex1 reads back); the line
+    follows them when they move. ValueError, before anything is made, for a vertex that is not one. No transaction.
     """
     doc = doc if doc is not None else App.ActiveDocument
     vertex1, vertex2 = _vertex(vertex1, doc), _vertex(vertex2, doc)

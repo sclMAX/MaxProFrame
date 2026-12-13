@@ -168,6 +168,39 @@ class TestCommandRouting(ParametricLinePanelFixture):
                 self.events()
                 self.assertEqual(self.lines(), [])
 
+    def test_two_vertices_clicked_inside_a_part_are_joined_at_once(self):
+        # R3-001: the command hands make_line_between_vertices each vertex as the selection names it.
+        part = self.doc.addObject("App::Part", "Holder")
+        part.Placement.Base = App.Vector(0, 0, 500)
+        inner = self.doc.addObject("Part::Box", "Inner")
+        part.addObject(inner)
+        self.doc.recompute()
+        self.assertIsNone(self.run_command((part, "Inner.Vertex1"), (part, "Inner.Vertex8")))
+        [line] = self.lines()
+        self.assertEqual((line.Vertex1, line.Vertex2), ((inner, ["Vertex1"]), (inner, ["Vertex8"])))
+        self.assertEqual(self.ends(line), [(0, 0, 510), (10, 10, 500)])
+
+    def test_the_link_sub_form_of_a_line_joins_its_vertices_again(self):
+        # R3-001: a line's Vertex1 and Vertex2 read back as (object, ["VertexN"]); a tuple of one name works too.
+        self.assertIsNone(self.run_command(*self.corners(CORNERS[0]), (self.box, "Vertex1")))
+        [first] = self.lines()
+        command = CreateParametricLineCommand()
+        command.make_parametric_line([first.Vertex1, first.Vertex2])
+        command.make_parametric_line([(self.sketch, (self.corner(CORNERS[2]),)), (self.box, ["Vertex1"])])
+        _, again, other = self.lines()
+        self.assertEqual(self.ends(again), self.ends(first))
+        self.assertEqual(self.ends(other), [(400, 200, 0), (1000, 0, 10)])
+        self.assertEqual(again.Vertex2, (self.box, ["Vertex1"]))
+
+    def test_the_panel_takes_the_link_sub_form_of_a_vertex(self):
+        panel = parametric_line_panel.ParametricLineTaskPanel([(self.sketch, [self.corner(CORNERS[2])])])
+        [line] = panel.lines
+        self.assertEqual(line.Vertex1, (self.sketch, [self.corner(CORNERS[2])]))
+        self.assertEqual(self.ends(line), [(400, 200, 0), (400, 200, -100)])
+        self.assertTrue(panel.reject())
+        self.events()
+        self.assertEqual(self.lines(), [])
+
     def test_three_vertices_of_different_objects_open_the_panel(self):
         panel = self.run_command(*self.corners(CORNERS[0], CORNERS[1]), (self.box, "Vertex1"))
         self.assertEqual(len(panel.lines), 3)

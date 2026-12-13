@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from elision_helpers import font_ellipsis
 from miter_helpers import use_language
 from PySide import QtWidgets
@@ -273,6 +274,45 @@ class TestPatternCommand(PatternPanelFixture):
         self.assertIn("Select the piece to repeat", panel.form.message_label.text())
         self.click(self.slat, "Face1")
         self.assertIn(self.slat.Label, panel.form.piece_label.text())
+
+    def test_an_edge_clicked_through_a_link_to_a_part_passes_the_factory_checks(self):
+        # R3-003: make_profile_pattern checks the edge reference; the path the click names into a Part passes.
+        part = self.doc.addObject("App::Part", "FramePart")
+        part.addObject(self.frame)
+        link = self.doc.addObject("App::Link", "FrameLink")
+        link.LinkedObject = part
+        self.doc.recompute()
+        undos = len(self.doc.UndoNames)
+        panel = self.run_command((self.slat, ""))
+        self.click(link, f"{self.frame.Name}.Edge1")
+        # The click names the path and the mapped name of the edge ("Path.;g1;SKT.Edge1").
+        self.assertIs(link, panel.edge[0])
+        self.assertTrue(panel.edge[1].startswith(f"{self.frame.Name}.") and panel.edge[1].endswith(".Edge1"))
+        self.set_values(panel, count=3, pitch=150.0)
+        (pattern,) = self.patterns()
+        # The pattern keeps the plain name.
+        self.assertEqual((link, f"{self.frame.Name}.Edge1"), (pattern.Edge[0], pattern.Edge[1][0]))
+        self.assertEqual(self.copy_centers(pattern), [250.0, 400.0, 550.0])
+        self.assertTrue(panel.accept())
+        self.assertEqual(len(self.doc.UndoNames), undos + 1)
+
+    def test_ok_on_an_edge_gone_since_its_click_names_the_valid_edges_and_makes_nothing(self):
+        # R3-003: the ValueError of make_profile_pattern shows in the panel, which stays open; nothing is made.
+        keep_auto_preview(self, AUTO_PREVIEW, False)
+        self.frame.addGeometry(Part.LineSegment(App.Vector(0, 50, 0), App.Vector(1000, 50, 0)))
+        self.doc.recompute()
+        before = self.names()
+        panel = self.run_command((self.slat, ""))
+        self.click(self.frame, "Edge2")
+        self.assertIn("Edge2", panel.form.edge_label.text())
+        self.frame.delGeometry(1)
+        self.doc.recompute()
+        self.assertFalse(panel.accept())
+        self.assertIn(f"Edge2' is not an edge of {self.frame.Name}. Valid: Edge1", panel.form.message_label.text())
+        self.assertEqual(self.patterns(), [])
+        self.assertTrue(panel.reject())
+        self.close_dialog()
+        self.assertEqual(self.names(), before)
 
 
 class TestPatternReferences(PatternPanelFixture):
