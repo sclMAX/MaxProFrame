@@ -222,11 +222,13 @@ def make_end_miter_profile(
     profile or a sub-element that is not one (the message names the valid ones). No transaction, no recompute.
     """
     if trimmed_body is not None:
-        # Here: that module imports this one.
+        # Imported here, not at the top: create_extend_cut_tool imports this module at its top, so importing it there
+        # would be circular.
         from freecad.maxproframe.create_extend_cut_tool import trimmed_body_problem
 
         trimmed_body = resolve_object(trimmed_body, doc)
-        # The body check of make_target_joint.
+        # The body check of make_target_joint. None: there is no End Miter yet, so the check that the body is not
+        # made from the miter itself has nothing to look for; only "is it a profile or a piece made from one" runs.
         problem = trimmed_body_problem(None, trimmed_body)
         if problem is not None:
             raise ValueError(problem)

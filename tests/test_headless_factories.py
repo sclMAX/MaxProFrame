@@ -119,7 +119,7 @@ def pattern():
         "mode": refused(lambda: make_profile_pattern("Profile", ("Path", "Edge1"), mode="Diagonal", doc=doc), doc),
         "sense": refused(lambda: make_profile_pattern("Profile", ("Path", "Edge1"), sense="Sideways", doc=doc), doc),
         "edge": refused(lambda: make_profile_pattern("Profile", ("Path", "Edge9"), doc=doc), doc),
-        "piece": refused(lambda: make_profile_pattern("Slat", ("Path", "Edge1"), doc=doc), doc),
+        "piece": refused(lambda: make_profile_pattern("Slab", ("Path", "Edge1"), doc=doc), doc),
     }
     obj = make_profile_pattern("Profile", ("Path", "Edge1"), count=3, pitch=200.0, doc=doc)
     doc.recompute()
@@ -459,7 +459,7 @@ class HeadlessFactoriesTest(unittest.TestCase):
         self.assertEqual([True, True], result["pid"])
         self.assertEqual(
             {
-                "message": "No object named 'Profle' in document 'HeadlessLink'. Valid: Path, Profile ('Bottom'), "
+                "message": "No object named or labelled 'Profle' in document 'HeadlessLink'. Valid: Path, Profile ('Bottom'), "
                 "Profile001 ('Right'), Bottom_Link, Right_Link",
                 "unchanged": True,
             },
@@ -474,7 +474,7 @@ class HeadlessFactoriesTest(unittest.TestCase):
                 "mode": "Unknown mode 'Diagonal'. Valid: Count and pitch, Between faces",
                 "sense": "Unknown sense 'Sideways'. Valid: Edge sense, Inverted, Symmetric",
                 "edge": "'Edge9' is not an edge of Path. Valid: Edge1",
-                "piece": "No object named 'Slat' in document 'HeadlessPattern'. Valid: Path, Path001, Profile ('Slat')",
+                "piece": "No object named or labelled 'Slab' in document 'HeadlessPattern'. Valid: Path, Path001, Profile ('Slat')",
             },
             {key: refusal["message"] for key, refusal in result["refusals"].items()},
         )
@@ -535,7 +535,7 @@ class HeadlessFactoriesTest(unittest.TestCase):
             {
                 "object": "Not a piece, group, Part or fusion: Path. A BOM lists profiles, trims, cutouts, Folded "
                 "Bars and links, alone or in groups, Parts or fusions.",
-                "name": "No object named 'Profle' in document 'HeadlessBom'. Valid: Path, Profile ('Bottom'), "
+                "name": "No object named or labelled 'Profle' in document 'HeadlessBom'. Valid: Path, Profile ('Bottom'), "
                 "Profile001 ('Right')",
             },
             {key: refusal["message"] for key, refusal in result["refusals"].items()},
@@ -557,7 +557,7 @@ class HeadlessFactoriesTest(unittest.TestCase):
         self.assertEqual(
             {
                 "none": "A Folded Bar needs tube pieces: none given.",
-                "name": "No object named 'Profile002' in document 'HeadlessFolded'. Valid: Path, Profile ('Bottom'), "
+                "name": "No object named or labelled 'Profile002' in document 'HeadlessFolded'. Valid: Path, Profile ('Bottom'), "
                 "Profile001 ('Right')",
             },
             {key: refusal["message"] for key, refusal in result["refusals"].items()},
@@ -760,7 +760,8 @@ class ReferenceHelpersTest(unittest.TestCase):
             resolve_object("Bx", self.doc)
 
         self.assertEqual(
-            "No object named 'Bx' in document 'HeadlessFactoryHelpers'. Valid: Box ('Crate')", str(caught.exception)
+            "No object named or labelled 'Bx' in document 'HeadlessFactoryHelpers'. Valid: Box ('Crate')",
+            str(caught.exception),
         )
 
     def test_resolve_object_rejects_what_is_not_an_object(self):

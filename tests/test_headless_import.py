@@ -14,6 +14,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 # Modules that hold the public factories an agent or a script calls without the GUI.
 HEADLESS_MODULES = (
+    "agent_tools",
     "create_bom",
     "create_end_miter_tool",
     "create_extend_cut_tool",

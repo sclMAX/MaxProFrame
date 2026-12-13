@@ -419,7 +419,7 @@ print("HEADLESS-RESULT " + json.dumps(results))
 """
 
 # Messages of _utils.resolve_object, check_subelement and check_choice.
-NO_OBJECT = r"No object named '{}' in document '{}'\. (Valid|Closest): .*{}"
+NO_OBJECT = r"No object named or labelled '{}' in document '{}'\. (Valid|Closest): .*{}"
 NOT_A_FACE = r"'{}' is not a face of {}\. Valid: Face1\.\.Face\d+$"
 
 

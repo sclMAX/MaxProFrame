@@ -135,8 +135,13 @@ def is_piece_on_another(obj):
     return any(prop in getattr(obj, "PropertiesList", ()) for prop in PIECE_LINKS)
 
 
-# How a recompute running now had its chance to follow (``PieceFollower._followed``): before it started, at its first
-# object (FreeCAD 1.1.4 without the GUI), at its first object where it did follow.
+# The mark ``PieceFollower._followed`` keeps for a document whose recompute has had its chance to follow, from that
+# chance until ``slotRecomputedDocument``; no mark: no recompute running, or one that has computed nothing yet.
+# - ``_BEFORE``: FreeCAD called ``slotBeforeRecomputeDocument`` (the GUI, FreeCAD 26.3), which followed if needed.
+# - ``_FIRST_OBJECT``: it did not (FreeCAD 1.1.4 without the GUI); the chance came at the first object computed, and
+#   nothing was waiting (or the follow raised).
+# - ``_FOLLOWED_AT_FIRST_OBJECT``: as ``_FIRST_OBJECT``, and it followed there: at its end, the followers the recompute
+#   computed before the follow, and what uses them, are computed again (``_recompute_touched_followers``).
 _BEFORE = "before"
 _FIRST_OBJECT = "first object"
 _FOLLOWED_AT_FIRST_OBJECT = "followed at first object"
@@ -161,10 +166,15 @@ class PieceFollower:
     (odd/tasks/headless-factories.md, L10 and L13): there it runs once the recompute has computed its first object,
     the new piece, and the objects relinked are computed later in that same recompute. A follower that recompute had
     already computed (or failed to compute) against the piece it linked before, and is left touched, is computed once
-    more when the recompute is over (L18). A recompute that computes nothing follows nothing, nor does the recompute
-    of one object; the mark stays for the next one. It runs once per recompute either way. A recompute that ends
-    without ``slotRecomputedDocument`` (it raised) does not keep the next ones from following: what happens in the
-    document outside a recompute shows that it is over.
+    more when the recompute is over (L18), and then the objects using it (an Unfolded Bar), so that one recompute
+    leaves nothing touched (L23). A recompute that computes nothing follows nothing, nor does the recompute of one
+    object; the mark stays for the next one. It runs once per recompute either way.
+
+    A recompute that ends without ``slotRecomputedDocument`` leaves its ``_followed`` mark. FreeCAD 1.1.4 always calls
+    it unless the recompute raises something other than a ``Base::Exception``: the recompute right after, when nothing
+    is done in the document in between, takes that mark for its own (it follows nothing, and at its end computes again
+    the followers it leaves touched); the one after follows. Anything done in the document outside a recompute
+    (a new piece, the recompute of one object) shows that it is over and removes the mark at once.
     """
 
     # The properties of an object that follows its pieces (``is_follower``) naming the pieces it starts from.
@@ -173,7 +183,7 @@ class PieceFollower:
     def __init__(self):
         self._waiting = set()
         # Names of the documents whose recompute running now has had its chance to follow: name -> how (``_BEFORE``,
-        # ``_FIRST_OBJECT``, or ``_FOLLOWED_AT_FIRST_OBJECT`` when it did follow there).
+        # ``_FIRST_OBJECT`` or ``_FOLLOWED_AT_FIRST_OBJECT``, the marks described where they are defined).
         self._followed = {}
         # While ``follow`` runs: what it writes marks nothing, or each follow would ask for the next one.
         self._following = False
@@ -255,15 +265,21 @@ class PieceFollower:
             self._recompute_touched_followers(doc)
 
     def _recompute_touched_followers(self, doc):
-        """Compute once more each follower of ``doc`` the recompute left touched: it was computed before the follow
-        relinked it, against the piece it linked then, and FreeCAD does not compute it again in that recompute."""
+        """Compute once more each follower of ``doc`` the recompute left touched, then the objects using it.
+
+        The follower was computed before the follow relinked it, against the piece it linked then, and FreeCAD does
+        not compute it again in that recompute, nor the objects using it, which it skipped or computed against the
+        follower as it was. Each is computed after the objects it uses, once, while it is touched: so are the objects
+        using one computed here, and not those of one that fails again, as in a recompute.
+        """
         _COMPUTING_AGAIN.add(doc.Name)
         try:
-            for obj in [obj for obj in doc.Objects if self.is_follower(obj) and "Touched" in obj.State]:
+            followers = [obj for obj in doc.Objects if self.is_follower(obj) and "Touched" in obj.State]
+            for obj in _with_users_in_order(followers):
                 # Recomputing still: the document is not recomputed again here (FreeCAD ignores that), the object is.
                 # As the recompute does with an object it computed, it is no longer touched, and the objects using it
                 # are.
-                if obj.recompute():
+                if "Touched" in obj.State and obj.recompute():
                     obj.purgeTouched()
                     for user in obj.InList:
                         user.touch()
@@ -272,7 +288,11 @@ class PieceFollower:
 
     def _over_unless_recomputing(self, doc):
         """Forget that a recompute of ``doc`` followed at its first object once ``doc`` is not recomputing: one that
-        ended without ``slotRecomputedDocument`` would keep the next ones from following."""
+        ended without ``slotRecomputedDocument`` would keep the next one from following.
+
+        A ``_BEFORE`` mark stays: where FreeCAD calls ``slotBeforeRecomputeDocument`` it sets the mark anew at the
+        start of every recompute, so a mark left by one that ended early keeps no other from following.
+        """
         if self._followed.get(doc.Name, _BEFORE) != _BEFORE and not getattr(doc, "Recomputing", False):
             del self._followed[doc.Name]
 
@@ -298,3 +318,22 @@ class PieceFollower:
     def slotDeletedDocument(self, doc):
         self._waiting.discard(doc.Name)
         self._followed.pop(doc.Name, None)
+
+
+def _with_users_in_order(objects):
+    """``objects`` and the objects using them (``InList``), directly or not, each after every one of them it uses."""
+    seen, finished = set(), []
+
+    def visit(obj):
+        key = (obj.Document.Name, obj.Name)
+        if key in seen:
+            return
+        seen.add(key)
+        for user in obj.InList:
+            visit(user)
+        # After its users: reversed, the list has each object before them.
+        finished.append(obj)
+
+    for obj in objects:
+        visit(obj)
+    return finished[::-1]
