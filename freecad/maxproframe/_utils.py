@@ -208,6 +208,18 @@ def get_profile_from_trimmedbody(obj):
         return obj
 
 
+def hide(obj):
+    """Hide ``obj``, a piece another one made from it replaces or the sketch of a cutout: in the 3D view, or without
+    the GUI (freecadcmd) in the ``Visibility`` saved with the document, so it opens hidden in the GUI as well.
+
+    Only when shown: even a write of the same value marks the GUI document modified, and view providers hide their
+    children each time the tree lists them, also right after a document is opened."""
+    view = getattr(obj, "ViewObject", None)
+    target = view if view is not None else obj
+    if target.Visibility:
+        target.Visibility = False
+
+
 # TODO move this code into TrimmedProfile ?
 def get_childrens_from_trimmedbody(obj):
     yield obj

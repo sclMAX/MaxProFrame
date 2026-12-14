@@ -46,6 +46,7 @@ from freecad.maxproframe.profile_pattern import (
 )
 from freecad.maxproframe.unfolded_geometry import CornerSettings, UnfoldError, sound_solid, unfold
 from freecad.maxproframe.version import __version__ as ff_version
+from freecad.maxproframe.view_restore import restore_view
 
 # Where the Create BOM panel keeps the stock length of the cut list, and its default (mm).
 STOCK_LENGTH_PARAM = "Stock Length"
@@ -576,6 +577,8 @@ class FoldedBar:
                 obj.BaseTubes = tubes
                 if not touched:
                     obj.purgeTouched()
+        # Folded Corners have no onDocumentRestored of their own that gives them theirs.
+        restore_view(obj, *obj.Corners)
 
     def onBeforeChange(self, obj, prop):
         if prop == "Label":
@@ -731,6 +734,7 @@ class UnfoldedBar:
             if not touched:
                 obj.purgeTouched()
         self.add_properties(obj)
+        restore_view(obj)
 
     def execute(self, obj):
         bar = obj.FoldedBar

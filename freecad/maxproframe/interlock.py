@@ -32,6 +32,7 @@ from freecad.maxproframe.ff_tools import ICONPATH, place_in_container_of, transl
 from freecad.maxproframe.folded_chain import base_profile
 from freecad.maxproframe.interlock_geometry import FINGERS, KINDS, SQUARE, TABS, TIPS, FingerSettings, TabSettings
 from freecad.maxproframe.version import __version__ as ff_version
+from freecad.maxproframe.view_restore import restore_view
 
 # What a double click on an Interlock opens: a callable taking the Interlock, set by its command (joint-tabs.md, T3);
 # while None, a double click does nothing.
@@ -304,6 +305,8 @@ class Interlock:
         show_kind_properties(obj)
         if not touched:
             obj.purgeTouched()
+        # Its pieces' own onDocumentRestored (tab_interlock) does not give them theirs.
+        restore_view(obj, *interlock_pieces(obj))
 
     def onChanged(self, obj, prop):
         if prop == "Kind":

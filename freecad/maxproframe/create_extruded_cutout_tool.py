@@ -7,7 +7,7 @@ import FreeCADGui as Gui
 import Part
 from PySide import QtCore, QtGui
 
-from freecad.maxproframe._utils import is_foldedbar
+from freecad.maxproframe._utils import hide, is_foldedbar
 from freecad.maxproframe.create_end_miter_tool import _alive, _base_profile, _failures
 from freecad.maxproframe.create_extend_cut_tool import _selected_items, show_panel, trimmed_body_problem
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
@@ -97,8 +97,9 @@ def make_extruded_cutout(
     A face of a Folded Bar stands for the face of the tube under the global ``point`` (``tube_face``): the cutout
     cuts that tube and the bar folds it at the next recompute of the document, with or without the GUI. The
     sketch joins the folder or Part/Body holding the object of the face, then the cutout does, before either links to
-    anything. A face already resolved by ``tube_face`` is kept as it is, without ``point``. ValueError, before
-    anything is made, for a point on a bend of a bar. No transaction, no recompute.
+    anything; it is hidden, with or without the GUI (``_utils.hide``). A face already resolved by ``tube_face`` is kept
+    as it is, without ``point``. ValueError, before anything is made, for a point on a bend of a bar. No transaction,
+    no recompute.
     """
     selected_face = tube_face(*selected_face, point)
     selected_object = selected_face[0]
@@ -115,6 +116,9 @@ def make_extruded_cutout(
     ExtrudedCutout(obj, sketch, selected_face)
     if getattr(obj, "ViewObject", None) is not None:
         ViewProviderExtrudedCutout(obj.ViewObject)
+    if sketch is not None:
+        # As the tree does as it lists the sketch under the cutout; without the GUI in the saved Visibility.
+        hide(sketch)
     return obj
 
 

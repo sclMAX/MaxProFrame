@@ -49,6 +49,7 @@ import Part
 from freecad.maxproframe._utils import (
     check_subelement,
     get_childrens_from_extrudedcutout,
+    hide,
     is_foldedbar,
     is_tab_piece,
     is_trimmedbody,
@@ -437,8 +438,7 @@ class _InterlockPiece(ExtrudedCutout):
         if under is None:
             return
         for child in get_childrens_from_extrudedcutout(under):
-            if getattr(child, "ViewObject", None) is not None:
-                child.ViewObject.Visibility = False
+            hide(child)
         made = None
         links = _detach_faces(fp)
         try:
@@ -508,8 +508,8 @@ class ViewProviderInterlockPiece(ViewProviderExtrudedCutout):
         """The piece under it, hidden; the tabs piece shows its Interlock too."""
         obj = self.Object
         base = obj.baseObject[0] if obj.baseObject else None
-        if base is not None and getattr(base, "ViewObject", None) is not None:
-            base.ViewObject.Visibility = False
+        if base is not None:
+            hide(base)
         children = [base] if base is not None else []
         if obj.InterlockRole == TABS_ROLE and obj.Interlock is not None:
             children.append(obj.Interlock)

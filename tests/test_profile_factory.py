@@ -144,6 +144,17 @@ class TestMakeProfileCatalog(FactoryCase):
         self.assertEqual([support_of(profile)[1] for profile in profiles], [("Edge1",), ("Edge2",)])
 
 
+class TestMakeProfileView(FactoryCase):
+    def test_profiles_get_the_create_profile_grey_in_the_gui(self):
+        # L37: the colour the Create Profile panel gives the profiles it makes.
+        profiles = factory().make_profile([(self.sketch, ["Edge1", "Edge2"])], "Square Hollow", "40x3.0")
+
+        for profile in profiles:
+            with self.subTest(profile=profile.Name):
+                for channel, expected in zip(profile.ViewObject.ShapeColor[:3], (0.44, 0.47, 0.5)):
+                    self.assertAlmostEqual(channel, expected, places=2)
+
+
 class TestMakeProfileDims(FactoryCase):
     def test_dims_override_the_catalog_with_free_labels(self):
         (profile,) = factory().make_profile(

@@ -14,6 +14,7 @@ from freecad.maxproframe._utils import (
     get_readable_cutting_angles,
     get_trimmed_profile_all_cutting_angles,
     get_trimmedprofile_from_extrudedcutout,
+    hide,
     is_extrudedcutout,
     is_foldedbar,
     length_along_normal,
@@ -24,6 +25,7 @@ from freecad.maxproframe._utils import (
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 from freecad.maxproframe.version import __version__ as ff_version
+from freecad.maxproframe.view_restore import restore_view
 
 # Cut types, in property order: new ones go last so saved documents keep their index.
 CUT_TYPES = ["Through All", "Distance", "One wall"]
@@ -412,6 +414,7 @@ class ExtrudedCutout:
         self.add_pattern_properties(obj)
         restore_length(obj, measured_piece)
         restore_custom_profile_link(obj)
+        restore_view(obj)
 
     def onChanged(self, fp, prop):
         """Respond to property changes."""
@@ -437,10 +440,9 @@ class ExtrudedCutout:
             if fp.Sketch is None or fp.baseObject is None:
                 raise FrameForgeException("Both the Sketch and baseObject properties must be set.")
 
-            # hide trimmed body; without the GUI (freecadcmd) there is nothing to hide
+            # hide trimmed body
             for tb in get_childrens_from_extrudedcutout(fp.baseObject[0]):
-                if getattr(tb, "ViewObject", None) is not None:
-                    tb.ViewObject.Visibility = False
+                hide(tb)
 
             cutSketch = fp.Sketch
             selected_object, face_name = fp.baseObject
@@ -561,8 +563,7 @@ class ViewProviderExtrudedCutout:
         if len(childrens) > 0:
             for child in childrens:
                 if child:
-                    # if hasattr("ViewObject", child)
-                    child.ViewObject.Visibility = False
+                    hide(child)
         return childrens
 
     def onChanged(self, vp, prop):

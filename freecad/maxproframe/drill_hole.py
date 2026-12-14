@@ -15,6 +15,7 @@ from freecad.maxproframe._utils import (
     check_subelement,
     get_childrens_from_extrudedcutout,
     get_profile_from_extrudedcutout,
+    hide,
     is_extrudedcutout,
     is_foldedbar,
     is_profile,
@@ -34,6 +35,7 @@ from freecad.maxproframe.extruded_cutout import (
 from freecad.maxproframe.ff_tools import ICONPATH, place_in_container_of, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 from freecad.maxproframe.profile import section_shift
+from freecad.maxproframe.view_restore import restore_view
 
 # Depth of a new drill hole: the wall under the face.
 DEFAULT_CUT_TYPE = "One wall"
@@ -495,6 +497,7 @@ class DrillHole(ExtrudedCutout):
                     _add_reference_side(obj, _side(point, face, _profile_axis(profile)))
         # Saved before the tape length: the length of the piece it cuts, as a cutout gets it.
         restore_length(obj, measured_piece)
+        restore_view(obj)
 
     def onBeforeChange(self, fp, prop):
         if prop == "baseObject" and fp.baseObject:
@@ -603,8 +606,7 @@ class DrillHole(ExtrudedCutout):
         if fp.baseObject is None or not fp.baseObject[1]:
             raise FrameForgeException(translate("MaxProFrame", "Drill Hole: no face to drill."))
         for child in get_childrens_from_extrudedcutout(fp.baseObject[0]):
-            if getattr(child, "ViewObject", None) is not None:
-                child.ViewObject.Visibility = False
+            hide(child)
         normal, centers = self.centers(fp)
         radius = fp.Diameter.Value / 2
         disks = [Part.Face(Part.Wire(Part.makeCircle(radius, center, normal))) for center in centers]
@@ -621,8 +623,7 @@ class ViewProviderDrillHole(ViewProviderExtrudedCutout):
         base = self.Object.baseObject[0] if self.Object.baseObject else None
         if base is None:
             return []
-        if getattr(base, "ViewObject", None) is not None:
-            base.ViewObject.Visibility = False
+        hide(base)
         return [base]
 
     def onDelete(self, fp, sub):

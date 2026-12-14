@@ -15,6 +15,7 @@ if App.GuiUp:
 
 from freecad.maxproframe._utils import check_choice, check_subelement, resolve_object
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, add_command, translate
+from freecad.maxproframe.view_restore import restore_view
 
 TOOL_ICON = os.path.join(ICONPATH, "line.svg")
 
@@ -146,6 +147,7 @@ class ParametricLine:
     def onDocumentRestored(self, obj):
         _migrate_local_links(obj)
         _add_direction_properties(obj)
+        restore_view(obj)
 
     def execute(self, obj):
         p1 = _global_vertex(obj.Vertex1)

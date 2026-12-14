@@ -57,8 +57,12 @@ exit criterion). Branch `feat/headless-factories` from main ad2e4b2. Requested b
 - [x] T6 S8/L15: agent_tools.py (AGENT_API = 1, TOOLS for make_profile, find_profiles, end miter / trim, make_bom_from_objects; describe; SKILL frame workflow with CI-run worked example) — commit: d4c1a4d
 - [x] T6b S8/L15: review follow-ups L23 (adapter defaults from the factories, reserved names params/doc/warnings in tests, alignment/offset/end_miter keyword tests, follower users recomputed in the same pass, stuck mark, 26.3-safe follow test, docstrings) — commit: b4789b4
 - [x] T5 docs: docs page for the scripting API, CHANGELOG — commit: 2085aa8
-- [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: see git log (fix(interlock))
-- [x] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: see git log (fix(agent): users of a failed follower)
+- [x] T4c S2/L28: Interlock panel traceback when a click is an edge (restore the panel refusal) — commit: f7a4a3e
+- [x] T7c S2/S7/L40: GUI-saved documents of every kind reopen unchanged (int proxy); saved visibility only from the document's own file (merge/import safe); read failure falls back before attaching; Part pinning absolute — commit: 0becf7b
+- [x] T7b S2/S7/L36: restore honours saved visibility; every VIEW_PROVIDERS entry resolved and opened headless in a test; tab/slot/finger pieces hide their base headless; plus Max's answers on colour / Part / sketch — commit: 8687fc3
+- [x] T7 S2/S7/L33: documents built headless open in the GUI with MaxProFrame view providers (tree nesting, icons, hidden bases) — commit: 522d446
+- [x] T4d S2/L32: pin vertex and pointless-edge refusals of make_tab_interlock / make_miter_fingers as InterlockError (fix if not); guard the BOM row read in test_scripting_doc — commit: 44fc2cb
+- [x] T6c: L26 + L27 follow-ups (users of a follower that fails again must stay touched, not be recomputed; test_scripting_doc reads the BOM through the agent_tools column constants; RESERVED and docs = ADR set; decimal comma noted) — commit: 51bc3c2
 
 Seam check (parent, 1.1.4): test_headless_import, test_profile_factory 31, test_headless_factories 17, test_create_profile_apply, test_create_profile_confirm_gui, test_task_panel_preview, test_profile_parent_guard, test_populate_ids_panel, test_cut_list all OK.
 Slice boundary: dc9f77b + 75b6fc2 + T1 commit already exceed ~400 authored lines (~2000); delivery shape decided when publishing.
@@ -230,3 +234,87 @@ most used command (Create Profile): Risk item 3 (shared panel code) → independ
   40x40x3 square hollow tube, with all four corners mitered at 45°; then create its bill of materials and cut list."
   3/3 runs passed the strict checker (4 pieces 45/45, no unresolved treatments, 640/640/440/440, BOM and cut list
   match); 12 tool calls, 31-62 s, ~USD 0.57 per run; no errors from MaxProFrame tools. Phase 2 exit criterion met.
+- L32 Native review (lineage review-8b87a412d4502424, range 2085aa8..51bc3c2, escalated item 3): approved and
+  acknowledged. WARNING R3-interlock-vertex-unproved (a Vertex, or an edge on a Folded Bar without a point, now
+  reaches _located in make_tab_interlock / make_miter_fingers; no test proves it ends in InterlockError, the refusal
+  the panel catches); SUGGESTION R4 (same, pin one vertex per factory), R3-scripting-doc-bom-row-unguarded. Task T4d.
+- L33 (MaxFCAgent, Max's visual check of the Phase 2 eval part): Max: "the frame got built, but not with
+  MaxProFrame". A frame made headless (FreeCADCmd 26.3, through the adapter) opened in the 26.3 GUI has a flat tree
+  (Profile_* and Profile_*_Mt side by side), generic Part icons, and base profiles still visible under the mitered
+  pieces (double edges at every corner). Document.xml has the right App proxies; the base profiles keep
+  Visibility=true. Cause: factories attach ViewProviderProfile / ViewProviderTrimmedProfile only when GuiUp;
+  onDocumentRestored never attaches one later; hiding the trimmed body is done by ViewProviderTrimmedProfile.
+  Suggested: (1) on restore in the GUI, attach the missing view providers (ViewObject exists, Proxy None);
+  (2) headless trims hide their base at App level (TrimmedBody.Visibility = False). Reproducer (read-only, copy
+  first): MaxFCAgent repository .eval/P4-20261213-105644/part.FCStd. Task T7.
+- L34 T4d writer (mxlwyc1j): every L32 case already ends in InterlockError (pinning tests, no production change):
+  Vertex1 on straight pieces (tabs NO_FLAT, fingers NOT_INNER), vertex on a Folded Bar with and without a point ("Click
+  a straight part of the folded bar."), pointless edge on a bar (tabs ALONG, fingers NO_MITERS); panel vertex click
+  test; test_scripting_doc guards short BOM rows. 7 modules OK. Commit waits for T7 (writer active in the checkout).
+- L35 T7 writer (mxlx1syt): proxies' onDocumentRestored call view_restore.restore_view, which attaches the MaxProFrame
+  view provider when ViewObject.Proxy is None (headless file) and replays hiding/claimChildren; GUI-saved documents are
+  left alone (probed: 1.1.4 Python observers have no restore slot; a view provider set after the open never attaches).
+  Headless factories save hidden what the GUI hides (_utils.hide, hide_trimmed_body). test_headless_gui_restore 7/7,
+  91 regression modules OK (last ones in pairs), reproducer from MaxFCAgent opens nested and hidden. Open: profile
+  colour, headless App::Part opens hidden (FreeCAD's own), cutout sketch visible headless, tab/slot/finger pieces hide
+  their base only with the GUI (tab_interlock.py:438-441).
+- L36 Native review (lineage review-94129aa4319dc49e, range 51bc3c2..522d446, escalated item 3): approved and
+  acknowledged. WARNING R3/R4-restore-overrides-saved-visibility (restore_view ignores the Visibility saved headless:
+  a piece a script hid opens shown, a replaced base a script showed opens hidden; permanent after a GUI save);
+  WARNING R3-view-restore-mapping-unproved (9 of 13 VIEW_PROVIDERS entries never opened in a test; a wrong class
+  name would raise AttributeError while such a document opens); SUGGESTION StopIteration in interlock_on_a_bar.
+- L37 (Max's answers for T7b): profile colour: "Mismo gris que el panel (Recomendado)"; headless App::Part:
+  "Mostrar la Part al abrir (Recomendado)" (only Parts holding MaxProFrame pieces, from a file without view
+  providers); cutout sketch: "Ocultarlo también sin GUI (Recomendado)".
+- L38 (MaxFCAgent, 26.3 GUI check of 522d446): a copy of the P4 part.FCStd (built headless before the fix) opened in
+  the FreeCAD 26.3 GUI with MaxProFrame: Profile_000..003 ViewProviderProfile hidden; Profile_*_Mt
+  ViewProviderTrimmedProfile visible, each claiming its profile (nested tree); nothing touched; every icon resolves.
+  26.3 behaves the same as 1.1.4.
+- L39 T7b writer (mxlzb2g4): FreeCAD 1.1.4 hides every object of a headless file before onDocumentRestored, so the
+  saved Visibility is read from Document.xml (cached); shown = saved and not replaced. Restore guarded per object;
+  int ViewObject.Proxy counts as missing (fixed the Folded Corner, a 522d446 bug found by the new kinds test).
+  profile.PROFILE_COLOR shared by panel, make_profile (GUI) and restore; Parts/groups above restored pieces shown
+  unless saved hidden; cutout sketch hidden headless; tab/slot/finger pieces hide their base headless.
+  test_headless_gui_restore 24, test_profile_factory 35 + 82 modules OK (pairs). Not kept: a replaced base a script
+  showed on purpose (the trim/cutout/hole view providers re-hide it, also for GUI-saved files; pre-existing).
+  Open: non-MaxProFrame objects of headless files open hidden on 1.1.4; cutout/hole colour after restore.
+- L40 Native review (lineage review-a94c47fdea736cf0, range a274af6..8687fc3, escalated item 3): approved and
+  acknowledged. WARNING R3-int-proxy-gui-saved-unproved (an int proxy is treated as missing; no test proves a
+  GUI-saved document, e.g. with a Folded Bar/Corner, never reaches that branch and keeps its saved view state);
+  WARNING R3-saved-visibility-reads-target-file (on merge/import into a saved document the lookup reads the target
+  file's Document.xml); SUGGESTION restore half-done when the file read fails (read first, fall back to True, no
+  per-object reprint), weak Part pinning equality. Task T7c.
+- L41 T7c writer (mxm0qxwv): probe on 1.1.4: GUI-saved files of every kind already have their MaxProFrame view
+  provider at onDocumentRestored (never int/None); headless files give None (Folded Corner int). Pinned with a test that
+  saves every kind in the GUI with hand-set view state and reopens it unchanged. Merged objects ("Importing" state) keep
+  their own Visibility (FreeCAD gives Python no source path). Read errors of Document.xml fall back to shown with one
+  warning per file, resolved before attaching. Part pinning absolute on 1.1.4. test_headless_gui_restore 29/29 + 4
+  modules OK.
+- L42 Native review (lineage review-4d97deb438bf0184, range f7f33c1..82ad833, escalated item 3): approved and
+  acknowledged; SUGGESTIONs only (a failed read is cached silently for the same file stamp; GuiSavedKindsTest should
+  register closeDocument cleanup; read-before-attach ordering unpinned).
+  Closing state: all tasks done; follow-ups not started: non-MaxProFrame objects of headless files open hidden on
+  1.1.4, cutout/hole colour after restore, the L42 suggestions, issue #220 (CI SIGSEGV), issue #221 (CuttingAngleA/B).
+  Delivery: ~9.8k authored lines in 24 commits; strategy ask-on-risk, decided when Max asks to publish.
+- L43 (Max): delivery "cadena de PRs" -> chain_strategy=stacked-to-main on the verified default branch main.
+  Slices (consecutive commit ranges, one cohesive work unit each): 01 dc9f77b..75b6fc2 factories; 02 37f891c..31383fd
+  make_profile; 03 6e2f82f review follow-ups; 04 297c8f6..df07e88 describe; 05 e5df571..c2cce40 headless follow +
+  trims contract; 06 d4c1a4d..b4789b4 agent adapter; 07 2085aa8 docs; 08 f7a4a3e..44fc2cb interlock fix + agent
+  follow-ups; 09 522d446..tip GUI restore + changelog. One slicing pass: slices exceed 400 lines because each is one
+  behaviour with its tests; splitting further would separate code from its tests. CI runs only on PRs to main, so
+  each child gets CI when retargeted after its parent merges. Slice 05 carries the 6eceab7 interlock regression that
+  slice 08 fixes: merge 05..08 without a release in between.
+- L44 Published (Max chose the chain): PRs #222 (01, base main) #223 #224 #225 #226 #227 #228 #229 #230 (09, head
+  feat/headless-factories), each based on its parent branch with Chain Context and a dependency diagram. CI runs on
+  #222 now; each child gets CI when retargeted to main after its parent merges.
+- L45 PR #230 CI (run 49171751061) red. Fixed: test_opening_leaves_the_document_unmodified failed on CI timing:
+  ~0.16 s after an open the tree calls ViewProviderDrillHole.claimChildren, which wrote Visibility=False to an
+  already-hidden base and marked the document Modified (also for GUI-saved documents, pre-existing). _utils.hide now
+  writes only when shown, and the drill/cutout/interlock-piece view providers use it. Not reproduced locally (many
+  orders, cores, hash seeds): test_profile_pattern_resize face-lost case; in CI FreeCAD kept the mapped face name
+  (toponaming nondeterminism), none of this slice's code runs there. Shard 2 timeout predates the slice (main push run
+  49168581327); PR #231 moves stable to 5 shards.
+- L46 Native review (lineage review-033770069fea07e5, f0b3c8b..0511961): approved. WARNING
+  R3-claimchildren-hide-branch-unproved: no test shows a shown base hidden again when the tree lists it (parent
+  checked: hide is imported at module level in drill_hole.py:18, extruded_cutout.py:17, tab_interlock.py:52, so no
+  swallowed NameError); SUGGESTION settle_tree has no positive signal that claimChildren ran.
