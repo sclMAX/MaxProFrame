@@ -42,7 +42,7 @@ These are test-harness budgets, not product targets.
 
 | Budget | Value | Source |
 |---|---|---|
-| Native suite per shard, stable | 480 s, 4 shards | `ci/targets.json` `stable.timeout`, `stable.shards` |
+| Native suite per shard, stable | 480 s, 5 shards | `ci/targets.json` `stable.timeout`, `stable.shards` |
 | Native suite per shard, weekly | 540 s, 4 shards | `ci/targets.json` `weekly` |
 | Native suite per shard, Windows | 600 s, 3 shards | `ci/targets.json` `windows` |
 | `ci/run_tests.py --timeout` default | 180 s | `ci/run_tests.py:main` |

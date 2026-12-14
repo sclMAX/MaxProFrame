@@ -5,7 +5,7 @@
     "sha256": "f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434",
     "timeout": 480,
     "blocking": true,
-    "shards": 4,
+    "shards": 5,
     "platform": "linux",
     "pull_request": true,
     "expected_freecad": ["1", "1", "4"],
