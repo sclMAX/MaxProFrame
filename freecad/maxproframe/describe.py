@@ -297,7 +297,7 @@ def _trim_treatments(item):
             # The inward direction of a plane points into the member: along the edge at its first point.
             return [(entry, plane.inward.dot(tangent) > 0, None) for entry, plane in planes]
         # The end a Notch or an Extend / Cut moves is the one it does not keep.
-        far_start = proxy.kept_end(item)[0]
+        far_start = proxy.kept_start(item)
         if kind == "extend_cut":
             entries[0]["angle"] = _number(proxy.extend_cut_plane(item).cut_angle())
         unused = f"a {item.TrimmedProfileType} cuts against its first boundary only: this one cuts nothing"
