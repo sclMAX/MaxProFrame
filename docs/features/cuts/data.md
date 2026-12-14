@@ -101,7 +101,7 @@ All properties come from `trimmed_profile.py:TrimmedProfile.__init__` unless not
 | trim.Width / trim.Height | Length, read-only | Section size | copied from `ProfileWidth` / `ProfileHeight` | mm | `_update_structure_data` |
 | trim.Length | Length, read-only | Tape length: longest straight side along the path axis, else extent along the axis | > 0 | mm | `_update_structure_data` via `_utils.py:length_along_normal`; `restore_length` on open |
 | trim.Cutout | Bool, read-only | "Has Cutout" | `False` | — | `__init__` only |
-| trim.CuttingAngleA / B | String, read-only | Readable cut angle of each end | e.g. `"45.0"`, `"P"` for a Notch | degrees, 1 decimal | `_update_structure_data` via `_utils.py:get_readable_cutting_angles` and `get_trimmed_profile_all_cutting_angles` |
+| trim.CuttingAngleA / B | String, read-only | Readable cut angle of each end | e.g. `"45.0"`, `"P"` for a Notch | degrees, 1 decimal | `_update_structure_data` via `_utils.py:readable_trimmed_cutting_angles` |
 | trim.Shape | Part shape | Finished solid: body (extended when needed) minus the cut shapes | — | mm | `TrimmedProfile.makeShape` |
 
 Labels are not properties, but the factories set them: `<body Label>_Mt` for End Miter, and `<body Label>_Tr` for
@@ -109,11 +109,16 @@ Extend Cut and Notch (`make_end_miter_profile`, `make_target_joint`).
 
 ### Cut angles
 
-`_utils.py:get_trimmed_profile_all_cutting_angles` gathers one value per trim in the chain:
+`describe.py:trim_angles_by_end` gathers one value per trim cut in the chain, at the end `describe` puts its
+treatment (A or B; an end it cannot read counts as B):
 
 - Notch: `"P"` (the notch copies the target, so it has no single angle).
 - End Miter: `round(MiterPlane.cut_angle(), 1)` for each plane.
 - Extend Cut: `round(extend_cut_plane(...).cut_angle(), 1)`.
+
+`_utils.py:readable_trimmed_cutting_angles` writes them as `"@ 45.0"` on their end. A trim cut replaces the profile
+bevel of its end; an end without a cut shows its own bevel only: `"0.0"`, `"15.0"`, or `"10.0 / 20.0"` when it is
+cut on both axes. With two or more cuts on one end, or none at all, `get_readable_cutting_angles` writes them.
 
 `miter_geometry.py:MiterPlane.cut_angle` is the angle between the cut and a square cut. For the BOM and the piece
 table, `cut_ends.py:cut_ends` re-reads the angles from the finished solid. It returns e.g. `45.0 <80`, and the Ends

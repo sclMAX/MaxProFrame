@@ -268,31 +268,32 @@ def get_trimmedprofile_from_extrudedcutout(obj):
 
 
 # TODO move this code into TrimmedProfile ?
-def get_trimmed_profile_all_cutting_angles(trimmed_profile):
-    """Retourne récursivement la liste des angles de coupe (en degrés)
-    d'un TrimmedProfile, y compris ceux de ses parents/enfants imbriqués."""
-    angles = []
+def readable_trimmed_cutting_angles(prof, trim):
+    """(CuttingAngleA, CuttingAngleB) of a piece of the profile ``prof`` cut by ``trim`` and the trims under it.
 
-    if trimmed_profile.TrimmedProfileType == "Notch":
-        # A notch copies the target shape: no single cutting angle, "P" marks it in the BOM.
-        angles.append("P")
+    Each trim cut is on the end describe() puts it (``describe.trim_angles_by_end``), not in the order of the
+    trimming boundaries; an end without a cut shows its own bevel. ``trim`` None: the bevels of ``prof`` only.
+    """
+    # describe imports this module.
+    from freecad.maxproframe.describe import trim_angles_by_end
 
-    elif trimmed_profile.TrimmedProfileType == "End Miter":
-        # Geometry keeps the raw angle; the readable angles show one decimal.
-        angles.extend(round(plane.cut_angle(), 1) for plane in trimmed_profile.Proxy.miter_planes(trimmed_profile))
+    bevels = [getattr(prof, f"Bevel{end}Cut{axis}", "N/A") for end in "AB" for axis in "YX"]
+    a_cuts, b_cuts = trim_angles_by_end(trim) if trim else ((), ())
+    if not (a_cuts or b_cuts) or len(a_cuts) > 1 or len(b_cuts) > 1:
+        return get_readable_cutting_angles(*bevels, *a_cuts, *b_cuts)
+    return _end_angle(a_cuts, *bevels[:2]), _end_angle(b_cuts, *bevels[2:])
 
-    elif trimmed_profile.TrimmedProfileType == "Extend Cut":
-        # The angle between the profile axis and the target plane normal; one decimal as End Miter.
-        angles.append(round(trimmed_profile.Proxy.extend_cut_plane(trimmed_profile).cut_angle(), 1))
 
-    else:
-        raise ValueError("Unknown TrimmedProfileType")
-
-    if hasattr(trimmed_profile.TrimmedBody, "TrimmedProfileType"):
-        parent_profile = trimmed_profile.TrimmedBody
-        angles.extend(get_trimmed_profile_all_cutting_angles(parent_profile))
-
-    return sorted(angles, key=lambda x: (x is not None, "" if isinstance(x, Number) else type(x).__name__, x))
+def _end_angle(cuts, y, x):
+    """Readable angle of one end: its single trim cut (``cuts``), else its bevel of ``y`` and ``x`` degrees."""
+    # A trim cut replaces the bevel of its end.
+    if cuts:
+        return f"@ {cuts[0]:.1f}" if isinstance(cuts[0], float) else f"@ {cuts[0]}"
+    if "N/A" in (y, x):
+        return "N/A"
+    if y == 0 or x == 0:
+        return f"{abs(y + x):.1f}"
+    return f"{y:.1f} / {x:.1f}"
 
 
 def normalize_anchor(val):

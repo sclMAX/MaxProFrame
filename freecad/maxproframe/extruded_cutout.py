@@ -11,13 +11,12 @@ from freecad.maxproframe._utils import (
     add_custom_profile_link,
     get_childrens_from_extrudedcutout,
     get_profile_from_extrudedcutout,
-    get_readable_cutting_angles,
-    get_trimmed_profile_all_cutting_angles,
     get_trimmedprofile_from_extrudedcutout,
     hide,
     is_extrudedcutout,
     is_foldedbar,
     length_along_normal,
+    readable_trimmed_cutting_angles,
     restore_custom_profile_link,
     restore_length,
     sets_its_length,
@@ -492,10 +491,6 @@ class ExtrudedCutout:
     def _update_structure_data(self, obj):
         prof = get_profile_from_extrudedcutout(obj)
         trim_prof = get_trimmedprofile_from_extrudedcutout(obj)
-        if trim_prof:
-            angles = get_trimmed_profile_all_cutting_angles(trim_prof)
-        else:
-            angles = ()
 
         obj.PID = str(prof.PID)
         obj.Width = prof.ProfileWidth
@@ -514,16 +509,7 @@ class ExtrudedCutout:
 
         obj.Length = length_along_normal(measured_piece(obj))
 
-        cut_angles = get_readable_cutting_angles(
-            getattr(prof, "BevelACutY", "N/A"),
-            getattr(prof, "BevelACutX", "N/A"),
-            getattr(prof, "BevelBCutY", "N/A"),
-            getattr(prof, "BevelBCutX", "N/A"),
-            *angles,
-        )
-
-        obj.CuttingAngleA = cut_angles[0]
-        obj.CuttingAngleB = cut_angles[1]
+        obj.CuttingAngleA, obj.CuttingAngleB = readable_trimmed_cutting_angles(prof, trim_prof)
 
 
 class ViewProviderExtrudedCutout:

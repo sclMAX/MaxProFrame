@@ -9,12 +9,11 @@ from freecad.maxproframe._utils import (
     add_custom_profile_link,
     get_childrens_from_trimmedbody,
     get_profile_from_trimmedbody,
-    get_readable_cutting_angles,
-    get_trimmed_profile_all_cutting_angles,
     hide,
     is_foldedbar,
     is_profile,
     length_along_normal,
+    readable_trimmed_cutting_angles,
     restore_custom_profile_link,
     restore_length,
 )
@@ -58,6 +57,9 @@ FACE_ANGLE_TOLERANCE = 1e-5
 # face its link names when the link is set, on opening and after an Undo or Redo, and from every face found on
 # its plane again, so a face FreeCAD loses or names after another face on the next change is found again.
 _TARGET_FACES = {}
+# (document name, trim name) -> whether the piece a Notch kept at its last recompute reaches the axis start, so
+# reading its end (cut angles, describe) needs no second crossing test.
+_NOTCH_KEPT_START = {}
 
 
 def _container_placement(obj):
@@ -138,7 +140,7 @@ class TrimPlacementObserver:
                 trim.touch()
 
     def slotDeletedObject(self, obj):
-        for kept in (_TRIM_MOVES, _TARGET_FACES):
+        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START):
             kept.pop((obj.Document.Name, obj.Name), None)
 
     def slotUndoDocument(self, doc):
@@ -148,7 +150,7 @@ class TrimPlacementObserver:
         remember_target_faces(doc)
 
     def slotDeletedDocument(self, doc):
-        for kept in (_TRIM_MOVES, _TARGET_FACES):
+        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START):
             for key in [key for key in kept if key[0] == doc.Name]:
                 del kept[key]
 
@@ -446,7 +448,9 @@ class TrimmedProfile:
         target_shape = in_frame_of(body, target, target.Shape)
         # The far end section may lie in a piece an earlier trim removed: the nearest piece stays.
         # Which end is far, and whether the target crosses, come from the real target: the gap only moves the cut.
-        far_section = member.section_at(self._notch_kept_start(fp, member, target_shape))
+        kept_start = self._notch_kept_start(fp, member, target_shape)
+        _NOTCH_KEPT_START[(fp.Document.Name, fp.Name)] = kept_start
+        far_section = member.section_at(kept_start)
         cutter = in_frame_of(body, target, self._notch_cutter(fp, target))
         pieces = BOPTools.SplitAPI.slice(body_shape, [cutter], mode="Split").Solids
         kept = min(range(len(pieces)), key=lambda index: pieces[index].distToShape(far_section)[0], default=None)
@@ -636,6 +640,20 @@ class TrimmedProfile:
         choosable = self._target_crosses(member, target_shape)
         return (chosen if choosable and chosen is not None else far_start), choosable
 
+    def kept_start(self, fp):
+        """Whether the piece kept by ``fp`` reaches the axis start, read as ``execute`` does.
+
+        Unlike ``kept_end``, a Notch reuses the end its last recompute kept, else runs the crossing test only for a
+        chosen end: a recompute reads it.
+        """
+        if fp.TrimmedProfileType == "Extend Cut":
+            return self.kept_end(fp)[0]
+        kept = _NOTCH_KEPT_START.get((fp.Document.Name, fp.Name))
+        if kept is not None:
+            return kept
+        body, target = fp.TrimmedBody, fp.TrimmingBoundary[0][0]
+        return self._notch_kept_start(fp, self._miter_member(body), in_frame_of(body, target, target.Shape))
+
     def _notch_kept_start(self, fp, member, target_shape):
         """Whether the piece a Notch keeps reaches the axis start; only a chosen end needs the crossing test.
 
@@ -767,8 +785,6 @@ class TrimmedProfile:
 
     def _update_structure_data(self, obj):
         prof = get_profile_from_trimmedbody(obj)
-        angles = get_trimmed_profile_all_cutting_angles(obj)
-
         obj.PID = str(prof.PID)
         obj.Width = prof.ProfileWidth
         obj.Height = prof.ProfileHeight
@@ -786,16 +802,7 @@ class TrimmedProfile:
 
         obj.Length = length_along_normal(obj)
 
-        cut_angles = get_readable_cutting_angles(
-            getattr(prof, "BevelACutY", "N/A"),
-            getattr(prof, "BevelACutX", "N/A"),
-            getattr(prof, "BevelBCutY", "N/A"),
-            getattr(prof, "BevelBCutX", "N/A"),
-            *angles,
-        )
-
-        obj.CuttingAngleA = cut_angles[0]
-        obj.CuttingAngleB = cut_angles[1]
+        obj.CuttingAngleA, obj.CuttingAngleB = readable_trimmed_cutting_angles(prof, obj)
 
     def makeShape(self, fp, cutshape, shape=None):
         if shape is None:

@@ -37,8 +37,8 @@ Model welded frames from catalog profiles: a path sketch, one profile per edge, 
 - **End A.** End A is the end the cut list and `BevelACut` call A: the lower position along the piece's axis
   (`axes.z` runs from A to B). It is not necessarily the first vertex of the path edge: `path.points` gives which
   path point is at A and which at B.
-- **Mitered ends come from describe.** The `CuttingAngleA`/`CuttingAngleB` properties of an End Miter follow the
-  order of its trimming boundaries, not the ends (MaxFCAgent issue #221): read `ends.A` and `ends.B` instead.
+- **Cut angles per end.** The `CuttingAngleA`/`CuttingAngleB` properties hold the cut angles of ends A and B;
+  `ends.A` and `ends.B` give each treatment of those ends with its boundary.
 - **References round-trip.** An object goes in by its Name, or by its Label when no object has that Name; a Label
   two objects share is refused with both Names listed, so prefer the Names results return. Every reference describe
   returns, `{"name", "label", "sub"}`, can be passed unchanged where a tool takes `{name, sub}` (`edges`,

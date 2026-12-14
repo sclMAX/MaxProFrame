@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import FreeCAD as App
 import Part
 
+from freecad.maxproframe.describe import describe
 from freecad.maxproframe.profile import Profile
 from freecad.maxproframe.trimmed_profile import TrimmedProfile
 
@@ -136,11 +137,43 @@ class TestEndMiterGeometry(MiterFixture):
                 _, (m1, m2) = self.miter_pair(edges, first, second)
                 self.assert_perfect_joint(edges, m1, m2)
 
-    def test_cutting_angles_report_the_miter_angle(self):
+    def miter_ends(self, obj):
+        """{"A": [angle], "B": [angle]} of the miters describe() puts at each end of ``obj``."""
+        ends = describe(obj)["ends"]
+        return {end: [entry["angle"] for entry in ends[end] if entry["type"] == "miter"] for end in "AB"}
+
+    def test_cutting_angles_report_the_miter_angle_at_its_end(self):
+        # m1 meets the corner at the last point of its edge, m2 at the first: the miter is not always at end B.
         edges = (((200, 0, 0), (0, 0, 0)), ((0, 0, 0), polar(200, 60)))
         _, (m1, m2) = self.miter_pair(edges, CENTER, CENTER)
+        seen = set()
         for obj in (m1, m2):
-            self.assertEqual(obj.CuttingAngleB, "@ 60.0")
+            with self.subTest(obj.Name):
+                ends = self.miter_ends(obj)
+                mitered = "A" if ends["A"] else "B"
+                seen.add(mitered)
+                self.assertEqual(ends[mitered], [60.0])
+                angles = {"A": obj.CuttingAngleA, "B": obj.CuttingAngleB}
+                self.assertEqual(angles[mitered], "@ 60.0")
+                self.assertEqual(angles["B" if mitered == "A" else "A"], "0.0")
+        self.assertEqual(seen, {"A", "B"})
+
+    def test_cutting_angles_of_two_miters_follow_the_ends_not_the_boundaries(self):
+        # A bar mitered at both ends with different angles, its boundaries listed B end first.
+        sketch = self.make_sketch(((0, 0, 0), (400, 0, 0)), ((0, 0, 0), (0, 200, 0)), ((400, 0, 0), polar(200, 60)))
+        bar, left, right = (self.make_profile(sketch, f"Edge{n}") for n in (1, 2, 3))
+        for order in ((right, left), (left, right)):
+            with self.subTest(first_boundary=order[0].Name):
+                miter = self.make_miter(bar, order[0])
+                miter.TrimmingBoundary = [(other, ("Edge1",)) for other in order]
+                self.doc.recompute()
+                self.assertEqual(miter.getStatusString(), "Valid")
+                ends = self.miter_ends(miter)
+                self.assertEqual(sorted(len(ends[end]) for end in "AB"), [1, 1])
+                self.assertNotEqual(ends["A"], ends["B"])
+                expected = tuple(f"@ {ends[end][0]:.1f}" for end in "AB")
+                self.assertEqual((miter.CuttingAngleA, miter.CuttingAngleB), expected)
+                self.doc.removeObject(miter.Name)
 
     def test_unsupported_trimmed_body_raises_instead_of_looping(self):
         proxy = TrimmedProfile.__new__(TrimmedProfile)

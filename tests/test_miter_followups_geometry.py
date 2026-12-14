@@ -107,7 +107,8 @@ class TestMiterFollowupsGeometry(MiterFixture):
         _, (m1, m2) = self.miter_pair(edges, CENTER, CENTER)
         for obj in (m1, m2):
             self.assertAlmostEqual(obj.Proxy.miter_planes(obj)[0].cut_angle(), 64.87, places=6)
-            self.assertEqual(obj.CuttingAngleB, "@ 64.9")
+            # m1 is mitered at its end B, m2 at its end A.
+            self.assertIn("@ 64.9", (obj.CuttingAngleA, obj.CuttingAngleB))
 
 
 if __name__ == "__main__":
