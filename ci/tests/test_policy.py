@@ -15,10 +15,13 @@ import json
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import unittest.mock
 import xml.etree.ElementTree as ET
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -614,6 +617,74 @@ class TestRunTestsPolicy(unittest.TestCase):
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "run_tests error: FreeCAD process timed out after 0.2s (killed process group).\n")
         self.assertFalse((self.reports_dir / "summary.json").exists())
+
+    @unittest.skipUnless(hasattr(signal, "SIGUSR1"), "SIGUSR1 only exists on POSIX")
+    def test_timeout_dumps_the_python_stacks_before_killing_the_process_group(self):
+        # A hang leaves the stack it hung in; no periodic dump thread races the running tests (#220).
+        hanging = self.work_dir / "hanging_freecad"
+        hanging.write_text(
+            "#!" + sys.executable + "\n"
+            "import os, sys, time\n"
+            "sys.path.insert(0, os.environ['FF_ROOT'])\n"
+            "from ci import diagnostics\n"
+            "diagnostics.start(os.environ['FF_REPORTS'])\n"
+            "def hanging_test():\n"
+            "    time.sleep(60)\n"
+            "hanging_test()\n",
+            encoding="utf-8",
+        )
+        hanging.chmod(0o755)
+        self.fake_bin = hanging
+        proc = self._run_tests_host(timeout="3")
+        self.assertEqual(proc.returncode, 124)
+        self.assertEqual(proc.stdout, "")
+        self.assertEqual(proc.stderr, "run_tests error: FreeCAD process timed out after 3.0s (killed process group).\n")
+        stacks = (self.reports_dir / "python-stacks.log").read_text(encoding="utf-8", errors="replace")
+        self.assertIn("in hanging_test", stacks)
+        self.assertIn("(most recent call first)", stacks)
+        self.assertNotIn("Fatal Python error", stacks)
+        self.assertFalse((self.reports_dir / "summary.json").exists())
+
+    @unittest.skipUnless(hasattr(signal, "SIGUSR1"), "SIGUSR1 only exists on POSIX")
+    def test_timeout_without_a_sigusr1_handler_still_kills_the_process_group(self):
+        # A FreeCAD that hangs before the macro registers SIGUSR1 dies of it; its children must still die.
+        grandchild_pid = self.work_dir / "grandchild.pid"
+        unregistered = self.work_dir / "unregistered_freecad"
+        unregistered.write_text(
+            "#!" + sys.executable + "\n"
+            "import pathlib, subprocess, sys, time\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'],"
+            " stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+            f"pathlib.Path({str(grandchild_pid)!r}).write_text(str(child.pid))\n"
+            "time.sleep(60)\n",
+            encoding="utf-8",
+        )
+        unregistered.chmod(0o755)
+        self.fake_bin = unregistered
+        proc = self._run_tests_host(timeout="2")
+        self.assertEqual(proc.returncode, 124)
+        self.assertEqual(proc.stdout, "")
+        self.assertEqual(proc.stderr, "run_tests error: FreeCAD process timed out after 2.0s (killed process group).\n")
+        pid = int(grandchild_pid.read_text())
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break  # Killed and reaped by init.
+            if time.monotonic() > deadline:
+                os.kill(pid, signal.SIGKILL)
+                self.fail(f"grandchild {pid} survived the timeout")
+            time.sleep(0.1)
+
+    def test_stack_dump_request_sends_no_signal_on_windows(self):
+        from ci import run_tests
+
+        proc = unittest.mock.Mock(pid=4321)
+        with unittest.mock.patch.object(run_tests.os, "kill") as kill:
+            run_tests.request_stack_dump(proc, self.reports_dir / "python-stacks.log", windows=True)
+        kill.assert_not_called()
+        proc.communicate.assert_not_called()
 
     def test_stale_diagnostics_are_removed_without_changing_child_exit(self):
         for name in ("python-stacks.log", "modal-state.jsonl"):

@@ -129,13 +129,25 @@ the startup XML format follows
 The macro writes evidence into the existing `--reports` directory (included in
 failure artifacts), without changing the runner deadline, verdicts or dialogs:
 
-- `python-stacks.log`: an all-thread Python stack dump every 60 seconds from
-  macro entry until the suite ends or the runner kills it, independently of the
-  Qt event loop, so a hang longer than 60 seconds leaves a dump taken during it.
-  At most timeout / 60 dumps (10 for the longest, 600-second, target timeout).
+- `python-stacks.log`: the all-thread Python stack when the run times out or
+  crashes, nothing otherwise. On a timeout (Linux) `ci/run_tests.py` sends
+  `SIGUSR1` to FreeCAD, which the macro registered with `faulthandler.register`,
+  gives it at most 2 seconds to write the dump, then kills the process group as
+  before (exit 124). The dump is taken while the run hangs, independently of the
+  Qt event loop. Windows has no `SIGUSR1`: there only a crash writes the file.
+  Under `--native-diagnostics` the runner's child is gdb, not FreeCAD, so the
+  timeout `SIGUSR1` dump is skipped: the runner kills gdb's inferior instead, and
+  gdb's own stack capture goes to `native-stacks.jsonl`. The macro still arms the
+  crash handler (`faulthandler.enable`) in FreeCAD, but gdb stops the inferior at
+  the crash signal and ends the run (`ci/gdb_driver.py`) before that handler
+  runs, so there a crash may leave `python-stacks.log` empty.
   CPython bounds each dump to 100 threads, 100 frames per thread and 500
-  characters per string; no locals or source lines are collected. A successful
-  suite cancels the pending dump.
+  characters per string; no locals or source lines are collected.
+  There is no periodic dump any more. The old one (every 60 seconds,
+  `faulthandler.dump_traceback_later`) ran in a watchdog thread that walked the
+  frames of the running main thread without the GIL. A frame popped during the
+  walk killed FreeCAD with SIGSEGV (exit -11, no `Fatal Python error`, the dump
+  cut off at `File `), blamed on whatever test was running (issue #220).
   A native crash (SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL) appends a
   `Fatal Python error` and the all-thread stack at the moment of the crash, with
   the same bounds, then chains to FreeCAD's own handler, so the exit code and the
@@ -163,11 +175,12 @@ excluded. An initial modal snapshot supplements existing periodic snapshots.
 This helper is inactive unless explicit manual instrumentation installs it.
 
 Diagnostics never pump events, dismiss or answer dialogs. If the GUI thread is
-blocked outside a nested event loop, Qt snapshots may stop; the independent stack
-watchdog can still provide evidence. A native call holding the GIL may also
+blocked outside a nested event loop, Qt snapshots may stop; the `SIGUSR1` stack
+dump written at timeout (Linux, not under `--native-diagnostics`) still records
+where it is blocked. A native call holding the GIL may also
 prevent Python timer callbacks. Empty/missing evidence can mean early startup
-failure or unavailable diagnostics, not proof that no modal existed. Short runner
-timeouts can expire before either diagnostic fires. Diagnostic setup/I/O failures
+failure or unavailable diagnostics, not proof that no modal existed. A short
+runner timeout can expire before the first modal snapshot (30 s). Diagnostic setup/I/O failures
 are nonfatal and do not replace summary validation. Old diagnostic files are
 cleared with other stale reports before launch.
 
