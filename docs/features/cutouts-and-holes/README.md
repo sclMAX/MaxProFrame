@@ -126,7 +126,7 @@ holes, and also for the Interlock pieces of [joints](../joints/README.md) (`tab_
 - Uses: [profiles](../profiles/README.md) (the profile at the bottom of the chain supplies `PID`, `Family`, size,
   material, `ApproxWeight`, `Price`, and its local Z gives the "along" direction: `profile_path_direction`,
   `drill_hole.py:_profile_axis`, `profile.py:section_shift`), [cuts](../cuts/README.md) (a cutout can sit on a trim,
-  and `CuttingAngleA/B` come from the trims under it: `_utils.py:get_trimmed_profile_all_cutting_angles`; the panels
+  and `CuttingAngleA/B` come from the trims under it: `_utils.py:readable_trimmed_cutting_angles`; the panels
   reuse `create_extend_cut_tool.py:trimmed_body_problem`, `_selected_items`, `show_panel` and
   `create_end_miter_tool.py:_failures`), [folded bars](../folded-bars/README.md) (`folded_bar.py:segment_at`,
   `bar_tips`, `release_piece`, `straight_part_message`), [recompute and observers](../recompute-and-observers/README.md)

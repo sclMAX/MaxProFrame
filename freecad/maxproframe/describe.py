@@ -67,8 +67,7 @@ def describe(
     - "profile", "base" (the piece it is made from, None for a Profile) and "derived" (pieces made from it): references;
     - "axes": global unit vectors of the section frame: "x" across the width (right), "y" across the height (top),
       "z" along the axis from end A to end B. End A is the end the cut list and BevelACut call A: the lowest axial
-      position. CuttingAngleA is the angle of that end only on a plain Profile (on an End Miter its angles follow
-      the order of the trimming boundaries). End A is not necessarily the first vertex of the path edge: "path"
+      position. CuttingAngleA is the angle of that end. End A is not necessarily the first vertex of the path edge: "path"
       "points" gives which path point is at A and which at B;
     - "start" and "end": the points of the path line level with ends A and B of the piece;
     - "path": the edge the profile is drawn on (reference with "sub"), its "length" and its "points" {"A", "B"};
@@ -252,6 +251,29 @@ def _treatments(obj, first_is_a, data):
                     data["ends"]["A" if at_start == first_is_a else "B"].append(entry)
                 else:
                     data["unresolved_treatments"].append({**entry, "reason": reason or "the profile has no path edge"})
+
+
+def trim_angles_by_end(trim):
+    """(cut angles at end A, cut angles at end B) of ``trim`` and the trims under it, profile first.
+
+    The ends are those of "ends": a trim cut is where its treatment is. An angle is in degrees to one decimal,
+    "P" for a Notch (no single angle). A cut whose end cannot be read counts at end B.
+    """
+    profile = get_profile_from_trimmedbody(trim)
+    first_is_a = None
+    if profile is not None and is_profile(profile):
+        first_is_a = _path(profile, _container_placement(profile).multiply(profile.Placement).inverse())[1]
+    ends = ([], [])
+    for item in reversed(list(piece_stack(trim))):
+        if not (is_trimmedbody(item) and item.TrimmedProfileType in TRIMS):
+            continue
+        kind = TRIMS[item.TrimmedProfileType][1]
+        treatments = _trim_treatments(item)
+        # A Notch or an Extend / Cut cuts against its first boundary only.
+        for entry, at_start, _ in treatments if kind == "miter" else treatments[:1]:
+            at_a = at_start is not None and first_is_a is not None and at_start == first_is_a
+            ends[0 if at_a else 1].append("P" if kind == "notch" else round(entry["angle"], 1))
+    return ends
 
 
 def _trim_treatments(item):

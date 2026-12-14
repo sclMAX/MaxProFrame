@@ -9,6 +9,7 @@ from test_end_miter_geometry import CENTER
 from test_notch_geometry import TrimFixture
 
 from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
+from freecad.maxproframe.cut_ends import cut_ends
 
 # The target runs along Y at X = 400: its faces lie on X = 375 and X = 425.
 TARGET_EDGE = ((400, -200, 0), (400, 200, 0))
@@ -144,7 +145,8 @@ class TestExtendCutGeometry(ExtendCutFixture):
         self.doc.recompute()
         obj = self.valid_extend_cut(body, target, (self.face_towards(target, App.Vector(-1, 0, 0)),), gap=5.0)
         self.assertAlmostEqual(self.global_box(obj).XMax, NEAR - 5.0, places=5)
-        self.assertEqual((obj.CuttingAngleA, obj.CuttingAngleB), ("0.0", "@ 0.0"))
+        # The profile axis runs from the cut end: it is end A, as the cut list reads it.
+        self.assertEqual((obj.CuttingAngleA, obj.CuttingAngleB), ("@ 0.0", "0.0"))
         self.assertAlmostEqual(obj.Length.Value, 370.0, places=5)
 
     def test_keep_end_is_choosable_only_where_the_target_really_crosses(self):
@@ -208,17 +210,48 @@ class TestExtendCutGeometry(ExtendCutFixture):
     def test_bom_angle_and_length_of_a_square_and_a_slanted_end(self):
         target = self.target()
         square = self.valid_extend_cut(self.profile(0, 300), target, (self.face_towards(target, App.Vector(-1, 0, 0)),))
-        self.assertEqual((square.CuttingAngleA, square.CuttingAngleB), ("0.0", "@ 0.0"))
+        # The profile axis runs from x = 300 to 0: the cut end is end A, as the cut list reads it.
+        self.assertEqual((square.CuttingAngleA, square.CuttingAngleB), ("@ 0.0", "0.0"))
         # A plain face on the plane x + y = 375, at 45 degrees to the profile axis.
         wall = self.doc.addObject("Part::Feature", "Wall")
         corners = [App.Vector(475, -100, -100), App.Vector(275, 100, -100), App.Vector(275, 100, 100)]
         corners += [App.Vector(475, -100, 100), corners[0]]
         wall.Shape = Part.Face(Part.makePolygon(corners))
         slanted = self.valid_extend_cut(self.profile(0, 300), wall, ("Face1",))
-        self.assertEqual((slanted.CuttingAngleA, slanted.CuttingAngleB), ("0.0", "@ 45.0"))
+        self.assertEqual((slanted.CuttingAngleA, slanted.CuttingAngleB), ("@ 45.0", "0.0"))
+        self.assertEqual(cut_ends(slanted)[:2], ("45.0 <50", "0.0"))
         # The long side of the section reaches x = 400, the short side x = 350.
         self.assertAlmostEqual(slanted.Shape.BoundBox.XMax, 400.0, places=5)
         self.assertAlmostEqual(slanted.Length.Value, 400.0, places=5)
+
+    def test_a_single_cut_end_shows_the_cut_and_the_other_end_its_own_bevel(self):
+        # The cut end is end A: the extend cut replaces its bevel, end B keeps its own.
+        # The solid shows a bevel on both axes as the angles on its faces, the property its settings.
+        cases = {
+            "bevel on the cut end": ({"BevelACutY": 15.0}, ("@ 0.0", "0.0"), ("0.0", "0.0")),
+            "bevel on the other end": ({"BevelBCutY": 15.0}, ("@ 0.0", "15.0"), ("0.0", "15.0 <50")),
+            "bevels on both ends": (
+                {"BevelACutY": 10.0, "BevelBCutY": 15.0},
+                ("@ 0.0", "15.0"),
+                ("0.0", "15.0 <50"),
+            ),
+            "other end cut on both axes": (
+                {"BevelBCutY": 10.0, "BevelBCutX": 20.0},
+                ("@ 0.0", "10.0 / 20.0"),
+                ("0.0", "10.6 <50 + 20.0 <50"),
+            ),
+            "bevel to one decimal": ({"BevelBCutY": 12.34}, ("@ 0.0", "12.3"), ("0.0", "12.3 <50")),
+        }
+        for name, (bevels, expected, ends) in cases.items():
+            with self.subTest(name):
+                target = self.target()
+                body = self.profile(0, 300)
+                for prop, value in bevels.items():
+                    setattr(body, prop, value)
+                self.doc.recompute()
+                obj = self.valid_extend_cut(body, target, (self.face_towards(target, App.Vector(-1, 0, 0)),))
+                self.assertEqual((obj.CuttingAngleA, obj.CuttingAngleB), expected)
+                self.assertEqual(cut_ends(obj)[:2], ends)
 
     def test_a_profile_shortened_past_its_path_midpoint_is_still_cut(self):
         # An offset of more than half the path leaves the path midpoint outside the profile body.

@@ -47,7 +47,7 @@ stateDiagram-v2
 | any | any other | user edits the property | none | the property is not read-only. `ViewProviderTrimmedProfile.updateData` refreshes the icon on change (`signalChangeIcon`), and `setEdit` opens the panel of the new type |
 
 The type picks the geometry in `TrimmedProfile.execute` (`JOINTS[fp.TrimmedProfileType]`), the cut angle in
-`_utils.py:get_trimmed_profile_all_cutting_angles`, and the panel in `ViewProviderTrimmedProfile.setEdit`.
+`describe.py:trim_angles_by_end`, and the panel in `ViewProviderTrimmedProfile.setEdit`.
 `miter_finger_interlock.py` and `tab_interlock.py` look for trims by type.
 
 ## KeepEnd

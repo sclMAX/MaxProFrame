@@ -391,9 +391,7 @@ A piece (a Profile, or a trim, cutout or hole made from one) adds:
 
 **End A** is the end the cut list and the `BevelACut` properties call A: the lower position along the piece's axis
 (`axes.z` runs from A to B). It is not necessarily the first vertex of the path edge: `path.points` tells which path
-point is at A. On an End Miter, the `CuttingAngleA`/`CuttingAngleB` properties follow the order of the trimming
-boundaries, not the ends ([#221](https://github.com/sclMAX/MaxProFrame/issues/221)): read the angles of each end
-from `ends.A` and `ends.B`.
+point is at A. The `CuttingAngleA`/`CuttingAngleB` properties of a piece hold the cut angles of ends A and B.
 
 With `subelement` (`"Face2"`, `"Edge5"`, `"Vertex1"`, or a path such as `"Profile.Face2"` on a Part or Link), the result adds
 `subelement`: its `sub`, `type` (`"Face"`, `"Edge"` or `"Vertex"`), `center` (global) and, on a piece, `owner` and

@@ -9,12 +9,11 @@ from freecad.maxproframe._utils import (
     add_custom_profile_link,
     get_childrens_from_trimmedbody,
     get_profile_from_trimmedbody,
-    get_readable_cutting_angles,
-    get_trimmed_profile_all_cutting_angles,
     hide,
     is_foldedbar,
     is_profile,
     length_along_normal,
+    readable_trimmed_cutting_angles,
     restore_custom_profile_link,
     restore_length,
 )
@@ -767,8 +766,6 @@ class TrimmedProfile:
 
     def _update_structure_data(self, obj):
         prof = get_profile_from_trimmedbody(obj)
-        angles = get_trimmed_profile_all_cutting_angles(obj)
-
         obj.PID = str(prof.PID)
         obj.Width = prof.ProfileWidth
         obj.Height = prof.ProfileHeight
@@ -786,16 +783,7 @@ class TrimmedProfile:
 
         obj.Length = length_along_normal(obj)
 
-        cut_angles = get_readable_cutting_angles(
-            getattr(prof, "BevelACutY", "N/A"),
-            getattr(prof, "BevelACutX", "N/A"),
-            getattr(prof, "BevelBCutY", "N/A"),
-            getattr(prof, "BevelBCutX", "N/A"),
-            *angles,
-        )
-
-        obj.CuttingAngleA = cut_angles[0]
-        obj.CuttingAngleB = cut_angles[1]
+        obj.CuttingAngleA, obj.CuttingAngleB = readable_trimmed_cutting_angles(prof, obj)
 
     def makeShape(self, fp, cutshape, shape=None):
         if shape is None:
