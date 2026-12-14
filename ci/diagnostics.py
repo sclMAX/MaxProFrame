@@ -3,15 +3,13 @@
 import faulthandler
 import json
 import pathlib
+import signal
 import sys
 import time
 from collections import deque
 
-# The runner timeout (ci/targets.json: 480, 540, 600 s) is not passed to the macro, so these cover the
-# longest one. It counts from the runner launch, before macro entry: a 120 s interval left the last dump
-# at 360 s macro time, the uncovered hang window of run 48977619659. A hang longer than the interval
-# gets a dump taken during it; at most 600 / 60 = 10 dumps per run.
-STACK_DUMP_SECONDS = 60
+# The runner timeout (ci/targets.json: 480, 540, 600 s) is not passed to the macro, so the snapshots
+# cover the longest one.
 SNAPSHOT_MS = 30000
 SNAPSHOT_CAP = 20  # 20 x 30 s = 600 s, the longest timeout.
 
@@ -36,14 +34,23 @@ class Session:
         self.count = 0
         self.started = time.monotonic()
         self.path = pathlib.Path(directory) / "modal-state.jsonl"
-        # Repeated until stop() or the kill, at most timeout / STACK_DUMP_SECONDS dumps. CPython bounds
-        # each dump to 100 threads, 100 frames/thread and 500 characters/string. No locals or source lines.
+        # CPython bounds each dump to 100 threads, 100 frames/thread and 500 characters/string. No locals
+        # or source lines. No periodic dump (dump_traceback_later): its watchdog thread walks the frames of
+        # the running main thread without the GIL and crashed FreeCAD with SIGSEGV (issue #220).
+        self.dump_signal = getattr(signal, "SIGUSR1", None)  # None on Windows
+        registered = False
         try:
-            faulthandler.dump_traceback_later(STACK_DUMP_SECONDS, repeat=True, file=self.stack_file)
+            if self.dump_signal is not None:
+                # On a timeout the runner sends SIGUSR1, then kills FreeCAD: the stack it hung in.
+                faulthandler.register(self.dump_signal, file=self.stack_file, all_threads=True)
+                registered = True
             # A native crash (SIGSEGV, SIGABRT) dumps the Python stack of every thread here, then
             # chains to the handler installed before (FreeCAD's): the exit code does not change.
             faulthandler.enable(file=self.stack_file, all_threads=True)
         except Exception:
+            if registered:
+                # Never leave SIGUSR1 writing to the descriptor closed just below.
+                faulthandler.unregister(self.dump_signal)
             self.stack_file.close()
             raise
         if qt is not None and widgets is not None:
@@ -71,7 +78,8 @@ class Session:
     def stop(self):
         if self.timer is not None:
             self.timer.stop()
-        faulthandler.cancel_dump_traceback_later()
+        if self.dump_signal is not None:
+            faulthandler.unregister(self.dump_signal)
         faulthandler.disable()
         self.stack_file.close()
 

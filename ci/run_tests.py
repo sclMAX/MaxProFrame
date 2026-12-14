@@ -19,8 +19,11 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 MAX_LOG_BYTES = 1024 * 1024  # 1MB per log file
+# At most this long a timed-out FreeCAD gets to write the stack dump SIGUSR1 asks for, before the kill.
+STACK_DUMP_WAIT_SECONDS = 2.0
 WINDOWS = os.name == "nt"
 # subprocess.CREATE_NEW_PROCESS_GROUP, which only exists on Windows.
 CREATE_NEW_PROCESS_GROUP = 0x00000200
@@ -75,6 +78,34 @@ def kill_process_tree(proc, windows=WINDOWS):
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
     except ProcessLookupError:
         pass
+
+
+def request_stack_dump(proc, stacks, windows=WINDOWS, wait=STACK_DUMP_WAIT_SECONDS):
+    """Ask the timed-out child for the Python stack of every thread (SIGUSR1, registered by ci/diagnostics.py)
+    and give it at most ``wait`` seconds to write it to ``stacks``. The child is never reaped here, so the kill
+    that follows still finds its process group. No signal on Windows, which has no SIGUSR1."""
+    if windows:
+        return
+
+    def size():
+        try:
+            return stacks.stat().st_size
+        except OSError:
+            return 0
+
+    before = size()
+    try:
+        os.kill(proc.pid, signal.SIGUSR1)
+    except OSError:
+        return
+    deadline = time.monotonic() + wait
+    last = before
+    while time.monotonic() < deadline:
+        time.sleep(0.1)
+        current = size()
+        if current > before and current == last:
+            break  # Written and no longer growing.
+        last = current
 
 
 def write_bounded_file(dest: pathlib.Path, text: str) -> None:
@@ -408,6 +439,9 @@ def main() -> None:
             timed_out = True
             if native is not None:
                 native.kill_inferior(reports_dir, proc.pid)
+            else:
+                # The child is FreeCAD itself (not gdb, as under --native-diagnostics): ask it for its stacks.
+                request_stack_dump(proc, reports_dir / "python-stacks.log")
             kill_process_tree(proc)
             stdout_text, stderr_text = proc.communicate()
 
