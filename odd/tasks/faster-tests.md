@@ -29,6 +29,11 @@ user's decisions.
   lost when a run is killed or crashes: append per test, aggregate at the end (R4-001); host test wall-clock upper
   bound can flake (R3-durations-wallclock-upper-bound); verifier blocker B1 (L5); a repeated selector runs twice
   (FU1). route=worker; commit=6b5998b [x]
+- F6 [S2, S3] advisories of the F5 review (lineage review-6434eb4d83f991a8, approved): R3-named-module-no-parent-
+  expansion fixed by the parent (a 'pkg.module.Class' string reaches pkg.module; RED/GREEN host 307 OK). Open:
+  R3-dedupe-by-test-id (instances sharing an id collapse), R3-readers-glob-literal-gap ('docs/*.md' in one
+  literal), R3-real-tree-assertions-pass-on-fallback, R4-jsonl-wiped-by-rerun (crash rerun may reuse the reports
+  dir). route=tbd; commit=
 - F4 [S4] speed up the top offenders from the CI durations (L6), without weakening assertions or isolation.
   F4a test_folded_bar_panel + test_drill_hole_panel; F4b interlock / miter-finger / lost-face-probe modules.
   route=2 workers in parallel (disjoint test files); commit=

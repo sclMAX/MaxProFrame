@@ -121,7 +121,8 @@ def import_graph(root):
         if relative.startswith("tests/"):
             texts[name] = strings
             named, by_path = named_modules(strings)
-            names |= named
+            # A named 'package.module.Class' (a mock.patch target) reaches package.module and package too.
+            names |= {full.rsplit(".", count)[0] for full in named for count in range(full.count(".") + 1)}
             computed = computed or by_path
         for imported in names:
             importers[imported].add(name)

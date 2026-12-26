@@ -135,6 +135,7 @@ HIDDEN_TREE = {
     "freecad/maxproframe/core.py": "",
     "freecad/maxproframe/listed.py": "",
     "freecad/maxproframe/fixture_target.py": "",
+    "freecad/maxproframe/patched.py": "",
     "freecad/maxproframe/pkg/__init__.py": "from . import sibling\nfrom .leaf import x\n",
     "freecad/maxproframe/pkg/sibling.py": "",
     "freecad/maxproframe/pkg/leaf.py": "x = 1\n",
@@ -153,6 +154,7 @@ HIDDEN_TREE = {
     "tests/test_data.py": 'DATA = HERE / "data" / "sample.FCStd"\n',
     "tests/test_docstring.py": '"""Prose: freecad.maxproframe.core, freecad/maxproframe, docs/guide.md."""\n',
     "tests/test_pkg.py": "import freecad.maxproframe.pkg\n",
+    "tests/test_patch_target.py": 'TARGET = "freecad.maxproframe.patched.Thing.method"\n',
     "tests/test_pkg_child.py": "from freecad.maxproframe.pkg.leaf import x\n",
     "docs/guide.md": "",
     "docs/sub/other.md": "",
@@ -176,6 +178,10 @@ class TestHiddenDependencies(unittest.TestCase):
         result = tool().select(self.root, list(paths))
         self.assertIsNone(result.fallback)
         return set(result.modules)
+
+    def test_a_dotted_target_in_a_string_reaches_its_module_and_packages(self):
+        """A mock.patch target names package.module.Class.method: a change to the module selects the test."""
+        self.assertIn("test_patch_target", self.selected("freecad/maxproframe/patched.py"))
 
     def test_a_module_named_in_a_string_is_an_import(self):
         self.assertEqual(self.selected("freecad/maxproframe/core.py"), {"test_child_script"} | EVERY_RUNTIME_MODULE)
