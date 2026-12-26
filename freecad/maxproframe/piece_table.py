@@ -71,22 +71,20 @@ def table_rows(views):
             groups.setdefault(pid, []).append(obj)
         else:
             without_id.append(obj)
-    shapes, texts = (
-        {},
-        {},
-    )  # By Name: the bent_shape of each piece, named once if in error, and the bends of ``pieces``.
+    # The bent_shape of each piece, which is named once if in error, and the bends of ``pieces``.
+    shapes, texts = {}, {}
     for obj in pieces:
         target = obj.LinkedObject if is_link(obj) else obj
         if target is not None and is_cut_piece(target):
-            if target.Name not in shapes:
-                shapes[target.Name] = bent_shape(target)
-                warn_if_in_error(target, shapes[target.Name])
-            texts[obj.Name] = localized(bends_text(shapes[target.Name]))
+            if target not in shapes:
+                shapes[target] = bent_shape(target)
+                warn_if_in_error(target, shapes[target])
+            texts[obj] = localized(bends_text(shapes[target]))
     rows, bends = [], []
     for pid in sorted(groups, key=id_order):
         piece, length, angle_1, angle_2 = piece_texts(groups[pid][0])
         rows.append((pid, piece, str(len(groups[pid])), length, angle_1, angle_2))
-        bends.append(texts.get(groups[pid][0].Name, ""))
+        bends.append(texts.get(groups[pid][0], ""))
     if any(bends):
         rows = [(*row, text) for row, text in zip(rows, bends)]
     return rows, sum(len(group) for group in groups.values()), without_id

@@ -1,5 +1,7 @@
 """Lists and IDs of bent pieces: cases found by the verification of T4 (curved profiles S3, S4)."""
 
+import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -315,6 +317,27 @@ class TestLinksInError(InErrorCase):
                 rows, _, _ = table_rows([pieces])
             self.assert_told(warning, [lost])
             self.assertEqual([(row[2], row[-1]) for row in rows], [(str(len(pieces) - 1), "R500.0 90.0°"), ("1", "")])
+
+    def test_pieces_with_one_name_in_two_documents_keep_their_own_bends(self):
+        """A Name is unique in its document only, and a Link may show a piece of another one."""
+        here = self.doc
+        with tempfile.TemporaryDirectory() as folder:
+            other = App.newDocument("OtherBends")
+            self.addCleanup(App.closeDocument, other.Name)
+            self.doc = other
+            there = self.bent([(300, 45, 0)])
+            self.doc = here
+            piece = self.bent([(500, 90, 0)])
+            self.assertEqual(piece.Name, there.Name)
+            for doc in (other, here):
+                doc.saveAs(os.path.join(folder, f"{doc.Name}.FCStd"))
+            link = here.addObject("App::Link", "Copy")
+            link.LinkedObject = there
+            link.addProperty("App::PropertyString", "PID", "MaxProFrame", "Profile ID").PID = "2"
+            piece.PID = "1"
+            with mock.patch("freecad.maxproframe.piece_table.view_sources", side_effect=lambda view: view):
+                rows, _, _ = table_rows([[piece, link]])
+        self.assertEqual([row[-1] for row in rows], ["R500.0 90.0°", "R300.0 45.0°"])
 
 
 class TestBaseGone(InErrorCase):
