@@ -45,14 +45,21 @@ class BentCase(unittest.TestCase):
         self.assertEqual(profile.getStatusString(), "Valid")
         return profile
 
+    def retarget(self, profile, edge):
+        """Move ``profile`` to another edge of the sketch, with one recompute."""
+        profile.Target = (self.sketch, [edge])
+        profile.AttachmentSupport = [(self.sketch, edge)]
+        self.doc.recompute()
+        self.assertEqual(profile.getStatusString(), "Valid")
+
     def section_area(self):
         """Area of the 40x3.0 section, from a straight profile of it."""
         straight = self.make("Edge2")
         return straight.Shape.Volume / straight.Length.Value
 
-    def end_faces(self, profile, angle):
-        """Planar faces of ``profile`` normal to the arc at ``angle`` whose centroid is on the arc there."""
-        point, tangent = arc_point(angle), arc_tangent(angle)
+    def end_faces(self, profile, angle, radius=RADIUS):
+        """Planar faces of ``profile`` normal to the arc at ``angle`` with their centroid there, at ``radius``."""
+        point, tangent = arc_point(angle, radius), arc_tangent(angle)
         return [
             face
             for face in profile.Shape.Faces
@@ -90,6 +97,90 @@ class TestBentSolid(BentCase):
         self.assertEqual(len(self.end_faces(profile, QUARTER + 50 / RADIUS)), 1)
         self.assertEqual(len(self.end_faces(profile, 25 / RADIUS)), 1)
         self.assertAlmostEqual(profile.Length.Value, RADIUS * (QUARTER + 25 / RADIUS), places=4)
+
+    def test_offsets_are_measured_on_the_neutral_axis(self):
+        area = self.section_area()
+        profile = self.make(offset_x=20.0)
+        profile.OffsetA = 50.0
+        profile.OffsetB = 50.0
+        self.doc.recompute()
+        bend_radius = RADIUS + 20
+        developed = bend_radius * QUARTER + 100
+        self.assertAlmostEqual(profile.BendRadius.Value, bend_radius, places=4)
+        self.assertAlmostEqual(profile.BendAngle.Value, math.degrees(developed / bend_radius), places=6)
+        self.assertAlmostEqual(profile.Length.Value, developed, places=4)
+        self.assertAlmostEqual(profile.ProfileLength, developed, places=4)
+        self.assertAlmostEqual(profile.ApproxWeight, profile.LinearWeight * developed / 1000, places=6)
+        self.assertAlmostEqual(profile.Price, profile.UnitPrice * developed / 1000, places=6)
+        self.assertAlmostEqual(profile.Shape.Volume / (area * developed), 1, places=6)
+        # 50 mm at each end, on that axis.
+        self.assertEqual(len(self.end_faces(profile, QUARTER + 50 / bend_radius, bend_radius)), 1)
+        self.assertEqual(len(self.end_faces(profile, -50 / bend_radius, bend_radius)), 1)
+
+
+class TestOffsetLimits(BentCase):
+    """OffsetA and OffsetB that leave no bend, or more than a turn, are refused: the profile stays as it was."""
+
+    def state(self, profile):
+        return (
+            profile.Length.Value,
+            profile.ProfileLength,
+            profile.ApproxWeight,
+            profile.Price,
+            profile.BendRadius.Value,
+            profile.BendAngle.Value,
+            profile.Shape.Volume,
+        )
+
+    def assert_refused_then_recovers(self, offset_a, offset_b, cause):
+        profile = self.make(offset_x=20.0)
+        before = self.state(profile)
+        profile.OffsetA, profile.OffsetB = offset_a, offset_b
+        self.doc.recompute()
+        self.assertIn("Invalid", profile.State)
+        status = profile.getStatusString()
+        self.assertIn(profile.Label, status)
+        self.assertIn(cause, status)
+        self.assertEqual(self.state(profile), before)
+        profile.OffsetA = profile.OffsetB = 0.0
+        self.doc.recompute()
+        self.assertEqual(profile.getStatusString(), "Valid")
+        for value, expected in zip(self.state(profile), before):
+            self.assertAlmostEqual(value, expected, places=6)
+
+    def test_offsets_that_leave_no_bend_are_refused(self):
+        length = (RADIUS + 20) * QUARTER
+        # The limit itself, at one end and shared between both, and past it.
+        for offset_a, offset_b in ((-length, 0.0), (-length / 2, -length / 2), (-length, -100.0)):
+            with self.subTest(offset_a=offset_a, offset_b=offset_b):
+                self.assert_refused_then_recovers(offset_a, offset_b, "leave no bend")
+
+    def test_offsets_past_a_full_turn_are_refused(self):
+        rest = (RADIUS + 20) * 3 * QUARTER
+        for offset_a, offset_b in ((rest + 1, 0.0), (rest / 2, rest / 2 + 1)):
+            with self.subTest(offset_a=offset_a, offset_b=offset_b):
+                self.assert_refused_then_recovers(offset_a, offset_b, "more than 360 degrees")
+
+    def test_offsets_up_to_the_limits_are_built(self):
+        area = self.section_area()
+        full = (RADIUS + 20) * 4 * QUARTER
+        # From 1 mm left on the neutral axis to a closed ring.
+        for developed in (1.0, full - 1, full):
+            with self.subTest(developed=developed):
+                profile = self.make(offset_x=20.0)
+                profile.OffsetA = developed - full / 4
+                self.doc.recompute()
+                self.assertEqual(profile.getStatusString(), "Valid")
+                self.assertTrue(profile.Shape.isValid())
+                self.assertAlmostEqual(profile.Length.Value, developed, places=4)
+                self.assertAlmostEqual(profile.Shape.Volume / (area * developed), 1, places=6)
+
+    def test_offsets_that_take_off_the_length_of_the_sketch_arc_keep_the_rest(self):
+        profile = self.make(offset_x=20.0)
+        profile.OffsetA = -profile.Target[0].Shape.Edge1.Length
+        self.doc.recompute()
+        self.assertEqual(profile.getStatusString(), "Valid")
+        self.assertAlmostEqual(profile.Length.Value, 20 * QUARTER, places=4)
 
 
 class TestDevelopedLength(BentCase):
@@ -215,6 +306,23 @@ class TestBevelsOnArcs(BentCase):
 
 
 class TestBentGizmo(BentCase):
+    def assert_local(self, profile, value, point):
+        """The Coin vector ``value``, in the frame of ``profile``, is the global ``point``."""
+        expected = profile.Placement.inverse().multVec(point)
+        for index in range(3):
+            self.assertAlmostEqual(float(value[index]), expected[index], places=3)
+
+    def assert_gizmo(self, profile, provider, bend_radius):
+        """Markers and direction line of ``provider`` run between the ends of ``profile``, on the sketch arc."""
+        end_a = arc_point(QUARTER + profile.OffsetA / bend_radius)
+        end_b = arc_point(-profile.OffsetB / bend_radius)
+        self.assert_local(profile, provider.p1_tr.translation.getValue(), end_a)
+        self.assert_local(profile, provider.p2_tr.translation.getValue(), end_b)
+        points = provider.dir_coords.point
+        self.assertGreater(points.getNum(), 2)
+        self.assert_local(profile, points[0], end_a)
+        self.assert_local(profile, points[points.getNum() - 1], end_b)
+
     def test_markers_sit_at_the_arc_ends(self):
         profile = self.make()
         profile.OffsetA = 50.0
@@ -223,15 +331,27 @@ class TestBentGizmo(BentCase):
         provider = ViewProviderProfile.__new__(ViewProviderProfile)
         self.addCleanup(Gui.Selection.removeObserver, provider)
         provider.attach(profile.ViewObject)
-        local = profile.Placement.inverse()
-        for marker, point in (
-            (provider.p1_tr, arc_point(QUARTER + 50 / RADIUS)),
-            (provider.p2_tr, arc_point(-20 / RADIUS)),
-        ):
-            expected = local.multVec(point)
-            value = marker.translation.getValue()
-            for index in range(3):
-                self.assertAlmostEqual(float(value[index]), expected[index], places=4)
+        self.assert_gizmo(profile, provider, RADIUS)
+
+    def test_offsets_are_drawn_where_the_solid_ends(self):
+        profile = self.make(offset_x=20.0)
+        profile.OffsetA = 50.0
+        profile.OffsetB = 20.0
+        self.doc.recompute()
+        self.assert_gizmo(profile, profile.ViewObject.Proxy, RADIUS + 20)
+        # Moving the section changes the bend radius, and with it where the offsets end.
+        profile.OffsetX = -20.0
+        self.doc.recompute()
+        self.assert_gizmo(profile, profile.ViewObject.Proxy, RADIUS - 20)
+
+    def test_direction_line_of_a_path_that_becomes_straight_has_two_points(self):
+        profile = self.make()
+        provider = profile.ViewObject.Proxy
+        self.assertGreater(provider.dir_coords.point.getNum(), 2)
+        self.retarget(profile, "Edge2")
+        self.assertEqual(provider.dir_coords.point.getNum(), 2)
+        self.retarget(profile, "Edge1")
+        self.assert_gizmo(profile, provider, RADIUS)
 
 
 class TestBentPaths(BentCase):
@@ -241,6 +361,119 @@ class TestBentPaths(BentCase):
         self.assertEqual([tuple(profile.Target[1]) for profile in profiles], [("Edge1",), ("Edge2",)])
         self.assertAlmostEqual(profiles[0].Length.Value, RADIUS * QUARTER, places=4)
         self.assertAlmostEqual(profiles[1].Length.Value, 400, places=6)
+
+    def test_path_changed_to_a_line_and_back_to_the_arc(self):
+        area = self.section_area()
+        profile = self.make()
+        for edge, length in (("Edge2", 400), ("Edge1", RADIUS * QUARTER)):
+            with self.subTest(edge=edge):
+                self.retarget(profile, edge)
+                self.assertAlmostEqual(profile.Length.Value, length, places=4)
+                self.assertAlmostEqual(profile.ProfileLength, length, places=4)
+                self.assertAlmostEqual(profile.ApproxWeight, profile.LinearWeight * length / 1000, places=6)
+                self.assertAlmostEqual(profile.Shape.Volume / (area * length), 1, places=6)
+                box = profile.Shape.BoundBox
+                if edge == "Edge2":
+                    self.assertNotIn("BendRadius", profile.PropertiesList)
+                    self.assertNotIn("BendAngle", profile.PropertiesList)
+                    for value, expected in ((box.XMin, 0), (box.XMax, 400), (box.YMin, -120), (box.YMax, -80)):
+                        self.assertAlmostEqual(value, expected, places=4)
+                else:
+                    self.assertAlmostEqual(profile.BendRadius.Value, RADIUS, places=4)
+                    self.assertAlmostEqual(profile.BendAngle.Value, 90, places=4)
+                    self.assertEqual(len(self.end_faces(profile, QUARTER)), 1)
+                    self.assertEqual(len(self.end_faces(profile, 0)), 1)
+
+
+class TestArcFrames(unittest.TestCase):
+    """The solid lies between the ends of its arc, whatever the frame of the arc and the section."""
+
+    ANGLE = {"width": 60.0, "height": 40.0, "thickness": 5.0}
+
+    def setUp(self):
+        self.doc = App.newDocument("ArcFramesTest")
+        self.addCleanup(App.closeDocument, self.doc.Name)
+
+    def path(self, shape):
+        path = self.doc.addObject("Part::Feature", "Path")
+        path.Shape = shape
+        return path
+
+    def arc(self, axis=App.Vector(0, 0, 1), radius=300.0):
+        return Part.makeCircle(radius, App.Vector(10, 20, 30), axis, 20, 95)
+
+    def area(self, section, **kwargs):
+        line = self.path(Part.makeLine(App.Vector(), App.Vector(100, 0, 0)))
+        (straight,) = profile_factory.make_profile([(line, ["Edge1"])], **section, **kwargs)
+        self.doc.recompute()
+        return straight.Shape.Volume / straight.Length.Value
+
+    def assert_follows(self, path, name="Edge1", section=None, **kwargs):
+        section = section or {"family": "Square Hollow", "size": "40x3.0"}
+        (profile,) = profile_factory.make_profile([(path, [name])], **section, **kwargs)
+        self.doc.recompute()
+        self.assertEqual(profile.getStatusString(), "Valid")
+        shape = profile.Shape
+        self.assertTrue(shape.isValid())
+        self.assertEqual(len(shape.Solids), 1)
+        self.assertAlmostEqual(profile.Length.Value / (shape.Volume / self.area(section, **kwargs)), 1, places=6)
+        # Angle of every vertex about the arc axis, from the first end of the arc toward the last one.
+        edge = path.getSubObject(name)
+        circle = edge.Curve
+        first = edge.valueAt(edge.FirstParameter) - circle.Center
+        side = circle.Axis.cross(first)
+        sweep = edge.LastParameter - edge.FirstParameter
+        angles = []
+        for vertex in shape.Vertexes:
+            radial = vertex.Point - circle.Center
+            angles.append(math.atan2(radial.dot(side), radial.dot(first)))
+        self.assertAlmostEqual(min(angles), 0, places=6)
+        self.assertAlmostEqual(max(angles), sweep, places=6)
+        # Those are the ends; the middle of the arc is where the material is (not the other way round).
+        middle = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2) - circle.Center
+        self.assertGreater((shape.Solids[0].CenterOfMass - circle.Center).dot(middle), 0)
+        return profile
+
+    def test_circle_axis_down(self):
+        self.assert_follows(self.path(self.arc(App.Vector(0, 0, -1))))
+
+    def test_tilted_plane(self):
+        self.assert_follows(self.path(self.arc(App.Vector(1, 2, 3))))
+
+    def test_reversed_edge(self):
+        edge = self.arc()
+        edge.reverse()
+        self.assertEqual(edge.Orientation, "Reversed")
+        self.assert_follows(self.path(edge))
+
+    def test_circular_edges_of_a_filleted_solid(self):
+        box = Part.makeBox(300, 200, 100)
+        upright = [edge for edge in box.Edges if abs(edge.tangentAt(edge.FirstParameter).z) > 0.99]
+        solid = self.path(box.makeFillet(80, upright))
+        names = [f"Edge{i}" for i, edge in enumerate(solid.Shape.Edges, 1) if isinstance(edge.Curve, Part.Circle)]
+        self.assertEqual(len(names), 8)
+        for name in names:
+            with self.subTest(edge=name):
+                self.assert_follows(solid, name)
+
+    def test_asymmetric_section_mirrored_rotated_and_anchored(self):
+        path = self.path(self.arc(App.Vector(1, 2, 3)))
+        section = {"family": "Unequal Leg Angles", "dims": self.ANGLE}
+        radii = set()
+        for kwargs in (
+            {},
+            {"mirror_h": True},
+            {"mirror_v": True},
+            {"rotation": 30.0},
+            {"alignment": ("Left", "Top")},
+            {"mirror_h": True, "rotation": 120.0, "alignment": ("Right", "Bottom")},
+        ):
+            with self.subTest(**kwargs):
+                profile = self.assert_follows(path, section=section, **kwargs)
+                radii.add(round(profile.BendRadius.Value, 3))
+        # The bend radius follows the centroid, off the path edge and elsewhere in each setup.
+        self.assertGreater(len(radii), 3)
+        self.assertNotIn(300.0, radii)
 
 
 if __name__ == "__main__":

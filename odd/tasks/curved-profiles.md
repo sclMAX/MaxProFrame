@@ -40,7 +40,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   (R3-gizmo-stale-coords, setNum); OffsetA+OffsetB that leave an angle <= 0 or > 360 deg refused
   (R3-offset-angle-unguarded); arc-to-line transition test (R3-stale-bend-length-on-path-change); the verifier's
   regression tests (L11: reversed/tilted arcs, arcs of a filleted solid, asymmetric section on its centroid, retarget
-  to a line); OffsetA/OffsetB measured on the neutral axis (L12). route=tbd; commit=
+  to a line); OffsetA/OffsetB measured on the neutral axis (L12). route=worker; commit=(T2f commit; review, verify and CI
+  pending)
 - T3 [S3, S4] tangent chain as one bent piece (default) or one piece per edge; design after exploring the Folded Bar
   model (folded_bar.py, folded_chain.py). route=tbd; commit=
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -104,3 +105,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L12 (user decision on the verifier's finding): OffsetA/OffsetB of a bent profile are measured "Sobre el eje neutro
   (recomendado)": +50 adds exactly 50 to the cut length, as on a straight profile (angle = offset / bend radius on
   the centroid axis, not the sketch radius).
+- L13 (T2f evidence, worker): offsets are lengths on the neutral axis (offset_bend, shared by the solid and the
+  gizmo): R=500, offset_x=20, A=B=50 gives 520*pi/2 + 100. Offsets that leave no bend or more than 360 degrees raise
+  ValueError before anything is written; valid ones recover the profile. RED 12 failures (subtests) on the previous
+  profile.py; GREEN stable 1.1.4: test_curved_profile 24, test_profile_factory 39, test_profile_helper_vertices 2,
+  test_length_restore 10 OK. Straight profiles byte-identical to before (status, properties, BREP, gizmo). Did not
+  hold: R3-gizmo-stale-coords (the coordinates are rebuilt each time) and R3-stale-bend-length-on-path-change; both
+  have a transition test now. Arc frames were already right: tests added.

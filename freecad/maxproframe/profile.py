@@ -103,9 +103,9 @@ def target_edge(obj):
 def bent_path(obj, edge):
     """The circular arc ``edge`` the profile ``obj`` is bent along, in the profile's frame (its Placement).
 
-    (center, axis, radius, angle, end): the section, in the plane z = 0 at ``end`` (the end of the arc, end A
+    (center, axis, angle, end): the section, in the plane z = 0 at ``end`` (the end of the arc, end A
     before OffsetA), turns about the line through ``center`` along the unit ``axis`` by ``angle`` (radians) to the
-    start of the arc (end B); ``radius`` is the radius of the arc.
+    start of the arc (end B).
     """
     local = obj.Placement.inverse()
     circle = edge.Curve
@@ -116,7 +116,15 @@ def bent_path(obj, edge):
     if axis.cross(end - center).dot(ahead) > 0:
         # Turned the other way, the section goes back along the arc.
         axis = -axis
-    return center, axis, circle.Radius, edge.LastParameter - edge.FirstParameter, end
+    return center, axis, edge.LastParameter - edge.FirstParameter, end
+
+
+def offset_bend(obj, angle, bend_radius):
+    """(first, angle): where end A of the bent profile ``obj`` is, in radians from the end of its arc, and the angle
+    from there to end B, for an arc of ``angle``. OffsetA and OffsetB are lengths on the neutral axis, at
+    ``bend_radius`` from the arc axis: they add to the cut length as on a straight profile (L12).
+    """
+    return -obj.OffsetA / bend_radius, angle + (obj.OffsetA + obj.OffsetB) / bend_radius
 
 
 def _turn(point, center, axis, angle):
@@ -521,15 +529,18 @@ class Profile:
         if getattr(obj, "Family", None) == "Custom Profile":
             custom_section_face = self._validate_and_build_custom_section(obj)
 
-        try:
-            L = obj.Target[0].getSubObject(obj.Target[1][0]).Length
-            L += obj.OffsetA + obj.OffsetB
-            obj.ProfileLength = L
-        except Exception:
-            L = obj.ProfileLength + obj.OffsetA + obj.OffsetB
+        edge = target_edge(obj)
+        bent = is_circular_arc(edge)
+        if not bent:  # A bent profile gets its length from its section (_bent_shape).
+            try:
+                L = edge.Length
+                L += obj.OffsetA + obj.OffsetB
+                obj.ProfileLength = L
+            except Exception:
+                L = obj.ProfileLength + obj.OffsetA + obj.OffsetB
 
-        obj.ApproxWeight = obj.LinearWeight * L / 1000
-        obj.Price = obj.UnitPrice * L / 1000
+            obj.ApproxWeight = obj.LinearWeight * L / 1000
+            obj.Price = obj.UnitPrice * L / 1000
 
         W = obj.ProfileWidth
         H = obj.ProfileHeight
@@ -1252,8 +1263,7 @@ class Profile:
         if mirror_v:
             p = p.mirror(center_pt, vec(0, 1, 0))
 
-        edge = target_edge(obj) if L else None
-        if is_circular_arc(edge):
+        if bent:
             # Bevels (B1X..B2Z, split or combined) are not cut on a bent profile yet (curved profiles T5): its ends
             # stay square to the arc, and a bevel that is set says so instead of vanishing without a word.
             if any((B1X, B1Y, B1Z, B2X, B2Y, B2Z)):
@@ -1317,7 +1327,7 @@ class Profile:
                 wire1 = wire1.mirror(center_pt, vec(0, 1, 0))
             obj.Shape = Part.Face(wire1)
 
-        if not is_circular_arc(edge):
+        if not bent:
             for name, _kind, _doc in BEND_PROPERTIES:
                 if name in obj.PropertiesList:
                     obj.removeProperty(name)
@@ -1330,19 +1340,25 @@ class Profile:
 
     def _bent_shape(self, obj, section, bend):
         """The solid of ``section`` swept along the arc ``bend`` (bent_path), OffsetA and OffsetB extending it along
-        the arc (by their angle on the arc's radius); sets the developed length and the bend properties.
+        the arc (offset_bend); sets the developed length and the bend properties.
 
-        A section normal to a planar arc keeps its orientation along it: the sweep is a revolution.
+        A section normal to a planar arc keeps its orientation along it: the sweep is a revolution. ValueError,
+        before anything is set, when the offsets leave no bend or more than a full turn.
         """
-        center, axis, radius, angle, _end = bend
-        angle += (obj.OffsetA + obj.OffsetB) / radius
+        center, axis, angle, _end = bend
         faces = section.Faces
         area = sum(face.Area for face in faces)
         centroid = sum((face.CenterOfMass * face.Area for face in faces), App.Vector()) * (1 / area)
         # Neutral axis (L4): the axis through the section centroid, at its distance from the arc axis.
         radial = centroid - center
         bend_radius = (radial - axis * radial.dot(axis)).Length
-        developed = bend_radius * angle
+        developed = bend_radius * angle + obj.OffsetA + obj.OffsetB
+        offsets = f"{obj.Label}: OffsetA ({obj.OffsetA:g} mm) and OffsetB ({obj.OffsetB:g} mm) leave"
+        if developed <= EDGE_EPSILON:
+            raise ValueError(f"{offsets} no bend: together they take off its {bend_radius * angle:g} mm or more")
+        if developed - bend_radius * 2 * math.pi > EDGE_EPSILON:
+            raise ValueError(f"{offsets} a bend of more than 360 degrees")
+        first, angle = offset_bend(obj, angle, bend_radius)
         obj.ProfileLength = developed
         obj.ApproxWeight = obj.LinearWeight * developed / 1000
         obj.Price = obj.UnitPrice * developed / 1000
@@ -1352,7 +1368,7 @@ class Profile:
                 obj.setEditorMode(name, 1)
             setattr(obj, name, value)
         section = section.copy()
-        section.rotate(center, axis, -math.degrees(obj.OffsetA / radius))
+        section.rotate(center, axis, math.degrees(first))
         return section.revolve(center, axis, math.degrees(angle))
 
     def _validate_and_build_custom_section(self, obj):
@@ -1617,11 +1633,12 @@ class ViewProviderProfile:
         p2_label_pos = p2l + offset
         path = [p1l, p2l]
 
-        if is_circular_arc(edge):
+        # The bend radius is known once the profile is computed: updateData then draws the arc.
+        bend_radius = obj.BendRadius.Value if hasattr(obj, "BendRadius") else 0
+        if bend_radius and is_circular_arc(edge):
             # A bent profile: the ends of its arc, past them by OffsetA and OffsetB along it, and the arc between.
-            center, axis, radius, angle, end = bent_path(obj, edge)
-            first = -obj.OffsetA / radius
-            angle += (obj.OffsetA + obj.OffsetB) / radius
+            center, axis, angle, end = bent_path(obj, edge)
+            first, angle = offset_bend(obj, angle, bend_radius)
             path = [_turn(end, center, axis, first + angle * step / 32) for step in range(33)]
             p1l, p2l = path[0], path[-1]
             ahead = axis.cross(p1l - center).normalize() * offset.z
@@ -1678,7 +1695,7 @@ class ViewProviderProfile:
         )
 
     def updateData(self, fp, prop):
-        if prop in ["Target", "OffsetA", "OffsetB", "RotationAngle"]:
+        if prop in ["Target", "OffsetA", "OffsetB", "RotationAngle", "BendRadius"]:
             try:
                 self._updatePoints()
             except Exception:
