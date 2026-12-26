@@ -16,6 +16,10 @@ Model welded frames from catalog profiles: a path sketch, one profile per edge, 
    `[{"name": "Sketch", "sub": ["Edge1", "Edge3"]}]`, the `family` and `size`, and optionally `alignment`
    (`{"x": "Left|Center|Right", "y": "Bottom|Center|Top"}`), `offset_x`/`offset_y` (mm), `rotation` (degrees). The
    profiles come back in edge order; FreeCAD names them `Profile_000`, `Profile_001`, ...
+   Edges may be straight or open circular arcs. Straight edges and arcs joined tangent make one bent piece, a single
+   profile over all of them; `"one_piece": false` makes one profile per edge instead, to weld. The result's `warnings`
+   say where a sharp corner, a fork or edges that nearly join split a bent path. The cuts of the next steps refuse a
+   bent piece over several edges for now.
 4. **Miter every corner.** One `maxproframe.end_miter` per piece, with the pieces it meets as `trimming_boundary`:
    at a frame corner, its two neighbours. Boundaries are the profiles, not their miters. The result,
    `<piece>_Mt`, is now the piece: describe it and list it in the BOM. A T joint takes `maxproframe.notch` or

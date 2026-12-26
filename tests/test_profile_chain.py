@@ -15,11 +15,13 @@ from freecad.maxproframe import (
     create_end_miter_tool,
     create_extend_cut_tool,
     create_extruded_cutout_tool,
+    create_interlock_tool,
     create_notch_tool,
     drill_hole,
     folded_chain,
     profile_factory,
     profile_pattern,
+    tab_interlock,
 )
 from freecad.maxproframe.describe import describe
 from freecad.maxproframe.profile_chain import Piece, group_edges
@@ -27,6 +29,7 @@ from freecad.maxproframe.profile_chain import Piece, group_edges
 Z = App.Vector(0, 0, 1)
 HALF_PI = math.pi / 2
 REFUSED = "is one bent piece over several path edges: this tool does not work on it yet."
+REASON = "one bent piece over several path edges: it has no one straight axis"
 ANGLE = {"family": "Unequal Leg Angles", "dims": {"width": 30.0, "height": 40.0, "thickness": 4.0}}
 TUBE = {"family": "Square Hollow", "size": "40x3.0"}
 
@@ -56,8 +59,20 @@ FRAME = (
     line(0, 250, 0, 50),
     arc(50, 50, 50, 180, 270),
 )
+# A loop with a sharp corner of 90 degrees at the origin, closed by an arc of 270 degrees tangent to both straights.
+TEARDROP = (
+    line(0, 0, 200, 200),
+    arc(0, 400, 200 * math.sqrt(2), -45, 225),
+    line(-200, 200, 0, 0),
+)
 # A circle of radius 100 in two halves: closed, without a straight edge.
 RING = (arc(0, 0, 100, 0, 180), arc(0, 0, 100, 180, 360))
+
+
+def turned_end(gap, kink):
+    """The last edge of BEND, starting ``gap`` mm past the end of its arc and turned ``kink`` degrees out of tangency."""
+    slant = math.radians(kink)
+    return line(400, 100 + gap, 400 + 200 * math.sin(slant), 100 + gap + 200 * math.cos(slant))
 
 
 def flipped(edge):
@@ -85,7 +100,7 @@ class TestGroupEdges(unittest.TestCase):
         self.assertEqual([piece.names for piece in pieces], [("E3", "E2", "E1"), ("E4",)])
         self.assertEqual(len(splits), 1)
         self.assertLess((splits[0].point - App.Vector(400, 300, 0)).Length, 1e-6)
-        self.assertEqual((splits[0].names, splits[0].fork), (("E3", "E4"), False))
+        self.assertEqual((splits[0].names, splits[0].kind), (("E3", "E4"), "corner"))
 
     def test_straight_edges_stay_one_piece_each(self):
         # In line, and at a corner: nothing to tell either.
@@ -101,7 +116,36 @@ class TestGroupEdges(unittest.TestCase):
     def test_two_tangent_ways_end_the_pieces(self):
         pieces, splits = self.group((*BEND, arc(300, -100, 100, 0, 90)))
         self.assertEqual([piece.names for piece in pieces], [("E1",), ("E3", "E2"), ("E4",)])
-        self.assertEqual([(split.names, split.fork) for split in splits], [(("E1", "E2", "E4"), True)])
+        self.assertEqual([(split.names, split.kind) for split in splits], [(("E1", "E2", "E4"), "fork")])
+
+    def test_edges_that_nearly_join_are_told_as_such(self):
+        """A gap or a kink past the joining limits: neither a sharp corner nor silence (F5)."""
+        limits = ((0.02, 0.0), (0.9, 0.0), (0.0, 0.06), (0.0, 0.9), (0.02, 0.5))
+        for gap, kink in limits:
+            with self.subTest(gap=gap, kink=kink):
+                pieces, splits = self.group((*BEND[:2], turned_end(gap, kink)))
+                self.assertEqual([piece.names for piece in pieces], [("E2", "E1"), ("E3",)])
+                self.assertEqual([(split.names, split.kind) for split in splits], [(("E2", "E3"), "near")])
+        # Farther apart, two paths; a larger kink, a corner. Straight edges alone are never told.
+        self.assertEqual(self.group((*BEND[:2], turned_end(1.5, 0)))[1], [])
+        self.assertEqual([split.kind for split in self.group((*BEND[:2], turned_end(0, 1.5)))[1]], ["corner"])
+        self.assertEqual(self.group((line(0, 0, 100, 0), line(100.5, 0, 200, 0)))[1], [])
+
+    def test_rounded_edges_are_one_piece(self):
+        """The rounding of a DXF of three decimals, straight edges and arcs in tangency (F5)."""
+        for gap, kink in ((0.009, 0.0), (0.0, 0.045), (0.009, 0.045)):
+            with self.subTest(gap=gap, kink=kink):
+                pieces, splits = self.group((*BEND[:2], turned_end(gap, kink)))
+                self.assertEqual(([piece.names for piece in pieces], splits), ([("E3", "E2", "E1")], []))
+
+    def test_a_loop_with_one_sharp_corner_is_one_piece_without_notice(self):
+        pieces, splits = self.group(TEARDROP)
+        self.assertEqual([len(piece.names) for piece in pieces], [3])
+        self.assertFalse(pieces[0].closed)
+        self.assertEqual(splits, [])
+        # Another edge at the corner is a piece of its own.
+        splits = self.group((*TEARDROP, line(0, 0, -100, 0)))[1]
+        self.assertEqual([(split.names, split.kind) for split in splits], [(("E1", "E3", "E4"), "corner")])
 
     def test_two_tangent_pairs_crossing_at_a_point_both_go_on(self):
         crossing = (line(300, -100, 300, 0), arc(200, 0, 100, 0, 90))
@@ -137,7 +181,7 @@ class TestGroupEdges(unittest.TestCase):
                 ahead = first.tangentAt(param) * (1 if piece.forward else -1)
                 place = tuple(round(value, 5) + 0.0 for value in (*first.valueAt(param), *ahead))
                 found.add((piece.names, piece.closed, piece.middle, place if len(piece.names) > 1 else None))
-            return found, {(split.names, split.fork) for split in splits}
+            return found, {(split.names, split.kind) for split in splits}
 
         sharp = (*BEND, line(400, 300, 100, 300))
         for name, curves in (("bend", BEND), ("s", S_SHAPE), ("sharp", sharp), ("ring", RING), ("frame", FRAME)):
@@ -293,6 +337,177 @@ class TestChainSolid(ChainCase):
                 self.assertEqual(corners, expected)
 
 
+class TestChainFaces(ChainCase):
+    """One face per side of the section and run, and one at each end; their names stay across recomputes."""
+
+    def faces(self, profile):
+        return [
+            (type(face.Surface).__name__, *(round(value, 6) + 0.0 for value in (face.Area, *face.CenterOfMass)))
+            for face in profile.Shape.Faces
+        ]
+
+    def test_names_stay_across_recomputes(self):
+        # The tube has fillets: 8 sides outside and 8 inside; the joint of the frame splits the faces of its straight.
+        for curves, count in ((BEND, 3 * 16 + 2), (FRAME, 9 * 16)):
+            with self.subTest(edges=len(curves)):
+                profile = self.make(self.sketch(curves))
+                before = self.faces(profile)
+                self.assertEqual(len(before), count)
+                for _ in range(3):
+                    profile.touch()
+                    self.doc.recompute()
+                    self.assertEqual(self.faces(profile), before)
+                profile.OffsetB = -5.0
+                self.doc.recompute()
+                # A joint that opens adds the two ends; a shorter piece keeps every name.
+                kinds = [face[0] for face in self.faces(profile)]
+                self.assertEqual(len(kinds), count + 2 * (curves is FRAME))
+                if curves is BEND:
+                    self.assertEqual(kinds, [face[0] for face in before])
+
+    def test_the_solid_takes_a_cut_and_a_fuse(self):
+        for curves in (BEND, FRAME):
+            with self.subTest(edges=len(curves)):
+                shape = self.make(self.sketch(curves)).Shape
+                box = Part.makeBox(20, 100, 100, App.Vector(100, -50, -50))
+                cut, common = shape.cut(box), shape.common(box)
+                self.assertTrue(cut.isValid() and shape.fuse(box).isValid())
+                self.assertAlmostEqual(common.Volume / (self.area() * 20), 1, places=6)
+                self.assertAlmostEqual(cut.Volume + common.Volume, shape.Volume, places=2)
+
+    def test_a_custom_section_with_holes(self):
+        section = self.sketch((line(0, 0, 60, 0), line(60, 0, 60, 30), line(60, 30, 0, 30), line(0, 30, 0, 0)))
+        for x in (15, 45):
+            section.addGeometry(Part.Circle(App.Vector(x, 15, 0), Z, 8), False)
+        self.doc.recompute()
+        for curves, faces, shells in ((BEND, 3 * 6 + 2, 1), (FRAME, 9 * 6, 3)):
+            with self.subTest(edges=len(curves)):
+                path = self.sketch(curves)
+                (piece,), _ = group_edges([(f"Edge{i}", edge) for i, edge in enumerate(path.Shape.Edges, 1)])
+                dims = dict(dict.fromkeys(profile_factory.DIM_NAMES, 0.0), width=60.0, height=30.0)
+                profile = profile_factory.build_profile(
+                    self.doc, "Custom", path, piece, material="", family="Custom Profile",
+                    catalog_family="Custom Profile", size="", dims=dims, make_fillet=False, custom_profile=section,
+                )  # fmt: skip
+                self.doc.recompute()
+                self.assertEqual(profile.getStatusString(), "Valid")
+                shape = profile.Shape
+                self.assertTrue(shape.isValid())
+                self.assertEqual((len(shape.Solids), len(shape.Shells), len(shape.Faces)), (1, shells, faces))
+                area = 60 * 30 - 2 * math.pi * 64
+                self.assertAlmostEqual(shape.Volume / (area * profile.Length.Value), 1, places=6)
+
+
+class TestRefusedSections(ChainCase):
+    def state(self, profile):
+        return (
+            profile.Length.Value,
+            profile.ProfileLength,
+            profile.ApproxWeight,
+            profile.Price,
+            tuple(profile.BendRadii),
+            tuple(profile.BendAngles),
+            profile.Shape.Volume,
+        )
+
+    def test_a_section_that_reaches_the_axis_of_a_bend_is_refused(self):
+        """Touching it included, at either bend, before anything is written (B2, F1, F2)."""
+        profile = self.make(self.sketch(S_SHAPE))
+        before = self.state(profile)
+        # Radii 150 (Edge3) and 100 (Edge2) from end A; the tube is 40 wide.
+        for offset, edge in (
+            (-80.0, "Edge2"),
+            (-100.0, "Edge2"),
+            (-170.0, "Edge2"),
+            (130.0, "Edge3"),
+            (200.0, "Edge3"),
+        ):
+            with self.subTest(offset=offset):
+                profile.OffsetX = offset
+                self.doc.recompute()
+                self.assertIn("Invalid", profile.State)
+                status = profile.getStatusString()
+                self.assertIn(profile.Label, status)
+                self.assertIn(f"reaches the axis of the bend at {edge}", status)
+                self.assertEqual(self.state(profile), before)
+        for offset in (-79.99, 129.99, 0.0):
+            profile.OffsetX = offset
+            self.doc.recompute()
+            self.assertEqual(profile.getStatusString(), "Valid")
+        self.assertEqual(self.state(profile), before)
+
+    def test_a_path_that_crosses_itself_is_refused(self):
+        """F4: a loop whose end goes across its start, a spiral that goes over its start, and one that passes beside it."""
+        loop = (line(0, 0, 300, 0), arc(300, 100, 100, -90, 180), line(200, 100, 200, -200))
+        far = (
+            line(0, 0, 2000, 0),
+            arc(2000, 100, 100, -90, 90),
+            line(2000, 200, 1000, 200),
+            arc(1000, 100, 100, 90, 180),
+            line(900, 100, 900, -300),
+        )
+        beside = (line(0, 0, 300, 0), arc(300, 100, 100, -90, 180), line(200, 100, 200, 21))
+        spiral = (arc(0, 0, 100, 0, 180), arc(-25, 0, 75, 180, 360), arc(-50, 0, 100, 0, 90))
+        for name, curves, edges in (
+            ("loop", loop, ("Edge1", "Edge3")),
+            ("spiral", spiral, ("Edge1", "Edge3")),
+            ("far", far, ("Edge1", "Edge5")),
+        ):
+            with self.subTest(path=name):
+                (profile,) = profile_factory.make_profile([(self.sketch(curves), [])], **TUBE)
+                self.doc.recompute()
+                self.assertIn("Invalid", profile.State)
+                status = profile.getStatusString()
+                self.assertIn(profile.Label, status)
+                self.assertIn("crosses or overlaps itself", status)
+                for edge in edges:
+                    self.assertIn(edge, status)
+                self.assertEqual((profile.Length.Value, profile.ApproxWeight), (0, 0))
+        with self.subTest(path="beside"):
+            self.assertTrue(self.make(self.sketch(beside)).Shape.isValid())
+
+    def test_a_loop_with_one_corner_is_one_piece(self):
+        """Its two ends meet at the corner as those of two profiles do: to be mitered, not a crossing."""
+        warnings = []
+        (profile,) = profile_factory.make_profile([(self.sketch(TEARDROP), [])], **TUBE, warnings=warnings)
+        self.doc.recompute()
+        self.assertEqual(warnings, [])
+        length = 400 * math.sqrt(2) * (1 + 1.5 * HALF_PI)
+        self.assert_one_solid(profile, length)
+        profile.OffsetA = profile.OffsetB = 40.0
+        self.doc.recompute()
+        self.assertEqual(profile.getStatusString(), "Valid")
+        self.assert_one_solid(profile, length + 80)
+
+    def test_a_detached_piece_keeps_its_place(self):
+        profile = self.make(self.sketch(BEND), offset_x=5.0)
+        placement, volume = App.Placement(profile.Placement), profile.Shape.Volume
+        profile.MapMode = "Deactivated"
+        self.doc.recompute()
+        self.assertEqual(profile.getStatusString(), "Valid")
+        self.assertTrue(profile.Placement.isSame(placement, 1e-9))
+        self.assertAlmostEqual(profile.Shape.Volume, volume, places=4)
+
+    def test_a_section_placed_elsewhere_on_the_path_is_refused(self):
+        """F3: MapPathParameter edited by hand, on open, closed and single-arc profiles."""
+        frame, bend, back = self.make(self.sketch(FRAME)), self.make(self.sketch(BEND)), self.make(self.sketch(RING))
+        (arc_profile,) = profile_factory.make_profile([(self.sketch(BEND[1:2]), [])], **TUBE)
+        self.doc.recompute()
+        for profile, wrong in ((frame, 0.25), (bend, 0.0), (bend, 0.5), (bend, 0.99), (back, 0.3), (arc_profile, 0.0)):
+            with self.subTest(edges=len(profile.Target[1]), parameter=wrong):
+                right, length, volume = profile.MapPathParameter, profile.Length.Value, profile.Shape.Volume
+                profile.MapPathParameter = wrong
+                self.doc.recompute()
+                self.assertIn("Invalid", profile.State)
+                self.assertIn(profile.Label, profile.getStatusString())
+                self.assertIn("MapPathParameter", profile.getStatusString())
+                self.assertEqual(profile.Length.Value, length)
+                profile.MapPathParameter = right
+                self.doc.recompute()
+                self.assertEqual(profile.getStatusString(), "Valid")
+                self.assertAlmostEqual(profile.Shape.Volume, volume, places=4)
+
+
 class TestChainLength(ChainCase):
     def test_a_section_off_the_path_is_cut_on_its_centroid_axis(self):
         # Outward of the first turn is inward of the second one.
@@ -387,6 +602,23 @@ class TestClosedChain(ChainCase):
         self.assert_one_solid(profile, self.LENGTH - 4)
         for x in (248, 252):
             self.assertEqual(len(self.faces_across(profile, App.Vector(x, joint.y, 0), X)), 1)
+
+    def test_a_closed_path_in_space_comes_back_turned(self):
+        """Six edges of a cube of 400 with corners of radius 60: the ends of the tube do not match at the joint."""
+        corners = [App.Vector(*c) * 400 for c in ((0, 0, 0), (1, 0, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1), (0, 0, 1))]
+        edges = []
+        for index, corner in enumerate(corners):
+            back, on = ((corners[(index + step) % 6] - corner).normalize() for step in (-1, 1))
+            start, end, center = corner + back * 60, corner + on * 60, corner + (back + on) * 60
+            middle = center - (back + on).normalize() * 60
+            edges += [Part.Arc(start, middle, end).toShape(), Part.makeLine(end, corners[(index + 1) % 6] - on * 60)]
+        for section in (ANGLE, {"family": "Pipe", "size": profile_factory.find_profiles(family="Pipe")[0]["size"]}):
+            with self.subTest(section=section["family"]):
+                profile = self.make(self.path(edges), section)
+                shape = profile.Shape
+                self.assertTrue(shape.isValid())
+                self.assertEqual(len(shape.Solids), 1)
+                self.assertAlmostEqual(shape.Volume / (self.area(section) * profile.Length.Value), 1, places=5)
 
     def test_the_longest_straight_alone_has_the_joint(self):
         # 300 x 500: the longest straights are the sides; the right one has the greatest x.
@@ -504,6 +736,20 @@ class TestMakeProfileOption(ChainCase):
         profile_factory.make_profile([(sketch, [])], **TUBE, warnings=warnings, one_piece=False)
         self.assertEqual(warnings, [])
 
+    def test_edges_that_nearly_join_go_to_warnings(self):
+        path = self.doc.addObject("Part::Feature", "Rounded")
+        path.Shape = Part.Compound([curve.toShape() for curve in (*BEND[:2], turned_end(0.02, 0))])
+        warnings = []
+        profiles = profile_factory.make_profile([(path, [])], **TUBE, warnings=warnings)
+        self.assertEqual(self.targets(profiles), [("Edge2", "Edge1"), ("Edge3",)])
+        self.assertEqual(
+            warnings,
+            [
+                "Rounded: a bent piece ends at (400, 100, 0), where Edge2, Edge3 nearly join: to make one piece they "
+                "must meet within 0.01 mm and be tangent within 0.05 degrees."
+            ],
+        )
+
     def test_straight_edges_are_as_before(self):
         """Preserved: no arc, no change, an edge given twice and a corner included."""
         sketch = self.sketch((line(0, 0, 100, 0), line(100, 0, 200, 0), line(200, 0, 200, 80)))
@@ -591,6 +837,21 @@ class TestChainAfterEdits(ChainCase):
         self.doc.recompute()
         self.assert_broken(profile)
 
+    def test_a_ring_of_arcs_opened_at_its_joint_is_an_error(self):
+        sketch = self.sketch(RING)
+        profile = self.make(sketch)
+        sketch.delGeometry(1)
+        sketch.addGeometry(arc(0, 0, 100, 180, 300), False)
+        self.doc.recompute()
+        for names in (("Edge1", "Edge2"), ("Edge2", "Edge1")):
+            # Edge1 ends at the start of the shorter Edge2: still a tangent chain, open now.
+            profile.Target = (sketch, list(names))
+            profile.AttachmentSupport = [(sketch, names[0])]
+            profile.touch()
+            self.doc.recompute()
+            self.assert_broken(profile)
+        self.assertAlmostEqual(profile.Length.Value, 400 * HALF_PI, places=4)
+
     def test_save_and_reopen(self):
         curves = {"bend": BEND, "frame": FRAME}
         made = {}
@@ -644,6 +905,59 @@ class TestChainAfterEdits(ChainCase):
         self.assert_one_solid(profile, BEND_LENGTH + 40)
 
 
+class TestRoundedPaths(ChainCase):
+    """Paths rounded as a DXF of three decimals writes them (F5): one piece, within the rounding of the exact one."""
+
+    def rounded(self, curves, digits):
+        edges = []
+        for curve in curves:
+            edge = curve.toShape()
+            if isinstance(edge.Curve, Part.Line):
+                points = [[round(value, digits) for value in vertex.Point] for vertex in edge.Vertexes]
+                edges.append(Part.makeLine(*(App.Vector(*point) for point in points)))
+                continue
+            circle = edge.Curve
+            center = App.Vector(*(round(value, digits) for value in circle.Center))
+            start = edge.valueAt(edge.FirstParameter) - circle.Center
+            first = math.degrees(math.atan2(start.y, start.x))
+            sweep = math.degrees(edge.LastParameter - edge.FirstParameter)
+            angles = [round(value, digits) for value in (first, first + sweep)]
+            edges.append(Part.makeCircle(round(circle.Radius, digits), center, circle.Axis, *angles))
+        path = self.doc.addObject("Part::Feature", "Rounded")
+        path.Shape = Part.Compound(edges)
+        return path
+
+    def moved(self, curves):
+        """``curves`` turned and moved so that no coordinate is round."""
+        turned = [curve.copy() for curve in curves]
+        for curve in turned:
+            curve.rotate(App.Placement(App.Vector(1 / 3, 2 / 7, 0), Z, 17.3))
+            curve.scale(App.Vector(), 1.2345678)
+        return turned
+
+    def test_rounded_paths_are_one_solid(self):
+        for name, base in (("bend", BEND), ("s", S_SHAPE), ("frame", FRAME), ("ring", RING)):
+            curves = self.moved(base)
+            for digits in (3, 4):
+                with self.subTest(path=name, digits=digits):
+                    exact = sum(curve.toShape().Length for curve in curves)
+                    warnings = []
+                    (profile,) = profile_factory.make_profile(
+                        [(self.rounded(curves, digits), [])], **ANGLE, warnings=warnings
+                    )
+                    self.doc.recompute()
+                    self.assertEqual((profile.getStatusString(), warnings), ("Valid", []))
+                    shape = profile.Shape
+                    self.assertTrue(shape.isValid())
+                    self.assertEqual(len(shape.Solids), 1)
+                    self.assertAlmostEqual(shape.Volume / (self.area(ANGLE) * profile.Length.Value), 1, places=4)
+                    # The path goes through the center of the box of the section, which the length does not follow.
+                    bends = zip(profile.BendAngles, profile.BendRadii)
+                    self.assertGreater(sum(radius * angle for angle, radius in bends), 0)
+                    tube = self.make(profile.Target[0])
+                    self.assertAlmostEqual(tube.Length.Value, exact, delta=0.05)
+
+
 class TestToolsRefuseAChain(ChainCase):
     """Tools that follow one path edge refuse a chain, with one message, before they make anything (L16)."""
 
@@ -675,6 +989,7 @@ class TestToolsRefuseAChain(ChainCase):
         chain, post = self.chain, self.post
         post_face = self.face_across_x(post, 80)
         chain_face = self.face_across_x(chain, 0)
+        sketch, top = self.sketch(()), self.top_face(chain)
         cuts = {
             "miter body": lambda: create_end_miter_tool.make_end_miter_profile(chain, [post]),
             "miter boundary": lambda: create_end_miter_tool.make_end_miter_profile(post, [chain]),
@@ -684,6 +999,10 @@ class TestToolsRefuseAChain(ChainCase):
             "notch body": lambda: create_notch_tool.make_notch_profile(chain, post),
             "notch target": lambda: create_notch_tool.make_notch_profile(post, chain),
             "drill": lambda: drill_hole.make_drill_hole((chain, self.top_face(chain)), "Vertex1"),
+            "cutout": lambda: create_extruded_cutout_tool.make_extruded_cutout(sketch, (chain, [top])),
+            "cutout sketch": lambda: create_extruded_cutout_tool.make_cutout_sketch(chain, top),
+            "tabs crossbar": lambda: tab_interlock.make_tab_interlock(chain, top, post, post_face),
+            "tabs rail": lambda: tab_interlock.make_tab_interlock(post, self.top_face(post), chain, chain_face),
         }
         before = [obj.Name for obj in self.doc.Objects]
         for name, call in cuts.items():
@@ -725,6 +1044,42 @@ class TestToolsRefuseAChain(ChainCase):
             with self.subTest(piece=obj.Label):
                 self.assert_recompute_refuses(obj)
 
+    def test_a_cutout_leaves_its_sketch_where_it_was(self):
+        part = self.doc.addObject("App::Part", "Part")
+        part.addObject(self.chain)
+        sketch = self.sketch(())
+        for face in (self.top_face(self.chain), [self.top_face(self.chain)]):
+            with self.assertRaises(ValueError):
+                create_extruded_cutout_tool.make_extruded_cutout(sketch, (self.chain, face))
+        self.assertNotIn(sketch, part.Group)
+        self.assertTrue(sketch.Visibility)
+        problem = create_extruded_cutout_tool.face_at(self.chain, self.top_face(self.chain))[2]
+        self.assertEqual(problem, self.message)
+
+    def test_a_chain_without_its_sketch_is_still_refused(self):
+        """Its Target is gone with the sketch: it is no straight profile for that (R4)."""
+        self.doc.removeObject(self.chain.Target[0].Name)
+        self.assertFalse(self.chain.Target)
+        with self.assertRaises(ValueError) as caught:
+            create_notch_tool.make_notch_profile(self.chain, self.post)
+        self.assertEqual(str(caught.exception), self.message)
+        self.assertEqual(describe(self.chain)["reason"], REASON)
+
+    def test_tabs_of_a_profile_that_becomes_a_chain_fail_their_recompute(self):
+        rail = self.make(self.sketch((line(130, -200, 130, 200),)), {"family": "Square Hollow", "size": "60x3.0"})
+        bar_path = self.sketch((line(0, 0, 100, 0),))
+        (bar,) = profile_factory.make_profile([(bar_path, ["Edge1"])], **TUBE)
+        self.doc.recompute()
+        interlock = tab_interlock.make_tab_interlock(bar, self.top_face(bar), rail, self.face_across_x(rail, 100))
+        self.doc.recompute()
+        tabs = tab_interlock.tab_pieces(interlock)[0]
+        self.assertEqual(tabs.getStatusString(), "Valid")
+        self.message = f"{bar.Label} {REFUSED}"
+        path = self.sketch(BEND)
+        bar.Target = (path, ["Edge3", "Edge2", "Edge1"])
+        bar.AttachmentSupport = [(path, "Edge3")]
+        self.assert_recompute_refuses(tabs)
+
     def test_folded_bar_and_between_faces(self):
         with self.assertRaises(folded_chain.ChainError) as caught:
             folded_chain.build_chain([self.chain, self.post])
@@ -741,6 +1096,18 @@ class TestToolsRefuseAChain(ChainCase):
         self.assertEqual(panel._set_target(self.chain, (self.face_across_x(self.chain, 0),)), [self.message])
         self.assertEqual((panel.profiles, panel.target), ([], None))
 
+    def test_the_interlock_panel_says_it(self):
+        panel = create_interlock_tool.InterlockTaskPanel()
+        self.addCleanup(panel.reject)
+        before = [obj.Name for obj in self.doc.Objects]
+        top, side = self.top_face(self.chain), self.face_across_x(self.post, 80)
+        for first, second in (((self.chain, top), (self.post, side)), ((self.post, side), (self.chain, top))):
+            panel.faces = []
+            for obj, sub in (first, second):
+                panel._pick(obj, sub, obj.Shape.getElement(sub).CenterOfMass)
+            self.assertEqual((panel._refusal, panel.obj), (self.message, None))
+        self.assertEqual([obj.Name for obj in self.doc.Objects], before)
+
     def test_the_end_miter_panel_says_it(self):
         panel = create_end_miter_tool.EndMiterTaskPanel()
         self.addCleanup(panel.reject)
@@ -752,7 +1119,7 @@ class TestToolsRefuseAChain(ChainCase):
         data = describe(self.chain)
         self.assertEqual((data["type"], data["family"], data["size"]), ("Profile", "Square Hollow", "40x3.0"))
         self.assertAlmostEqual(data["length"], BEND_LENGTH, places=4)
-        self.assertEqual(data["reason"], self.message)
+        self.assertEqual(data["reason"], REASON)
         self.assertEqual([data[key] for key in ("axes", "start", "end", "path")], [None] * 4)
         self.assertEqual((data["ends"], data["unresolved_treatments"]), ({"A": [], "B": []}, []))
         for side, expected in (("min", (0, -20, -20)), ("max", (420, 300, 20))):
@@ -761,10 +1128,10 @@ class TestToolsRefuseAChain(ChainCase):
         face = describe(self.chain, "Face1")["subelement"]
         self.assertEqual(face["owner"]["name"], self.chain.Name)
         self.assertEqual([face[key] for key in ("nearest_end", "role", "end", "side", "layer", "wall")], [None] * 6)
-        self.assertEqual(face["reason"], self.message)
+        self.assertEqual(face["reason"], REASON)
         edge = describe(self.chain, "Edge1")["subelement"]
         self.assertEqual((edge["faces"], edge["end"], edge["sides"], edge["walls"]), ([], None, [], []))
-        self.assertEqual(edge["reason"], self.message)
+        self.assertEqual(edge["reason"], REASON)
 
 
 if __name__ == "__main__":

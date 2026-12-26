@@ -56,6 +56,7 @@ not empty and, for the Boolean keys, only when the key exists (`execute_if_has_b
 | `Default Profile Material`, `Default Profile Family`, `Default Profile Size` | String | form default | Library material, family and size preselected. |
 | `Default Sketch in Name`, `Default Family in Name`, `Default Size in Name`, `Default Prefix Profile in Name` | Boolean | form default | Parts of the generated profile name. |
 | `Default Make Fillet`, `Default Mirror Horizontally`, `Default Mirror Vertically`, `Default Pre Extend`, `Default Centered Bevel` | Boolean | form default | The matching check boxes. |
+| `Default One Piece` | Boolean | true | **Curved path**: tangent straight edges and arcs as one bent piece (true) or one piece per edge (false). Read in `_piece_mode_row`, also when the group is empty. |
 | `Default Profiles In Part` | Boolean | form default | New profiles in a Part (true) or in place (false). |
 | `Default AnchorX`, `Default AnchorY` | Integer | 1 (clamped to 0–2) | Anchor cell of the section. |
 | `Default Width Centered`, `Default Height Centered` | Boolean | false | Legacy anchor keys; read only when `Default AnchorX` is absent. |

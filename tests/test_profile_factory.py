@@ -280,7 +280,7 @@ class TestMakeProfileErrors(FactoryCase):
     def test_circular_arc_is_accepted(self):
         """Curved profiles S2: a profile follows an open circular arc, also from the whole sketch."""
         self.add_curve(Part.ArcOfCircle(Part.Circle(App.Vector(100, 30, 0), App.Vector(0, 0, 1), 30), -1.5708, 1.5708))
-        profiles = self.make(edges=[(self.sketch, [])])()
+        profiles = self.make(edges=[(self.sketch, [])], one_piece=False)()
         self.assertEqual([tuple(profile.Target[1]) for profile in profiles], [("Edge1",), ("Edge2",), ("Edge3",)])
 
     def test_sub_element_that_is_not_an_edge(self):

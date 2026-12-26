@@ -2076,7 +2076,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def _profile_keys(self, obj, edges):
         """(keys, splits, chained): the profiles over the path ``edges`` of ``obj``, one key each.
 
-        ``splits``: where one-piece mode ends pieces though edges meet. ``chained``: whether the two modes differ.
+        ``splits``: where one-piece mode ends pieces though edges meet or nearly do. ``chained``: whether the two modes differ.
         """
         edges = [edge for edge in edges if (obj, edge) not in self._excluded_edges]
         shapes = [(edge, obj.getSubObject(edge)) for edge in edges]
@@ -3018,15 +3018,16 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             ]
             if curved:
                 lines.append(translate("MaxProFrame", "Curved edges are skipped: %s") % ", ".join(curved))
-            for fork, text in (
-                (False, "Split into separate pieces at sharp corners: %s"),
-                (True, "Split into separate pieces where more than one edge continues the path: %s"),
+            for kind, text in (
+                ("corner", "Split into separate pieces at sharp corners: %s"),
+                ("fork", "Split into separate pieces where more than one edge continues the path: %s"),
+                ("near", "Separate pieces where edges nearly meet or are nearly tangent: %s"),
             ):
                 points = [
                     f"{selection.Object.Label} {' / '.join(split.names)}"
                     for selection, (_keys, splits, _chained) in zip(selections, pieces)
                     for split in splits
-                    if split.fork == fork
+                    if split.kind == kind
                 ]
                 if points:
                     lines.append(translate("MaxProFrame", text) % ", ".join(points))

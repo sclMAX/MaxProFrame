@@ -190,6 +190,23 @@ class TestOffsetLimits(BentCase):
         self.assertEqual(profile.getStatusString(), "Valid")
         self.assertAlmostEqual(profile.Length.Value, 20 * QUARTER, places=4)
 
+    def test_a_section_that_reaches_the_axis_of_the_arc_is_refused(self):
+        """Touching the axis included: nothing is written (F1, F2). 0.01 mm short of it is built."""
+        profile = self.make()
+        before = self.state(profile)
+        for offset in (-RADIUS + 20, -RADIUS + 5, -RADIUS, -RADIUS - 30):
+            with self.subTest(offset=offset):
+                profile.OffsetX = offset
+                self.doc.recompute()
+                self.assertIn("Invalid", profile.State)
+                self.assertIn(profile.Label, profile.getStatusString())
+                self.assertIn("reaches the axis of the bend at Edge1", profile.getStatusString())
+                self.assertEqual(self.state(profile), before)
+        profile.OffsetX = -RADIUS + 20.01
+        self.doc.recompute()
+        self.assertEqual(profile.getStatusString(), "Valid")
+        self.assertTrue(profile.Shape.isValid())
+
 
 class TestDevelopedLength(BentCase):
     def test_centered_section_is_cut_to_the_arc_length(self):
@@ -497,6 +514,215 @@ class TestArcFrames(unittest.TestCase):
         # The bend radius follows the centroid, off the path edge and elsewhere in each setup.
         self.assertGreater(len(radii), 3)
         self.assertNotIn(300.0, radii)
+
+
+class TestBendingPlane(unittest.TestCase):
+    """F6 (user, L21): one side of the tube lies in the bending plane whatever the tilt of the sketch; rotation,
+    offsets, alignment and mirrors apply from there. The section up (Y) looks along the axis of the bend."""
+
+    ANGLE = {"family": "Unequal Leg Angles", "dims": {"width": 30.0, "height": 40.0, "thickness": 4.0}}
+    KWARGS = {"offset_x": 7.0, "offset_y": -3.0, "rotation": 25.0, "mirror_h": True, "alignment": ("Left", "Top")}
+    # Placement of the sketch, and the sense along its normal the section up looks to.
+    TILTS = {
+        "flat": (App.Rotation(), 1),
+        "x 30": (App.Rotation(App.Vector(1, 0, 0), 30), 1),
+        "y -50": (App.Rotation(App.Vector(0, 1, 0), -50), 1),
+        "xy 40": (App.Rotation(App.Vector(1, 1, 0), 40), 1),
+        "upside down": (App.Rotation(App.Vector(1, 0, 0), 180), -1),
+        "x 130": (App.Rotation(App.Vector(1, 0, 0), 130), -1),
+        "XZ": (App.Rotation(App.Vector(1, 0, 0), 90), -1),
+        "YZ": (App.Rotation(App.Vector(1, 1, 1), 120), 1),
+    }
+
+    def setUp(self):
+        self.doc = App.newDocument("BendingPlaneTest")
+        name = self.doc.Name
+        self.addCleanup(lambda: App.closeDocument(name) if name in App.listDocuments() else None)
+
+    def sketch(self, rotation=App.Rotation(), arcs_only=False):
+        """Straight, quarter turn of radius 100 to the left, straight 200; or the turn alone."""
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Path")
+        if not arcs_only:
+            sketch.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(300, 0, 0)), False)
+        circle = Part.Circle(App.Vector(300, 100, 0), App.Vector(0, 0, 1), 100)
+        sketch.addGeometry(Part.ArcOfCircle(circle, -QUARTER, 0), False)
+        if not arcs_only:
+            sketch.addGeometry(Part.LineSegment(App.Vector(400, 100, 0), App.Vector(400, 300, 0)), False)
+        sketch.Placement = App.Placement(App.Vector(10, 20, 30), rotation)
+        self.doc.recompute()
+        return sketch
+
+    def make(self, sketch, section=None, names=(), **kwargs):
+        (profile,) = profile_factory.make_profile([(sketch, list(names))], **(section or self.ANGLE), **kwargs)
+        self.doc.recompute()
+        self.assertEqual(profile.getStatusString(), "Valid")
+        return profile
+
+    def section(self, profile, sketch):
+        """Corners of the end face at the end of the arc or of the last straight, as (outward, up along the normal)."""
+        end = App.Vector(400, 300, 0) if len(profile.Target[1]) > 1 else App.Vector(400, 100, 0)
+        local = profile.Shape.copy()
+        local.transformShape(sketch.Placement.inverse().toMatrix(), True)
+        (face,) = [
+            face
+            for face in local.Faces
+            if isinstance(face.Surface, Part.Plane)
+            and abs(abs(face.normalAt(0, 0).y) - 1) < 1e-6
+            and abs(face.CenterOfMass.y - end.y) < 1e-3
+        ]
+        return sorted(tuple(round(value, 4) + 0.0 for value in (v.X - end.x, v.Z)) for v in face.Vertexes)
+
+    def test_a_tilted_sketch_gives_the_same_section_on_the_bending_plane(self):
+        for arcs_only in (True, False):
+            for kwargs in ({}, self.KWARGS):
+                expected = self.section(self.make(flat := self.sketch(arcs_only=arcs_only), **kwargs), flat)
+                for name, (rotation, sense) in self.TILTS.items():
+                    with self.subTest(tilt=name, arcs_only=arcs_only, **kwargs):
+                        sketch = self.sketch(rotation, arcs_only)
+                        profile = self.make(sketch, **kwargs)
+                        found = self.section(profile, sketch)
+                        if sense < 0:
+                            # Up looks against the normal of the sketch, so the width runs the other way too.
+                            turn = App.Rotation(App.Vector(0, 0, 1), -profile.RotationAngle)
+                            up = profile.Placement.Rotation.multiply(turn)
+                            normal = sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+                            self.assertAlmostEqual(up.multVec(App.Vector(0, 1, 0)).dot(normal), -1, places=6)
+                            self.assertAlmostEqual(abs(up.multVec(App.Vector(1, 0, 0)).dot(normal)), 0, places=6)
+                        else:
+                            self.assertEqual(found, expected)
+
+    def test_a_square_tube_lies_flat_on_the_bending_plane(self):
+        for name, (rotation, _) in self.TILTS.items():
+            with self.subTest(tilt=name):
+                sketch = self.sketch(rotation)
+                profile = self.make(sketch, {"family": "Square Hollow", "size": "40x3.0"})
+                shape = profile.Shape.copy()
+                shape.transformShape(sketch.Placement.inverse().toMatrix(), True)
+                box = shape.optimalBoundingBox(False)
+                self.assertAlmostEqual(box.ZMin, -20, places=4)
+                self.assertAlmostEqual(box.ZMax, 20, places=4)
+                self.assertAlmostEqual(box.XMax, 420, places=4)
+                self.assertAlmostEqual(profile.BendRadii[0], 100, places=6)
+
+    def test_offset_x_stays_in_the_bending_plane(self):
+        for name, (rotation, _) in self.TILTS.items():
+            with self.subTest(tilt=name):
+                profile = self.make(
+                    self.sketch(rotation), {"family": "Square Hollow", "size": "40x3.0"}, offset_x=20.0, offset_y=15.0
+                )
+                self.assertAlmostEqual(abs(profile.BendRadii[0] - 100), 20, places=6)
+
+    def test_a_straight_profile_keeps_its_frame(self):
+        """Preserved: upright, as FreeCAD attaches it, also beside a bend in one-piece-per-edge mode."""
+        for name, (rotation, _) in self.TILTS.items():
+            with self.subTest(tilt=name):
+                sketch = self.sketch(rotation)
+                straight = profile_factory.make_profile([(sketch, [])], **self.ANGLE, one_piece=False)[0]
+                self.doc.recompute()
+                placement = App.Placement(straight.Placement)
+                straight.positionBySupport()
+                self.assertTrue(straight.Placement.isSame(placement, 1e-9))
+                self.assertNotIn("BendRadius", straight.PropertiesList)
+
+    def test_the_section_follows_the_sketch_as_it_is_tilted_again(self):
+        sketch = self.sketch()
+        profile = self.make(sketch, **self.KWARGS)
+        expected = self.section(profile, sketch)
+        for name in ("x 30", "xy 40", "YZ", "flat"):
+            with self.subTest(tilt=name):
+                sketch.Placement = App.Placement(App.Vector(1, 2, 3), self.TILTS[name][0])
+                self.doc.recompute()
+                self.assertEqual(profile.getStatusString(), "Valid")
+                self.assertEqual(self.section(profile, sketch), expected)
+
+    def test_a_path_changed_to_a_straight_edge_and_back(self):
+        sketch = self.sketch(self.TILTS["x 30"][0])
+        profile = self.make(sketch, names=("Edge2",), **self.KWARGS)
+        placement, expected = App.Placement(profile.Placement), self.section(profile, sketch)
+        straight = self.make(sketch, names=("Edge1",), **self.KWARGS)
+        for name, wanted in (("Edge1", straight.Placement), ("Edge2", placement)):
+            profile.Target = (sketch, [name])
+            profile.AttachmentSupport = [(sketch, name)]
+            self.doc.recompute()
+            self.assertEqual(profile.getStatusString(), "Valid")
+            self.assertTrue(profile.Placement.isSame(wanted, 1e-9))
+        self.assertEqual(self.section(profile, sketch), expected)
+
+    def test_undo_gives_the_section_back(self):
+        """Before any recompute: FreeCAD attaches the profile again as it undoes a change."""
+        self.doc.UndoMode = 1
+        sketch = self.sketch(self.TILTS["xy 40"][0])
+        profile = self.make(sketch, **self.KWARGS)
+        placement, expected = App.Placement(profile.Placement), self.section(profile, sketch)
+        for name, value in (("RotationAngle", 80.0), ("OffsetX", 1.0), ("ProfileWidth", 25.0)):
+            with self.subTest(changed=name):
+                self.doc.openTransaction(name)
+                setattr(profile, name, value)
+                self.doc.recompute()
+                self.doc.commitTransaction()
+                self.assertNotEqual(self.section(profile, sketch), expected)
+                self.doc.undo()
+                self.assertTrue(profile.Placement.isSame(placement, 1e-9))
+                self.assertEqual(self.section(profile, sketch), expected)
+
+    def test_a_level_path_and_a_straight_edge_have_no_roll(self):
+        level, tilted = self.sketch(), self.sketch(self.TILTS["xy 40"][0])
+        profile = self.make(level, **self.KWARGS)
+        self.assertNotIn("BendRoll", profile.PropertiesList)
+        self.assertIn((".AttachmentOffset.Rotation.Angle", "RotationAngle"), profile.ExpressionEngine)
+        profile = self.make(tilted, names=("Edge2",), **self.KWARGS)
+        self.assertIn("BendRoll", profile.PropertiesList)
+        plain = self.make(tilted, names=("Edge1",), **self.KWARGS)
+        profile.Target = (tilted, ["Edge1"])
+        profile.AttachmentSupport = [(tilted, "Edge1")]
+        self.doc.recompute()
+        self.assertNotIn("BendRoll", profile.PropertiesList)
+        self.assertEqual(sorted(profile.ExpressionEngine), sorted(plain.ExpressionEngine))
+
+    def test_a_restored_document_keeps_the_section(self):
+        sketch = self.sketch(self.TILTS["xy 40"][0])
+        profile = self.make(sketch, **self.KWARGS)
+        expected, placement = self.section(profile, sketch), App.Placement(profile.Placement)
+        names = sketch.Name, profile.Name
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "tilted.FCStd")
+        self.doc.saveAs(path)
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(path)
+        name = self.doc.Name
+        self.addCleanup(lambda: App.closeDocument(name) if name in App.listDocuments() else None)
+        sketch, profile = (self.doc.getObject(item) for item in names)
+        for recompute in (False, True):
+            with self.subTest(recompute=recompute):
+                if recompute:
+                    profile.touch()
+                    self.doc.recompute()
+                self.assertTrue(profile.Placement.isSame(placement, 1e-9))
+                self.assertEqual(self.section(profile, sketch), expected)
+
+    def test_a_path_in_space_takes_the_plane_of_its_first_bend(self):
+        rotation = self.TILTS["x 30"][0]
+        shape = Part.Wire(
+            [
+                Part.makeLine(App.Vector(0, 0, 0), App.Vector(200, 0, 0)),
+                Part.makeCircle(100, App.Vector(200, 100, 0), App.Vector(0, 0, 1), 270, 360),
+                Part.makeLine(App.Vector(300, 100, 0), App.Vector(300, 200, 0)),
+                Part.Arc(
+                    App.Vector(300, 200, 0),
+                    App.Vector(300, 200 + 80 * math.sin(math.pi / 4), 80 - 80 * math.cos(math.pi / 4)),
+                    App.Vector(300, 280, 80),
+                ).toShape(),
+            ]
+        )
+        shape.rotate(App.Vector(), rotation.Axis, math.degrees(rotation.Angle))
+        path = self.doc.addObject("Part::Feature", "Wire")
+        path.Shape = shape
+        profile = self.make(path, {"family": "Square Hollow", "size": "40x3.0"}, offset_x=10.0)
+        up = profile.Placement.Rotation.multVec(App.Vector(0, 1, 0))
+        first = path.getSubObject(next(n for n in profile.Target[1] if hasattr(path.getSubObject(n).Curve, "Radius")))
+        self.assertAlmostEqual(abs(up.dot(first.Curve.Axis)), 1, places=6)
+        self.assertAlmostEqual(abs(profile.BendRadii[0] - first.Curve.Radius), 10, places=6)
 
 
 if __name__ == "__main__":

@@ -87,8 +87,9 @@ TOOLS = [
     },
     {
         "id": "make_profile",
-        "doc": "Create one Profile per path edge (sketch, wire, Part::Line or parametric line), in the order "
-        "given. Section: catalog family and size from find_profiles (material: the library, default the first one "
+        "doc": "Create the Profiles along path edges (sketch, wire, Part::Line or parametric line), in the order "
+        "given: one per straight edge or open circular arc, but edges of one path joined tangent, with an arc among "
+        "them, make one bent piece (one_piece). Section: catalog family and size from find_profiles (material: the library, default the first one "
         "holding them), or dims in mm with a section family. Units: mm and degrees. Each profile goes beside its "
         "path, or into parent (a Part or group). Returns the profiles; Names follow FreeCAD's numbering "
         "(Profile_000, Profile_001, ...).",
@@ -99,7 +100,7 @@ TOOLS = [
             "properties": {
                 "edges": {
                     "type": "array",
-                    "description": "Path edges {name, sub}: one profile per edge.",
+                    "description": "Path edges {name, sub}: straight edges and open circular arcs.",
                     "items": _reference("'Edge1' or a list of them; left out: every edge of the path object."),
                 },
                 "family": {"type": "string", "description": "Catalog family, or with dims a section family."},
@@ -127,6 +128,12 @@ TOOLS = [
                 "make_fillet": {"type": ["boolean", "null"], "description": "null: as the catalog family."},
                 "pre_extend": {"type": "boolean", "description": "Extend both ends by max(width, height)."},
                 "parent": {"type": "string", "description": "Name of the Part or group receiving the profiles."},
+                "one_piece": {
+                    "type": "boolean",
+                    "description": "Tangent straight edges and arcs as one bent tube, else one piece per edge to weld; "
+                    "left out: the factory default (currently true). End Miter, Notch and Extend / Cut refuse a bent "
+                    "piece over several edges for now.",
+                },
             },
         },
         "fn": "agent_tools:make_profile",
@@ -262,6 +269,7 @@ def make_profile(
     make_fillet=None,
     pre_extend=None,
     parent=None,
+    one_piece=None,
     doc=None,
     warnings=None,
 ):
@@ -280,6 +288,7 @@ def make_profile(
         mirror_v=mirror_v,
         make_fillet=make_fillet,
         pre_extend=pre_extend,
+        one_piece=one_piece,
     )
     if alignment is not None:
         options["alignment"] = (alignment["x"], alignment["y"])

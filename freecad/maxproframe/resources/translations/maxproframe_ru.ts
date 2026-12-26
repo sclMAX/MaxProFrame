@@ -260,6 +260,10 @@
         <translation>Разделено на отдельные детали там, где путь продолжает более одного ребра: %s</translation>
     </message>
     <message>
+        <source>Separate pieces where edges nearly meet or are nearly tangent: %s</source>
+        <translation>Отдельные детали там, где рёбра почти соединяются или почти касательны: %s</translation>
+    </message>
+    <message>
         <source>{} is one bent piece over several path edges: this tool does not work on it yet.</source>
         <translation>{} — одна гнутая деталь на нескольких рёбрах пути: этот инструмент пока с ней не работает.</translation>
     </message>

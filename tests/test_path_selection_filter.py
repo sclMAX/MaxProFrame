@@ -201,6 +201,7 @@ class TestPathSelectionFilter(unittest.TestCase):
         self.assertEqual(self.edges(sketch, ["Edge2"]), [])
         Gui.Selection.addSelection(self.doc.Name, sketch.Name)
         panel = self.panel()
+        panel.combo_piece_mode.setCurrentIndex(1)  # The line and the arc meet tangent: one piece per edge.
         self.assertEqual(list(panel._objects), [(sketch, "Edge1"), (sketch, "Edge3")])
         self.assertEqual(len(panel._objects[(sketch, "Edge3")].Shape.Solids), 1)
         self.assertEqual(self.notice(panel), "Curved edges are skipped: Bent Edge2")

@@ -343,6 +343,27 @@ class TestProfileChains(unittest.TestCase):
         self.mode(panel).setCurrentIndex(1)
         self.assertIsNone(self.notice(panel))
 
+    def test_edges_that_nearly_join_are_told(self):
+        gap = self.wire(*BEND[:2], line(400, 100.02, 400, 300), name="Gap")
+        kink = self.wire(*BEND[:2], line(400, 100, 401, 300), name="Kink")
+        panel = self.panel(gap)
+        told = "Separate pieces where edges nearly meet or are nearly tangent: Gap Edge2 / Edge3"
+        self.assertEqual(self.paths(), [["Edge1", "Edge2"], ["Edge3"]])
+        self.assertEqual(self.notice(panel), told)
+        Gui.Selection.addSelection(self.doc.Name, kink.Name)
+        self.assertEqual(self.notice(panel), f"{told}, Kink Edge2 / Edge3")
+        self.mode(panel).setCurrentIndex(1)
+        self.assertIsNone(self.notice(panel))
+
+    def test_a_loop_with_one_corner_has_no_notice(self):
+        side = 100 * math.sqrt(2)
+        loop = self.sketch(line(0, 0, 100, 100), arc(0, 200, side, -45, 225), line(-100, 100, 0, 0))
+        panel = self.panel(loop)
+        self.assertEqual(self.rows(panel), ["• Edges 1-3 (Path)"])
+        self.assertIsNone(self.notice(panel))
+        self.assertTrue(panel.accept(defer=False))
+        self.assert_valid(self.profiles()[0])
+
     def test_a_closed_chain_is_one_piece(self):
         sketch = self.sketch(*FRAME)
         panel = self.panel(sketch)
@@ -416,6 +437,9 @@ class TestProfileChains(unittest.TestCase):
         self.assertIn("soldalas", combo.toolTip())
         self.assertEqual(self.rows(panel), ["• Aristas 1-3 (Path)", "• Arista 4 (Path)"])
         self.assertEqual(self.notice(panel), "Se separó en piezas distintas en las esquinas vivas: Path Edge3 / Edge4")
+        gap = self.wire(*BEND[:2], line(400, 100.02, 400, 300), name="Gap")
+        Gui.Selection.addSelection(self.doc.Name, gap.Name)
+        self.assertIn("Piezas separadas donde las aristas casi se tocan o son casi tangentes: Gap", self.notice(panel))
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ Units: lengths in mm, angles in degrees, linear weights in kg/m. A reference to 
 Name) plus sub-element names such as "Edge3". Nothing here opens a transaction or recomputes: the caller owns both.
 """
 
+import math
 from collections.abc import Iterable, Sequence
 
 import FreeCAD as App
@@ -21,7 +22,7 @@ from freecad.maxproframe.profile import (
     ViewProviderCustomProfile,
     ViewProviderProfile,
 )
-from freecad.maxproframe.profile_chain import Piece, group_edges
+from freecad.maxproframe.profile_chain import JOIN_GAP, JOIN_KINK, Piece, group_edges
 
 # Catalog size keys and the dimension names of make_profile(dims=...) and find_profiles() entries.
 CATALOG_DIMS = {
@@ -177,6 +178,12 @@ def build_profile(
             kwargs["custom_profile"] = custom_profile
         if family == "C" and "lip_length" in dims:
             kwargs["init_lip_length"] = dims["lip_length"]
+
+        if piece.closed:
+            # An all-arc ring that is opened at its joint is still a tangent chain: this tells it was one ring.
+            obj.addProperty("App::PropertyBool", "ClosedPath", "Bend", "Made over a closed path, with one joint")
+            obj.ClosedPath = True
+            obj.setEditorMode("ClosedPath", 1)
 
         Profile(
             obj,
@@ -367,9 +374,15 @@ def _grouped(references):
 
 def _split_warning(source, split):
     x, y, z = (round(value, 3) + 0.0 for value in split.point)
-    where = f"at ({x:g}, {y:g}, {z:g}), where {', '.join(split.names)} meet"
-    if split.fork:
+    join = "nearly join" if split.kind == "near" else "meet"
+    where = f"at ({x:g}, {y:g}, {z:g}), where {', '.join(split.names)} {join}"
+    if split.kind == "fork":
         return f"{source.Label}: a bent piece ends {where}: more than one edge continues it."
+    if split.kind == "near":
+        return (
+            f"{source.Label}: a bent piece ends {where}: to make one piece they must meet within {JOIN_GAP:g} mm and "
+            f"be tangent within {math.degrees(JOIN_KINK):g} degrees."
+        )
     return f"{source.Label}: a bent piece ends at the sharp corner {where}: the path is separate pieces there."
 
 
@@ -397,10 +410,10 @@ def make_profile(
 
     Each edge gives one Profile, except that edges of one object joined tangent to each other, one of them an arc at
     least, give one bent piece: one Profile, in the place of its first edge. ``one_piece`` False gives one Profile per
-    edge there too (the straights and the bends, to weld). A bent piece ends at a sharp corner and where more than one
-    edge continues it: each such point goes to ``warnings`` when a list is given. A closed path is one piece with its
-    joint in the middle of its longest straight edge, or between two arcs without one. A chain of straight edges gives
-    one Profile per edge.
+    edge there too (the straights and the bends, to weld). A bent piece ends at a sharp corner, where more than one edge
+    continues it, and where edges nearly meet or are nearly tangent (past profile_chain.JOIN_GAP and JOIN_KINK): each
+    such point goes to ``warnings`` when a list is given. A closed path is one piece with its joint in the middle of its
+    longest straight edge, or between two arcs without one. A chain of straight edges gives one Profile per edge.
 
     ``edges`` is a list of ``(obj, ["Edge1", ...])``: ``obj`` is a document object or its Name (looked up in ``doc``,
     by default the active document) and each name a sub-element of its shape such as "Edge3". ``(obj, [])`` stands

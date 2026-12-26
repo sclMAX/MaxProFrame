@@ -51,9 +51,9 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   chain grouping, make_profile option, developed length, unsupported tools refuse a chain. route=worker (context
   backstop); commit=7f03b3e (review approved; verify: B1 and B2 open, see
   T3c)
-- T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=after verify; commit=
+- T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=(T3c commit; review, verify and CI pending)
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
-  messages, edit panel, translations. route=worker after T3a; commit=(T3b commit; review and CI pending)
+  messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
   route=tbd; commit=
 - T5 [S7] bevels and End Miter at the ends of a bent profile. route=tbd; commit=
@@ -172,3 +172,17 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   on a skew (single arcs too). F7: the agent tool text still says one profile per edge. Tab Interlock has no refusal
   (unverified). BOM merges different bends into one row (T4); a bevel set on a chain shows in the cut list (T5).
   Unchanged from the baseline: 298 records of single-edge and straight profiles.
+- L21 (2026-12-26, user decision on F6): "Alineado con el plano de la curva (recomendado)": "Una cara del tubo queda
+  apoyada en el plano de curvado, como en la curvadora. La rotación se suma desde ahí. Los perfiles rectos no cambian."
+  Part of T3c.
+- L22 (T3c evidence, worker): B1: the solid is sewn from the swept side faces and the two ends, no boolean: 60
+  recomputes of the frozen case, 0.03 s each; 8-edge frame 2.0 -> 0.11 s. B2, F1, F2: a section that reaches the axis
+  of a bend is refused before anything is written, single arcs too. F3, F7, all of L18 and Tab Interlock fixed. F4: the
+  path is checked against itself (agrees with OCC in 400 random paths, 201 crossing). F5: joins within 0.01 mm and
+  0.05 degrees, names what is nearly joined up to 1 mm or 1 degree; 32 of 150 random paths rounded to 3 decimals still
+  split, none at 4. F6 / L21: BendRoll, read-only, only when not zero. ClosedPath marks a closed piece. RED 59 failures
+  and 15 errors on HEAD; GREEN 201, 160 and 93 OK, host 311 OK. Two older tests drew a tangent line and arc 0.0002
+  degrees off and expected them apart: the parent made them ask for one piece per edge. A teardrop stays one valid
+  piece: its ends overlap at the corner until T5. Open: with one piece per edge in a tilted sketch the straights keep
+  the frame of today and do not match the bends (30 degrees in a sketch tilted 30); profile_pattern.offset_axes does
+  not know BendRoll; a profile saved on a tilted arc changes when recomputed.

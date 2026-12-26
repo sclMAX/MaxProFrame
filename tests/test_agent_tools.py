@@ -35,6 +35,7 @@ READ_ONLY = {"find_profiles"}
 # The schema properties whose description names a factory default, and the factory function that owns it.
 STATED_DEFAULTS = {
     ("make_profile", "alignment"): "profile_factory:make_profile",
+    ("make_profile", "one_piece"): "profile_factory:make_profile",
     ("end_miter", "extend"): "create_end_miter_tool:make_end_miter_profile",
     ("make_bom", "stock_length"): "create_bom:make_bom_from_objects",
     ("make_bom", "kerf"): "create_bom:make_bom_from_objects",
@@ -206,6 +207,18 @@ class AdapterStructureTest(unittest.TestCase):
                 with mock.patch(f"{PACKAGE}.{module}.{name}", return_value=(sheet, None)) as made:
                     getattr(self.module, tool_id)(**params)
                 self.assertEqual([expected], made.call_args_list)
+
+    def test_make_profile_tells_and_passes_the_mode_of_a_bent_path(self):
+        from unittest import mock
+
+        entry = self.tools["make_profile"]
+        self.assertEqual("boolean", entry["input"]["properties"]["one_piece"]["type"])
+        self.assertIn("one bent piece", entry["doc"])
+        self.assertNotIn("one profile per edge", entry["input"]["properties"]["edges"]["description"])
+        self.assertIn("one_piece", skill_text(self.module))
+        with mock.patch(f"{PACKAGE}.profile_factory.make_profile", return_value=[]) as made:
+            self.module.make_profile([{"name": "Path"}], "Square Hollow", one_piece=False)
+        made.assert_called_once_with([("Path", [])], "Square Hollow", doc=None, warnings=None, one_piece=False)
 
     def test_stated_defaults_are_the_factory_defaults(self):
         # Pinning (R2-adapter-duplicated-defaults): a default a description names is the factory's.

@@ -41,6 +41,7 @@ from freecad.maxproframe.ff_tools import (
 )
 from freecad.maxproframe.folded_bar import release_piece, segment_at
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
+from freecad.maxproframe.profile_chain import chain_problem, refuse_chain
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.ui_forms import load_form
 
@@ -98,11 +99,12 @@ def make_extruded_cutout(
     cuts that tube and the bar folds it at the next recompute of the document, with or without the GUI. The
     sketch joins the folder or Part/Body holding the object of the face, then the cutout does, before either links to
     anything; it is hidden, with or without the GUI (``_utils.hide``). A face already resolved by ``tube_face`` is kept
-    as it is, without ``point``. ValueError, before anything is made, for a point on a bend of a bar. No transaction,
-    no recompute.
+    as it is, without ``point``. ValueError, before anything is made, for a point on a bend of a bar and for one bent
+    piece over several path edges. No transaction, no recompute.
     """
     selected_face = tube_face(*selected_face, point)
     selected_object = selected_face[0]
+    refuse_chain(selected_object)
     if sketch is not None:
         # A Part receiving the sketch later would drag in what the cutout links to, up to the profiles of other
         # Parts a trim is cut against.
@@ -140,9 +142,10 @@ def make_cutout_sketch(
     The outline is external geometry, so construction: it builds no wire of the cut. A face of a Folded Bar stands
     for the face of the tube under the global ``point`` (``tube_face``), and the cutout made with the sketch goes on
     that tube, which the bar folds at the next recompute. ValueError, before anything is made,
-    for a point on a bend. No transaction, no recompute.
+    for a point on a bend and for one bent piece over several path edges. No transaction, no recompute.
     """
     obj, face = tube_face(obj, face, point)
+    refuse_chain(obj)
     sketch = obj.Document.addObject("Sketcher::SketchObject", f"{obj.Name}_Sketch")
     sketch.Label = f"{obj.Label}_Sketch"
     # Sketcher rejects external geometry from outside the sketch's own container.
@@ -156,7 +159,7 @@ def make_cutout_sketch(
 
 def face_problem(obj, sub):
     """Why the element ``sub`` of ``obj`` cannot be the face to cut, or None when it can."""
-    problem = trimmed_body_problem(None, obj)
+    problem = trimmed_body_problem(None, obj) or chain_problem(obj)
     if problem is not None:
         return problem
     if not sub:

@@ -20,7 +20,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.cut_ends import _in_profile_frame
 from freecad.maxproframe.drill_hole import _pattern, pattern_count
-from freecad.maxproframe.profile_chain import chain_problem
+from freecad.maxproframe.profile_chain import is_chain
 from freecad.maxproframe.trimmed_profile import _container_placement, _path_frame, face_normal, is_flat_face
 
 FRAME = "global"
@@ -39,6 +39,8 @@ SIDES = {(0, 1): "right", (0, -1): "left", (1, 1): "top", (1, -1): "bottom"}
 WALLED_FAMILIES = ("Square Hollow", "Rectangular Hollow", "Square", "Flat Sections")
 # The hollow ones: a face a cut makes inside one of their walls (Thickness thick) belongs to that wall.
 HOLLOW_FAMILIES = ("Square Hollow", "Rectangular Hollow")
+# Why the ends, sides and walls of one bent piece are not told.
+CHAIN_REASON = "one bent piece over several path edges: it has no one straight axis"
 # What _face_role tells of a face.
 FACE_FIELDS = ("role", "end", "side", "layer", "wall")
 X, Y, Z = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)
@@ -217,9 +219,8 @@ def _piece(obj):
     if obj.Shape.isNull():
         data["reason"] = "no shape yet: recompute the document"
         return data
-    problem = chain_problem(profile)
-    if problem is not None:
-        data.update(reason=problem, bound_box=_bound_box(obj, exact=True))
+    if is_chain(profile):
+        data.update(reason=CHAIN_REASON, bound_box=_bound_box(obj, exact=True))
         return data
     to_global = _container_placement(profile).multiply(profile.Placement)
     box = _in_profile_frame(profile, obj, obj.Shape).BoundBox
@@ -236,7 +237,7 @@ def _path(profile, to_local):
     """(path entry of ``profile``, whether the first point of its edge is at end A), (None, None) without a path or
     with one of several edges."""
     target = getattr(profile, "Target", None)
-    if chain_problem(profile) is not None or not target or target[0] is None or not target[1] or not target[1][0]:
+    if is_chain(profile) or not target or target[0] is None or not target[1] or not target[1][0]:
         return None, None
     source, sub = target[0], target[1][0]
     edge = source.getSubObject(sub)
@@ -356,15 +357,14 @@ def _subelement(obj, sub):
     profile = get_profile_from_trimmedbody(owner) if _is_piece(owner) else None
     if profile is None or not is_profile(profile):
         return data
-    problem = chain_problem(profile)
-    if problem is not None:
+    if is_chain(profile):
         # Ends, sides and walls are told along one straight axis.
         fields = (
             dict.fromkeys(FACE_FIELDS)
             if data["type"] == "Face"
             else {"faces": [], "end": None, "sides": [], "walls": []}
         )
-        return {**data, "owner": _ref(owner), "nearest_end": None, **fields, "reason": problem}
+        return {**data, "owner": _ref(owner), "nearest_end": None, **fields, "reason": CHAIN_REASON}
     shape = _in_profile_frame(profile, owner, owner.Shape)
     box = shape.optimalBoundingBox(False)
     frame = _section_frame(profile, box)

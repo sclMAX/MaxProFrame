@@ -7,10 +7,12 @@ drawn the other way is attached at 0 with MapReversed, which turns the frame abo
 same edge drawn the other way has.
 """
 
+import itertools
 import math
 from dataclasses import dataclass, replace
 
 import FreeCAD as App
+import Part
 
 from freecad.maxproframe._utils import (
     get_profile_from_trimmedbody,
@@ -26,20 +28,38 @@ from freecad.maxproframe.miter_geometry import path_end
 MEET_TOLERANCE = 1e-4
 # Squared sine below which two directions are parallel.
 PARALLEL_TOLERANCE = 1e-10
+# Edges of one bent piece: how far apart their ends may be (mm) and how much their directions may differ (radians). A
+# DXF of three decimals stays within both; _joined takes the rounding up.
+JOIN_GAP = 0.01
+JOIN_KINK = math.radians(0.05)
+# Edges past those limits that are still this close are told as nearly joined: a mistake or a coarser rounding.
+NEAR_GAP = 1.0
+NEAR_KINK = math.radians(1)
+# Distance (mm) from the arc axis below which a section reaches it.
+AXIS_CLEARANCE = 1e-6
+# Depth (mm) a point of a run must have in another one to count as overlapping it.
+OVERLAP_DEPTH = 0.01
 # Points along an arc of a drawn path.
 ARC_STEPS = 32
+# Points around a section that tell whether a path overlaps itself.
+OUTLINE_POINTS = 32
 
 
 def parallel(a, b):
     return a.cross(b).Length ** 2 < PARALLEL_TOLERANCE
 
 
-def meeting_points(ends):
+def _kink(a, b):
+    """Angle (radians) by which the unit directions ``a`` and ``b``, each from a joint into its edge, are not opposite."""
+    return math.atan2(a.cross(b).Length, -a.dot(b))
+
+
+def meeting_points(ends, tolerance=MEET_TOLERANCE):
     """[(point, keys)] of ``ends`` ({key: point}): the keys whose points meet, in order."""
     points = []
     for key, end in ends.items():
         for point, keys in points:
-            if (point - end).Length <= MEET_TOLERANCE:
+            if (point - end).Length <= tolerance:
                 keys.append(key)
                 break
         else:
@@ -85,19 +105,25 @@ class Piece:
 
 @dataclass(frozen=True)
 class Split:
-    """A point where bent pieces end though the picked edges ``names`` meet there.
+    """A point where bent pieces end though the picked edges ``names`` meet there, or nearly do.
 
-    ``fork``: an edge continues tangent into more than one other; else the path has a sharp corner.
+    ``kind``: "fork", an edge continues tangent into more than one other; "near", the edges nearly meet or are nearly
+    tangent, past the joining limits; "corner", the path has a sharp corner.
     """
 
     point: App.Vector
     names: tuple
-    fork: bool
+    kind: str
 
 
 def _after(a, b):
     """Whether the coordinates ``a`` come after ``b``: the first one that differs is greater."""
     return next((x > y for x, y in zip(a, b) if abs(x - y) > MEET_TOLERANCE), False)
+
+
+def above(axis):
+    """``axis`` or its opposite: the one that looks up, in a level pair toward +Y, else +X."""
+    return axis if _after((axis.z, axis.y, axis.x), (-axis.z, -axis.y, -axis.x)) else -axis
 
 
 def _last(items, key):
@@ -115,9 +141,9 @@ def _flipped(order):
 def group_edges(edges):
     """(pieces, splits): the profiles of one piece the picked ``edges`` ([(name, edge)], each once) make.
 
-    Edges whose ends meet tangent are joined; a sharp corner is not, and neither is an edge with more than one
-    tangent way on. A chain with an arc is one Piece; the edges of a chain of straight edges are one Piece each.
-    Pieces are in the order of their first edge in ``edges``. What each one is depends on the geometry only, not on
+    Edges whose ends meet tangent (within JOIN_GAP and JOIN_KINK) are joined; a sharp corner is not, and neither is an
+    edge with more than one tangent way on. A chain with an arc is one Piece; the edges of a chain of straight edges are
+    one Piece each. Pieces are in the order of their first edge in ``edges``. What each one is depends on the geometry only, not on
     the order or the sense of the edges: end A is the end of the chain with the greatest x (then y, then z), and a
     closed chain has its joint in the middle of its longest straight edge, or between two arcs without one.
     """
@@ -126,22 +152,18 @@ def group_edges(edges):
         for index, (_, edge) in enumerate(edges)
         for end in ((0, 1) if is_profile_path(edge) else ())
     }
-    nodes = meeting_points({key: point for key, (point, _) in ends.items()})
+    nodes = meeting_points({key: point for key, (point, _) in ends.items()}, JOIN_GAP)
     ways, partner = {}, {}
     for _, keys in nodes:
         for key in keys:
             ways[key] = [
-                other
-                for other in keys
-                if other[0] != key[0]
-                and parallel(ends[key][1], ends[other][1])
-                and ends[key][1].dot(ends[other][1]) < 0
+                other for other in keys if other[0] != key[0] and _kink(ends[key][1], ends[other][1]) <= JOIN_KINK
             ]
         for key in keys:
             if len(ways[key]) == 1 and ways[ways[key][0]] == [key]:
                 partner[key] = (ways[key][0], ends[key][0])
 
-    pieces, bent = [], set()
+    pieces, bent, owner = [], set(), {}
     for index, (name, _) in enumerate(edges):
         if index in bent:
             continue
@@ -150,14 +172,32 @@ def group_edges(edges):
             bent.update(item for item, _ in chain)
         else:
             chain = chain[:1]
+        owner.update((item, index) for item, _ in chain)
         pieces.append(Piece((name,)) if len(chain) == 1 else _piece(edges, ends, partner, chain))
 
-    splits = []
+    splits, loose_ends = [], []
+
+    def split(point, keys, kind):
+        splits.append(Split(App.Vector(point), tuple(sorted({edges[index][0] for index, _ in keys})), kind))
+
     for point, keys in nodes:
         loose = [key for key in keys if key not in partner]
-        if len(loose) > 1 and any(index in bent for index, _ in loose):
-            names = tuple(sorted({edges[index][0] for index, _ in loose}))
-            splits.append(Split(App.Vector(point), names, any(ways[key] for key in loose)))
+        for other, others in loose_ends:
+            if (other - point).Length > NEAR_GAP + 2 * JOIN_GAP:
+                continue
+            near = [(a, b) for a in others for b in loose if (ends[a][0] - ends[b][0]).Length <= NEAR_GAP]
+            near = [pair for pair in near if pair[0][0] != pair[1][0] and not bent.isdisjoint(key[0] for key in pair)]
+            if near:
+                split(ends[near[0][0]][0], {key for pair in near for key in pair}, "near")
+        loose_ends.append((point, loose))
+        if len(loose) < 2 or all(index not in bent for index, _ in loose):
+            continue
+        if any(ways[key] for key in loose):
+            split(point, loose, "fork")
+        elif any(_kink(ends[a][1], ends[b][1]) <= NEAR_KINK for a in loose for b in loose if a[0] != b[0]):
+            split(point, loose, "near")
+        elif len({owner[index] for index, _ in loose}) > 1:  # Else a loop: the two ends of one piece.
+            split(point, loose, "corner")
     return pieces, splits
 
 
@@ -236,6 +276,24 @@ class Run:
         radial = point - self.center
         return (radial - self.axis * radial.dot(self.axis)).Length
 
+    def clears(self, section):
+        """Whether ``section``, at the start of the run, is wholly on the outer side of the arc axis, not touching it."""
+        if not self.bent:
+            return True
+        reach = section.BoundBox.DiagonalLength + (section.BoundBox.Center - self.center).Length
+        axis = Part.makeLine(self.center - self.axis * reach, self.center + self.axis * reach)
+        outward = section.Faces[0].CenterOfMass - self.center
+        return outward.dot(self.start - self.center) > 0 and section.distToShape(axis)[0] > AXIS_CLEARANCE
+
+    def foot(self, point):
+        """(amount, start): ``point`` is ``start``, a point level with the start of the run, moved ``amount`` along it."""
+        if not self.bent:
+            amount = (point - self.start).dot(self.ahead)
+            return amount, point - self.ahead * amount
+        first, radial = self.start - self.center, point - self.center
+        amount = math.atan2(self.axis.cross(first).dot(radial), first.dot(radial)) % (2 * math.pi)
+        return amount, self.point(point, -amount)
+
     def extended(self, before, after, radius):
         """The run made longer by ``before`` and ``after`` mm, measured at ``radius`` (radius_of)."""
         first = -before / radius
@@ -257,8 +315,8 @@ class Run:
         )
 
     def sweep(self, section):
-        """The solid of ``section``, at the start of the run, along it: a section normal to a planar arc keeps its
-        orientation along it, so its sweep is a revolution."""
+        """``section`` (a face, or a wire of one), at the start of the run, swept along it: a section normal to a planar
+        arc keeps its orientation along it, so its sweep is a revolution."""
         if self.bent:
             return section.revolve(self.center, self.axis, math.degrees(self.size))
         return section.extrude(self.ahead * self.size)
@@ -284,7 +342,7 @@ def _continues(edge, forward, after, after_forward):
     """Whether ``edge``, followed ``forward``, starts where ``after`` ends, tangent to it."""
     point, ahead = path_end(edge, forward)
     end, back = path_end(after, not after_forward)
-    return (point - end).Length <= MEET_TOLERANCE and parallel(ahead, back) and ahead.dot(back) < 0
+    return (point - end).Length <= JOIN_GAP and _kink(ahead, back) <= JOIN_KINK
 
 
 def chain_runs(edges, forward, middle):
@@ -308,14 +366,113 @@ def chain_runs(edges, forward, middle):
         half = replace(whole, size=whole.size / 2)
         second = replace(half, start=whole.point(whole.start, half.size), ahead=whole.ahead_at(half.size))
         runs = [second, *runs[1:], half]
-    return runs, closed
+    return _joined(runs, closed), closed
+
+
+def _joined(runs, closed):
+    """``runs`` made exactly continuous, so that a section carried along them (and round to a closed joint) meets the
+    next one: each takes up the rounding of its joints, within JOIN_GAP and JOIN_KINK, and none adds up.
+
+    A straight run goes from where the one before it ends to where the next one starts. An arc turns the section square
+    to the straight edge after it (or to the first edge, at a closed joint), about its own axis; before another arc,
+    which cannot take up a gap, its center moves so that it ends where that one starts.
+    """
+    point, ahead, joined = runs[0].start, runs[0].ahead, []
+    for index, run in enumerate(runs):
+        last = index == len(runs) - 1
+        after = runs[index + 1] if not last else runs[0] if closed else None
+        end = after.start if after is not None else run.point(run.start, run.size)
+        run = replace(run, start=point)
+        if not run.bent:
+            way = end - point
+            run = replace(run, ahead=way * (1 / way.Length), size=way.Length)
+        elif after is not None:
+            size, center = run.size, run.center
+            if last or not after.bent:
+                turned = App.Rotation(run.axis, math.degrees(size)).multVec(ahead)
+                size += math.atan2(turned.cross(after.ahead).dot(run.axis), turned.dot(after.ahead))
+            if last or after.bent:
+                chord = end - point
+                chord -= run.axis * chord.dot(run.axis)
+                center = point + chord * 0.5 + run.axis.cross(chord) * (0.5 / math.tan(size / 2))
+            run = replace(run, size=size, center=center)
+        if run.bent:
+            ahead = App.Rotation(run.axis, math.degrees(run.size)).multVec(ahead)
+        point = run.point(point, run.size)
+        joined.append(run)
+    return joined
+
+
+def overlap(runs, section, loop):
+    """Indexes (i, j) of two ``runs`` where the solid of ``section`` along them goes through itself, or None.
+
+    Told on points of the section every few mm of a run, taken back along the other one to its start: the arithmetic
+    always ends, where an intersection of the solids may not. The hollow of a tube counts as material. ``loop``: the
+    path ends where it starts; its two ends may overlap at that corner, as those of two profiles before their miter.
+    """
+    outlines = [face.OuterWire for face in section.Faces]
+    filled = [Part.Face(wire) for wire in outlines]
+    points = []
+    for wire, face in zip(outlines, filled):
+        around = wire.discretize(Number=OUTLINE_POINTS) + [vertex.Point for vertex in wire.Vertexes]
+        third = len(around) // 3
+        inside = [(a + b) * 0.5 for a, b in zip(around, around[third:] + around[:third])]
+        points += around + [point for point in inside if face.isInside(point, OVERLAP_DEPTH, False)]
+    box = section.BoundBox
+    middle, reach = box.Center, box.DiagonalLength
+    step = sum(face.Area for face in filled) / reach / 3
+
+    boxes, places = [], []
+    for run in runs:
+        boxes.append(Part.Compound([run.sweep(face) for face in filled]).BoundBox)
+        places.append((points, middle, filled))
+        points = [run.point(point, run.size) for point in points]
+        middle = run.point(middle, run.size)
+        filled = [run.carry(face, run.size) for face in filled]
+
+    def enters(i, j):
+        """Whether a point of the section along the run ``i`` is inside the solid of the run ``j``."""
+        run, (around, center, _) = runs[i], places[i]
+        other, (_, level, faces) = runs[j], places[j]
+        # Points at an end of the other run are on it: its neighbor starts there.
+        near = OVERLAP_DEPTH / other.radius_of(level)
+        count = math.ceil(run.size * run.radius_of(center) / step)
+        for station in range(count + 1):
+            amount = run.size * station / count
+            if (other.foot(run.point(center, amount))[1] - level).Length > 2 * reach:
+                continue
+            for point in around:
+                along, foot = other.foot(run.point(point, amount))
+                if near < along < other.size - near and any(
+                    face.isInside(foot, OVERLAP_DEPTH, False) for face in faces
+                ):
+                    return True
+        return False
+
+    for i, j in itertools.combinations(range(len(runs)), 2):
+        if loop and (i, j) == (0, len(runs) - 1):
+            continue
+        # Two runs one after the other are on either side of the section between them, unless one turns more than half
+        # a circle.
+        if j == i + 1 and not any(runs[k].bent and runs[k].size > math.pi for k in (i, j)):
+            continue
+        if boxes[i].intersect(boxes[j]) and (enters(i, j) or enters(j, i)):
+            return i, j
+    return None
+
+
+def is_chain(profile):
+    """Whether ``profile`` is a Profile over several path edges, also after its path is deleted."""
+    if profile is None or not is_profile(profile):
+        return False
+    target = getattr(profile, "Target", None)
+    return len(target[1]) > 1 if target else hasattr(profile, "BendRadii")
 
 
 def chain_problem(piece):
     """Why a tool that follows one path edge cannot take ``piece``, made from a profile over a chain; None when it can."""
     profile = get_profile_from_trimmedbody(piece)
-    target = getattr(profile, "Target", None) if profile is not None and is_profile(profile) else None
-    if not target or len(target[1]) < 2:
+    if not is_chain(profile):
         return None
     return translate(
         "MaxProFrame", "{} is one bent piece over several path edges: this tool does not work on it yet."
