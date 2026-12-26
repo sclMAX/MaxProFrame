@@ -51,7 +51,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   chain grouping, make_profile option, developed length, unsupported tools refuse a chain. route=worker (context
   backstop); commit=7f03b3e (review approved; verify: B1 and B2 open, see
   T3c)
-- T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=(T3c commit; review, verify and CI pending)
+- T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
+- T3d [S3, S4, S10] advisories of L23 and the verifier's findings on T3c. route=after verify; commit=
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -186,3 +187,12 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   piece: its ends overlap at the corner until T5. Open: with one piece per edge in a tilted sketch the straights keep
   the frame of today and do not match the bends (30 degrees in a sketch tilted 30); profile_pattern.offset_axes does
   not know BendRoll; a profile saved on a tilted arc changes when recomputed.
+- L23 (native reviews, split by commit because the joint candidate exceeds the reviewer budget): 9a5197a..0be6350 (T3c)
+  approved, lineage review-2d2ae19a8eb4c974; 5ded3d2..9a5197a (T3b) correction_required, lineage
+  review-6acd65094c99ecbf: R3-default-one-piece-exposes-3d-freeze, the panel previews a 3D chain through the fuse of B1.
+  Resolved in the shipped code by 0be6350 (no fuse; approved apart); that lineage stays open. Advisories for T3d:
+  R4-overlap-check-unbounded-work (long thin hairpin: some 280000 checks per recompute); R3-multi-region-section-refused;
+  R3-three-decimal-join-overclaimed (CHANGELOG and docs promise what 32 of 150 paths do not do);
+  R3-bend-roll-pattern-axes; R3-inverted-tilt-section-unasserted; R3-closed-chain-by-picks-unproved;
+  R2-any-list-hides-side-effect, R2-double-set-edges-unexplained, R2-guidance-refresh-regroups-state,
+  R2-panel-overwrites-list-widget-captions, R2-translate-sources-not-literal. R3-loop-corner-notice-false: fixed in T3c.
