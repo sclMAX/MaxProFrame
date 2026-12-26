@@ -1344,6 +1344,11 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Yes</source><translation>Sí</translation></message>
     <message><source>Legend</source><translation>Leyenda</translation></message>
     <message><source>Stock</source><translation>Barra</translation></message>
+    <message><source>{} was kept as it is: {}. The new list is in {}.</source><translation>{} se dejó como está: {}. La lista nueva está en {}.</translation></message>
+    <message><source>it has cells and no record of a list made by MaxProFrame</source><translation>tiene celdas y ningún registro de una lista hecha por MaxProFrame</translation></message>
+    <message><source>cell {} of its list was changed</source><translation>se cambió la celda {} de su lista</translation></message>
+    <message><source>cell {} is merged or bound to other cells</source><translation>la celda {} está combinada o vinculada con otras</translation></message>
+    <message><source>you wrote in cell {}, which the new list needs</source><translation>escribiste en la celda {}, que la lista nueva necesita</translation></message>
     <message><source>CutPart ID</source><translation>ID de pieza</translation></message>
     <message><source>{} / used = {}, left = {}</source><translation>{} / usado = {}, sobrante = {}</translation></message>
     <message><source>×{} bars</source><translation>×{} barras</translation></message>

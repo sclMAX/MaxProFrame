@@ -233,11 +233,11 @@ class TestBendsColumn(BentListCase):
             [row[3:] for row in rows], [("500.0", "0.0", "0.0", ""), ("785.4", "0.0", "0.0", "R500.0 90.0°")]
         )
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Table")
-        self.assertEqual(write_table(sheet, rows), "G3")
+        self.assertEqual(write_table(sheet, rows), (sheet, "G3"))
         self.assertEqual([cell(sheet, address) for address in ("G1", "G2", "G3")], ["Bends", "", "R500.0 90.0°"])
         # Without bent pieces the table is the one it was, also over the sheet of the other one.
         self.assertEqual(plain, [("1", "40x3.0", "1", "500.0", "0.0", "0.0")])
-        self.assertEqual(write_table(sheet, plain), "F2")
+        self.assertEqual(write_table(sheet, plain), (sheet, "F2"))
         self.assertFalse([address for address in sheet.getUsedCells() if address.startswith("G")])
 
     def test_a_list_without_bent_pieces_has_no_new_cell(self):
@@ -285,23 +285,24 @@ class TestBendsColumn(BentListCase):
             self.assertEqual(self.column(sheet, notes), {2: "R12 bolts", 4: "90°"})
 
     def test_the_bends_do_not_overwrite_a_column_of_the_user(self):
+        """The sheet stays as it is and the list goes to a new one (rewritten lists S3)."""
         straight, arc = self.straight(500), self.bent([(500, 90, 0)])
         sheets = self.lists(straight)
         for sheet, column, title_row in zip(sheets, "OI", (2, 1)):
             sheet.set(f"{column}{title_row}", "'Notes")
             sheet.set(f"{column}{title_row + 1}", "'Painted")
-        for _ in range(2):  # Written again, they stay in the same column.
-            self.lists(arc, bom_spreadsheet=sheets[0], cutlist_spreadsheet=sheets[1])
-            for sheet, notes, bends, title_row in zip(sheets, "OI", "PJ", (2, 1)):
-                self.assertEqual(self.column(sheet, notes), {title_row: "Notes", title_row + 1: "Painted"})
-                self.assertEqual(self.column(sheet, bends), {title_row: "Bends", title_row + 1: "R500.0 90.0°"})
+        written = self.lists(arc, bom_spreadsheet=sheets[0], cutlist_spreadsheet=sheets[1])
+        for sheet, new, column, title_row in zip(sheets, written, "OI", (2, 1)):
+            self.assertNotEqual(new, sheet)
+            self.assertEqual(self.column(sheet, column), {title_row: "Notes", title_row + 1: "Painted"})
+            self.assertEqual(self.column(new, column), {title_row: "Bends", title_row + 1: "R500.0 90.0°"})
 
     def test_a_table_takes_the_width_of_its_widest_row(self):
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Table")
         plain = ("1", "40x3.0", "1", "500.0", "0.0", "0.0")
-        self.assertEqual(write_table(sheet, [plain, (*plain, "R500.0 90.0°")]), "G3")
+        self.assertEqual(write_table(sheet, [plain, (*plain, "R500.0 90.0°")]), (sheet, "G3"))
         self.assertEqual([cell(sheet, address) for address in ("G1", "G2", "G3")], ["Bends", "", "R500.0 90.0°"])
-        self.assertEqual(write_table(sheet, []), "F1")
+        self.assertEqual(write_table(sheet, []), (sheet, "F1"))
 
     def test_the_bends_follow_the_language(self):
         use_language(self, "Spanish", "es_ES")

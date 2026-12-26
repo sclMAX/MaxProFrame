@@ -53,7 +53,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   T3c)
 - T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
 - T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=24e207e (review approved, CI green; verify: open findings, T3e)
-- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=(T3e commit; review, verify and CI pending)
+- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=d879214 (review, verify and CI pending)
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -276,3 +276,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L37 (T4 review, lineage review-a461dd6b29185d8d over 4dfcf8e..ffd33c5, approved after the correction ffd33c5: the piece
   table kept shapes by Name, unique only in a document). Left for the final pass of T4: a straight custom profile whose
   section is gone and not recomputed yet; a test of a Folded Bar in error.
+- L38 (2026-12-26): PR #240 (odd/tasks/rewritten-lists.md) merged to main as c7dc372 and into this branch: the bends are
+  cells of the list like any other, bends_column is gone, and the sheet findings of L29 (B3, B4, F1) hold with its rule:
+  their tests are enabled. 164 list tests OK on stable 1.1.4.

@@ -27,6 +27,7 @@ BOM_COLUMNS = {"Length": "E", "Name": "N"}
 CUT_LIST_COLUMNS = {"Length": "D", "Quantity": "H"}
 
 _NAME = "Object Name, as the results and describe give it, or its Label (a Label two objects share is refused)."
+_REPLACED_SHEET = "Existing sheet whose list is replaced; a new sheet is made instead if the user changed it. "
 _SUBS = {"type": ["string", "array"], "items": {"type": "string"}}
 
 
@@ -208,8 +209,8 @@ TOOLS = [
         "cut_list: the last piece of each chain (the End Miter, not its profile), or the group holding them. "
         "Lengths in mm, angles in degrees. Returns the sheets and their rows as written: bom_rows[0] is row 1, "
         f"bom_rows[i][0] column A (BOM piece rows from row {BOM_FIRST_PIECE_ROW}: {_columns(BOM_COLUMNS)}; cut list "
-        f"rows: {_columns(CUT_LIST_COLUMNS)}). With a bent piece, both have one more column at the end, Bends (O in a "
-        "new BOM, I in a new cut list): 'R100.0 90.0° / R200.0 45.0°' is the radius on the neutral axis, mm, and the "
+        f"rows: {_columns(CUT_LIST_COLUMNS)}). With a bent piece, both have one more column at the end, Bends (O in "
+        "the BOM, I in the cut list): 'R100.0 90.0° / R200.0 45.0°' is the radius on the neutral axis, mm, and the "
         "angle of each bend from end A. Length cells are plain numbers ('640.0'); text cells such as the "
         "angles and the cut list titles use the decimal separator of FreeCAD's language ('45,0' in Spanish).",
         "input": {
@@ -231,8 +232,8 @@ TOOLS = [
                     "type": "number",
                     "description": "Saw cut, mm; left out: the factory default (currently 1 mm).",
                 },
-                "bom_spreadsheet": {"type": "string", "description": "Existing sheet to rewrite. " + _NAME},
-                "cutlist_spreadsheet": {"type": "string", "description": "Existing sheet to rewrite. " + _NAME},
+                "bom_spreadsheet": {"type": "string", "description": _REPLACED_SHEET + _NAME},
+                "cutlist_spreadsheet": {"type": "string", "description": _REPLACED_SHEET + _NAME},
             },
         },
         "fn": "agent_tools:make_bom",

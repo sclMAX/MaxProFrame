@@ -81,6 +81,7 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> Shown: Piece Table, rows > 0, no table for these views
     Shown --> Shown: Piece Table on the same views, rows > 0
+    Shown --> Shown: Piece Table, the user changed the table (new sheet in the view, the old one stays)
     Shown --> Shown: Piece Table, no row (left unchanged)
     Shown --> [*]: user deletes view or sheet
 ```
@@ -88,7 +89,8 @@ stateDiagram-v2
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
 | none | Shown | Piece Table | `table_rows` gives rows; `find_table` finds no table with the same sorted `SourceViews` and a `Source` | `create_piece_table` → `add_table`, `write_table` |
-| Shown | Shown (rewritten) | Piece Table | same view set (any order), rows > 0 | `create_piece_table` (`existing`), `write_table` clears the other used cells one by one |
+| Shown | Shown (rewritten) | Piece Table | same view set (any order), rows > 0 | `create_piece_table` (`existing`), `write_table` → `write_list` replaces the table it wrote and keeps the user's cells |
+| Shown | Shown (new sheet) | Piece Table | same view set, rows > 0, and `why_not_replaced` gives a reason | `write_list` leaves the old sheet as it is and warns; `create_piece_table` sets the view's `Source` to the new one |
 | Shown | Shown (unchanged) | Piece Table | no piece has an ID | `create_piece_table`: `if rows:` false, message "No piece with ID." |
 
 ## BOM and Cut List sheets
@@ -98,19 +100,24 @@ stateDiagram-v2
     [*] --> Written: Create BOM, no sheet selected
     Written --> Overwritten: Create BOM with BOM sheet first, Cut List second
     Overwritten --> Overwritten: Create BOM again on them
+    Written --> Kept: Create BOM on it, something of the user could be lost
+    Overwritten --> Kept: Create BOM on it, something of the user could be lost
     Written --> Written: model changes (no update)
 ```
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
 | none | Written | OK in Create BOM | selection has only frame objects | `CreateBOMTaskPanel.accept` → `make_bom`, `make_cut_list` (new `Spreadsheet::Sheet`) |
-| Written | Overwritten | OK in Create BOM | ≥ 2 objects selected; `sel[0]` (and `sel[1]`) are sheets | `accept` (`bom_spreadsheet`, `cutlist_spreadsheet`) |
+| Written | Overwritten | OK in Create BOM | ≥ 2 objects selected; `sel[0]` (and `sel[1]`) are sheets; `why_not_replaced` gives no reason | `accept` (`bom_spreadsheet`, `cutlist_spreadsheet`) → `write_list`: replaces the list recorded in `WrittenList`, keeps the user's cells |
+| Written, Overwritten | Kept | OK in Create BOM | the same, and `why_not_replaced` gives a reason | `write_list`: the sheet is not touched, the list goes to a new one (Written), warning in the Report view |
+
+`why_not_replaced` gives a reason when the sheet has cells and no `WrittenList` (the user's, or made by an earlier
+version), when a cell of `WrittenList` has another content now (edited, moved, or its rows or columns inserted,
+removed or sorted), or when a cell of the old or the new list is merged or bound to other cells, or the new list
+needs one the user wrote in. An empty sheet has none. The BOM and the Cut List decide apart.
 
 ## Findings
 
-- **Overwritten sheets keep stale rows.** `make_bom` and `make_cut_list` only call `spreadsheet.set`; they never
-  clear cells. When the new BOM or Cut List is shorter, the old rows (and the old Legend) stay below it. The Piece
-  Table avoids this on purpose (`write_table`: clears every other used cell).
 - **A Piece Table with no IDs is not refreshed.** After Reset IDs, running Piece Table on the same views shows "No
   piece with ID." and leaves the old rows in the existing table (`create_piece_table`, `if rows:`).
 - **Refresh writes an empty balloon.** After Reset IDs, Refresh Balloons sets `Text = piece_id(obj)`, that is `""`;
@@ -126,7 +133,6 @@ stateDiagram-v2
 
 ## Open questions
 
-- Should overwriting a BOM or Cut List clear the sheet first, as the Piece Table does? TBD (owner: sclMAX)
 - Should Piece Table clear (or delete) an existing table when no piece has an ID? TBD (owner: sclMAX)
 - Should Refresh Balloons skip or flag a piece whose ID was cleared? TBD (owner: sclMAX)
 

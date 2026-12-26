@@ -21,6 +21,7 @@ from freecad.maxproframe.populate_ids import populate_ids
 from freecad.maxproframe.profile_pattern import make_profile_pattern
 
 T_SLOT = {"family": "T-Slot", "size": "20x20"}
+YELLOW = (1.0, 1.0, 0.0, 1.0)
 
 
 class TestWhichPiecesAreTheSame(BentListCase):
@@ -102,6 +103,62 @@ class TestTotals(BentListCase):
                     count += bars * int(cell(cuts, f"H{row}") or 0)
                     row += 1
                 self.assertEqual(count, 7)
+
+
+class TestRewrittenSheets(BentListCase):
+    def rewrite(self, sheets, *pieces):
+        self.lists(*pieces, bom_spreadsheet=sheets[0], cutlist_spreadsheet=sheets[1])
+
+    def test_the_format_of_the_bends_column_is_kept(self):
+        """As that of the other columns: the color, the style and the alias the user gave its cells."""
+        pieces = self.bent([(500, 90, 0)]), self.bent(SPACE)
+        sheets = self.lists(*pieces)
+        for sheet, columns, title in zip(sheets, ("NO", "HI"), (2, 1)):
+            for address in (f"{column}{row}" for column in columns for row in (title, title + 1)):
+                sheet.setBackground(address, YELLOW)
+                sheet.setStyle(address, "bold")
+                sheet.setAlias(address, f"mine_{address}")
+        self.rewrite(sheets, *pieces)
+        for sheet, columns, title in zip(sheets, ("NO", "HI"), (2, 1)):
+            for address in (f"{column}{row}" for column in columns for row in (title, title + 1)):
+                with self.subTest(sheet.Label, address=address):
+                    self.assertEqual(sheet.getBackground(address), YELLOW)
+                    self.assertEqual(sheet.getStyle(address), {"bold"})
+                    self.assertEqual(sheet.getAlias(address), f"mine_{address}")
+
+    def test_a_copy_of_the_bends_the_user_made_is_kept(self):
+        arc, chain, bar = self.bent([(500, 90, 0)]), self.bent(SPACE), self.straight(500)
+        sheets = self.lists(arc, chain)
+        mine = ("'Before", "'R510.0 90.0°", "'checked")
+        for sheet, title in zip(sheets, (2, 1)):
+            for row, text in enumerate(mine, title):
+                sheet.set(f"Q{row}", text)
+        for pieces in ((arc, chain), (bar, bar), (arc, chain)):
+            self.rewrite(sheets, *pieces)
+            for sheet, title in zip(sheets, (2, 1)):
+                self.assertEqual(tuple(sheet.getContents(f"Q{title + k}") for k in range(3)), mine)
+
+    def test_a_note_of_the_user_under_the_bends_is_kept(self):
+        arcs = [self.bent([100 + 10 * k, (150, 90, 0), 200]) for k in range(6)]
+        sheets = self.lists(*arcs[:2])
+        for sheet, column in zip(sheets, "OI"):
+            sheet.set(f"{column}6", "'Bent at ACME")
+        self.rewrite(sheets, *arcs)
+        for sheet in sheets:
+            texts = [sheet.getContents(address) for address in sheet.getNonEmptyCells()]
+            self.assertIn("'Bent at ACME", texts)
+
+    def test_undo_brings_back_the_bends(self):
+        sheets = self.lists(self.bent([(500, 90, 0)]), self.bent(SPACE))
+        before = [{a: s.getContents(a) for a in s.getNonEmptyCells()} for s in sheets]
+        bar = self.straight(500)
+        self.doc.UndoMode = 1
+        self.doc.openTransaction("BOM")
+        self.rewrite(sheets, bar, bar)
+        self.doc.commitTransaction()
+        self.assertEqual(self.column(sheets[0], "O"), {})
+        self.doc.undo()
+        self.assertEqual([{a: s.getContents(a) for a in s.getNonEmptyCells()} for s in sheets], before)
 
 
 class TestSectionGone(BentListCase):
