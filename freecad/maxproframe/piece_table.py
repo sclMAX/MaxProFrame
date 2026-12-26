@@ -3,7 +3,7 @@
 import re
 
 from freecad.maxproframe._utils import is_extrudedcutout, is_link, is_profile, is_trimmedbody
-from freecad.maxproframe.create_bom import decimal_text, localized
+from freecad.maxproframe.create_bom import decimal_text, localized, write_list
 from freecad.maxproframe.create_edit_balloons_tool import piece_id, pieces_of, view_sources
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
@@ -18,6 +18,7 @@ HEADER = (
     QT_TRANSLATE_NOOP("MaxProFrame", "CutAngle2"),
 )
 COLUMNS = "ABCDEF"
+SHEET_NAME = "PieceTable"
 
 
 def is_cut_piece(obj):
@@ -76,19 +77,13 @@ def table_rows(views):
 
 
 def write_table(sheet, rows):
-    """Write the header and ``rows`` on ``sheet``, clearing any other cell; returns the address of the last cell.
+    """Write the header and ``rows`` on ``sheet`` in the place of the table it has, or on a new sheet (``write_list``).
 
-    The cells are set and cleared one by one: Undo does not bring back what Sheet.clearAll removed.
+    Returns the sheet written and the address of its last cell.
     """
     cells = {f"{column}1": translate("MaxProFrame", title) for column, title in zip(COLUMNS, HEADER)}
     for number, row in enumerate(rows, start=2):
         for column, text in zip(COLUMNS, row):
-            if text:
-                # The quote keeps the text as written: an ID 01, a length 1442,0.
-                cells[f"{column}{number}"] = "'" + text
-    for address in sheet.getUsedCells():
-        if address not in cells:
-            sheet.clear(address)
-    for address, content in cells.items():
-        sheet.set(address, content)
-    return f"{COLUMNS[-1]}{len(rows) + 1}"
+            # The quote keeps the text as written: an ID 01, a length 1442,0.
+            cells[f"{column}{number}"] = "'" + text
+    return write_list(sheet, cells, SHEET_NAME), f"{COLUMNS[-1]}{len(rows) + 1}"

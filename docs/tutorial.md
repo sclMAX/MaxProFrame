@@ -808,7 +808,7 @@ The table lists only the pieces of the selected Views, one row per ID, with how 
 
 The table is a spreadsheet (Spreadsheet workbench) shown on the page of the first selected View; move it on the page where you want it. The status bar tells how many rows and pieces it lists and how many pieces have no ID; those are named in the Report view. If no piece has an ID, no table is made.
 
-If you change the design, run the Command again on the same Views: their table is refreshed, where you put it, instead of adding another. One Undo (Ctrl+Z) removes a new table, or brings back the previous contents of a refreshed one.
+If you change the design, run the Command again on the same Views: their table is refreshed, where you put it, instead of adding another. One Undo (Ctrl+Z) removes a new table, or brings back the previous contents of a refreshed one. What you added beside or below the table in its spreadsheet stays. If you changed the table itself, its sheet stays as it is and the page shows a new one, by the same rule as a BOM made again (see [BOM Tool](#bom-tool)).
 
 ## BOM Tool
 
@@ -854,5 +854,15 @@ Both sheets end with a Legend of these marks.
 The column titles, the section titles, the stock bar titles ("used", "left", "×2 bars"), the "Yes" of Drill/Cutout and the Legend of both sheets follow the FreeCAD language (Spanish is available); the marks and IDs are the same in every language.
 
 The numbers written in a text, the stock bar titles and the angles, take the decimal separator of the FreeCAD language: `used = 1442.0` and `45.0 <80` in English, `usado = 1442,0` and `45,0 <80` in Spanish. Lengths, weights, prices and the Stock statistics stay numbers, shown the way the spreadsheet shows numbers.
+
+To make both lists again after a change of the design, select the BOM sheet first, then the CutList sheet, then the pieces, and click on "Create BOM". The new list takes the place of the whole old one, legend and statistics included. Your notes, formulas and formats beside and below it stay, and so do the format, alias and width you gave to its cells.
+
+A sheet where something of yours could be lost is left exactly as it is, and the list goes to a new sheet. The Report view names both sheets and says why:
+- You changed, emptied, moved or sorted cells of the list, or inserted or removed rows or columns in it.
+- You wrote where the new list goes, for example below a list that grows, or in one of its blank cells.
+- Cells of the old or the new list are merged, or bound to other cells.
+- The sheet has cells but no record of a list: it is yours, or an earlier version of MaxProFrame made it.
+
+The BOM and the CutList decide apart: one can be replaced and the other go to a new sheet. To move your notes to the new sheet, copy them; from then on, select the new sheet to make the list again.
 
 Check your BOM for error !

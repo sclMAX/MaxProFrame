@@ -26,6 +26,7 @@ from freecad.maxproframe._utils import (
 from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
 from freecad.maxproframe.cut_ends import ONE_SQUARE, PARALLELOGRAM, TRAPEZOID, cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
+from freecad.maxproframe.populate_ids import int_to_letters, letters_to_int
 
 # The marks the angle and Ends columns print, with what they mean (translated when written).
 LEGEND = (
@@ -63,6 +64,87 @@ LEGEND = (
 )
 # Sort value of an angle without a number ("@ P", "?"): above every negated number, so it comes last.
 NO_NUMBER = math.inf
+
+
+# The hidden property of a sheet with the list written in it: {address: content}, as the sheet gives it back.
+WRITTEN = "WrittenList"
+
+
+def cell_position(address):
+    """(row, column) of ``address``, from 1: (3, 2) for B3."""
+    letters, row = re.fullmatch(r"([A-Z]+)([0-9]+)", address).groups()
+    return int(row), letters_to_int(letters)
+
+
+def joined_cells(sheet):
+    """The addresses of ``sheet`` in merged cells or bound to other cells: they do not hold what is written in them."""
+    ranges = []
+    # Only the saved form of the cells tells the merged ones.
+    for first, rows, columns in re.findall(
+        r'<Cell address="([A-Z]+[0-9]+)"[^<]* rowSpan="([0-9]+)" colSpan="([0-9]+)"', sheet.cells.Content
+    ):
+        if (rows, columns) != ("1", "1"):
+            row, column = cell_position(first)
+            ranges.append(((row, column), (row + int(rows) - 1, column + int(columns) - 1)))
+    for path, _ in sheet.ExpressionEngine:
+        bound = re.fullmatch(r"\.?cells\.Bind\w*\.([A-Z]+[0-9]+)\.([A-Z]+[0-9]+)", path)
+        if bound:
+            ranges.append(tuple(map(cell_position, bound.groups())))
+    return {
+        f"{int_to_letters(column)}{row}"
+        for (first_row, first_column), (last_row, last_column) in ranges
+        for row in range(first_row, last_row + 1)
+        for column in range(first_column, last_column + 1)
+    }
+
+
+def why_not_replaced(sheet, cells):
+    """Why the list ``cells`` cannot go on ``sheet`` in the place of the one written there; None when it can."""
+    contents = {address: sheet.getContents(address) for address in sheet.getNonEmptyCells()}
+    # A sheet the user emptied has nothing to lose, whatever it remembers.
+    written = getattr(sheet, WRITTEN, {}) if contents else {}
+    if contents and WRITTEN not in sheet.PropertiesList:
+        return translate("MaxProFrame", "it has cells and no record of a list made by MaxProFrame")
+    for address in sorted(written, key=cell_position):
+        if contents.get(address) != written[address]:
+            return translate("MaxProFrame", "cell {} of its list was changed").format(address)
+    joined = joined_cells(sheet)
+    for address in sorted({*cells, *written}, key=cell_position):
+        if address in joined:
+            return translate("MaxProFrame", "cell {} is merged or bound to other cells").format(address)
+        if address in contents and address not in written:
+            return translate("MaxProFrame", "you wrote in cell {}, which the new list needs").format(address)
+    return None
+
+
+def write_list(sheet, cells, name):
+    """Write the list ``cells`` ({address: text}) in the place of the one ``sheet`` has; returns the sheet written.
+
+    ``cells`` has the blank ones too (text ""): what the user wrote there would read as data of a piece.
+
+    A sheet remembers the list written in it. That list is replaced only while it is as it was written and nothing of
+    the user is where the new one goes (``why_not_replaced``): its cells keep their format and alias, and every other
+    cell stays. Else ``sheet`` is left as it is and the list goes to a new sheet called ``name``, with a warning.
+    """
+    reason = why_not_replaced(sheet, cells)
+    cells = {address: text for address, text in cells.items() if text not in ("", "'")}
+    if reason:
+        kept = sheet
+        sheet = kept.Document.addObject("Spreadsheet::Sheet", name)
+        message = translate("MaxProFrame", "{} was kept as it is: {}. The new list is in {}.")
+        FreeCAD.Console.PrintWarning(message.format(kept.Label, reason, sheet.Label) + "\n")
+    if WRITTEN not in sheet.PropertiesList:
+        sheet.addProperty(
+            "App::PropertyMap", WRITTEN, "MaxProFrame", "The list as MaxProFrame wrote it", 0, False, True
+        )
+    for address in getattr(sheet, WRITTEN):
+        if address not in cells:
+            # The quote alone empties a cell and keeps its format and alias; an empty text or clear() lose them.
+            sheet.set(address, "'")
+    for address, text in cells.items():
+        sheet.set(address, text)
+    setattr(sheet, WRITTEN, {address: sheet.getContents(address) for address in cells})
+    return sheet
 
 
 def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_path=False):
@@ -256,8 +338,9 @@ def make_bom(
 ) -> "FreeCAD.DocumentObject":
     """Write the BOM rows of ``profiles_data`` and ``links_data`` (``traverse_assembly``, maybe grouped) and the legend.
 
-    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name, rewritten from A1), else into a new sheet named
-    ``bom_name`` in ``doc`` (by default the active document). Lengths are in mm, angles in degrees. Returns the sheet.
+    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has. Without it, or when that
+    could lose something of the user (``write_list``), into a new sheet named ``bom_name`` in ``doc`` (by default the
+    active document). Lengths are in mm, angles in degrees. Returns the sheet written.
     No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
@@ -267,68 +350,68 @@ def make_bom(
     else:
         spreadsheet = resolve_object(spreadsheet, doc)
 
-    spreadsheet.set("A1", translate("MaxProFrame", "Profiles"))
+    cells = {"A1": translate("MaxProFrame", "Profiles")}
 
-    spreadsheet.set("A2", translate("MaxProFrame", "Parent"))
-    spreadsheet.set("B2", translate("MaxProFrame", "ID"))
-    spreadsheet.set("C2", translate("MaxProFrame", "Family"))
-    spreadsheet.set("D2", translate("MaxProFrame", "SizeName"))
-    spreadsheet.set("E2", translate("MaxProFrame", "Length"))
-    spreadsheet.set("F2", translate("MaxProFrame", "CutAngle1"))
-    spreadsheet.set("G2", translate("MaxProFrame", "CutAngle2"))
-    spreadsheet.set("H2", translate("MaxProFrame", "Ends"))
-    spreadsheet.set("I2", translate("MaxProFrame", "Drill/Cutout"))
-    spreadsheet.set("J2", translate("MaxProFrame", "Quantity"))
-    spreadsheet.set("K2", translate("MaxProFrame", "Material"))
-    spreadsheet.set("L2", translate("MaxProFrame", "ApproxWeight"))
-    spreadsheet.set("M2", translate("MaxProFrame", "Price/U"))
-    spreadsheet.set("N2", translate("MaxProFrame", "Name"))
+    cells["A2"] = translate("MaxProFrame", "Parent")
+    cells["B2"] = translate("MaxProFrame", "ID")
+    cells["C2"] = translate("MaxProFrame", "Family")
+    cells["D2"] = translate("MaxProFrame", "SizeName")
+    cells["E2"] = translate("MaxProFrame", "Length")
+    cells["F2"] = translate("MaxProFrame", "CutAngle1")
+    cells["G2"] = translate("MaxProFrame", "CutAngle2")
+    cells["H2"] = translate("MaxProFrame", "Ends")
+    cells["I2"] = translate("MaxProFrame", "Drill/Cutout")
+    cells["J2"] = translate("MaxProFrame", "Quantity")
+    cells["K2"] = translate("MaxProFrame", "Material")
+    cells["L2"] = translate("MaxProFrame", "ApproxWeight")
+    cells["M2"] = translate("MaxProFrame", "Price/U")
+    cells["N2"] = translate("MaxProFrame", "Name")
 
     row = 3
 
     for prof in profiles_data:
-        spreadsheet.set("A" + str(row), prof["parent"])
-        spreadsheet.set("B" + str(row), prof["ID"])
-        spreadsheet.set("C" + str(row), prof["family"])
-        spreadsheet.set("D" + str(row), prof["size_name"])
-        spreadsheet.set("E" + str(row), prof["length"])
-        spreadsheet.set("F" + str(row), "'" + localized(prof["cut_angle_1"]))
-        spreadsheet.set("G" + str(row), "'" + localized(prof["cut_angle_2"]))
-        spreadsheet.set("H" + str(row), "'" + prof["ends"])
-        spreadsheet.set("I" + str(row), "'" + str(prof["cutout"]))
-        spreadsheet.set("J" + str(row), str(prof["quantity"]))
-        spreadsheet.set("K" + str(row), prof["material"])
-        spreadsheet.set("L" + str(row), prof["approx_weight"])
-        spreadsheet.set("M" + str(row), prof["price"])
-        spreadsheet.set("N" + str(row), prof["label"])
+        cells["A" + str(row)] = prof["parent"]
+        cells["B" + str(row)] = prof["ID"]
+        cells["C" + str(row)] = prof["family"]
+        cells["D" + str(row)] = prof["size_name"]
+        cells["E" + str(row)] = prof["length"]
+        cells["F" + str(row)] = "'" + localized(prof["cut_angle_1"])
+        cells["G" + str(row)] = "'" + localized(prof["cut_angle_2"])
+        cells["H" + str(row)] = "'" + prof["ends"]
+        cells["I" + str(row)] = "'" + str(prof["cutout"])
+        cells["J" + str(row)] = str(prof["quantity"])
+        cells["K" + str(row)] = prof["material"]
+        cells["L" + str(row)] = prof["approx_weight"]
+        cells["M" + str(row)] = prof["price"]
+        cells["N" + str(row)] = prof["label"]
 
         row += 1
 
     if len(links_data) > 0:
         row += 1
-        spreadsheet.set("A" + str(row), translate("MaxProFrame", "Parts"))
+        cells["A" + str(row)] = translate("MaxProFrame", "Parts")
         row += 1
-        spreadsheet.set("A" + str(row), translate("MaxProFrame", "Parent"))
-        spreadsheet.set("B" + str(row), translate("MaxProFrame", "ID"))
-        spreadsheet.set("C" + str(row), translate("MaxProFrame", "Part/Type"))
-        spreadsheet.set("D" + str(row), translate("MaxProFrame", "Price/U"))
-        spreadsheet.set("E" + str(row), translate("MaxProFrame", "Quantity"))
-        spreadsheet.set("F" + str(row), translate("MaxProFrame", "Name"))
+        cells["A" + str(row)] = translate("MaxProFrame", "Parent")
+        cells["B" + str(row)] = translate("MaxProFrame", "ID")
+        cells["C" + str(row)] = translate("MaxProFrame", "Part/Type")
+        cells["D" + str(row)] = translate("MaxProFrame", "Price/U")
+        cells["E" + str(row)] = translate("MaxProFrame", "Quantity")
+        cells["F" + str(row)] = translate("MaxProFrame", "Name")
         row += 1
 
         for lnk in links_data:
-            spreadsheet.set("A" + str(row), lnk["parent"])
+            cells["A" + str(row)] = lnk["parent"]
             # A Part or PartDesign object has no ID.
-            spreadsheet.set("B" + str(row), lnk.get("ID", ""))
-            spreadsheet.set("C" + str(row), lnk["part"])
-            spreadsheet.set("D" + str(row), str(lnk["price"]))
-            spreadsheet.set("E" + str(row), str(lnk["quantity"]))
-            spreadsheet.set("F" + str(row), lnk["label"])
+            cells["B" + str(row)] = lnk.get("ID", "")
+            cells["C" + str(row)] = lnk["part"]
+            cells["D" + str(row)] = str(lnk["price"])
+            cells["E" + str(row)] = str(lnk["quantity"])
+            cells["F" + str(row)] = lnk["label"]
 
             row += 1
 
-    write_legend(spreadsheet, row + 2)
-    return spreadsheet
+    write_legend(cells, row + 2)
+    return write_list(spreadsheet, cells, bom_name)
 
 
 def decimal_text(value):
@@ -384,12 +467,12 @@ def identical_bars(stocks):
     return list(plans.values())
 
 
-def write_legend(spreadsheet, row):
-    """The Legend title at ``row``, then one row per mark."""
-    spreadsheet.set("A" + str(row), translate("MaxProFrame", "Legend"))
+def write_legend(cells, row):
+    """Add to ``cells`` the Legend title at ``row``, then one row per mark."""
+    cells["A" + str(row)] = translate("MaxProFrame", "Legend")
     for offset, (mark, text) in enumerate(LEGEND, start=1):
-        spreadsheet.set("A" + str(row + offset), "'" + mark)
-        spreadsheet.set("B" + str(row + offset), translate("MaxProFrame", text))
+        cells["A" + str(row + offset)] = "'" + mark
+        cells["B" + str(row + offset)] = translate("MaxProFrame", text)
 
 
 def make_cut_list(
@@ -401,9 +484,9 @@ def make_cut_list(
 ) -> "FreeCAD.DocumentObject":
     """Write the cutting plan ``sorted_stocks`` ({"<material>_<family>_<size>": bars of ``best_fit_decreasing``}).
 
-    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name, rewritten from A1), else into a new sheet named
-    ``cutlist_name`` in ``doc`` (by default the active document). Lengths are in mm, angles in degrees. Returns the
-    sheet. No transaction, no recompute.
+    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has. Without it, or when that
+    could lose something of the user (``write_list``), into a new sheet named ``cutlist_name`` in ``doc`` (by default
+    the active document). Lengths are in mm, angles in degrees. Returns the sheet written. No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
 
@@ -412,14 +495,14 @@ def make_cut_list(
     else:
         spreadsheet = resolve_object(spreadsheet, doc)
 
-    spreadsheet.set("A1", translate("MaxProFrame", "Material"))
-    spreadsheet.set("B1", translate("MaxProFrame", "Stock"))
-    spreadsheet.set("C1", translate("MaxProFrame", "CutPart ID"))
-    spreadsheet.set("D1", translate("MaxProFrame", "Length"))
-    spreadsheet.set("E1", translate("MaxProFrame", "CutAngle1"))
-    spreadsheet.set("F1", translate("MaxProFrame", "CutAngle2"))
-    spreadsheet.set("G1", translate("MaxProFrame", "Ends"))
-    spreadsheet.set("H1", translate("MaxProFrame", "Quantity"))
+    cells = {"A1": translate("MaxProFrame", "Material")}
+    cells["B1"] = translate("MaxProFrame", "Stock")
+    cells["C1"] = translate("MaxProFrame", "CutPart ID")
+    cells["D1"] = translate("MaxProFrame", "Length")
+    cells["E1"] = translate("MaxProFrame", "CutAngle1")
+    cells["F1"] = translate("MaxProFrame", "CutAngle2")
+    cells["G1"] = translate("MaxProFrame", "Ends")
+    cells["H1"] = translate("MaxProFrame", "Quantity")
 
     row = 2
 
@@ -432,38 +515,38 @@ def make_cut_list(
             )
             if len(bars) > 1:
                 title += " " + translate("MaxProFrame", "×{} bars").format(len(bars))
-            spreadsheet.set("A" + str(row), title)
+            cells["A" + str(row)] = title
 
             for prof, quantity in parts:
                 cut_angle_1, cut_angle_2 = larger_angle_first(prof)
-                spreadsheet.set("B" + str(row), ", ".join(map(str, bars)))
-                spreadsheet.set("C" + str(row), prof["ID"])
-                spreadsheet.set("D" + str(row), str(prof["length"]))
-                spreadsheet.set("E" + str(row), "'" + localized(cut_angle_1))
-                spreadsheet.set("F" + str(row), "'" + localized(cut_angle_2))
-                spreadsheet.set("G" + str(row), "'" + prof["ends"])
-                spreadsheet.set("H" + str(row), str(quantity))
+                cells["B" + str(row)] = ", ".join(map(str, bars))
+                cells["C" + str(row)] = prof["ID"]
+                cells["D" + str(row)] = str(prof["length"])
+                cells["E" + str(row)] = "'" + localized(cut_angle_1)
+                cells["F" + str(row)] = "'" + localized(cut_angle_2)
+                cells["G" + str(row)] = "'" + prof["ends"]
+                cells["H" + str(row)] = str(quantity)
 
                 row += 1
 
         row += 1
 
     row += 1
-    spreadsheet.set("A" + str(row), translate("MaxProFrame", "Stock statistics"))
-    spreadsheet.set("B" + str(row), translate("MaxProFrame", "Length Used"))
-    spreadsheet.set("C" + str(row), translate("MaxProFrame", "Stock Used"))
-    spreadsheet.set("D" + str(row), translate("MaxProFrame", "Stock Count"))
+    cells["A" + str(row)] = translate("MaxProFrame", "Stock statistics")
+    cells["B" + str(row)] = translate("MaxProFrame", "Length Used")
+    cells["C" + str(row)] = translate("MaxProFrame", "Stock Used")
+    cells["D" + str(row)] = translate("MaxProFrame", "Stock Count")
     row += 1
     for stocks in sorted_stocks:
-        spreadsheet.set("A" + str(row), stocks)
-        spreadsheet.set("B" + str(row), f"{sum([s.used for s in sorted_stocks[stocks]])}")
-        spreadsheet.set("C" + str(row), f"{sum([s.length for s in sorted_stocks[stocks]])}")
-        spreadsheet.set("D" + str(row), f"{len(sorted_stocks[stocks])}")
+        cells["A" + str(row)] = stocks
+        cells["B" + str(row)] = f"{sum([s.used for s in sorted_stocks[stocks]])}"
+        cells["C" + str(row)] = f"{sum([s.length for s in sorted_stocks[stocks]])}"
+        cells["D" + str(row)] = f"{len(sorted_stocks[stocks])}"
 
         row += 1
 
-    write_legend(spreadsheet, row + 1)
-    return spreadsheet
+    write_legend(cells, row + 1)
+    return write_list(spreadsheet, cells, cutlist_name)
 
 
 def is_bom_source(obj):
@@ -501,10 +584,12 @@ def make_bom_from_objects(
     "<label>_BOM" for one object, else "BOM"; the cut list is "<name>_CutList". ``full_parent_path``: the Parent
     column names every level. ``include_links``: list the links too. ``group``: one row per identical piece or link.
     ``stock_length`` and ``kerf`` (mm): the bars the cut list fits pieces in, and the saw cut. ``bom_spreadsheet`` and
-    ``cutlist_spreadsheet``: existing sheets (or their Names) to rewrite instead of new ones.
+    ``cutlist_spreadsheet``: existing sheets (or their Names) whose list is replaced, instead of new ones.
+    A sheet where that could lose something of the user is left as it is, and its list goes to a new one with a
+    warning in the Report view (``write_list``).
 
-    Returns (BOM sheet, cut list sheet or None). ValueError, before anything is written, for a Name in no object or an
-    object a BOM cannot list. No transaction, no recompute.
+    Returns the sheets written (BOM, cut list or None). ValueError, before anything is written, for a Name in no object
+    or an object a BOM cannot list. No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
     objects = [resolve_object(obj, doc) for obj in objects]

@@ -319,9 +319,12 @@ create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None
 - `make_bom_from_objects` writes the BOM of pieces, links, groups, Parts or fusions, as Create BOM does, and with
   `cut_list=True` the cut list in `stock_length` bars with `kerf`. The BOM sheet is `name` (by default
   `<label>_BOM` for one object, else `BOM`), the cut list `<name>_CutList`; `bom_spreadsheet` and
-  `cutlist_spreadsheet` rewrite existing sheets. It returns both sheets.
+  `cutlist_spreadsheet` take existing sheets, whose list is replaced from A1; what the user added beside or below
+  stays. A sheet where something of the user could be lost (a changed list, content or merged cells where the new list
+  goes, cells but no record of a MaxProFrame list) is left as it is and its list goes to a new sheet, with a warning in
+  the Report view. It returns both sheets as written: use them, they may not be the ones you passed.
 - `make_bom` and `make_cut_list` are the lower-level writers it uses (rows of `create_bom.traverse_assembly`, bars of
-  `best_fit.best_fit_decreasing`); each returns its sheet.
+  `best_fit.best_fit_decreasing`); each returns the sheet it wrote, by the same rule.
 
 ```python
 from freecad.maxproframe._utils import get_profiles_and_links_from_document
