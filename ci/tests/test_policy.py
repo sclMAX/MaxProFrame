@@ -1412,7 +1412,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         expected_actions = {
             "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1": 3,
             "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0": 2,
-            "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2": 2,
+            "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2": 3,
         }
         for action_ref, count in expected_actions.items():
             actual_count = self.content.count(action_ref)
@@ -1436,7 +1436,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
 
         # Verify all uses: references in workflow use a 40-character hex SHA
         uses_lines = [line.strip() for line in self.content.splitlines() if line.strip().startswith("uses:")]
-        self.assertEqual(len(uses_lines), 9, f"Expected exactly 9 uses steps, found {len(uses_lines)}")
+        self.assertEqual(len(uses_lines), 10, f"Expected exactly 10 uses steps, found {len(uses_lines)}")
         sha_pattern = re.compile(r"^uses:\s+actions/[a-zA-Z0-9_-]+@([0-9a-f]{40})\s+#\s+v[0-9.]+$")
         for line in uses_lines:
             self.assertRegex(
