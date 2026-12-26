@@ -24,6 +24,10 @@ user's decisions.
 - F2 [S3] change-based module selection (static import graph of tests/ and freecad/), run_tests.py option, multiple
   modules per run, fallback, host tests. route=worker (parallel with F1); commit=11cd0d3 [x]
 - F3 [S1, S2, S3] docs: docs/local-freecad-testing.md and docs/ci.md. route=parent; commit=(F3 commit) [x]
+- F5 [S2, S3] native review advisories (lineage review-e83fd4470567acf8, approved): `__init__.py` nodes named with
+  their `__init__` segment make --affected under-select through package imports (R3-init-package-edges); durations
+  lost when a run is killed or crashes: append per test, aggregate at the end (R4-001); host test wall-clock upper
+  bound can flake (R3-durations-wallclock-upper-bound). route=tbd; commit=
 - F4 [S4] measure a full local run with F1, then speed up the top offenders (shared setup, cheaper language switch).
   route=tbd after data; commit=
 
