@@ -28,7 +28,7 @@ user's decisions.
   their `__init__` segment make --affected under-select through package imports (R3-init-package-edges); durations
   lost when a run is killed or crashes: append per test, aggregate at the end (R4-001); host test wall-clock upper
   bound can flake (R3-durations-wallclock-upper-bound); verifier blocker B1 (L5); a repeated selector runs twice
-  (FU1). route=worker; commit=
+  (FU1). route=worker; commit=(F5 commit) [x]
 - F4 [S4] speed up the top offenders from the CI durations (L6), without weakening assertions or isolation.
   F4a test_folded_bar_panel + test_drill_hole_panel; F4b interlock / miter-finger / lost-face-probe modules.
   route=2 workers in parallel (disjoint test files); commit=
@@ -62,3 +62,9 @@ user's decisions.
   test_folded_geometry 42 s, test_miter_finger_panel 40 s, test_drill_hole_folded_bar 39 s, test_end_miter_folded_bar
   35 s, test_headless_trims 33 s (all fixture). Shards are balanced by test count; the slowest shard varies by
   runner, so duration-weighted sharding is not taken up.
+- L7 (F5 evidence, worker): RED 8 failures in test_affected_tests (rules a/c/d, __init__ naming, 4 real-tree
+  cases), 2F+1E in test_durations (killed run, no jsonl), 2 in test_test_selection (duplicates, stale jsonl); GREEN
+  host suite 306 OK. Real-tree scan: 71 paths, 635 test/path pairs, 0 gaps. Native smoke: --test test_profile_factory
+  twice + test_scripting_doc ran 37 distinct tests, durations.json + durations.jsonl (37 lines), stdout.log empty.
+  describe.py now selects 157 modules, docs/scripting.md 1, docs/ci.md 0, version.py 208. Parent: CI upload step
+  also keeps durations.jsonl.

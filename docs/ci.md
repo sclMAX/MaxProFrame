@@ -58,15 +58,23 @@ Unknown valid names produce failed unittest loader tests, never a skip or succes
 
 `--affected [BASE]` (default `origin/main`, not combined with `--test`) runs the test modules whose imports reach a
 file changed since BASE, uncommitted and untracked files included (`ci/affected_tests.py`, a static `ast` import
-graph of `tests/` and `freecad/maxproframe/`). Changes it cannot map run the full suite and print the reason:
-`ci/`, `freecad/maxproframe/resources/`, `__init__.py`, `init.py`, `init_gui.py`, non-Python files in `freecad/`,
-unparsable modules and anything outside the graph (`.github/`, `tools/`, `package.xml`). Changes to `docs/`, `odd/`
-and Markdown files only run nothing and exit 0 before FreeCAD starts; an unknown BASE exits 1.
+graph of `tests/` and `freecad/maxproframe/`; importing a submodule also imports its packages). The strings in a
+`tests/` module count too, docstrings aside: a `freecad.maxproframe.X` name in a child-process script or a document
+fixture is an import of X; a computed name (`"freecad.maxproframe." + name`) or a path into the package outside
+`resources/` (sources read by path) depends on every runtime module; a doc it reads (`"docs/scripting.md"`, or
+`"docs"` and `"scripting.md"`) and a `tests/` data file named with its directory select it. Changes it cannot map
+run the full suite and print the reason: `ci/`, `freecad/maxproframe/resources/`, `__init__.py`, `init.py`,
+`init_gui.py`, non-Python files in `freecad/`, `tests/` files no test names, unparsable modules and anything outside
+the graph (`.github/`, `tools/`, `package.xml`). A doc a test reads, such as `docs/scripting.md`, runs that test;
+other changes to `docs/`, `odd/` and Markdown files run nothing and exit 0 before FreeCAD starts; an unknown BASE
+exits 1. A test selected twice (`--test a --test a`, or a module and one of its classes) runs once.
 `python3 ci/affected_tests.py --explain [--base BASE | --paths PATH...]` shows the selection and its import chains.
 
 Each run writes `durations.json` beside `tests.log` (per test: id, module, class, seconds with setUp and tearDown,
 outcome; per module: seconds, tests, class fixture seconds) and ends `tests.log` with the slowest tests and modules.
-The macro's stdout stays the JSON summary alone. CI uploads `durations.json` of every shard as the
+`durations.jsonl` gets one line per test as it finishes (the same fields), so a run killed by its timeout or a crash
+still leaves the durations of every test it finished.
+The macro's stdout stays the JSON summary alone. CI uploads `durations.json` and `durations.jsonl` of every shard as the
 `test-durations-<target>-shard-<n>` artifact, also when the run passes.
 
 Without `--test`, discovery still runs the entire suite, even if `FF_TEST` was

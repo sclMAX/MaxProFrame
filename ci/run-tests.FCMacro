@@ -15,12 +15,15 @@ reports_dir = os.environ.get("FF_REPORTS", os.path.join(root, "reports"))
 os.makedirs(reports_dir, exist_ok=True)
 startup_log_path = os.path.join(reports_dir, "startup.log")
 durations_path = os.path.join(reports_dir, "durations.json")
+# One line per finished test, flushed as it finishes: what a killed or crashed run leaves of its durations.
+durations_lines_path = os.path.join(reports_dir, "durations.jsonl")
 # A run that ends before its report (wrong runtime, crash, timeout) must not leave a previous run's durations behind.
-try:
-    if os.path.isfile(durations_path):
-        os.remove(durations_path)
-except OSError as exc:
-    sys.stderr.write(f"durations: cannot remove the stale {durations_path}: {type(exc).__name__}: {exc}\n")
+for stale_path in (durations_path, durations_lines_path):
+    try:
+        if os.path.isfile(stale_path):
+            os.remove(stale_path)
+    except OSError as exc:
+        sys.stderr.write(f"durations: cannot remove the stale {stale_path}: {type(exc).__name__}: {exc}\n")
 
 
 class ImmediateDetailsResult(unittest.TextTestResult):
@@ -50,7 +53,8 @@ class ImmediateDetailsResult(unittest.TextTestResult):
 
 
 class DurationsResult(ImmediateDetailsResult):
-    """Also times each test from startTest to stopTest, so setUp and tearDown included, for durations.json (S2).
+    """Also times each test from startTest to stopTest, so setUp and tearDown included, for durations.json (S2), and
+    appends each finished test to durations.jsonl as it finishes.
 
     The time between two tests (tearDownClass of the previous class, setUpClass and module fixtures) goes to the class
     of the next test; the time after the last test to its class. Timing never changes the run: its first error goes to
@@ -65,6 +69,7 @@ class DurationsResult(ImmediateDetailsResult):
         self._test = None
         self._row = None
         self._started = self._stopped = time.perf_counter()
+        self._lines = None
 
     def _guard(self, action, *args):
         if not self.recording:
@@ -94,6 +99,8 @@ class DurationsResult(ImmediateDetailsResult):
         now = time.perf_counter()
         self._row["seconds"] = now - self._started
         self.timings.append(self._row)
+        self._lines.write(json.dumps(dict(self._row, seconds=round(self._row["seconds"], 4))) + "\n")
+        self._lines.flush()
         self._stopped = now
         self._test = self._row = None
 
@@ -102,14 +109,20 @@ class DurationsResult(ImmediateDetailsResult):
         if test is self._test:
             self._row["outcome"] = outcome
 
+    def _open_lines(self):
+        self._lines = open(durations_lines_path, "a", encoding="utf-8")
+        self._stopped = time.perf_counter()
+
     def startTestRun(self):
         super().startTestRun()
-        self._guard(lambda: setattr(self, "_stopped", time.perf_counter()))
+        self._guard(self._open_lines)
 
     def stopTestRun(self):
         if self.timings:
             last = self.timings[-1]
             self._guard(self._fixture, (last["module"], last["class"]), time.perf_counter())
+        if self._lines is not None:
+            self._guard(self._lines.close)
         super().stopTestRun()
 
     def startTest(self, test):
@@ -147,7 +160,10 @@ class DurationsResult(ImmediateDetailsResult):
     def addSubTest(self, test, subtest, err):
         super().addSubTest(test, subtest, err)
         if err is not None:
-            self._guard(self._outcome, test, "fail" if issubclass(err[0], test.failureException) else "error")
+            self._guard(self._subtest_outcome, test, err)
+
+    def _subtest_outcome(self, test, err):
+        self._outcome(test, "fail" if issubclass(err[0], test.failureException) else "error")
 
 
 def durations_report(result):

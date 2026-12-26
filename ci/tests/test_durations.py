@@ -118,10 +118,17 @@ class DurationsTest(unittest.TestCase):
             self.assertEqual(test_id.rsplit(".", 2)[0], row["module"])
             self.assertEqual(test_id.rsplit(".", 2)[1], row["class"])
             self.assertIsInstance(row["seconds"], float)
-        # setUp runs inside the test's time; setUpClass does not.
+        # setUp runs inside the test's time; setUpClass goes to the class fixture. Test and fixture times are disjoint
+        # intervals, so the fixture holding the whole setUpClass sleep proves the test does not: lower bounds only,
+        # which a loaded runner cannot break.
         self.assertGreaterEqual(tests["test_mod_a.Slow.test_fails"]["seconds"], 0.15)
-        self.assertLess(tests["test_mod_a.Slow.test_fails"]["seconds"], 0.3)
+        slow = next(row for row in self.durations()["modules"] if row["module"] == "test_mod_a")
+        self.assertGreaterEqual(slow["fixture_seconds"], 0.3)
         self.assertGreaterEqual(tests["test_mod_b.Mixed.test_sleeps"]["seconds"], 0.05)
+        # durations.jsonl holds the same tests, one line each, in run order.
+        lines = [json.loads(line) for line in (self.reports / "durations.jsonl").read_text().splitlines()]
+        self.assertEqual([row["id"] for row in self.durations()["tests"]], [row["id"] for row in lines])
+        self.assertEqual("fail", {row["id"]: row for row in lines}["test_mod_b.Mixed.test_subtest_fails"]["outcome"])
 
     def test_module_totals_count_tests_and_class_fixtures_and_add_up_to_the_total(self):
         self.run_macro()
@@ -163,7 +170,31 @@ class DurationsTest(unittest.TestCase):
         self.run_macro()
 
         self.assertEqual(26, len(self.durations()["tests"]))
-        self.assertEqual(["durations.json"], sorted(p.name for p in self.reports.glob("durations*")))
+        self.assertEqual(["durations.json", "durations.jsonl"], sorted(p.name for p in self.reports.glob("durations*")))
+
+    def test_a_run_killed_mid_way_keeps_every_finished_test_in_durations_jsonl(self):
+        (self.reports / "durations.jsonl").write_text('{"id": "stale"}\n')
+        (self.root / "tests" / "test_zz_killed.py").write_text(
+            "import os, signal, unittest\n"
+            "class Killed(unittest.TestCase):\n"
+            " def test_kill(self): os.kill(os.getpid(), signal.SIGKILL)\n"
+        )
+        env = dict(os.environ, FF_ROOT=str(self.root), FF_REPORTS=str(self.reports), FF_TARGET="stable")
+        for name in ("FF_SHARD", "FF_TEST", "FF_SHUFFLE_SEED"):
+            env.pop(name, None)
+        proc = subprocess.run(
+            [sys.executable, str(self.driver), str(test_policy.CI_DIR / "run-tests.FCMacro")],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(-9, proc.returncode)
+        self.assertFalse((self.reports / "durations.json").exists())
+        rows = [json.loads(line) for line in (self.reports / "durations.jsonl").read_text().splitlines()]
+        self.assertEqual(26, len(rows), "every test that finished before the kill, and no stale line")
+        self.assertNotIn("test_zz_killed.Killed.test_kill", {row["id"] for row in rows})
+        self.assertEqual({"id", "module", "class", "seconds", "outcome"}, set(rows[0]))
 
     def test_a_run_that_ends_before_its_report_leaves_no_stale_durations(self):
         (self.reports / "durations.json").write_text("{}")

@@ -129,6 +129,118 @@ class TestSelection(unittest.TestCase):
         self.assertIn("freecad/maxproframe/broken.py", result.fallback)
 
 
+# Tests that reach runtime modules, docs and data without an import statement, and a runtime subpackage.
+HIDDEN_TREE = {
+    "freecad/maxproframe/__init__.py": "",
+    "freecad/maxproframe/core.py": "",
+    "freecad/maxproframe/listed.py": "",
+    "freecad/maxproframe/fixture_target.py": "",
+    "freecad/maxproframe/pkg/__init__.py": "from . import sibling\nfrom .leaf import x\n",
+    "freecad/maxproframe/pkg/sibling.py": "",
+    "freecad/maxproframe/pkg/leaf.py": "x = 1\n",
+    "tests/test_child_script.py": 'SCRIPT = """\nimport freecad.maxproframe.core\n'
+    'from freecad.maxproframe import (\n    listed,\n)\n"""\n',
+    "tests/test_fixture.py": 'XML = \'<Python module="freecad.maxproframe.fixture_target" class="X"/>\'\n',
+    "tests/test_concat.py": 'SCRIPT = """\nfor name in NAMES:\n'
+    '    importlib.import_module("freecad.maxproframe." + name)\n"""\n',
+    "tests/test_fstring.py": 'def name(x):\n    return f"freecad.maxproframe.{x}"\n',
+    "tests/test_by_path.py": 'ROOT = Path(__file__).parents[1] / "freecad" / "maxproframe"\n'
+    'TEXT = (ROOT / "core.py").read_text()\n',
+    "tests/test_resource_path.py": 'ICON = "freecad/maxproframe/resources/icons/a.svg"\n',
+    "tests/test_doc_parts.py": 'DOC = REPO / "docs" / "guide.md"\n',
+    "tests/test_doc_literal.py": 'TEXT = open("docs/sub/other.md").read()\n',
+    "tests/test_doc_dir.py": 'PAGES = (REPO / "docs").glob("*.md")\n',
+    "tests/test_data.py": 'DATA = HERE / "data" / "sample.FCStd"\n',
+    "tests/test_docstring.py": '"""Prose: freecad.maxproframe.core, freecad/maxproframe, docs/guide.md."""\n',
+    "tests/test_pkg.py": "import freecad.maxproframe.pkg\n",
+    "tests/test_pkg_child.py": "from freecad.maxproframe.pkg.leaf import x\n",
+    "docs/guide.md": "",
+    "docs/sub/other.md": "",
+    "docs/unread.md": "",
+    "tests/data/sample.FCStd": "x",
+    "tests/data/unknown.FCStd": "x",
+}
+# Every runtime module reaches them: a computed module name or package files read by path.
+EVERY_RUNTIME_MODULE = {"test_by_path", "test_concat", "test_fstring"}
+
+
+class TestHiddenDependencies(unittest.TestCase):
+    """S3: string scripts, fixtures, computed names, package paths, docs and data that tests read."""
+
+    def setUp(self):
+        self.root = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        make_tree(self.root, HIDDEN_TREE)
+
+    def selected(self, *paths):
+        result = tool().select(self.root, list(paths))
+        self.assertIsNone(result.fallback)
+        return set(result.modules)
+
+    def test_a_module_named_in_a_string_is_an_import(self):
+        self.assertEqual(self.selected("freecad/maxproframe/core.py"), {"test_child_script"} | EVERY_RUNTIME_MODULE)
+        self.assertEqual(self.selected("freecad/maxproframe/listed.py"), {"test_child_script"} | EVERY_RUNTIME_MODULE)
+        self.assertEqual(
+            self.selected("freecad/maxproframe/fixture_target.py"), {"test_fixture"} | EVERY_RUNTIME_MODULE
+        )
+
+    def test_docstrings_and_resource_paths_are_not_dependencies(self):
+        selected = self.selected("freecad/maxproframe/core.py", "docs/guide.md")
+        self.assertNotIn("test_docstring", selected)
+        self.assertNotIn("test_resource_path", selected)
+
+    def test_docs_a_test_reads_select_it(self):
+        result = tool().select(self.root, ["docs/guide.md"])
+        self.assertEqual(result.modules, ["test_doc_dir", "test_doc_parts"])
+        self.assertEqual(result.reasons["test_doc_parts"], "docs/guide.md (changed)")
+        self.assertEqual(self.selected("docs/sub/other.md"), {"test_doc_dir", "test_doc_literal"})
+        self.assertEqual(self.selected("docs/unread.md"), {"test_doc_dir"})
+
+    def test_test_data_selects_the_tests_naming_it_and_unknown_data_falls_back(self):
+        self.assertEqual(self.selected("tests/data/sample.FCStd"), {"test_data"})
+        result = tool().select(self.root, ["tests/data/unknown.FCStd"])
+        self.assertEqual(result.modules, [])
+        self.assertIn("tests/data/unknown.FCStd is test infrastructure", result.fallback)
+
+    def test_package_init_has_the_package_name_and_its_relative_imports_resolve_against_it(self):
+        self.assertEqual(tool().module_name("freecad/maxproframe/pkg/__init__.py"), "freecad.maxproframe.pkg")
+        for path in ("freecad/maxproframe/pkg/sibling.py", "freecad/maxproframe/pkg/leaf.py"):
+            with self.subTest(path=path):
+                # Importing pkg.leaf runs pkg/__init__.py first, so test_pkg_child reaches the sibling too.
+                self.assertEqual(self.selected(path), {"test_pkg", "test_pkg_child"} | EVERY_RUNTIME_MODULE)
+
+
+class TestRealTreeHiddenDependencies(unittest.TestCase):
+    """S3: tests that reach runtime code or docs without an import statement are still selected."""
+
+    ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+    def selected(self, path):
+        result = tool().select(self.ROOT, [path])
+        return None if result.fallback else set(result.modules)
+
+    def assertRuns(self, path, test):
+        modules = self.selected(path)
+        if modules is not None:  # a full-suite fallback runs it too
+            self.assertIn(test, modules, f"{path} must select {test}")
+
+    def test_child_process_imports_select_the_headless_tests(self):
+        for name in ("describe", "drill_hole", "tab_interlock", "folded_corner"):
+            self.assertRuns(f"freecad/maxproframe/{name}.py", "test_headless_import")
+        for name in ("drill_hole", "create_notch_tool", "tab_interlock", "folded_corner"):
+            self.assertRuns(f"freecad/maxproframe/{name}.py", "test_headless_trims")
+
+    def test_the_scripting_doc_runs_its_test(self):
+        self.assertRuns("docs/scripting.md", "test_scripting_doc")
+        self.assertRuns("freecad/maxproframe/describe.py", "test_scripting_doc")
+
+    def test_source_read_by_path_selects_its_reader(self):
+        self.assertRuns("freecad/maxproframe/library_manager_dialog.py", "test_library_translations")
+
+    def test_a_module_named_in_a_fixture_selects_its_test(self):
+        self.assertRuns("freecad/maxproframe/parametric_line.py", "test_section_asset_guard_callers")
+
+
 class TestChangedPathsAndCommand(unittest.TestCase):
     def setUp(self):
         self.root = pathlib.Path(tempfile.mkdtemp())

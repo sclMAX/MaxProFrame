@@ -79,11 +79,12 @@ class TestSelection(unittest.TestCase):
         self.assertFalse(dump.exists())
 
     def test_stale_durations_are_removed_before_a_run(self):
-        stale = self.fixture.reports_dir / "durations.json"
-        stale.write_text("stale", encoding="utf-8")
+        stale = [self.fixture.reports_dir / name for name in ("durations.json", "durations.jsonl")]
+        for path in stale:
+            path.write_text("stale", encoding="utf-8")
         proc = self.run_args(env=dict(FAKE_EXIT_CODE="7"))
         self.assertEqual(proc.returncode, 7)
-        self.assertFalse(stale.exists())
+        self.assertEqual([], [path.name for path in stale if path.exists()])
 
     def test_help_documents_test_and_affected(self):
         done = subprocess.run(
@@ -318,3 +319,34 @@ class TestSelectedShards(unittest.TestCase):
         self.assertEqual(sorted(parts), sorted(whole))
         result = unittest.TextTestRunner(stream=io.StringIO()).run(selected_suite(tests, selection))
         self.assertEqual(result.testsRun, 4)
+
+    def test_repeated_selectors_run_each_test_once_in_first_seen_order(self):
+        import io
+
+        from ci.run_tests import flatten_suite, selected_suite
+
+        tests = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tests)
+        for module in ("test_m1", "test_m2"):
+            (tests / f"{module}.py").write_text(
+                "import unittest\nclass Case(unittest.TestCase):\n def test_a(self): pass\n def test_b(self): pass\n"
+            )
+            self.addCleanup(sys.modules.pop, module, None)
+        self.addCleanup(lambda: [sys.path.remove(p) for p in list(sys.path) if p == str(tests.resolve())])
+
+        def ids(selection):
+            return [test.id() for test in flatten_suite(selected_suite(tests, selection))]
+
+        self.assertEqual(ids("test_m1,test_m1"), ["test_m1.Case.test_a", "test_m1.Case.test_b"])
+        self.assertEqual(
+            ids("test_m1.Case.test_b,test_m2.Case.test_a,test_m1,test_m2.Case"),
+            ["test_m1.Case.test_b", "test_m2.Case.test_a", "test_m1.Case.test_a", "test_m2.Case.test_b"],
+        )
+        result = unittest.TextTestRunner(stream=io.StringIO()).run(selected_suite(tests, "test_m1,test_m1.Case"))
+        self.assertEqual((result.testsRun, result.wasSuccessful()), (2, True))
+        # Distinct modules that fail to import keep one error each, as before.
+        for module in ("test_bad1", "test_bad2"):
+            (tests / f"{module}.py").write_text("raise RuntimeError('broken')\n")
+            self.addCleanup(sys.modules.pop, module, None)
+        result = unittest.TextTestRunner(stream=io.StringIO()).run(selected_suite(tests, "test_bad1,test_bad2"))
+        self.assertEqual((result.testsRun, len(result.errors)), (2, 2))

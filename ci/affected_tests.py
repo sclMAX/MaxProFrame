@@ -2,10 +2,16 @@
 """Select the native test modules a change can reach, from a static import graph (no FreeCAD needed).
 
 The graph covers freecad/maxproframe/**.py and tests/*.py: `import`, `from ... import` (relative too) and
-`importlib.import_module` / `importlib.util.find_spec` / `__import__` with a string literal. A module that imports
-with a computed name depends on every runtime module. A test module is selected when it, or a module it reaches
-through its imports, changed. A change the graph cannot map (ci/, resources, startup files, files that are not
-plain modules) selects the full suite; documentation selects nothing.
+`importlib.import_module` / `importlib.util.find_spec` / `__import__` with a string literal; importing `a.b.c` also
+imports the packages `a.b` and `a`. A module that imports with a computed name depends on every runtime module.
+The tests/ modules also reach what their strings (docstrings aside) name without an import statement: a
+`freecad.maxproframe.X` name (a child-process script, a document fixture) imports X; a `freecad.maxproframe.` prefix
+with nothing after it (a computed name) or a path into the package outside resources/ (sources read by path)
+depends on every runtime module; a docs path read by the test (`docs/x.md`, or "docs" with "x.md") maps that doc
+to it, and "docs" with no existing doc name maps every doc; a tests/ data file named with its directory
+("data" with "x.FCStd", or "data/x.FCStd") maps to it. A test module is selected when it, or a module it reaches,
+changed. A change the graph cannot map (ci/, resources, startup files, tests/ files that are not plain modules nor
+named data) selects the full suite; documentation no test reads selects nothing.
 
 Changed paths: `git diff <base>...HEAD` plus uncommitted and untracked files, or the explicit --paths.
 """
@@ -14,6 +20,7 @@ import argparse
 import ast
 import collections
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -24,6 +31,13 @@ RESOURCES_DIR = PACKAGE_DIR / "resources"
 STARTUP_FILES = {"__init__.py", "init.py", "init_gui.py"}
 IMPORT_CALLS = {"import_module", "find_spec", "__import__"}
 DEFAULT_BASE = "origin/main"
+DOC_TOPS = ("docs", "odd")
+# What a tests/ string names: a runtime module, the modules of a `from freecad.maxproframe import ...` script line,
+# the bare prefix of a computed module name and a path into the package (resources aside).
+NAMED_MODULE = re.compile(r"\bfreecad\.maxproframe\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
+FROM_PACKAGE = re.compile(r"\bfrom\s+freecad\.maxproframe\s+import\s+\(?([\w\s,]+)")
+COMPUTED_NAME = re.compile(r"\bfreecad\.maxproframe\.(?![A-Za-z_])")
+PACKAGE_PATH = re.compile(r"freecad[/\\]+maxproframe(?![/\\]+resources\b)")
 
 Selection = collections.namedtuple("Selection", "modules fallback reasons")
 
@@ -36,16 +50,35 @@ def module_name(path):
     if path.parent == pathlib.PurePosixPath("tests"):
         return path.stem
     if PACKAGE_DIR in path.parents and RESOURCES_DIR not in path.parents:
-        return ".".join(path.with_suffix("").parts)
+        parts = path.with_suffix("").parts
+        return ".".join(parts[:-1] if path.name == "__init__.py" else parts)
     return None
 
 
-def imported_names(tree, name, is_package):
-    """The names one module's AST imports, and whether it imports a computed name."""
-    package = name.split(".") if is_package else name.split(".")[:-1]
+def named_modules(texts):
+    """The runtime modules ``texts`` name, and whether they name a computed one or read package files by path."""
     names, dynamic = set(), False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
+    for text in texts:
+        names.update(f"{PACKAGE}.{match}" for match in NAMED_MODULE.findall(text))
+        for group in FROM_PACKAGE.findall(text):
+            names.update(f"{PACKAGE}.{alias.split()[0]}" for alias in group.split(",") if alias.split())
+        if text == "maxproframe" or COMPUTED_NAME.search(text) or PACKAGE_PATH.search(text):
+            dynamic = True
+    return names, dynamic
+
+
+def imported_names(tree, name, is_package):
+    """The names one module's AST imports, whether it imports a computed name, and the string constants of its code
+    (f-string parts included, docstrings left out)."""
+    package = name.split(".") if is_package else name.split(".")[:-1]
+    names, dynamic, prose, texts = set(), False, set(), set()
+    for node in ast.walk(tree):  # Breadth first: an expression statement comes before its value.
+        if isinstance(node, ast.Expr):
+            prose.add(id(node.value))
+        elif isinstance(node, ast.Constant):
+            if isinstance(node.value, str) and id(node) not in prose:
+                texts.add(node.value)
+        elif isinstance(node, ast.Import):
             names.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             parts = package[: len(package) - node.level + 1] if node.level else []
@@ -63,13 +96,16 @@ def imported_names(tree, name, is_package):
             else:
                 dynamic = True
     names.discard("")
-    return names, dynamic
+    # Importing a.b.c runs a/__init__.py and a/b/__init__.py first.
+    names.update(full.rsplit(".", count)[0] for full in list(names) for count in range(1, full.count(".") + 1))
+    return names, dynamic, texts
 
 
 def import_graph(root):
-    """(importers by imported name, modules with computed imports, test modules, parse errors) of the tree."""
+    """(importers by imported name, modules with computed imports, test modules, parse errors, tests/ module
+    strings) of the tree."""
     root = pathlib.Path(root)
-    importers, dynamic, tests, errors = collections.defaultdict(set), set(), set(), []
+    importers, dynamic, tests, errors, texts = collections.defaultdict(set), set(), set(), [], {}
     files = sorted(root.glob(f"{PACKAGE_DIR}/**/*.py")) + sorted(root.glob("tests/*.py"))
     for path in files:
         relative = path.relative_to(root).as_posix()
@@ -81,21 +117,43 @@ def import_graph(root):
         except (SyntaxError, UnicodeDecodeError, ValueError) as exc:
             errors.append(f"{relative} cannot be parsed ({type(exc).__name__})")
             continue
-        names, computed = imported_names(tree, name, path.name == "__init__.py")
+        names, computed, strings = imported_names(tree, name, path.name == "__init__.py")
+        if relative.startswith("tests/"):
+            texts[name] = strings
+            named, by_path = named_modules(strings)
+            names |= named
+            computed = computed or by_path
         for imported in names:
             importers[imported].add(name)
         if computed:
             dynamic.add(name)
         if relative.startswith("tests/test_"):
             tests.add(name)
-    return importers, dynamic, tests, errors
+    return importers, dynamic, tests, errors, texts
+
+
+def readers(root, path, texts):
+    """The tests/ modules whose strings name the docs or tests/ data ``path``: the whole path, or a directory of it
+    with its file name; a doc directory named with no existing doc name in it means every doc there."""
+    pure = pathlib.PurePosixPath(path)
+    found = set()
+    for name, values in texts.items():
+        if any(path in text for text in values):
+            found.add(name)
+        elif any(part in values for part in pure.parent.parts) and any(pure.name in text for text in values):
+            found.add(name)
+        elif pure.parts[0] in DOC_TOPS and pure.parts[0] in values:
+            docs = {file.name for file in (pathlib.Path(root) / pure.parts[0]).rglob("*") if file.is_file()}
+            if not any(doc in text for text in values for doc in docs):
+                found.add(name)
+    return found
 
 
 def classify(path, importers):
     """'docs', 'graph' or the reason the change selects the full suite."""
     pure = pathlib.PurePosixPath(path)
     top = pure.parts[0] if pure.parts else ""
-    if top in ("docs", "odd") or (pure.suffix == ".md" and top != "freecad"):
+    if top in DOC_TOPS or (pure.suffix == ".md" and top != "freecad"):
         return "docs"
     if top == "ci":
         return f"{path} is ci/ test infrastructure (runner, macro, diagnostics)"
@@ -120,13 +178,20 @@ def classify(path, importers):
 def select(root, paths):
     """The test modules the changed ``paths`` reach, or the full-suite fallback reason."""
     root = pathlib.Path(root)
-    importers, dynamic, tests, errors = import_graph(root)
+    importers, dynamic, tests, errors, texts = import_graph(root)
     fallbacks, changed = list(errors), []
     for path in paths:
         kind = classify(path, importers)
         if kind == "graph":
             changed.append(module_name(path))
-        elif kind != "docs":
+            continue
+        # A doc or a tests/ data file a test reads is a node its readers import.
+        if kind == "docs" or (path.startswith("tests/") and module_name(path) is None):
+            importers[path] = readers(root, path, texts)
+            if importers[path]:
+                changed.append(path)
+                continue
+        if kind != "docs":
             fallbacks.append(kind)
     if fallbacks:
         return Selection([], "; ".join(fallbacks), {})

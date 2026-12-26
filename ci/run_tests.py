@@ -172,7 +172,7 @@ def selected_suite(tests_dir, selector, shuffle_seed=None, shard=None):
     return suite if shuffle_seed is None else shuffled(suite, shuffle_seed)
 
 
-def _selected_suite(tests_dir, selector):
+def _selected_suite(tests_dir, selector, loaded=None):
     """Discover only the local module; resolve attributes without further imports."""
     import importlib.util
     import types
@@ -182,10 +182,19 @@ def _selected_suite(tests_dir, selector):
     if selector is None:
         return loader.discover(str(tests_dir), pattern="test_*.py")
     if "," in selector:
-        return unittest.TestSuite([_selected_suite(tests_dir, part) for part in selector.split(",")])
+        # A test that several selectors name (repeated, or a module and one of its classes) runs once, where it
+        # first appears; each module is imported once. Import-error placeholders all share one id: kept each.
+        loaded, tests = {}, {}
+        for part in selector.split(","):
+            for test in flatten_suite(_selected_suite(tests_dir, part, loaded)):
+                tests.setdefault(id(test) if isinstance(test, unittest.FunctionTestCase) else test.id(), test)
+        return unittest.TestSuite(tests.values())
     if not valid_test_selector(selector):
         raise ValueError("invalid test selector")
     module_name, _, suffix = selector.partition(".")
+    if loaded is not None and module_name in loaded:
+        module = loaded[module_name]
+        return loader.loadTestsFromName(suffix, module) if suffix else loader.loadTestsFromModule(module)
     tests_dir = pathlib.Path(tests_dir).resolve()
     module_path = tests_dir / (module_name + ".py")
     if not module_path.is_file() or module_path.resolve().parent != tests_dir:
@@ -203,6 +212,8 @@ def _selected_suite(tests_dir, selector):
             raise error
 
         return unittest.TestSuite([unittest.FunctionTestCase(import_error)])
+    if loaded is not None:
+        loaded[module_name] = module
     if suffix:
         return loader.loadTestsFromName(suffix, module)
     return loader.loadTestsFromModule(module)
@@ -251,8 +262,8 @@ def main() -> None:
         const="origin/main",
         metavar="BASE",
         help="Run only the test modules whose imports reach a file changed since BASE (default: origin/main), "
-        "including uncommitted and untracked files (see ci/affected_tests.py); run nothing when only docs changed "
-        "and the full suite when a change cannot be mapped",
+        "including uncommitted and untracked files (see ci/affected_tests.py); a doc a test reads runs that test, "
+        "other docs run nothing, and a change that cannot be mapped runs the full suite",
     )
     parser.add_argument(
         "--no-crash-rerun",
@@ -331,6 +342,7 @@ def main() -> None:
         "native-stacks.jsonl",
         "native-inferior.pid",
         "durations.json",
+        "durations.jsonl",
     ):
         stale_file = reports_dir / stale_name
         if stale_file.is_file():
