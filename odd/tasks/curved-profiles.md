@@ -199,3 +199,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L24 (2026-12-26, user decision): one piece per edge in a tilted sketch: "Alinear también los rectos de esa cadena
   (recomendado)": "Los rectos tangentes a una curva toman la orientación de la curva, así las caras coinciden para
   soldar. Los demás perfiles rectos no cambian."
+- L25 (gentle-ai-verify on c2588e4; CI green, run 51985634943): B1, B2, F1, F2 gone (300 recomputes of the frozen case,
+  503 random 3D chains, 26 offsets around the axis), S4, S10, S11 met, 400 straight-profile records equal to
+  origin/main. Blocking, for T3d: V1 profile_pattern.offset_axes ignores BendRoll, so Between faces moves a tilted arc
+  sideways and changes its cut length (460.1 -> 538.6 mm) while Valid; V2 _set_roll replaces the user's own expressions
+  on .AttachmentOffset without a word; V3 one piece per edge mismatches in tilted and upright sketches (L24).
+  Follow-ups: edges of 0.01 mm or less split the chain with a false reason; the overlap check takes 13 s on a coil of
+  24 half turns; exact contact of flat faces is refused as crossing; narrow teardrops overlap; Base.z on a chain is
+  refused with no cause. Its tests: tests/test_curved_profile_t3c_verify.py.
