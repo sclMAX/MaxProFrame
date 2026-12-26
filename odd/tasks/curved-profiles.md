@@ -52,7 +52,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   backstop); commit=7f03b3e (review approved; verify: B1 and B2 open, see
   T3c)
 - T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
-- T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=24e207e (review approved, CI green; verify pending)
+- T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=24e207e (review approved, CI green; verify: open findings, T3e)
+- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -246,3 +247,17 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   its loss is silent; ends A / B of a straight attached the other way unproved with miters, trims, holes, bevels and
   describe; a flipped single arc is refused with a message that does not name MapReversed; IndexError on a Target
   without an edge name; one more wall-clock assertion.
+- L32 (gentle-ai-verify on 24e207e): the blockers of L25 are gone as reported; straight-only documents identical (162
+  objects). Blocking: W1 the overlap check skips dips shorter than its stride (up to 1.9 mm into each other); W2 past
+  vertical the section turns 180 degrees against its sketch, so a trim to a face of a turned straight goes through it;
+  W3 a retargeted turned straight keeps its old BendEdge; W4 the two modes give other total lengths with asymmetric or
+  offset sections (76 of 288 cases); W5 Between faces across the plane of an arc bends it again (628 -> 70 mm); W6 a
+  straight whose named arc is deleted no longer matches its other bend. Follow-ups: warnings of other attachment
+  expressions; a turned straight without its sketch loses its roll; 11 s on 8 half turns of R3000 with a 0.3 mm gap.
+- L33 (parent decisions for T3e): W2: the section keeps its side with respect to its sketch at any tilt: the upward rule is
+  applied in the coordinates of the source, not in those of the document. W4: with one piece per edge every piece takes
+  the section the one-piece mode carries to it. W5: moving an arc in its own plane is refused with a message.
+- L34 (T4 native review, lineage review-b28ef8a88ea20ab3 over 24e207e..ea173cb, approved; CI green, run 52005238574).
+  Advisories for the T4 worker: _never_bent catches only ValueError, so a straight profile with a broken Target may stop
+  the lists; Populate IDs does not name a cutout or trim without its base; an arc in several edges shows them again once
+  in error; a rounded segment of no length; lost trim bases untested.
