@@ -56,7 +56,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
-  route=worker; commit=(T4 commit; review and CI pending)
+  route=worker; commit=f4fc802 (review approved, CI green) + (L27 commit; verify
+  pending)
 - T5 [S7] bevels and End Miter at the ends of a bent profile. route=tbd; commit=
 - T6 [S8] trims, Extend Cut and Notch with bent profiles. route=tbd; commit=
 - T7 [S9] Drill Hole and Cutout along the curved part. route=tbd; commit=
@@ -213,3 +214,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   its trims stay for T6. Ends are 0.0 without slicing. A piece in error is named in the Report view. Nesting by the
   developed length needed no change. RED observed per rule; GREEN test_bent_cut_list 27, 21 list modules 240 OK, 14
   others 335 OK, host 311 OK. Not printed: straight lengths between bends and their planes. CHANGELOG entry: with T3d.
+- L27 (T4 native review, lineage review-ee28f66940cf9abf over 13d9afc..f4fc802, approved, eight advisories; follow-up by
+  the worker): a rewritten sheet loses its old bends and legend row whatever the language; the bends take the next free
+  column instead of overwriting one of the user's; a piece whose path or custom section is gone is listed in error
+  with its reason (a deleted custom section aborted the BOM); section area compared at 1e-6. RED observed; GREEN
+  test_bent_cut_list 35, 22 list modules 263 OK, host 311 OK. For T3d: one arc whose path is gone recomputes as a valid
+  straight bar (bent_path raises only with BendRadii). Before this feature too, not fixed: a BOM or cut list rewritten
+  with fewer pieces keeps the old rows, legend and statistics below the new ones -> user decision.

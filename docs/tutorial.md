@@ -837,7 +837,7 @@ About Length (the Length property of a piece, in the BOM, the CutList, its stock
 - A round tube or bar has no straight side along its axis: its length stays tip to tip.
 
 About Bends (bent pieces, in the BOM, the CutList and the Piece Table):
-- A list with a bent piece has one more column at its end, **Bends** (Spanish *Curvas*): the radius on the neutral axis, in mm, and the angle, in degrees, of each bend, in order from end A of the piece. A list without bent pieces does not have the column.
+- A list with a bent piece has one more column at its end, **Bends** (Spanish *Curvas*): the radius on the neutral axis, in mm, and the angle, in degrees, of each bend, in order from end A of the piece. A list without bent pieces does not have the column. When you update an existing BOM or CutList, its old bends are replaced, also those written in another language, and a column you added is kept: the bends then take the next free one.
 - A bent piece is cut straight at its Length, the developed length on the same axis, with square ends, and bent afterwards: it takes that length of the stock bar. Bevels are not cut on it yet, so its angles are `0.0`, also when one is set.
 
 | Piece | Length | CutAngle1 | CutAngle2 | Bends |
@@ -867,7 +867,7 @@ The Ends column tells how both ends sit:
 
 Both sheets end with a Legend of these marks.
 
-A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. Correct it and make the lists again.
+A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a bent piece whose sketch was deleted; the Piece Table and Populate IDs name it too, and it gets an ID of its own. Correct it and make the lists again.
 
 The column titles, the section titles, the stock bar titles ("used", "left", "×2 bars"), the "Yes" of Drill/Cutout and the Legend of both sheets follow the FreeCAD language (Spanish is available); the marks and IDs are the same in every language.
 

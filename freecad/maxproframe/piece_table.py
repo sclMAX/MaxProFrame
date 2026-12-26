@@ -7,6 +7,7 @@ from freecad.maxproframe.create_bom import BENDS, bends_text, decimal_text, loca
 from freecad.maxproframe.create_edit_balloons_tool import piece_id, pieces_of, view_sources
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
+from freecad.maxproframe.populate_ids import bent_shape, warn_if_in_error
 
 # The column titles, in order (translated when written); the last one only when a piece is bent.
 HEADER = (
@@ -70,6 +71,10 @@ def table_rows(views):
             groups.setdefault(pid, []).append(obj)
         else:
             without_id.append(obj)
+    for obj in pieces:
+        target = obj.LinkedObject if is_link(obj) else obj
+        if target is not None and is_cut_piece(target):
+            warn_if_in_error(target, bent_shape(target))
     rows, bends = [], []
     for pid in sorted(groups, key=id_order):
         piece, length, angle_1, angle_2 = piece_texts(groups[pid][0])
@@ -87,7 +92,7 @@ def write_table(sheet, rows):
 
     The cells are set and cleared one by one: Undo does not bring back what Sheet.clearAll removed.
     """
-    columns = COLUMNS[: len(rows[0])]
+    columns = COLUMNS[: max(map(len, rows), default=len(COLUMNS) - 1)]
     cells = {f"{column}1": translate("MaxProFrame", title) for column, title in zip(columns, HEADER)}
     for number, row in enumerate(rows, start=2):
         for column, text in zip(columns, row):

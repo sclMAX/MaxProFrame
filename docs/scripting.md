@@ -346,7 +346,8 @@ create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None
   `cutlist_spreadsheet` rewrite existing sheets. It returns both sheets.
 - `make_bom` and `make_cut_list` are the lower-level writers it uses (rows of `create_bom.traverse_assembly`, bars of
   `best_fit.best_fit_decreasing`); each returns its sheet.
-- With a bent piece among the rows, the BOM gets a **Bends** column (O) and the cut list too (I), after the others:
+- With a bent piece among the rows, the BOM gets a **Bends** column (O) and the cut list too (I), after the others (in a
+  rewritten sheet, the next free column when a cell of yours is there):
   `R100.0 90.0° / R200.0 45.0°`, the radius on the neutral axis (mm) and the angle of each bend from end A. Without
   bent pieces the sheets do not have it. Bent pieces share a row, and an ID with `group_ids_for_identical`, only when
   `populate_ids.same_bends` holds for their `populate_ids.bent_shape`; a piece moved, rotated or turned end for end

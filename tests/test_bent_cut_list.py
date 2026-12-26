@@ -1,7 +1,6 @@
 """BOM, Cut List, Piece Table and Populate IDs of bent pieces: their bends, and which are the same piece (T4, S4)."""
 
 import math
-import time
 import unittest
 from unittest import mock
 
@@ -11,9 +10,10 @@ from miter_helpers import use_language
 from test_cut_list import LEGEND_MARKS, cell
 from test_profile_chain import ANGLE, BEND, FRAME, TUBE, ChainCase, line
 
+from freecad.maxproframe import cut_ends as cut_ends_module
 from freecad.maxproframe import profile_factory
 from freecad.maxproframe._utils import get_profiles_and_links_from_document
-from freecad.maxproframe.create_bom import make_bom_from_objects
+from freecad.maxproframe.create_bom import bends_text, make_bom_from_objects
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.extruded_cutout import ExtrudedCutout
@@ -28,8 +28,7 @@ PIPE = {"family": "Pipe", "dims": {"height": 40.0, "thickness": 2.0}}
 SPACE = [100, (100, 90, 0), 150, (200, 45, 90), 300]
 SPACE_BENDS = ["R100.0 90.0°", "R200.0 45.0°"]
 WARNING = (
-    "{}: this piece is in error ({}): the BOM and the cut list give the length, the cuts and the bends of its last "
-    "valid recompute, or 0.\n"
+    "{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.\n"
 )
 
 
@@ -145,6 +144,24 @@ class BentListCase(ChainCase):
         self.assertLess(piece.Shape.Volume, body.Shape.Volume - 1)
         return piece
 
+    def custom_section(self):
+        """A section 60x30 with a hole to one side."""
+        section = self.sketch((line(0, 0, 60, 0), line(60, 0, 60, 30), line(60, 30, 0, 30), line(0, 30, 0, 0)))
+        section.addGeometry(Part.Circle(App.Vector(15, 15, 0), App.Vector(0, 0, 1), 8), False)
+        self.doc.recompute()
+        return section
+
+    def custom(self, path, section):
+        """The bent piece of the custom ``section`` along the sketch ``path``."""
+        (piece,), _ = group_edges([(f"Edge{i}", edge) for i, edge in enumerate(path.Shape.Edges, 1)])
+        dims = dict(dict.fromkeys(profile_factory.DIM_NAMES, 0.0), width=60.0, height=30.0)
+        profile = profile_factory.build_profile(
+            self.doc, "Custom", path, piece, material="", family="Custom Profile", catalog_family="Custom Profile",
+            size="", dims=dims, make_fillet=False, custom_profile=section,
+        )  # fmt: skip
+        self.doc.recompute()
+        return profile
+
     def number(self, *pieces):
         """The IDs Populate IDs gives ``pieces``, grouping the identical ones."""
         everything, links = get_profiles_and_links_from_document(doc=self.doc)
@@ -167,6 +184,10 @@ class BentListCase(ChainCase):
             # A length is a number: 500 for 500.0.
             rows.append([f"{float(t):.1f}" if c == length else t for c, t in zip(columns, texts)])
         return rows
+
+    def column(self, sheet, column):
+        """{row: text} of ``column``."""
+        return {int(a[1:]): cell(sheet, a) for a in sheet.getNonEmptyCells() if a[0] == column}
 
     def assert_same(self, same, *pieces):
         """``pieces`` (two) are one piece, or two, for Populate IDs, the BOM and the Cut List."""
@@ -233,6 +254,54 @@ class TestBendsColumn(BentListCase):
         self.lists(straight, bom_spreadsheet=old[0], cutlist_spreadsheet=old[1])
         for sheet, column in zip(old, "OI"):
             self.assertFalse([address for address in sheet.getUsedCells() if address.startswith(column)])
+            self.assertEqual(self.legend_marks(sheet), LEGEND_MARKS)
+
+    def legend_marks(self, sheet):
+        """What column A holds below the last title "Legend", in any language."""
+        rows = sorted(int(address[1:]) for address in sheet.getNonEmptyCells() if address[0] == "A")
+        texts = [cell(sheet, f"A{row}") for row in rows]
+        start = max(i for i, text in enumerate(texts) if text in ("Legend", "Leyenda"))
+        return texts[start + 1 :]
+
+    def test_a_sheet_rewritten_in_another_language_keeps_no_old_bends(self):
+        straight, arc, chain = self.straight(500), self.bent([(500, 90, 0)]), self.bent(SPACE)
+        sheets = self.lists(arc, chain)
+        # Notes the user added beside the lists, one of them in the column of the bends.
+        for sheet, column in zip(sheets, "PJ"):
+            sheet.set(f"{column}2", "'R12 bolts")
+            sheet.set(f"{column}4", "'90°")
+        for sheet, column in zip(sheets, "OI"):
+            sheet.set(f"{column}40", "'Checked")
+        use_language(self, "Spanish", "es_ES")
+        self.lists(straight, arc, bom_spreadsheet=sheets[0], cutlist_spreadsheet=sheets[1])
+        for sheet, column, title_row in zip(sheets, "OI", (2, 1)):
+            found = self.column(sheet, column)
+            self.assertEqual(sorted(found.values()), ["Checked", "Curvas", "R500,0 90,0°"])
+            self.assertEqual(found[title_row], "Curvas")
+        use_language(self, "English", "en_US")
+        self.lists(straight, bom_spreadsheet=sheets[0], cutlist_spreadsheet=sheets[1])
+        for sheet, bends, notes in zip(sheets, "OI", "PJ"):
+            self.assertEqual(self.column(sheet, bends), {40: "Checked"})
+            self.assertEqual(self.column(sheet, notes), {2: "R12 bolts", 4: "90°"})
+
+    def test_the_bends_do_not_overwrite_a_column_of_the_user(self):
+        straight, arc = self.straight(500), self.bent([(500, 90, 0)])
+        sheets = self.lists(straight)
+        for sheet, column, title_row in zip(sheets, "OI", (2, 1)):
+            sheet.set(f"{column}{title_row}", "'Notes")
+            sheet.set(f"{column}{title_row + 1}", "'Painted")
+        for _ in range(2):  # Written again, they stay in the same column.
+            self.lists(arc, bom_spreadsheet=sheets[0], cutlist_spreadsheet=sheets[1])
+            for sheet, notes, bends, title_row in zip(sheets, "OI", "PJ", (2, 1)):
+                self.assertEqual(self.column(sheet, notes), {title_row: "Notes", title_row + 1: "Painted"})
+                self.assertEqual(self.column(sheet, bends), {title_row: "Bends", title_row + 1: "R500.0 90.0°"})
+
+    def test_a_table_takes_the_width_of_its_widest_row(self):
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Table")
+        plain = ("1", "40x3.0", "1", "500.0", "0.0", "0.0")
+        self.assertEqual(write_table(sheet, [plain, (*plain, "R500.0 90.0°")]), "G3")
+        self.assertEqual([cell(sheet, address) for address in ("G1", "G2", "G3")], ["Bends", "", "R500.0 90.0°"])
+        self.assertEqual(write_table(sheet, []), "F1")
 
     def test_the_bends_follow_the_language(self):
         use_language(self, "Spanish", "es_ES")
@@ -332,6 +401,17 @@ class TestSamePiece(BentListCase):
         self.doc.recompute()
         self.assert_same(False, *pieces)
 
+    def test_the_area_of_a_small_section_counts(self):
+        """A pipe of 6 mm with a wall of 1 mm or 0.998 mm: 0.025 mm2 are 0.2 % of it, told apart as straight ones."""
+        thin = {"family": "Pipe", "dims": {"height": 6.0, "thickness": 0.998}}
+        full = {"family": "Pipe", "dims": {"height": 6.0, "thickness": 1.0}}
+        pieces = [self.bent(SPACE[:3], section) for section in (thin, full)]
+        bars = [self.straight(500, section) for section in (thin, full)]
+        for piece in (*pieces, *bars):
+            piece.SizeName = "6x1"
+        self.assertEqual(self.number(*bars), ["1", "2"])
+        self.assert_same(False, *pieces)
+
     def test_offsets_count_in_the_straight_ends(self):
         longer = self.bent([90, *SPACE[1:-1], 280])
         longer.OffsetA = longer.OffsetB = 0
@@ -429,26 +509,20 @@ class TestSquareEnds(BentListCase):
                 self.assertEqual(cut_ends(piece), cut_ends(self.straight(500)))
                 piece.BevelACutY = 45.0
                 self.doc.recompute()
-                started = time.perf_counter()
-                self.assertEqual(cut_ends(piece), ("0.0", "0.0", ""))
-                self.assertLess(time.perf_counter() - started, 0.5)
+                with mock.patch.object(cut_ends_module, "_section", return_value=None) as sliced:
+                    self.assertEqual(cut_ends(piece), ("0.0", "0.0", ""))
+                    sliced.assert_not_called()
+                    cut_ends(self.straight(500))
+                    sliced.assert_called_once()
 
 
 class TestSections(BentListCase):
     def test_a_custom_section_with_a_hole_to_one_side(self):
         """The hole nearer the inside of the bend or nearer its outside: two pieces."""
-        section = self.sketch((line(0, 0, 60, 0), line(60, 0, 60, 30), line(60, 30, 0, 30), line(0, 30, 0, 0)))
-        section.addGeometry(Part.Circle(App.Vector(15, 15, 0), App.Vector(0, 0, 1), 8), False)
-        self.doc.recompute()
-        dims = dict(dict.fromkeys(profile_factory.DIM_NAMES, 0.0), width=60.0, height=30.0)
-        path = self.sketch(BEND)
-        (piece,), _ = group_edges([(f"Edge{i}", edge) for i, edge in enumerate(path.Shape.Edges, 1)])
+        section, path = self.custom_section(), self.sketch(BEND)
         pieces = []
         for turn in (0, 0, 180):
-            profile = profile_factory.build_profile(
-                self.doc, "Custom", path, piece, material="", family="Custom Profile", catalog_family="Custom Profile",
-                size="", dims=dims, make_fillet=False, custom_profile=section,
-            )  # fmt: skip
+            profile = self.custom(path, section)
             profile.RotationAngle = turn
             self.doc.recompute()
             self.assertEqual(profile.getStatusString(), "Valid")
@@ -480,6 +554,78 @@ class TestPiecesInError(BentListCase):
             bom, _ = self.lists(chain, sound)
         warning.assert_called_once_with(WARNING.format(chain.Label, chain.getStatusString()))
         self.assertEqual(self.rows(bom, 3, "E"), [["500.0"], [length]])
+
+    def assert_listed_in_error(self, make, lose, recompute):
+        """A piece of ``make`` that ``lose`` leaves without its path: in every list, told, and no other's equal."""
+        lost, sound = make(), make()
+        length, bends = f"{lost.Length.Value:.1f}", bends_text(lost)
+        lose(lost)
+        if recompute:
+            self.doc.recompute()
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.number(lost, sound), ["1", "2"])
+        self.assert_told(warning, lost)
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            bom, cuts = self.lists(lost, sound)
+        self.assert_told(warning, lost)
+        self.assertEqual(self.rows(bom, 3, "EJO"), [[length, "1", bends]] * 2)
+        # Without its custom section a piece is in a block of its own.
+        rows = [row for row in self.column(cuts, "I") if row > 1]
+        self.assertEqual(
+            [[f"{float(cell(cuts, f'D{row}')):.1f}", cell(cuts, f"I{row}")] for row in rows], [[length, bends]] * 2
+        )
+        with (
+            mock.patch("freecad.maxproframe.piece_table.view_sources", side_effect=lambda view: view),
+            mock.patch.object(App.Console, "PrintWarning") as warning,
+        ):
+            rows, _, _ = table_rows([[lost, sound]])
+        self.assert_told(warning, lost)
+        self.assertEqual([(row[0], row[3], row[6]) for row in rows], [("1", length, bends), ("2", length, bends)])
+
+    def assert_told(self, warning, piece):
+        warning.assert_called_once()
+        start, end = WARNING.split("({})")
+        text = warning.call_args.args[0]
+        self.assertTrue(text.startswith(start.format(piece.Label)) and text.endswith(end), text)
+
+    def test_a_piece_without_its_path_is_listed_in_error(self):
+        def delete(piece):
+            self.doc.removeObject(piece.Target[0].Name)
+
+        def clear(piece):
+            piece.Target = None
+
+        for name, steps in (("arc", [(500, 90, 0)]), ("chain", SPACE)):
+            for lose in (delete, clear):
+                # An arc without its path is recomputed as a valid straight profile (profile.bent_path): see below.
+                for recompute in (False, True) if name == "chain" else (False,):
+                    with self.subTest(name, lose=lose.__name__, recompute=recompute):
+                        self.assert_listed_in_error(lambda: self.bent(steps), lose, recompute)
+
+    def test_an_arc_recomputed_without_its_path_does_not_stop_the_lists(self):
+        lost, sound = self.bent([(500, 90, 0)]), self.bent([(500, 90, 0)])
+        lost.Target = None
+        self.doc.recompute()
+        self.assertEqual(self.number(lost, sound), ["1", "2"])
+        self.assertEqual(self.rows(self.lists(lost, sound)[0], 3, "EJ"), [["785.4", "1"]] * 2)
+
+    def test_a_cutout_over_a_piece_without_its_path_is_listed_in_error(self):
+        def make():
+            return self.cutout(self.bent([(500, 90, 0)]), TestCutPieces.MIDDLE)
+
+        def clear(cut):
+            cut.baseObject[0].Target = None
+
+        self.assert_listed_in_error(make, clear, False)
+
+    def test_a_bent_piece_without_its_custom_section_is_listed_in_error(self):
+        def make():
+            return self.custom(self.sketch(BEND), self.custom_section())
+
+        def delete(piece):
+            self.doc.removeObject(piece.CustomProfile.Name)
+
+        self.assert_listed_in_error(make, delete, False)
 
 
 if __name__ == "__main__":

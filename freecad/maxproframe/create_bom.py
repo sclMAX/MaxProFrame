@@ -1,3 +1,4 @@
+import itertools
 import math
 import re
 from collections import defaultdict
@@ -26,7 +27,14 @@ from freecad.maxproframe._utils import (
 from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
 from freecad.maxproframe.cut_ends import ONE_SQUARE, PARALLELOGRAM, TRAPEZOID, cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
-from freecad.maxproframe.populate_ids import bend_list, bent_shape, same_bends
+from freecad.maxproframe.populate_ids import (
+    bend_list,
+    bent_shape,
+    int_to_letters,
+    letters_to_int,
+    same_bends,
+    warn_if_in_error,
+)
 
 # The marks the angle and Ends columns print, with what they mean (translated when written).
 LEGEND = (
@@ -71,6 +79,8 @@ BENDS_LEGEND = (
     ),
 )
 BOM_BENDS, CUT_LIST_BENDS = "O", "I"
+# A cell of that column (``bends_text``), with the decimal separator of any language.
+BENDS_TEXT = re.compile(r"R\d+\D\d \d+\D\d°( / R\d+\D\d \d+\D\d°)*")
 # Sort value of an angle without a number ("@ P", "?"): above every negated number, so it comes last.
 NO_NUMBER = math.inf
 
@@ -78,18 +88,6 @@ NO_NUMBER = math.inf
 def bends_text(obj):
     """The bends of the piece ``obj`` in order, ``R100.0 90.0° / R150.0 45.0°``: empty when it is not bent."""
     return " / ".join(f"R{radius:.1f} {angle:.1f}°" for radius, angle in bend_list(obj))
-
-
-def warn_if_in_error(obj):
-    """Warn on the console when the piece ``obj`` is in error: its row is not the piece its path asks for."""
-    if not obj.isValid():
-        FreeCAD.Console.PrintWarning(
-            translate(
-                "MaxProFrame",
-                "{}: this piece is in error ({}): the BOM and the cut list give the length, the cuts and the bends of "
-                "its last valid recompute, or 0.\n",
-            ).format(obj.Label, obj.getStatusString())
-        )
 
 
 def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_path=False):
@@ -162,7 +160,6 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         profiles_data.append(p)
 
     elif is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj):
-        warn_if_in_error(obj)
         p["parent"] = parent
         p["ID"] = obj.PID
         p["label"] = obj.Label
@@ -179,6 +176,7 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["length"] = f"{obj.Length.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = cut_ends(obj)
         p["bends"], p["bent_shape"] = bends_text(obj), bent_shape(obj)
+        warn_if_in_error(obj, p["bent_shape"])
         p["cutout"] = translate("MaxProFrame", "Yes") if obj.Cutout else ""
         p["approx_weight"] = str(obj.ApproxWeight)
         p["price"] = str(obj.Price)
@@ -296,18 +294,38 @@ def group_links(links_data):
     return out_list
 
 
-def write_bends(spreadsheet, column, title_row, rows):
-    """Write the Bends column of a list whose titles are in ``title_row``: the ``rows`` ({row number: bends}).
+def bends_column(spreadsheet, first, title_row):
+    """The column of ``spreadsheet`` for the bends of a list: ``first``, or the next one the user left free.
 
-    Only when one has bends. A sheet written before for other pieces keeps none of its old bends.
+    What a list written there before left is cleared: its bends with their title, and their legend row. They are told
+    by what they are, whatever the language: another cell the user wrote is kept.
     """
-    title = translate("MaxProFrame", BENDS)
-    if spreadsheet.getContents(f"{column}{title_row}").removeprefix("'") == title:
-        for address in spreadsheet.getUsedCells():
-            if re.fullmatch(column + "[0-9]+", address):
-                spreadsheet.clear(address)
+    cells = defaultdict(list)
+    for address in spreadsheet.getNonEmptyCells():
+        letters, row = re.fullmatch(r"([A-Z]+)([0-9]+)", address).groups()
+        cells[letters].append(int(row))
+
+    def text(column, row):
+        return spreadsheet.getContents(f"{column}{row}").removeprefix("'")
+
+    for row in cells["A"]:
+        if text("A", row) == BENDS_LEGEND[0] and text("A", row - 1) == LEGEND[-1][0]:
+            spreadsheet.clear(f"A{row}")
+            spreadsheet.clear(f"B{row}")
+    first = letters_to_int(first)
+    for column in cells:
+        old = [row for row in cells[column] if BENDS_TEXT.fullmatch(text(column, row))]
+        if letters_to_int(column) >= first and old:
+            for row in (title_row, *old):
+                spreadsheet.clear(f"{column}{row}")
+            return column
+    return next(column for column in map(int_to_letters, itertools.count(first)) if not cells[column])
+
+
+def write_bends(spreadsheet, column, title_row, rows):
+    """Write the bends of a list, the ``rows`` ({row number: bends}), under their title; nothing when none has any."""
     if any(rows.values()):
-        spreadsheet.set(f"{column}{title_row}", title)
+        spreadsheet.set(f"{column}{title_row}", translate("MaxProFrame", BENDS))
         for row, bends in rows.items():
             if bends:
                 spreadsheet.set(f"{column}{row}", "'" + localized(bends))
@@ -352,7 +370,8 @@ def make_bom(
     spreadsheet.set("N2", translate("MaxProFrame", "Name"))
 
     row = 3
-    write_bends(spreadsheet, BOM_BENDS, 2, {row + i: prof.get("bends", "") for i, prof in enumerate(profiles_data)})
+    bends = bends_column(spreadsheet, BOM_BENDS, 2)
+    write_bends(spreadsheet, bends, 2, {row + i: prof.get("bends", "") for i, prof in enumerate(profiles_data)})
 
     for prof in profiles_data:
         spreadsheet.set("A" + str(row), prof["parent"])
@@ -492,7 +511,7 @@ def make_cut_list(
     spreadsheet.set("H1", translate("MaxProFrame", "Quantity"))
 
     row = 2
-    bends = {}
+    column, bends = bends_column(spreadsheet, CUT_LIST_BENDS, 1), {}
 
     for material, stocks in sorted_stocks.items():
         # Bars cut alike take one block, its title with the number of bars, Stock with their indexes.
@@ -534,7 +553,7 @@ def make_cut_list(
 
         row += 1
 
-    write_bends(spreadsheet, CUT_LIST_BENDS, 1, bends)
+    write_bends(spreadsheet, column, 1, bends)
     write_legend(spreadsheet, row + 1, any(bends.values()))
     return spreadsheet
 

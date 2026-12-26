@@ -335,6 +335,30 @@ class BentShape:
         return [*self.straights[::way], *radii], angles, self.twists[::way], section
 
 
+@dataclass(frozen=True)
+class BentInError:
+    """A bent piece that cannot be read as its ``BentShape``, and why: its path or its section is gone or refused."""
+
+    reason: str
+
+
+def warn_if_in_error(obj, shape):
+    """Warn on the console when the piece ``obj``, of ``bent_shape`` ``shape``, is in error."""
+    if isinstance(shape, BentInError):
+        reason = shape.reason
+    elif not obj.isValid():
+        reason = obj.getStatusString()
+    else:
+        return
+    App.Console.PrintWarning(
+        translate(
+            "MaxProFrame",
+            "{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, "
+            "or 0.\n",
+        ).format(obj.Label, reason)
+    )
+
+
 def section_measures(section, inward):
     """Extents (mm) of the face ``section`` about its centroid, its second moments and its area, with X looking
     ``inward`` (degrees in the frame of the section), at the center of a bend, and Y along the axis of the bend.
@@ -350,20 +374,27 @@ def section_measures(section, inward):
 
 
 def bent_shape(obj):
-    """The BentShape of ``obj``; None when it is not bent (``bent_profile``), () when it is in error.
-
-    One in error is equal to no other.
-    """
+    """The BentShape of ``obj``; None when it is not bent (``bent_profile``), a BentInError when it is in error."""
     bends = bend_list(obj)
     if not bends:
         return None
-    sound, obj = obj.isValid(), bent_profile(obj)
+    piece, obj = obj, bent_profile(obj)
+    for failed in (piece, obj):
+        if not failed.isValid():
+            return BentInError(failed.getStatusString())
+    custom = getattr(obj, "CustomProfile", None)
+    parameters = {name: getattr(obj, name) for name in SECTION_PARAMETERS if hasattr(obj, name)}
     try:
         runs, _ = bent_path(obj)
-    except ValueError:
-        runs = []
-    if not (sound and obj.isValid()) or sum(run.bent for run in runs) != len(bends):
-        return ()
+        section = build_section_face(parameters, custom.Shape if custom else None)
+    except ValueError as error:
+        return BentInError(str(error))
+    # Its path or its section taken away, or its path changed, since its last recompute.
+    if sum(run.bent for run in runs) != len(bends):
+        return BentInError(f"{obj.Label}: the path of this bent piece is gone or is another one")
+    if section is None:
+        return BentInError(f"{obj.Label}: the custom section of this bent piece is gone")
+    section = section.Faces[0]
     local = obj.Placement.inverse()
     straights, inwards, carried = [0.0], [], App.Rotation()
     for index, run in enumerate(run.placed(local) for run in runs):
@@ -377,9 +408,6 @@ def bent_shape(obj):
         inwards.append(math.degrees(math.atan2(inward.y, inward.x)))
         carried = App.Rotation(run.axis, math.degrees(run.size)).multiply(carried)
         straights.append(0.0)
-    custom = getattr(obj, "CustomProfile", None)
-    parameters = {name: getattr(obj, name) for name in SECTION_PARAMETERS if hasattr(obj, name)}
-    section = build_section_face(parameters, custom.Shape if custom else None).Faces[0]
     for mirror, normal in (("MirrorH", App.Vector(1, 0, 0)), ("MirrorV", App.Vector(0, 1, 0))):
         if getattr(obj, mirror, False):
             section = section.mirror(App.Vector(), normal)
@@ -416,7 +444,8 @@ def bend_matches(a, b):
             near(lengths, other_lengths)
             and near(angles, other_angles)
             and near(turns, [0.0] * len(turns))
-            and near(section, other_section)
+            and near(section[:-1], other_section[:-1])
+            and math.isclose(section[-1], other_section[-1], rel_tol=SHAPE_TOLERANCE)
         ):
             ways.append(turned)
     return ways
@@ -424,10 +453,10 @@ def bend_matches(a, b):
 
 def same_bends(a, b):
     """Whether the ``bent_shape`` ``a`` and ``b`` are those of one piece: both straight, or bent alike
-    (``bend_matches``)."""
-    if a is None or b is None:
-        return a is b
-    return bool(a and b and bend_matches(a, b))
+    (``bend_matches``). One in error is equal to no other."""
+    if isinstance(a, BentShape) and isinstance(b, BentShape):
+        return bool(bend_matches(a, b))
+    return a is None and b is None
 
 
 def cut_moments(obj, bends):
@@ -478,10 +507,12 @@ def group_identical_profiles(profiles):
     groups = []
     for obj in profiles:
         bends, cuts = bent_shape(obj), None
+        if isinstance(bends, BentInError):
+            warn_if_in_error(obj, bends)
         measures = None if bends is not None and is_profile(obj) else shape_measures(obj)
         if bends is not None:
             key = (profile_family(obj), obj.Material, obj.SizeName)
-            cuts = cut_moments(obj, bends) if bends and measures else None
+            cuts = cut_moments(obj, bends) if isinstance(bends, BentShape) and measures else None
         elif measures is None and is_foldedbar(obj):
             # A Folded Bar has no cutting angles: its developed length tells it apart.
             key = (profile_family(obj), round(float(obj.DevelopedLength.Value), 1), obj.Material, obj.SizeName)

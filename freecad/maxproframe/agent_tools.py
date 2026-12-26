@@ -208,7 +208,9 @@ TOOLS = [
         "cut_list: the last piece of each chain (the End Miter, not its profile), or the group holding them. "
         "Lengths in mm, angles in degrees. Returns the sheets and their rows as written: bom_rows[0] is row 1, "
         f"bom_rows[i][0] column A (BOM piece rows from row {BOM_FIRST_PIECE_ROW}: {_columns(BOM_COLUMNS)}; cut list "
-        f"rows: {_columns(CUT_LIST_COLUMNS)}). Length cells are plain numbers ('640.0'); text cells such as the "
+        f"rows: {_columns(CUT_LIST_COLUMNS)}). With a bent piece, both have one more column at the end, Bends (O in a "
+        "new BOM, I in a new cut list): 'R100.0 90.0° / R200.0 45.0°' is the radius on the neutral axis, mm, and the "
+        "angle of each bend from end A. Length cells are plain numbers ('640.0'); text cells such as the "
         "angles and the cut list titles use the decimal separator of FreeCAD's language ('45,0' in Spanish).",
         "input": {
             "type": "object",
