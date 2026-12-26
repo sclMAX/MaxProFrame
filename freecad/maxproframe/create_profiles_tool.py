@@ -32,7 +32,7 @@ from freecad.maxproframe.ff_tools import (
 )
 from freecad.maxproframe.library_manager import LibraryManager, get_canonical_family
 from freecad.maxproframe.profile import FIXED_SECTION_FAMILIES, PROFILE_COLOR
-from freecad.maxproframe.profile_chain import Piece, group_edges
+from freecad.maxproframe.profile_chain import Piece, apart, group_edges
 from freecad.maxproframe.profile_factory import build_profile
 from freecad.maxproframe.profile_factory import is_container as _is_container
 from freecad.maxproframe.profile_factory import is_path_source as _is_path_source
@@ -1610,6 +1610,9 @@ def _edge_caption(edge):
 
 
 class CreateProfileTaskPanel(BaseProfileTaskPanel):
+    # (path, edge name) -> its Piece as a profile of its own: replaced, never changed, by _profile_keys.
+    _alone = {}
+
     def __init__(self):
         self._session_imported_sketches = set()
         self._target_doc = None
@@ -1927,9 +1930,11 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     self.form_proxy.cb_mirror_v.isChecked(),
                 )
             if len(keys) > 1:
-                bent = any(isinstance(edge, Piece) for _obj, edge in keys)
-                text = "Editing %s pieces" if bent else "Editing %s edges"
-                self.label_editing_edge.setText(translate("MaxProFrame", text) % len(keys))
+                if any(isinstance(edge, Piece) for _obj, edge in keys):
+                    text = translate("MaxProFrame", "Editing %s pieces")
+                else:
+                    text = translate("MaxProFrame", "Editing %s edges")
+                self.label_editing_edge.setText(text % len(keys))
             elif reference is not None:
                 obj, edge = reference
                 self.label_editing_edge.setText(
@@ -2060,8 +2065,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 except Exception:
                     pass
         self._update_placement_guidance()
-        if any(key not in self._objects for key in self._edge_properties):
-            # Without the removed edge others join into one piece.
+        if any(not self._made_as(self._objects.get(key), self._alone.get(key)) for key in self._edge_properties):
+            # Without the removed edge others join into one piece, or have no bend to match.
             self.proceed()
 
     @staticmethod
@@ -2076,6 +2081,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def _profile_keys(self, obj, edges):
         """(keys, splits, chained): the profiles over the path ``edges`` of ``obj``, one key each.
 
+        Keeps how each edge is attached on its own (``_alone``): to match the bends it is welded to, or like any other.
         ``splits``: where one-piece mode ends pieces though edges meet or nearly do. ``chained``: whether the two modes differ.
         """
         edges = [edge for edge in edges if (obj, edge) not in self._excluded_edges]
@@ -2084,6 +2090,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         if any(is_circular_arc(shape) for _edge, shape in shapes):
             pieces, splits = group_edges(shapes)
         chained = any(len(piece.names) > 1 for piece in pieces)
+        alone = apart(shapes, pieces) if pieces and not self._one_piece else [Piece((edge,)) for edge in edges]
+        self._alone = {**self._alone, **{(obj, *piece.names): piece for piece in alone}}
         if not pieces or not self._one_piece:
             return [(obj, edge) for edge in edges], [], chained
         return [(obj, piece if len(piece.names) > 1 else piece.names[0]) for piece in pieces], splits, chained
@@ -2615,11 +2623,25 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         return True
 
     def _drop_regrouped_previews(self, selections):
-        """Delete the previews whose edges now belong to other pieces, before those take their names and numbers."""
+        """Delete the previews whose edges now belong to other pieces, before those take their names and numbers, and
+        those whose edge is now attached in another way: picking a bend turns the straight edges next to it."""
         keys = [key for item in selections for key in self._profile_keys(item.Object, self._selection_edges(item))[0]]
         taken = {edge for key in keys for edge in self._edges_of(key)}
-        stale = [key for key in self._objects if key not in keys and taken.intersection(self._edges_of(key))]
-        return any([self._remove_preview(key) for key in stale])
+        stale = [
+            key
+            for key, preview in self._objects.items()
+            if (not self._made_as(preview, self._alone.get(key)) if key in keys else taken & set(self._edges_of(key)))
+        ]
+        removed = [self._remove_preview(key) for key in stale]
+        return any(removed)
+
+    @staticmethod
+    def _made_as(preview, piece):
+        """Whether there is a ``preview``, attached as ``piece``: that of an edge on its own, or None for several."""
+        if preview is None:
+            return False
+        bend = getattr(preview, "BendEdge", None)
+        return piece is None or (preview.MapReversed, bend[1][0] if bend else None) == (piece.forward, piece.bend)
 
     def _profile_names(self, sketch):
         """Internal Name and Label for a profile on the sketch path, from the current section.
@@ -2787,7 +2809,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             self._profile_target_document(sketch),
             name,
             sketch,
-            edge,
+            self._alone.get((sketch, edge), edge),
             material=material_name,
             family=canonical_family,
             catalog_family=selected_family,
@@ -3019,9 +3041,14 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             if curved:
                 lines.append(translate("MaxProFrame", "Curved edges are skipped: %s") % ", ".join(curved))
             for kind, text in (
-                ("corner", "Split into separate pieces at sharp corners: %s"),
-                ("fork", "Split into separate pieces where more than one edge continues the path: %s"),
-                ("near", "Separate pieces where edges nearly meet or are nearly tangent: %s"),
+                ("corner", translate("MaxProFrame", "Split into separate pieces at sharp corners: %s")),
+                (
+                    "fork",
+                    translate(
+                        "MaxProFrame", "Split into separate pieces where more than one edge continues the path: %s"
+                    ),
+                ),
+                ("near", translate("MaxProFrame", "Separate pieces where edges nearly meet or are nearly tangent: %s")),
             ):
                 points = [
                     f"{selection.Object.Label} {' / '.join(split.names)}"
@@ -3030,14 +3057,18 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     if split.kind == kind
                 ]
                 if points:
-                    lines.append(translate("MaxProFrame", text) % ", ".join(points))
+                    lines.append(text % ", ".join(points))
             self.label_ignored_selection.setText("\n".join(lines))
             self.label_ignored_selection.setVisible(bool(lines))
+        self._list_pieces(key for keys, _splits, _chained in pieces for key in keys)
 
+    def _list_pieces(self, keys):
+        """Make ``keys`` the rows of the list, with the values and section of each: its own ones, or, when the edges are
+        grouped in other pieces now, those of a row that held one of its edges."""
         edges_list = []
         regrouped = False
         listed = list(self._edge_properties)
-        for key in (key for keys, _splits, _chained in pieces for key in keys):
+        for key in keys:
             edges_list.append((key, f"{_edge_caption(key[1])} ({key[0].Label})"))
             if key not in self._edge_properties:
                 # Edges that were in other pieces keep their values: those of the row being edited, else of the first
@@ -3090,6 +3121,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         selected = {edge for key in rows.get_selected_edges() for edge in self._edges_of(key)}
         blocked = rows.list_widget.blockSignals(True)
         try:
+            # set_edges keeps the rows it has and adds the new ones at the end: emptied first, they take the new order.
             rows.set_edges([])
             rows.set_edges(edges_list)
             if current is not None:

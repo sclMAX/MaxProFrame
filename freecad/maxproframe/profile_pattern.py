@@ -327,12 +327,13 @@ def find_element(obj, sub, kept, kind):
 def offset_axes(profile):
     """(axis, x, y): global unit vectors of the path of ``profile`` and of what its OffsetX and OffsetY move it along.
 
-    The offsets drive its AttachmentOffset, applied in the frame of the path edge. ValueError for a path of several
-    edges.
+    The offsets drive its AttachmentOffset, applied in the frame of the path edge, which BendRoll turns to the plane of a
+    bend. ValueError for a path of several edges.
     """
     refuse_chain(profile)
     frame = container_placement(profile).multiply(profile.Placement.multiply(profile.AttachmentOffset.inverse()))
-    return tuple(frame.Rotation.multVec(axis) for axis in (Z, X, Y))
+    rotation = frame.Rotation.multiply(App.Rotation(Z, getattr(profile, "BendRoll", 0.0)))
+    return tuple(rotation.multVec(axis) for axis in (Z, X, Y))
 
 
 def _has_expression(obj, prop):

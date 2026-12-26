@@ -29,7 +29,8 @@ MEET_TOLERANCE = 1e-4
 # Squared sine below which two directions are parallel.
 PARALLEL_TOLERANCE = 1e-10
 # Edges of one bent piece: how far apart their ends may be (mm) and how much their directions may differ (radians). A
-# DXF of three decimals stays within both; _joined takes the rounding up.
+# DXF of four decimals stays within both, one of three only where its edges are long and its bends wide enough;
+# _joined takes the rounding up.
 JOIN_GAP = 0.01
 JOIN_KINK = math.radians(0.05)
 # Edges past those limits that are still this close are told as nearly joined: a mistake or a coarser rounding.
@@ -37,10 +38,12 @@ NEAR_GAP = 1.0
 NEAR_KINK = math.radians(1)
 # Distance (mm) from the arc axis below which a section reaches it.
 AXIS_CLEARANCE = 1e-6
-# Depth (mm) a point of a run must have in another one to count as overlapping it.
-OVERLAP_DEPTH = 0.01
+# Depth (mm) a point of a run must have in another one to count as overlapping it: less is contact.
+OVERLAP_DEPTH = 1e-3
 # Points along an arc of a drawn path.
 ARC_STEPS = 32
+# Angle (radians) past which a bend turns back on what is next to it: half a circle, but for the rounding.
+HALF_TURN = math.pi + 1e-6
 # Points around a section that tell whether a path overlaps itself.
 OUTLINE_POINTS = 32
 
@@ -90,12 +93,14 @@ class Piece:
 
     ``forward``: the first edge is followed in its own sense (else against it, as a profile on one edge is).
     ``closed``: the ends of the piece meet at one joint; ``middle``: that joint is in the middle of the first edge.
+    ``bend``: the arc edge whose bending plane a straight piece takes its orientation from (``apart``).
     """
 
     names: tuple
     forward: bool = False
     closed: bool = False
     middle: bool = False
+    bend: str = None
 
     @property
     def parameter(self):
@@ -143,9 +148,9 @@ def group_edges(edges):
 
     Edges whose ends meet tangent (within JOIN_GAP and JOIN_KINK) are joined; a sharp corner is not, and neither is an
     edge with more than one tangent way on. A chain with an arc is one Piece; the edges of a chain of straight edges are
-    one Piece each. Pieces are in the order of their first edge in ``edges``. What each one is depends on the geometry only, not on
-    the order or the sense of the edges: end A is the end of the chain with the greatest x (then y, then z), and a
-    closed chain has its joint in the middle of its longest straight edge, or between two arcs without one.
+    one Piece each. Pieces are in the order of their first edge in ``edges``. What each one is depends on the geometry
+    only, not on the order or the sense of the edges: end A is the end of the chain with the greatest x (then y, then
+    z), and a closed chain has its joint in the middle of its longest straight edge, or between two arcs without one.
     """
     ends = {
         (index, end): path_end(edge, end == 0)
@@ -155,10 +160,15 @@ def group_edges(edges):
     nodes = meeting_points({key: point for key, (point, _) in ends.items()}, JOIN_GAP)
     ways, partner = {}, {}
     for _, keys in nodes:
+        short = any((index, 1 - end) in keys for index, end in keys)
         for key in keys:
             ways[key] = [
                 other for other in keys if other[0] != key[0] and _kink(ends[key][1], ends[other][1]) <= JOIN_KINK
             ]
+            if short and ways[key]:
+                # An edge no longer than JOIN_GAP has both ends here: the edges at each one continue it, not each other.
+                gaps = [(ends[other][0] - ends[key][0]).Length for other in ways[key]]
+                ways[key] = [other for other, gap in zip(ways[key], gaps) if gap <= min(gaps) + MEET_TOLERANCE]
         for key in keys:
             if len(ways[key]) == 1 and ways[ways[key][0]] == [key]:
                 partner[key] = (ways[key][0], ends[key][0])
@@ -236,6 +246,31 @@ def _piece(edges, ends, partner, order):
     return Piece(tuple(edges[index][0] for index, _ in order), order[0][1] == 0, closed, middle)
 
 
+def apart(edges, pieces):
+    """The Piece of each of the ``edges`` of group_edges on its own, in order, to weld those of each of its ``pieces``.
+
+    The edges of a bent piece are followed the same way, so that their sections match at the joints: the way the first
+    straight one is followed as a profile on one edge. A straight one names the arc nearest along the chain, the one
+    before it when two are as near: both turn their section to its bending plane.
+    """
+    shapes, alone = dict(edges), {name: Piece((name,)) for name, _ in edges}
+    for piece in pieces:
+        if len(piece.names) == 1:
+            continue
+        chain = [(name, shapes[name]) for name in piece.names]
+        senses = _senses(chain, piece.forward)
+        arcs = [index for index, (_, edge) in enumerate(chain) if is_circular_arc(edge)]
+        kept = next((index for index in range(len(chain)) if index not in arcs), 0)
+
+        for index, name in enumerate(piece.names):
+            ways = [(abs(arc - index), arc) for arc in arcs]
+            if piece.closed:
+                ways += [(len(chain) - way, arc) for way, arc in ways]
+            bend = None if index in arcs else piece.names[min(ways)[1]]
+            alone[name] = Piece((name,), forward=senses[index] != senses[kept], bend=bend)
+    return list(alone.values())
+
+
 @dataclass(frozen=True)
 class Run:
     """One edge of a path as its section goes along it: ``size`` mm straight, or radians about an arc ``axis``."""
@@ -284,15 +319,6 @@ class Run:
         axis = Part.makeLine(self.center - self.axis * reach, self.center + self.axis * reach)
         outward = section.Faces[0].CenterOfMass - self.center
         return outward.dot(self.start - self.center) > 0 and section.distToShape(axis)[0] > AXIS_CLEARANCE
-
-    def foot(self, point):
-        """(amount, start): ``point`` is ``start``, a point level with the start of the run, moved ``amount`` along it."""
-        if not self.bent:
-            amount = (point - self.start).dot(self.ahead)
-            return amount, point - self.ahead * amount
-        first, radial = self.start - self.center, point - self.center
-        amount = math.atan2(self.axis.cross(first).dot(radial), first.dot(radial)) % (2 * math.pi)
-        return amount, self.point(point, -amount)
 
     def extended(self, before, after, radius):
         """The run made longer by ``before`` and ``after`` mm, measured at ``radius`` (radius_of)."""
@@ -345,11 +371,10 @@ def _continues(edge, forward, after, after_forward):
     return (point - end).Length <= JOIN_GAP and _kink(ahead, back) <= JOIN_KINK
 
 
-def chain_runs(edges, forward, middle):
-    """(runs, closed) along the chained ``edges`` ([(name, edge)], end A to end B), attached as a Piece says.
+def _senses(edges, forward):
+    """Whether each of the chained ``edges`` ([(name, edge)]) is followed in its own sense, the first one ``forward``.
 
-    ValueError when an edge does not continue the one before it, tangent to it, or when ``middle`` and the last one
-    does not come back to the first.
+    ValueError when an edge does not continue the one before it, tangent to it.
     """
     senses = [forward]
     for (before_name, before), (name, edge) in zip(edges, edges[1:]):
@@ -357,6 +382,16 @@ def chain_runs(edges, forward, middle):
         if sense is None:
             raise ValueError(f"{name} does not continue {before_name} tangent to it")
         senses.append(sense)
+    return senses
+
+
+def chain_runs(edges, forward, middle):
+    """(runs, closed) along the chained ``edges`` ([(name, edge)], end A to end B), attached as a Piece says.
+
+    ValueError when an edge does not continue the one before it, tangent to it, or when ``middle`` and the last one
+    does not come back to the first.
+    """
+    senses = _senses(edges, forward)
     closed = _continues(edges[0][1], forward, edges[-1][1], senses[-1])
     if middle and not closed:
         raise ValueError(f"{edges[0][0]} does not continue {edges[-1][0]} tangent to it")
@@ -403,61 +438,166 @@ def _joined(runs, closed):
     return joined
 
 
+class _Region:
+    """The outline of a section (its hollow counts as material), drawn flat: every place in it is (u, v)."""
+
+    def __init__(self, faces):
+        self.lines, self.spots, inner = [], [], []
+        for face in faces:
+            wire = face.OuterWire
+            for edge in wire.Edges:
+                straight = isinstance(edge.Curve, Part.Line)
+                # The middle of a short side too: its corners may slide along the outline of the other run.
+                count = max(math.ceil(edge.Length / wire.Length * OUTLINE_POINTS) + 1, 3)
+                places = self._places(edge, **({"Number": 2} if straight else {"Deflection": OVERLAP_DEPTH}))
+                self.lines += [(*start, *end) for start, end in zip(places, places[1:])]
+                self.spots += self._places(
+                    edge, **({"Number": count} if straight else {"Deflection": OVERLAP_DEPTH * 4})
+                )
+            around = self._places(wire, Number=OUTLINE_POINTS) + [(vertex.X, vertex.Y) for vertex in wire.Vertexes]
+            third = len(around) // 3
+            # Two runs that go one along the other have only these inside each other.
+            inner += [((a + c) / 2, (b + d) / 2) for (a, b), (c, d) in zip(around, around[third:] + around[:third])]
+        self.left, self.right = (limit(u for line in self.lines for u in line[::2]) for limit in (min, max))
+        self.bottom, self.top = (limit(v for line in self.lines for v in line[1::2]) for limit in (min, max))
+        self.spots += [spot for spot in inner if self.away(*spot) == 0]
+        self.middle = ((self.left + self.right) / 2, (self.bottom + self.top) / 2)
+        self.radius = max(math.dist(self.middle, line[:2]) for line in self.lines) + OVERLAP_DEPTH
+
+    @staticmethod
+    def _places(shape, **how):
+        # Rounded, for the edges of an outline to meet exactly: ``away`` counts how many are to one side of a place.
+        return [(round(point.x, 7), round(point.y, 7)) for point in shape.discretize(**how)]
+
+    def away(self, u, v):
+        """0 for a place more than OVERLAP_DEPTH inside the outline, else a length > 0, how far it is from it at least."""
+        outside = math.hypot(max(self.left - u, u - self.right, 0), max(self.bottom - v, v - self.top, 0))
+        if outside > 0:
+            return outside
+        inside, nearest = False, math.inf
+        for u1, v1, u2, v2 in self.lines:
+            if (v1 > v) != (v2 > v) and u < u1 + (v - v1) * (u2 - u1) / (v2 - v1):
+                inside = not inside
+            along, up = u2 - u1, v2 - v1
+            part = ((u - u1) * along + (v - v1) * up) / ((along * along + up * up) or 1)
+            part = min(max(part, 0), 1)
+            nearest = min(nearest, math.hypot(u1 + part * along - u, v1 + part * up - v))
+        return 0 if inside and nearest > OVERLAP_DEPTH else max(nearest, OVERLAP_DEPTH)
+
+
+class _Lane:
+    """The space a section sweeps along ``run``, with ``across`` and ``up`` the axes of its places at the start."""
+
+    def __init__(self, run, across, up):
+        self.run, self.across, self.up = run, across, up
+        if run.bent:
+            radial = run.start - run.center
+            self.out = (radial - run.axis * radial.dot(run.axis)).normalize()
+            self.on = run.axis.cross(self.out)
+            level = run.center - run.start
+            self.flat = [(level.dot(way), self.out.dot(way), run.axis.dot(way)) for way in (across, up)]
+
+    def next(self, run):
+        turn = App.Rotation(self.run.axis, math.degrees(self.run.size)) if self.run.bent else App.Rotation()
+        return _Lane(run, turn.multVec(self.across), turn.multVec(self.up))
+
+    def start(self, spot):
+        return self.run.start + self.across * spot[0] + self.up * spot[1]
+
+    def foot(self, point):
+        """(gap, u, v): the place of ``point`` in the section, and how far (mm) it is at least from being beside the run:
+        none (0) from OVERLAP_DEPTH after its start, where its neighbor ends, to as much before its end."""
+        run = self.run
+        if not run.bent:
+            point = point - run.start
+            along = point.dot(run.ahead)
+            gap = max(OVERLAP_DEPTH - along, along - run.size + OVERLAP_DEPTH, 0)
+            return gap, point.dot(self.across), point.dot(self.up)
+        point = point - run.center
+        out, on, level = point.dot(self.out), point.dot(self.on), point.dot(run.axis)
+        radius = math.hypot(out, on)
+        angle, margin = math.atan2(on, out) % (2 * math.pi), OVERLAP_DEPTH / max(radius, OVERLAP_DEPTH)
+        gap = 0
+        if not margin < angle < run.size - margin:
+            past = angle - run.size if angle > run.size else 0
+            gap = max(radius * math.sin(min(past, 2 * math.pi - angle, math.pi / 2)), OVERLAP_DEPTH)
+        return gap, *(first + radius * each + level * other for first, each, other in self.flat)
+
+    def meets(self, spot, other, away, step, margin=0):
+        """Whether the place ``spot`` of the section, going along this run, comes to where ``away`` (of its place in
+        the section of the lane ``other``) is 0, beside that run or up to ``margin`` past it. Told every ``step`` mm.
+
+        A place that is some way off goes on by as much at once: it cannot be there before. Beside a straight run, a
+        straight one is followed only where it is beside it, by how much it moves across it: not at all when parallel.
+        """
+        run, point = self.run, self.start(spot)
+        first, last = 0, run.size
+        if run.bent:
+            base = run.center + run.axis * (point - run.center).dot(run.axis)
+            radial = point - base
+            tangent, speed = run.axis.cross(radial), radial.Length
+        elif other.run.bent:
+            speed = 1
+        else:
+            speed = run.ahead.cross(other.run.ahead).Length
+            along, pace = (point - other.run.start).dot(other.run.ahead), run.ahead.dot(other.run.ahead)
+            low, high = OVERLAP_DEPTH - margin - along, other.run.size - OVERLAP_DEPTH + margin - along
+            if abs(pace) < PARALLEL_TOLERANCE:
+                if not low < 0 < high:
+                    return False
+            else:
+                low, high = sorted((low / pace, high / pace))
+                first, last = max(first, low), min(last, high)
+                if first >= last:
+                    return False
+            margin = math.inf
+        amount = first
+        while True:
+            if run.bent:
+                at = base + radial * math.cos(amount) + tangent * math.sin(amount)
+            else:
+                at = point + run.ahead * amount
+            gap, u, v = other.foot(at)
+            off = max(away(u, v), gap - margin)
+            if off <= 0:
+                return True
+            if amount >= last:
+                return False
+            # Finer where it all but touches: a round side dips into another one for less than a step.
+            stride = max(off, step if off > step / 4 else step / 4)
+            amount = amount + stride / speed if speed * (last - amount) > stride else last
+
+
 def overlap(runs, section, loop):
     """Indexes (i, j) of two ``runs`` where the solid of ``section`` along them goes through itself, or None.
 
     Told on points of the section every few mm of a run, taken back along the other one to its start: the arithmetic
-    always ends, where an intersection of the solids may not. The hollow of a tube counts as material. ``loop``: the
-    path ends where it starts; its two ends may overlap at that corner, as those of two profiles before their miter.
+    always ends, where an intersection of the solids may not. The hollow of a tube counts as material. Runs that touch
+    without going into each other (OVERLAP_DEPTH) do not overlap. ``loop``: the path ends where it starts; its two ends
+    may overlap at that corner, as those of two profiles before their miter.
     """
-    outlines = [face.OuterWire for face in section.Faces]
-    filled = [Part.Face(wire) for wire in outlines]
-    points = []
-    for wire, face in zip(outlines, filled):
-        around = wire.discretize(Number=OUTLINE_POINTS) + [vertex.Point for vertex in wire.Vertexes]
-        third = len(around) // 3
-        inside = [(a + b) * 0.5 for a, b in zip(around, around[third:] + around[:third])]
-        points += around + [point for point in inside if face.isInside(point, OVERLAP_DEPTH, False)]
-    box = section.BoundBox
-    middle, reach = box.Center, box.DiagonalLength
-    step = sum(face.Area for face in filled) / reach / 3
+    frame = App.Placement(runs[0].start, App.Rotation(App.Vector(0, 0, 1), runs[0].ahead))
+    region = _Region(section.transformed(frame.inverse().toMatrix()).Faces)
+    lanes = [_Lane(runs[0], *(frame.Rotation.multVec(App.Vector(*way)) for way in ((1, 0, 0), (0, 1, 0))))]
+    for run in runs[1:]:
+        lanes.append(lanes[-1].next(run))
+    step = sum(Part.Face(face.OuterWire).Area for face in section.Faces) / region.radius / 6
 
-    boxes, places = [], []
-    for run in runs:
-        boxes.append(Part.Compound([run.sweep(face) for face in filled]).BoundBox)
-        places.append((points, middle, filled))
-        points = [run.point(point, run.size) for point in points]
-        middle = run.point(middle, run.size)
-        filled = [run.carry(face, run.size) for face in filled]
-
-    def enters(i, j):
-        """Whether a point of the section along the run ``i`` is inside the solid of the run ``j``."""
-        run, (around, center, _) = runs[i], places[i]
-        other, (_, level, faces) = runs[j], places[j]
-        # Points at an end of the other run are on it: its neighbor starts there.
-        near = OVERLAP_DEPTH / other.radius_of(level)
-        count = math.ceil(run.size * run.radius_of(center) / step)
-        for station in range(count + 1):
-            amount = run.size * station / count
-            if (other.foot(run.point(center, amount))[1] - level).Length > 2 * reach:
-                continue
-            for point in around:
-                along, foot = other.foot(run.point(point, amount))
-                if near < along < other.size - near and any(
-                    face.isInside(foot, OVERLAP_DEPTH, False) for face in faces
-                ):
-                    return True
-        return False
+    def beyond(u, v):
+        return max(math.dist(region.middle, (u, v)) - 2 * region.radius, 0)
 
     for i, j in itertools.combinations(range(len(runs)), 2):
         if loop and (i, j) == (0, len(runs) - 1):
             continue
         # Two runs one after the other are on either side of the section between them, unless one turns more than half
         # a circle.
-        if j == i + 1 and not any(runs[k].bent and runs[k].size > math.pi for k in (i, j)):
+        if j == i + 1 and not any(runs[k].bent and runs[k].size > HALF_TURN for k in (i, j)):
             continue
-        if boxes[i].intersect(boxes[j]) and (enters(i, j) or enters(j, i)):
-            return i, j
+        if not lanes[i].meets(region.middle, lanes[j], beyond, step, region.radius):
+            continue
+        for one, other in ((lanes[i], lanes[j]), (lanes[j], lanes[i])):
+            if any(one.meets(spot, other, region.away, step) for spot in region.spots):
+                return i, j
     return None
 
 

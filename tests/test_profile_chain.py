@@ -5,6 +5,7 @@ import math
 import os
 import shutil
 import tempfile
+import time
 import unittest
 
 import FreeCAD as App
@@ -137,6 +138,18 @@ class TestGroupEdges(unittest.TestCase):
             with self.subTest(gap=gap, kink=kink):
                 pieces, splits = self.group((*BEND[:2], turned_end(gap, kink)))
                 self.assertEqual(([piece.names for piece in pieces], splits), ([("E3", "E2", "E1")], []))
+
+    def test_a_very_short_edge_does_not_end_a_piece(self):
+        """An edge no longer than the gap that joins: both its ends are at the joint, which is no fork."""
+        for size in (0.01, 0.009, 0.001):
+            with self.subTest(size=size):
+                pieces, splits = self.group(
+                    (*BEND[:2], line(400, 100, 400, 100 + size), line(400, 100 + size, 400, 300))
+                )
+                self.assertEqual(([piece.names for piece in pieces], splits), ([("E4", "E3", "E2", "E1")], []))
+        # A real fork beside one is still a fork.
+        splits = self.group((*BEND[:2], arc(300, -100, 100, 0, 90), line(299.995, 0, 300, 0), line(0, 9, 9, 9)))[1]
+        self.assertEqual([split.kind for split in splits], ["fork"])
 
     def test_a_loop_with_one_sharp_corner_is_one_piece_without_notice(self):
         pieces, splits = self.group(TEARDROP)
@@ -465,6 +478,108 @@ class TestRefusedSections(ChainCase):
                 self.assertEqual((profile.Length.Value, profile.ApproxWeight), (0, 0))
         with self.subTest(path="beside"):
             self.assertTrue(self.make(self.sketch(beside)).Shape.isValid())
+
+    def legs(self, gap):
+        """Two straight legs whose sections 40 wide are ``gap`` mm apart, closed in from a wider half turn."""
+        slant = math.degrees(math.acos(1 - (160 - gap) / 240))
+        wide = 100
+        half = 60 * math.sin(math.radians(slant))
+        side = 20 + gap / 2
+        # Drawn from the axis of symmetry: the turn, a slant out of two arcs, a leg, and the same mirrored.
+        curves = []
+        for sense in (1, -1):
+            level = [
+                line(-300, side * sense, 0, side * sense),
+                Part.Arc(
+                    App.Vector(0, side * sense, 0),
+                    App.Vector(
+                        60 * math.sin(math.radians(slant / 2)),
+                        sense * (side + 60 - 60 * math.cos(math.radians(slant / 2))),
+                        0,
+                    ),
+                    App.Vector(half, sense * (side + 60 - 60 * math.cos(math.radians(slant))), 0),
+                ),
+                Part.Arc(
+                    App.Vector(half, sense * (side + 60 - 60 * math.cos(math.radians(slant))), 0),
+                    App.Vector(
+                        2 * half - 60 * math.sin(math.radians(slant / 2)),
+                        sense * (wide - 60 + 60 * math.cos(math.radians(slant / 2))),
+                        0,
+                    ),
+                    App.Vector(2 * half, sense * wide, 0),
+                ),
+            ]
+            curves += level
+        curves.append(arc(2 * half, 0, wide, -90, 90))
+        # End A on a slant of its own, so that the legs do not run along the frame of the profile.
+        slope = 60 * math.sqrt(0.5)
+        x, y = -300 - slope, side + 60 - slope
+        curves += [arc(-300, side + 60, 60, 225, 270), line(x - 50, y + 50, x, y)]
+        path = self.doc.addObject("Part::Feature", "Legs")
+        path.Shape = Part.Compound([curve.toShape() for curve in curves])
+        path.Placement = App.Placement(App.Vector(), App.Rotation(Z, 180))
+        return path
+
+    def test_legs_that_touch_are_a_valid_piece(self):
+        """Flat faces in contact, none going into the other: a bar bent back on itself; past that they overlap."""
+        flat = {"family": "Flat Sections", "dims": {"width": 40.0, "height": 10.0}}
+        for section in (TUBE, flat, {"family": "Pipe", "dims": {"height": 40.0, "thickness": 3.0}}):
+            for gap, valid in ((0.0, True), (0.004, True), (-0.02, False)):
+                with self.subTest(section=section["family"], gap=gap):
+                    (profile,) = profile_factory.make_profile([(self.legs(gap), [])], **section)
+                    self.doc.recompute()
+                    status = profile.getStatusString()
+                    if not valid:
+                        self.assertIn("crosses or overlaps itself", status)
+                        continue
+                    self.assertEqual(status, "Valid")
+                    box = Part.makeBox(20, 80, 100, App.Vector(100, -40, -50))
+                    cut, common = profile.Shape.cut(box), profile.Shape.common(box)
+                    self.assertTrue(cut.isValid())
+                    self.assertAlmostEqual(cut.Volume + common.Volume, profile.Shape.Volume, places=2)
+
+    def test_long_paths_are_checked_in_a_moment(self):
+        """A long hairpin of flat bar and a serpentine of 20 legs, on a diagonal from their first edge."""
+        half = math.sqrt(0.5)
+        start = (
+            line(-100 * half - 70, 100 * (1 - half) + 70, -100 * half, 100 * (1 - half)),
+            arc(0, 100, 100, 225, 270),
+        )
+        hairpin = (line(0, 0, 2000, 0), arc(2000, 40, 40, -90, 90), line(2000, 80, 0, 80))
+        serpentine = []
+        for leg in range(20):
+            y = 60 * leg
+            serpentine.append(line(0, y, 1000, y))
+            if leg < 19:
+                serpentine.append(arc(1000, y + 30, 30, -90, 90) if leg % 2 == 0 else arc(0, y + 30, 30, 90, 270))
+        bar = {"family": "Flat Sections", "dims": {"width": 50.0, "height": 3.0}}
+        for name, curves, section in (("hairpin", hairpin, bar), ("serpentine", serpentine, TUBE)):
+            with self.subTest(path=name):
+                path = self.doc.addObject("Part::Feature", name)
+                path.Shape = Part.Compound([curve.toShape() for curve in (*start, *curves)])
+                # End A, the one with the greatest x, is that of the slanted edge.
+                path.Placement = App.Placement(App.Vector(), App.Rotation(Z, 180))
+                (profile,) = profile_factory.make_profile([(path, [])], **section)
+                started = time.perf_counter()
+                self.doc.recompute()
+                self.assertLess(time.perf_counter() - started, 3)
+                self.assertEqual(profile.getStatusString(), "Valid")
+
+    def test_a_section_of_separate_regions_says_so(self):
+        """Its regions are not joined to each other: no one piece, bent or straight."""
+        squares = self.sketch(
+            [line(*a, *b) for x in (0, 30) for a, b in itertools.pairwise(
+                ((x, 0), (x + 20, 0), (x + 20, 20), (x, 20), (x, 0))
+            )]
+        )  # fmt: skip
+        path = self.sketch(BEND)
+        (piece,), _ = group_edges([(f"Edge{i}", edge) for i, edge in enumerate(path.Shape.Edges, 1)])
+        profile = profile_factory.build_profile(
+            self.doc, "Custom", path, piece, material="", family="Custom Profile", catalog_family="Custom Profile",
+            size="", dims=dict.fromkeys(profile_factory.DIM_NAMES, 20.0), make_fillet=False, custom_profile=squares,
+        )  # fmt: skip
+        self.doc.recompute()
+        self.assertIn("multiple disconnected regions", profile.getStatusString())
 
     def test_a_loop_with_one_corner_is_one_piece(self):
         """Its two ends meet at the corner as those of two profiles do: to be mitered, not a crossing."""
@@ -956,6 +1071,22 @@ class TestRoundedPaths(ChainCase):
                     self.assertGreater(sum(radius * angle for angle, radius in bends), 0)
                     tube = self.make(profile.Target[0])
                     self.assertAlmostEqual(tube.Length.Value, exact, delta=0.05)
+
+
+class TestVeryShortEdges(ChainCase):
+    def test_a_path_with_one_is_one_solid(self):
+        for size in (0.01, 0.003):
+            path = self.doc.addObject("Part::Feature", "Short")
+            edges = (*BEND[:2], line(400, 100, 400, 100 + size), line(400, 100 + size, 400, 300))
+            path.Shape = Part.Compound([edge.toShape() for edge in edges])
+            for section in (TUBE, ANGLE):
+                with self.subTest(size=size, section=section["family"]):
+                    warnings = []
+                    profile = self.make(path, section, warnings=warnings)
+                    self.assertEqual((warnings, len(profile.Target[1])), ([], 4))
+                    self.assertTrue(profile.Shape.isValid())
+                    self.assertEqual(len(profile.Shape.Solids), 1)
+            self.assert_one_solid(self.make(path), BEND_LENGTH)
 
 
 class TestToolsRefuseAChain(ChainCase):

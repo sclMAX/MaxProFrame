@@ -52,7 +52,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   backstop); commit=7f03b3e (review approved; verify: B1 and B2 open, see
   T3c)
 - T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
-- T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=after verify; commit=
+- T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=(T3d commit; review, verify and CI pending)
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -221,3 +221,17 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   test_bent_cut_list 35, 22 list modules 263 OK, host 311 OK. For T3d: one arc whose path is gone recomputes as a valid
   straight bar (bent_path raises only with BendRadii). Before this feature too, not fixed: a BOM or cut list rewritten
   with fewer pieces keeps the old rows, legend and statistics below the new ones -> user decision.
+- L28 (T3d evidence, worker): V1 offset_axes turned by BendRoll. V2 expressions of the user on AttachmentOffset are
+  kept, with a warning when the section is then off the bending plane. V3 / L24: with one piece per edge a straight
+  stores the nearest arc of its chain (BendEdge, read-only) and takes its roll at each recompute, also when drawn the
+  other way (MapReversed). A one-arc piece whose path is gone is an error. The overlap check is analytic per lane: 24
+  half turns 8.4 -> 0.04 s; 440 random paths and 220 near misses agree with OCC (the old one had 12 false refusals);
+  legs that only touch are valid. 1512 records of other profiles identical to 13d9afc. RED on a copy of 13d9afc;
+  GREEN 299, 260 and 240 OK, host 311 OK. Open: a random path took 2.3 s in the check; a straight between bends in
+  different planes matches only one; a trim on a turned straight after a re-tilt is untested.
+- L29 (gentle-ai-verify on bb4250c, T4; CI green, run 51991571408): totals, nesting, straight-only lists (13713 cells) and
+  speed met. Blocking: B1 arcs of near angles and large radius merge though they differ by mm of bar; B2 a square or
+  T-Slot section turned +30 / -30 merges with its mirror image; B5 a custom section Link without its source stops the
+  lists; B3, B4 rewriting a sheet loses the format of the Bends column and takes a user's look-alike text. B1, B2, B5
+  and F2 (one arc in two edges is one bend) by the T4 worker; B3, B4 and F1 by the sheet record of
+  odd/tasks/rewritten-lists.md (own PR, user choice).

@@ -378,6 +378,55 @@ class TestProfileChains(unittest.TestCase):
         self.assertAlmostEqual(profile.Length.Value, 1200 + 100 * math.pi, 3)
         self.assert_valid(profile)
 
+    def test_a_closed_chain_picked_out_of_order(self):
+        """Edge by edge, no pick next to the one before: one row and one preview, with the rotation of its edges."""
+        sketch = self.sketch(*FRAME)
+        panel = self.panel(sketch, "Edge4")
+        panel.set_rotation(90)
+        for number in (8, 2, 6, 1, 5, 3, 7):
+            self.pick(sketch, f"Edge{number}")
+        self.assertEqual(self.rows(panel), ["• Edges 1-8 (Path)"])
+        self.assertEqual(self.paths(), [[f"Edge{number}" for number in range(1, 9)]])
+        self.assertEqual((self.profiles()[0].RotationAngle, panel.get_rotation()), (90, 90))
+        self.assertTrue(panel.accept(defer=False))
+        (profile,) = self.profiles()
+        self.assertEqual(profile.RotationAngle, 90)
+        self.assertTrue(profile.ClosedPath)
+        self.assert_valid(profile)
+
+    def test_one_piece_per_edge_matches_at_the_joints(self):
+        """The previews are made again as a pick joins their edges, with their values, captions and Cancel as ever."""
+        get_param_group(writable=True).SetBool("Default One Piece", False)
+        sketch = self.sketch(*BEND)
+        sketch.Placement = App.Placement(App.Vector(), App.Rotation(App.Vector(1, 1, 0), 40))
+        self.doc.recompute()
+        panel = self.panel(sketch, "Edge1")
+        panel.set_rotation(90)
+        self.assertNotIn("BendEdge", self.profiles()[0].PropertiesList)
+        self.pick(sketch, "Edge2")
+        self.assertEqual(self.rows(panel), ["• Edge 1 (Path)", "• Edge 2 (Path)"])
+        self.assertEqual(panel.label_editing_edge.text(), "Editing: Edge 2 · Path")
+        panel.edge_list_widget.list_widget.selectAll()
+        self.assertEqual(panel.label_editing_edge.text(), "Editing 2 edges")
+        straight, bend = sorted(self.profiles(), key=lambda profile: profile.Target[1][0])
+        self.assertEqual((straight.RotationAngle, bend.RotationAngle), (90, 90))
+        self.assertEqual(straight.BendEdge, (sketch, ["Edge2"]))
+        for x in (0, 1):
+            ways = [
+                profile.Placement.Rotation.multVec(App.Vector(1 - x, x, 0)).cross(
+                    sketch.Placement.Rotation.multVec(Z)
+                ).Length
+                for profile in (straight, bend)
+            ]  # fmt: skip
+            self.assertAlmostEqual(ways[0], ways[1], places=6)
+            self.assertAlmostEqual(ways[0], x == 1 and 1 or 0, places=6)
+        # Without the bend the straight one is a profile like any other again.
+        rows = panel.edge_list_widget.list_widget
+        rows.itemWidget(rows.item(1)).btn_remove.click()
+        (straight,) = self.profiles()
+        self.assertEqual(straight.RotationAngle, 90)
+        self.assertNotIn("BendEdge", straight.PropertiesList)
+
     def test_adding_and_removing_edges_regroups_the_pieces(self):
         sketch = self.wire(*BEND, arc(300, -100, 100, 0, 90))
         panel = self.panel(sketch, "Edge1")

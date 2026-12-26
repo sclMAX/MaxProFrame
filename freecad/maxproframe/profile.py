@@ -119,17 +119,21 @@ def bent_path(obj):
     not attached at its end A.
     """
     target = getattr(obj, "Target", None)
+    was_bent = hasattr(obj, "BendRadii") or hasattr(obj, "BendRadius")
     if not target or target[0] is None:
-        if "BendRadii" in getattr(obj, "PropertiesList", ()):
+        if was_bent:
             raise ValueError(f"{obj.Label}: the path of this bent piece is gone")
         return [], False
     source, names = target
+    gone = "{}: {} has no straight edge or circular arc {} any more"
     if len(names) < 2:
         edge = target_edge(obj)
         if not is_circular_arc(edge):
+            if was_bent and not is_profile_path(edge):
+                raise ValueError(gone.format(obj.Label, source.Label, *names))
             return [], False
-        _check_attached(obj, (1,))
-        return [edge_run(edge, False)], False
+        _check_attached(obj, (0 if obj.MapReversed else 1,))
+        return [edge_run(edge, obj.MapReversed)], False
     edges = []
     for name in names:
         try:
@@ -137,7 +141,7 @@ def bent_path(obj):
         except Exception:
             edge = None
         if not is_profile_path(edge):
-            raise ValueError(f"{obj.Label}: {source.Label} has no straight edge or circular arc {name} any more")
+            raise ValueError(gone.format(obj.Label, source.Label, name))
         edges.append((name, edge))
     middle = obj.MapPathParameter == 0.5
     try:
@@ -159,61 +163,117 @@ def _check_attached(obj, parameters):
             f"{obj.Label}: its MapPathParameter is {obj.MapPathParameter:g}, away from end A of its path: "
             f"set it to {parameters[-1]:g}"
         )
+    along = obj.AttachmentOffset.Base.z
+    if obj.MapMode != "Deactivated" and abs(along) > EDGE_EPSILON:
+        raise ValueError(
+            f"{obj.Label}: its AttachmentOffset moves it {along:g} mm along its path, away from end A: set the Z of its "
+            "position to 0, and use OffsetA and OffsetB to lengthen or shorten the bent piece"
+        )
 
 
-def bending_roll(obj, runs):
+def weld_bend(obj):
+    """The axis of the bend the straight profile ``obj`` is welded to (BendEdge), or None: a profile that is not made
+    as one of the pieces of a bent path has none, nor one whose bend is no longer an arc."""
+    link = getattr(obj, "BendEdge", None)
+    try:
+        edge = link[0].getSubObject(link[1][0])
+    except Exception:
+        return None
+    return edge.Curve.Axis if is_circular_arc(edge) else None
+
+
+def bending_roll(obj, axis):
     """(roll, placement): how much the section of the profile ``obj`` turns about its path to lie on the bending plane
-    (degrees, L21), and the placement it has then.
+    of the bend about ``axis`` (degrees, L21, L24), and the placement it has then.
 
     FreeCAD attaches a profile upright, which rolls its section against the plane of a tilted sketch. The frame its
-    offsets and its rotation start from is turned until its Y looks along the axis of the first bend of ``runs``,
-    upward (in an upright plane: toward +Y, else +X). It does so already in a level sketch: no roll.
+    offsets and its rotation start from is turned until its Y looks along ``axis``, upward (in an upright plane: toward
+    +Y, else +X). It does so already in a level sketch: no roll. An AttachmentOffset with expressions of the user stays
+    as it is, with a warning when the section is off that plane.
     """
     before = getattr(obj, "BendRoll", 0.0)
     if obj.MapMode == "Deactivated":
         return before, obj.Placement
-    offset = _turned(-before).multiply(obj.AttachmentOffset)
     frame = obj.Placement.multiply(obj.AttachmentOffset.inverse())
-    axis = above(next(run.axis for run in runs if run.bent))
     ahead, up = (frame.Rotation.multVec(unit) for unit in (vec(0, 0, 1), vec(0, 1, 0)))
+    axis = above(axis)
     roll = math.degrees(math.atan2(up.cross(axis).dot(ahead), up.dot(axis)))
     # The roll it has already, or none, but for the rounding.
     roll = next((same for same in (0.0, before) if abs(roll - same) < ROLL_EPSILON), roll)
-    return roll, frame.multiply(_turned(roll)).multiply(offset)
+    if not _drives_attachment(obj):
+        if roll != before:
+            App.Console.PrintWarning(
+                f"{obj.Label}: its AttachmentOffset does not follow RotationAngle, OffsetX and OffsetY: it is left as it "
+                "is, and the section is not turned to the plane of the bend.\n"
+            )
+        return before, obj.Placement
+    if _is_turned(obj, roll):
+        return roll, obj.Placement
+    return roll, frame.multiply(_turned_offset(obj, roll))
 
 
 def _turned(angle):
     return App.Placement(vec(), App.Rotation(vec(0, 0, 1), angle))
 
 
+def _turned_offset(obj, roll):
+    """The AttachmentOffset the rotation and the offsets of ``obj`` give, turned by ``roll`` degrees."""
+    base = obj.AttachmentOffset.Base
+    if hasattr(obj, "OffsetX"):
+        base = vec(obj.OffsetX.Value, obj.OffsetY.Value, base.z)
+    else:
+        base = _turned(-getattr(obj, "BendRoll", 0.0)).multVec(base)
+    # About +Z also past 180 degrees: the expression of its angle turns about the axis the rotation has.
+    return App.Placement(_turned(roll).multVec(base), App.Rotation(vec(0, 0, 1), obj.RotationAngle + roll))
+
+
+def _attachment_expressions(obj, roll):
+    """{path: expression} that drive the AttachmentOffset of ``obj``: longer ones when it has a ``roll``."""
+    turn = "BendRoll * 1 deg"
+    angle, x, y = (
+        (
+            "RotationAngle + BendRoll",
+            f"OffsetX * cos({turn}) - OffsetY * sin({turn})",
+            f"OffsetX * sin({turn}) + OffsetY * cos({turn})",
+        )
+        if roll
+        else ("RotationAngle", "OffsetX", "OffsetY")
+    )
+    expressions = {".AttachmentOffset.Rotation.Angle": angle}
+    if hasattr(obj, "OffsetX"):  # Profiles saved before the offsets have none.
+        expressions.update({".AttachmentOffset.Base.x": x, ".AttachmentOffset.Base.y": y})
+    return expressions
+
+
+def _drives_attachment(obj):
+    """Whether every expression of the AttachmentOffset of ``obj`` is one of _attachment_expressions, not the user's."""
+    current = dict(obj.ExpressionEngine)
+    plain, longer = (_attachment_expressions(obj, roll) for roll in (False, True))
+    return all(current.get(path) in (plain[path], longer[path]) for path in plain)
+
+
+def _is_turned(obj, roll):
+    """Whether ``obj`` has its attachment turned by ``roll`` degrees, with the expressions that keep it."""
+    wanted = _attachment_expressions(obj, roll).items()
+    return roll == getattr(obj, "BendRoll", 0.0) and wanted <= dict(obj.ExpressionEngine).items()
+
+
 def _set_roll(obj, roll):
-    """Turn the attachment of ``obj`` by ``roll`` degrees (bending_roll), its expressions included. A profile without
-    roll has neither the property nor the longer expressions."""
-    before = getattr(obj, "BendRoll", None)
-    if roll == (before or 0.0) and (roll or before is None):
+    """Turn the attachment of ``obj`` by ``roll`` degrees (bending_roll), its expressions included, unless the user
+    drives it. A profile without roll has neither the property nor the longer expressions."""
+    if _is_turned(obj, roll) or not _drives_attachment(obj):
         return
-    base = _turned(roll - (before or 0.0)).multVec(obj.AttachmentOffset.Base)
-    # About +Z: the expression of its angle turns about the axis the rotation has.
-    obj.AttachmentOffset = App.Placement(base, App.Rotation(vec(0, 0, 1), obj.RotationAngle + roll))
+    obj.AttachmentOffset = _turned_offset(obj, roll)
     if roll:
-        if before is None:
+        if not hasattr(obj, "BendRoll"):
             obj.addProperty(
                 "App::PropertyFloat", "BendRoll", "Bend", "Turn of the section to its bending plane (degrees)"
             )
             obj.setEditorMode("BendRoll", 1)
         obj.BendRoll = roll
-    expressions = {"Rotation.Angle": "RotationAngle", "Base.x": "OffsetX", "Base.y": "OffsetY"}
-    if roll:
-        turn = "BendRoll * 1 deg"
-        expressions = {
-            "Rotation.Angle": "RotationAngle + BendRoll",
-            "Base.x": f"OffsetX * cos({turn}) - OffsetY * sin({turn})",
-            "Base.y": f"OffsetX * sin({turn}) + OffsetY * cos({turn})",
-        }
-    for path, expression in expressions.items():
-        if path == "Rotation.Angle" or hasattr(obj, "OffsetX"):  # Profiles saved before the offsets have none.
-            obj.setExpression(f".AttachmentOffset.{path}", expression)
-    if not roll:
+    for path, expression in _attachment_expressions(obj, roll).items():
+        obj.setExpression(path, expression)
+    if not roll and hasattr(obj, "BendRoll"):
         obj.removeProperty("BendRoll")
 
 
@@ -1383,7 +1443,7 @@ class Profile:
             obj.positionBySupport()
             try:
                 # The path in the profile's frame: the section sits at its end A.
-                roll, placement = bending_roll(obj, runs)
+                roll, placement = bending_roll(obj, next(run.axis for run in runs if run.bent))
                 local = placement.inverse()
                 solid, developed, bends = self._bent_shape(obj, p, [run.placed(local) for run in runs], closed)
             except Exception:
@@ -1456,7 +1516,11 @@ class Profile:
 
         if not bent:
             _set_bend(obj, {})
-            _set_roll(obj, 0.0)
+            roll, axis = 0.0, weld_bend(obj)
+            if axis is not None:
+                obj.positionBySupport()
+                roll, _ = bending_roll(obj, axis)
+            _set_roll(obj, roll)
 
         self._update_structure_data(obj)
 
@@ -1815,6 +1879,10 @@ class ViewProviderProfile:
             return
         p1 = edge.Vertexes[1].Point
         p2 = edge.Vertexes[0].Point
+        if (
+            getattr(obj, "MapReversed", False) and obj.MapPathParameter == 0
+        ):  # Attached at its first end, to match the pieces it is welded to.
+            p1, p2 = p2, p1
 
         # Local coordinates
         inv = obj.Placement.inverse()
@@ -1888,7 +1956,7 @@ class ViewProviderProfile:
         )
 
     def updateData(self, fp, prop):
-        if prop in ["Target", "OffsetA", "OffsetB", "RotationAngle", "BendRadius", "BendRadii"]:
+        if prop in ["Target", "OffsetA", "OffsetB", "RotationAngle", "BendRoll", "BendRadius", "BendRadii"]:
             try:
                 self._updatePoints()
             except Exception:

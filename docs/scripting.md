@@ -162,18 +162,21 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   to end B (a profile on a single arc has `BendRadius` and `BendAngle` instead). End A is the end of the path with the
   greatest x, then y, then z, whatever the order and the sense of the edges. `one_piece=False` makes one Profile per
   edge instead: the straights and the bends, to weld. A chain of straight edges always gives one Profile per edge.
-- Edges join within 0.01 mm and 0.05 degrees, which takes a DXF rounded to three decimals; the solid takes the rounding
-  up. A bent piece ends at a sharp corner, at a point where more than one edge continues it tangent, and where edges
+- Edges join within 0.01 mm and 0.05 degrees, which takes a DXF of four decimals (one of three may leave
+  short or tight edges apart); the solid takes the rounding up. A bent piece ends at a sharp corner, at a point where more than one edge continues it tangent, and where edges
   nearly meet (up to 1 mm apart) or are nearly tangent (up to 1 degree) past those limits; each such point goes to
   `warnings`. A closed path is one piece with its joint in the middle of its longest straight edge, or between
   two arcs without one; `pre_extend` does not extend it.
 - The section of a bent profile, on one arc or on several edges, lies on its bending plane (that of its first bend from
   end A) whatever the tilt of the sketch: `offset_x` moves it in that plane and `offset_y` along the axis of the bend,
   and `rotation` turns it from there. `BendRoll` tells how far that is from the upright section a straight profile has;
-  with `one_piece=False` in a tilted sketch the straights keep that upright section and may not match the bend.
+  with `one_piece=False` the straights of a chain take the plane of their nearest bend (`BendEdge`), so the ends match
+  at the joints of a path in one plane. An expression of your own on `AttachmentOffset` is kept, with a warning when it
+  leaves the section off that plane.
 - The recompute of a bent profile fails, naming it and the cause, and leaves its shape, length and weight as they were,
-  when the section reaches the axis of a bend, the path crosses or overlaps itself, the path is broken or a closed one
-  is opened, or `MapPathParameter` is changed. The two ends of a loop with one sharp corner may overlap at that corner.
+  when the section reaches the axis of a bend, the path crosses or overlaps itself, the path is broken or gone or a
+  closed one is opened, `MapPathParameter` is changed, or `AttachmentOffset` moves the piece along its path. Legs that
+  only touch are valid. The two ends of a loop with one sharp corner may overlap at that corner.
 - End Miter, Notch, Extend / Cut, Drill Hole, Cutout, Tabs Interlock, Folded Bar and Profile Pattern between faces refuse a bent piece
   over several edges for now, as a body or as a target: "... is one bent piece over several path edges: this tool does
   not work on it yet."

@@ -22,7 +22,7 @@ from freecad.maxproframe.profile import (
     ViewProviderCustomProfile,
     ViewProviderProfile,
 )
-from freecad.maxproframe.profile_chain import JOIN_GAP, JOIN_KINK, Piece, group_edges
+from freecad.maxproframe.profile_chain import JOIN_GAP, JOIN_KINK, Piece, apart, group_edges
 
 # Catalog size keys and the dimension names of make_profile(dims=...) and find_profiles() entries.
 CATALOG_DIMS = {
@@ -127,7 +127,8 @@ def build_profile(
 ):
     """Add one Profile to ``doc``, attached to ``edge`` (such as "Edge3") of ``source``, from validated values.
 
-    ``edge`` may be a Piece of profile_chain.group_edges: the profile is then one bent piece over all its edges.
+    ``edge`` may be a Piece of profile_chain.group_edges: the profile is then one bent piece over all its edges. Or one
+    of profile_chain.apart: a straight edge or a bend of such a piece on its own, matching the others to weld them.
 
     ``family`` is the canonical section family and ``catalog_family`` the catalog name it was picked as. ``dims``
     holds every name of DIM_NAMES except "lip_length", which a C section reads when present (mm, kg/m). ``anchor``
@@ -179,6 +180,14 @@ def build_profile(
         if family == "C" and "lip_length" in dims:
             kwargs["init_lip_length"] = dims["lip_length"]
 
+        if piece.bend:
+            obj.addProperty(
+                "App::PropertyLinkSubGlobal",
+                "BendEdge",
+                "Bend",
+                "Arc of the bend this straight piece is welded to: its section lies on the plane of that bend",
+            ).BendEdge = (source, [piece.bend])
+            obj.setEditorMode("BendEdge", 1)
         if piece.closed:
             # An all-arc ring that is opened at its joint is still a tangent chain: this tells it was one ring.
             obj.addProperty("App::PropertyBool", "ClosedPath", "Bend", "Made over a closed path, with one joint")
@@ -351,17 +360,21 @@ def _edge_references(edges, doc):
     return references
 
 
-def _grouped(references):
+def _grouped(references, one_piece):
     """([(source, Piece)], [(source, Split)]) of the checked ``references``, in the order of their first edge.
 
-    An edge given twice is one edge of its bent piece; on a piece of its own it makes a profile each time.
+    Without ``one_piece`` every edge is a Piece of its own, matching those it is welded to. An edge given twice is one
+    edge of its bent piece; on a piece of its own it makes a profile each time.
     """
     picked = {}
     for source, name in references:
         picked.setdefault(source, {})[name] = source.getSubObject(name)
     owner, splits = {}, []
     for source, edges in picked.items():
-        pieces, split = group_edges(list(edges.items()))
+        edges = list(edges.items())
+        pieces, split = group_edges(edges)
+        if not one_piece:
+            pieces, split = apart(edges, pieces), []
         owner.update(((source, name), piece) for piece in pieces for name in piece.names)
         splits.extend((source, item) for item in split)
     grouped = []
@@ -410,7 +423,8 @@ def make_profile(
 
     Each edge gives one Profile, except that edges of one object joined tangent to each other, one of them an arc at
     least, give one bent piece: one Profile, in the place of its first edge. ``one_piece`` False gives one Profile per
-    edge there too (the straights and the bends, to weld). A bent piece ends at a sharp corner, where more than one edge
+    edge there too (the straights and the bends, to weld): their sections match at the joints of a path in one plane,
+    the straights lying on the bending plane as the bends do. A bent piece ends at a sharp corner, where more than one edge
     continues it, and where edges nearly meet or are nearly tangent (past profile_chain.JOIN_GAP and JOIN_KINK): each
     such point goes to ``warnings`` when a list is given. A closed path is one piece with its joint in the middle of its
     longest straight edge, or between two arcs without one. A chain of straight edges gives one Profile per edge.
@@ -467,9 +481,7 @@ def make_profile(
     if parent is not None and not is_container(parent):
         raise ValueError(f"parent {getattr(parent, 'Name', parent)!r} is not a Part or group.")
     references = _edge_references(edges, doc if doc is not None else App.ActiveDocument)
-    splits = []
-    if one_piece:
-        references, splits = _grouped(references)
+    references, splits = _grouped(references, one_piece)
 
     label = PROFILE_LABEL.format(size=f"{size}_" if size else "")
     created = []
