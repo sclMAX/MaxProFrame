@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 import sys
+import time
 import traceback
 import unittest
 
@@ -13,6 +14,13 @@ root = os.environ.get("FF_ROOT", os.getcwd())
 reports_dir = os.environ.get("FF_REPORTS", os.path.join(root, "reports"))
 os.makedirs(reports_dir, exist_ok=True)
 startup_log_path = os.path.join(reports_dir, "startup.log")
+durations_path = os.path.join(reports_dir, "durations.json")
+# A run that ends before its report (wrong runtime, crash, timeout) must not leave a previous run's durations behind.
+try:
+    if os.path.isfile(durations_path):
+        os.remove(durations_path)
+except OSError as exc:
+    sys.stderr.write(f"durations: cannot remove the stale {durations_path}: {type(exc).__name__}: {exc}\n")
 
 
 class ImmediateDetailsResult(unittest.TextTestResult):
@@ -39,6 +47,169 @@ class ImmediateDetailsResult(unittest.TextTestResult):
         if err is not None:
             failure = issubclass(err[0], test.failureException)
             self._detail("FAIL" if failure else "ERROR", subtest, err)
+
+
+class DurationsResult(ImmediateDetailsResult):
+    """Also times each test from startTest to stopTest, so setUp and tearDown included, for durations.json (S2).
+
+    The time between two tests (tearDownClass of the previous class, setUpClass and module fixtures) goes to the class
+    of the next test; the time after the last test to its class. Timing never changes the run: its first error goes to
+    stderr and timing stops.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.timings = []  # finished tests, in run order
+        self.fixtures = {}  # (module, class) -> seconds outside its tests
+        self.recording = True
+        self._test = None
+        self._row = None
+        self._started = self._stopped = time.perf_counter()
+
+    def _guard(self, action, *args):
+        if not self.recording:
+            return
+        try:
+            action(*args)
+        except Exception as exc:
+            self.recording = False
+            sys.stderr.write(f"durations: timing stopped: {type(exc).__name__}: {exc}\n")
+            sys.stderr.flush()
+
+    def _fixture(self, key, now):
+        self.fixtures[key] = self.fixtures.get(key, 0.0) + now - self._stopped
+        self._stopped = now
+
+    def _start(self, test):
+        now = time.perf_counter()
+        module, cls = type(test).__module__, type(test).__qualname__
+        self._fixture((module, cls), now)
+        self._test = test
+        self._row = {"id": test.id(), "module": module, "class": cls, "seconds": 0.0, "outcome": "pass"}
+        self._started = now
+
+    def _stop(self, test):
+        if test is not self._test:
+            return
+        now = time.perf_counter()
+        self._row["seconds"] = now - self._started
+        self.timings.append(self._row)
+        self._stopped = now
+        self._test = self._row = None
+
+    def _outcome(self, test, outcome):
+        # A class or module fixture error reaches addError with a placeholder that never started.
+        if test is self._test:
+            self._row["outcome"] = outcome
+
+    def startTestRun(self):
+        super().startTestRun()
+        self._guard(lambda: setattr(self, "_stopped", time.perf_counter()))
+
+    def stopTestRun(self):
+        if self.timings:
+            last = self.timings[-1]
+            self._guard(self._fixture, (last["module"], last["class"]), time.perf_counter())
+        super().stopTestRun()
+
+    def startTest(self, test):
+        super().startTest(test)
+        self._guard(self._start, test)
+
+    def stopTest(self, test):
+        self._guard(self._stop, test)
+        super().stopTest(test)
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self._guard(self._outcome, test, "pass")
+
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+        self._guard(self._outcome, test, "fail")
+
+    def addError(self, test, err):
+        super().addError(test, err)
+        self._guard(self._outcome, test, "error")
+
+    def addSkip(self, test, reason):
+        super().addSkip(test, reason)
+        self._guard(self._outcome, test, "skip")
+
+    def addExpectedFailure(self, test, err):
+        super().addExpectedFailure(test, err)
+        self._guard(self._outcome, test, "expected_failure")
+
+    def addUnexpectedSuccess(self, test):
+        super().addUnexpectedSuccess(test)
+        self._guard(self._outcome, test, "unexpected_success")
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err is not None:
+            self._guard(self._outcome, test, "fail" if issubclass(err[0], test.failureException) else "error")
+
+
+def durations_report(result):
+    """durations.json: each test in run order, modules slowest first (their tests plus class fixtures), total."""
+    modules = {}
+    for row in result.timings:
+        module = modules.setdefault(row["module"], {"module": row["module"], "seconds": 0.0, "tests": 0})
+        module["seconds"] += row["seconds"]
+        module["tests"] += 1
+    for (name, _cls), seconds in result.fixtures.items():
+        module = modules.setdefault(name, {"module": name, "seconds": 0.0, "tests": 0})
+        module["seconds"] += seconds
+        module["fixture_seconds"] = module.get("fixture_seconds", 0.0) + seconds
+    rows = sorted(modules.values(), key=lambda module: -module["seconds"])
+    for module in rows:
+        module["seconds"] = round(module["seconds"], 4)
+        module["fixture_seconds"] = round(module.get("fixture_seconds", 0.0), 4)
+    tests = [dict(row, seconds=round(row["seconds"], 4)) for row in result.timings]
+    total = round(sum(module["seconds"] for module in rows), 4)
+    return {"total_seconds": total, "tests": tests, "modules": rows}
+
+
+def slowest_lines(report, tests=15, modules=10):
+    """The slowest tests and modules, slowest first, then the total."""
+    slow_tests = sorted(report["tests"], key=lambda row: -row["seconds"])[:tests]
+    lines = [f"Slowest tests ({len(slow_tests)} of {len(report['tests'])}):"]
+    lines += [f"  {row['seconds']:8.3f}s  {row['id']}" for row in slow_tests]
+    slow_modules = report["modules"][:modules]
+    lines.append(f"Slowest modules ({len(slow_modules)} of {len(report['modules'])}):")
+    lines += [f"  {row['seconds']:8.3f}s  {row['module']}" for row in slow_modules]
+    lines.append(f"Total: {report['total_seconds']:.3f}s in {len(report['tests'])} tests")
+    return lines
+
+
+def record_durations(result, path, streams):
+    """Write durations.json atomically and the slowest lists to streams. Never raises: errors go to stderr."""
+    if not getattr(result, "recording", False):
+        return
+    try:
+        report = durations_report(result)
+        lines = slowest_lines(report)
+    except Exception as exc:
+        sys.stderr.write(f"durations: cannot build the report: {type(exc).__name__}: {exc}\n")
+        return
+    try:
+        for out in streams:
+            out.write("\n" + "\n".join(lines) + "\n")
+            out.flush()
+    except Exception as exc:
+        sys.stderr.write(f"durations: cannot print the slowest tests: {type(exc).__name__}: {exc}\n")
+    temporary = path + ".tmp"
+    try:
+        with open(temporary, "w", encoding="utf-8") as out:
+            json.dump(report, out, indent=2)
+        os.replace(temporary, path)
+    except Exception as exc:
+        sys.stderr.write(f"durations: cannot write {path}: {type(exc).__name__}: {exc}\n")
+        try:
+            if os.path.isfile(temporary):
+                os.remove(temporary)
+        except OSError:
+            pass
 
 
 def log_startup(marker: str) -> None:
@@ -191,8 +362,9 @@ try:
             shuffle_seed=int(shuffle_seed) if shuffle_seed else None,
             shard=test_runner.parse_shard(shard) if shard else None,
         )
-        runner = unittest.TextTestRunner(stream=stream, verbosity=2, resultclass=ImmediateDetailsResult)
+        runner = unittest.TextTestRunner(stream=stream, verbosity=2, resultclass=DurationsResult)
         result = runner.run(suite)
+        record_durations(result, durations_path, (stream,))
         # Objects left by the tests (views without a GL context on Windows offscreen) must not be
         # finalized after the verdict: no garbage collection until the process ends.
         gc.disable()
