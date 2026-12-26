@@ -319,6 +319,13 @@ class TestChangedPathsAndCommand(unittest.TestCase):
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("affected_tests error: cannot diff against no-such-ref", done.stderr)
 
+    def test_an_empty_base_is_an_error(self):
+        """Git reads "...HEAD" as HEAD...HEAD: the committed changes would be left out without a word."""
+        for base in ("", " "):
+            done = self.command("--base", base)
+            self.assertEqual((done.returncode, done.stdout), (1, ""))
+            self.assertIn("affected_tests error: the base ref is empty", done.stderr)
+
     def test_help_documents_the_options(self):
         done = self.command("--help")
         self.assertEqual(done.returncode, 0)

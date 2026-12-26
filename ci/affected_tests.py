@@ -235,6 +235,8 @@ def git_lines(root, *args):
 
 def changed_paths(root, base):
     """Paths changed since the merge base with ``base``, plus uncommitted and untracked files (renames as both)."""
+    if not base.strip():
+        raise RuntimeError("the base ref is empty")  # Git would read "...HEAD" as no committed change.
     try:
         committed = git_lines(root, "diff", "--name-only", "--no-renames", f"{base}...HEAD", "--")
     except RuntimeError as exc:
