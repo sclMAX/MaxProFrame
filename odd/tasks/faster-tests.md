@@ -29,8 +29,9 @@ user's decisions.
   lost when a run is killed or crashes: append per test, aggregate at the end (R4-001); host test wall-clock upper
   bound can flake (R3-durations-wallclock-upper-bound); verifier blocker B1 (L5); a repeated selector runs twice
   (FU1). route=worker; commit=
-- F4 [S4] measure a full local run with F1, then speed up the top offenders (shared setup, cheaper language switch).
-  route=tbd after data; commit=
+- F4 [S4] speed up the top offenders from the CI durations (L6), without weakening assertions or isolation.
+  F4a test_folded_bar_panel + test_drill_hole_panel; F4b interlock / miter-finger / lost-face-probe modules.
+  route=2 workers in parallel (disjoint test files); commit=
 
 ## Log
 - L1 (2026-12-26): "PRegunta, hay manera de hacer mas eficiente la corrida de test, para que no tarde tanto?"
@@ -53,3 +54,11 @@ user's decisions.
   path), test_section_asset_guard_callers (an FCStd fixture names freecad.maxproframe.parametric_line). Follow-ups:
   FU1 repeated selectors run twice; FU2 quoted non-ASCII paths fall back (safe); FU3 untracked files force the full
   suite (safe); FU4 addSubTest issubclass outside _guard.
+- L6 (CI durations, run 51957963158 on c88e09a, PR #237, all green): stable 1674 s of test time over 2721 tests
+  and 210 modules (5 shards 286-441 s); weekly shards 337-532 s. 440 tests over 1 s hold 1034 s (62 %); median
+  0.17 s. Top stable modules: test_folded_bar_panel 163 s (116 tests, 1.4 s each), test_drill_hole_panel 103 s (99),
+  test_headless_gui_restore 67 s (42 s class fixtures), test_miter_finger_interlock 66 s (19, 3.5 s each),
+  test_folded_bar 53 s, test_interlock_panel 52 s (14; one test 16 s), test_extend_cut_lost_face_probes 50 s (10),
+  test_folded_geometry 42 s, test_miter_finger_panel 40 s, test_drill_hole_folded_bar 39 s, test_end_miter_folded_bar
+  35 s, test_headless_trims 33 s (all fixture). Shards are balanced by test count; the slowest shard varies by
+  runner, so duration-weighted sharding is not taken up.
