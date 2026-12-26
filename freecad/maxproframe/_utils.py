@@ -88,6 +88,16 @@ def is_straight_edge(element):
     return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Line) and len(element.Vertexes) == 2
 
 
+def is_circular_arc(element):
+    """An arc of a circle with two ends (not a whole circle): the path of a bent Profile."""
+    return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Circle) and len(element.Vertexes) == 2
+
+
+def is_profile_path(element):
+    """An edge a Profile follows: straight, or an open circular arc it is bent along."""
+    return is_straight_edge(element) or is_circular_arc(element)
+
+
 def is_foldedbar(obj):
     """A Folded Bar: tubes joined by folded corners, one piece of its developed length."""
     return obj.TypeId == "Part::FeaturePython" and hasattr(obj, "Segments") and hasattr(obj, "DevelopedLength")
@@ -348,6 +358,9 @@ def length_along_normal(obj):
     doc = obj.Document
 
     if is_profile(obj):
+        if hasattr(obj, "BendAngle"):
+            # A bent profile is cut to its developed length, on the axis through its section's centroid.
+            return obj.BendRadius.Value * math.radians(obj.BendAngle.Value)
         if hasattr(obj, "Target"):
             target = obj.Target
             edge = doc.getObject(target[0].Name).getSubObject(target[1][0])

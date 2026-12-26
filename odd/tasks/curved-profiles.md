@@ -31,10 +31,10 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 
 ## Tasks
 - T1 [S1] phase 0 guard: `make_profile` and the Create Profile panel refuse curved edges; tests; CHANGELOG.
-  route=inline (headless) + explore for the panel; commit= (pending full suite: a single local run hit its 40 min
-  limit at 2236/2686 tests, 0 failures; rerun as 2 shards)
+  route=inline (headless) + explore for the panel; commit=21c4311 (full suite pending, running in a worktree)
 - T2 [S2, S4] bent profile on one circular arc: swept solid, developed length on the centroid axis, reported Length,
-  Bend radius/angle properties, A/B gizmo on the arc ends; S1 guard relaxed to circular arcs. route=tbd; commit=
+  Bend radius/angle properties, A/B gizmo on the arc ends; S1 guard relaxed to circular arcs. route=worker (context
+  backstop); commit=d44d441 [verify pending]
 - T3 [S3, S4] tangent chain as one bent piece (default) or one piece per edge; design after exploring the Folded Bar
   model (folded_bar.py, folded_chain.py). route=tbd; commit=
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -63,8 +63,25 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   analysis); other curves stay refused.
 - L5 (evidence): feasibility analysis 2026-12-26: edges accepted untyped at profile_factory.py:319-332; straight
   extrude profile.py:1217-1218; chord length _utils.py:333-370; Folded Bar refuses curves folded_chain.py:96.
+- L7 (T1 suite): one local run hit its 40 min limit at 2236/2686 OK, 0 failures. A 2-shard rerun: shard 1 SIGSEGV
+  in test_extend_cut_folded_bar (PySide QMetaObject::Connection destructor; the module alone passes 16/16, matches
+  the intermittent issue #69 lead), shard 2 reached 1227 OK, 0 failures before the parent stopped it by mistake.
+  native assess of 21c4311: medium, reviewDue false (under_budget).
+- L8 (T1 suite, baseline): the same 2-shard run on origin/main (ac2eeaf, without T1) also crashed with the same
+  SIGSEGV (QMetaObject::Connection::~Connection in PySide) in test_profile_edit_state.TestCustomProfileEditState,
+  the module where the T1 shard 2 crashed; main shard 1 passed 1361 tests. The crash predates T1 (local long runs).
+  Full suite for T1 delegated to CI on draft PR #236 (user choice "Sí, push y PR en borrador").
 - L6 (T1 evidence): RED observed: test_profile_factory 2 failures ("ValueError not raised"), panel test
   test_curved_sketch_edges_are_skipped_and_named failed with the panel change stashed. GREEN: test_profile_factory
   37 OK, test_path_selection_filter 8 OK, test_task_panel_edge_properties 42 OK (stable 1.1.4). `is_straight_edge`
   moved from profile_pattern.py to _utils.py (one rule, imported back by profile_pattern). Notice reuses
   label_ignored_selection; es and ru translations added and .qm rebuilt with tools/compile_translations.py.
+- L9 (T2 evidence, worker): RED test_curved_profile 9/10 errors ("Path Edge1 is curved"), updated T1 tests failed on
+  HEAD; GREEN stable 1.1.4: test_curved_profile 10 OK, test_profile_factory 39 OK, test_path_selection_filter 8 OK,
+  test_task_panel_edge_properties 42 OK, test_profile_helper_vertices 2 OK, test_tape_length 12 OK. Design: sweep =
+  revolution of the section about the arc axis (exact for a planar arc); OffsetA/B add offset/radius of angle;
+  centroid = area-weighted CenterOfMass; BendRadius/BendAngle (group Bend, read-only) only on bent profiles, removed
+  when the path is no longer an arc; length_along_normal returns BendRadius x BendAngle; factory message now "...
+  is curved: profiles follow straight edges and circular arcs only." Open: offsets can drive the angle <= 0 or past
+  360 deg (no guard yet); trimmed/cut-out pieces of a bent profile still measure the chord (T6); gizmo X/Y guide at
+  end B stays on local axes.

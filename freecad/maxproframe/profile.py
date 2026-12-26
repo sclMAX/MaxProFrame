@@ -8,6 +8,7 @@ from pivy import coin
 from freecad.maxproframe._utils import (
     add_custom_profile_link,
     get_readable_cutting_angles,
+    is_circular_arc,
     length_along_normal,
     normalize_anchor,
     restore_custom_profile_link,
@@ -89,6 +90,45 @@ def _line_if_distinct(start, end):
 
 def _compact_edges(*edges):
     return [edge for edge in edges if edge is not None]
+
+
+def target_edge(obj):
+    """The path edge of the profile ``obj``, or None when it has none that resolves."""
+    try:
+        return obj.Target[0].getSubObject(obj.Target[1][0])
+    except Exception:
+        return None
+
+
+def bent_path(obj, edge):
+    """The circular arc ``edge`` the profile ``obj`` is bent along, in the profile's frame (its Placement).
+
+    (center, axis, radius, angle, end): the section, in the plane z = 0 at ``end`` (the end of the arc, end A
+    before OffsetA), turns about the line through ``center`` along the unit ``axis`` by ``angle`` (radians) to the
+    start of the arc (end B); ``radius`` is the radius of the arc.
+    """
+    local = obj.Placement.inverse()
+    circle = edge.Curve
+    center = local.multVec(circle.Center)
+    axis = local.Rotation.multVec(circle.Axis)
+    end = local.multVec(edge.valueAt(edge.LastParameter))
+    ahead = local.Rotation.multVec(edge.tangentAt(edge.LastParameter))
+    if axis.cross(end - center).dot(ahead) > 0:
+        # Turned the other way, the section goes back along the arc.
+        axis = -axis
+    return center, axis, circle.Radius, edge.LastParameter - edge.FirstParameter, end
+
+
+def _turn(point, center, axis, angle):
+    """``point`` turned by ``angle`` radians about the line through ``center`` along ``axis``."""
+    return App.Rotation(axis, math.degrees(angle)).multVec(point - center) + center
+
+
+# Read-only properties of a bent profile only: the cut list reads its bend (S4).
+BEND_PROPERTIES = (
+    ("BendRadius", "App::PropertyLength", "Bend radius on the axis through the section centroid"),
+    ("BendAngle", "App::PropertyAngle", "Bend angle, OffsetA and OffsetB included"),
+)
 
 
 class Profile:
@@ -1212,7 +1252,14 @@ class Profile:
         if mirror_v:
             p = p.mirror(center_pt, vec(0, 1, 0))
 
-        if L:
+        edge = target_edge(obj) if L else None
+        if is_circular_arc(edge):
+            # Bevels (B1X..B2Z, split or combined) are not cut on a bent profile yet (curved profiles T5): its ends
+            # stay square to the arc.
+            obj.positionBySupport()  # The arc in the profile's frame: the section sits at its end A.
+            obj.Shape = self._bent_shape(obj, p, bent_path(obj, edge))
+
+        elif L:
             p = p.copy()
             p.translate(vec(0, 0, -obj.OffsetA))
             ProfileFull = p.extrude(vec(0, 0, L))
@@ -1266,11 +1313,43 @@ class Profile:
                 wire1 = wire1.mirror(center_pt, vec(0, 1, 0))
             obj.Shape = Part.Face(wire1)
 
+        if not is_circular_arc(edge):
+            for name, _kind, _doc in BEND_PROPERTIES:
+                if name in obj.PropertiesList:
+                    obj.removeProperty(name)
+
         self._update_structure_data(obj)
 
         obj.Placement = pl
         obj.positionBySupport()
         obj.recompute()
+
+    def _bent_shape(self, obj, section, bend):
+        """The solid of ``section`` swept along the arc ``bend`` (bent_path), OffsetA and OffsetB extending it along
+        the arc (by their angle on the arc's radius); sets the developed length and the bend properties.
+
+        A section normal to a planar arc keeps its orientation along it: the sweep is a revolution.
+        """
+        center, axis, radius, angle, _end = bend
+        angle += (obj.OffsetA + obj.OffsetB) / radius
+        faces = section.Faces
+        area = sum(face.Area for face in faces)
+        centroid = sum((face.CenterOfMass * face.Area for face in faces), App.Vector()) * (1 / area)
+        # Neutral axis (L4): the axis through the section centroid, at its distance from the arc axis.
+        radial = centroid - center
+        bend_radius = (radial - axis * radial.dot(axis)).Length
+        developed = bend_radius * angle
+        obj.ProfileLength = developed
+        obj.ApproxWeight = obj.LinearWeight * developed / 1000
+        obj.Price = obj.UnitPrice * developed / 1000
+        for (name, kind, doc), value in zip(BEND_PROPERTIES, (bend_radius, math.degrees(angle))):
+            if name not in obj.PropertiesList:
+                obj.addProperty(kind, name, "Bend", doc)
+                obj.setEditorMode(name, 1)
+            setattr(obj, name, value)
+        section = section.copy()
+        section.rotate(center, axis, -math.degrees(obj.OffsetA / radius))
+        return section.revolve(center, axis, math.degrees(angle))
 
     def _validate_and_build_custom_section(self, obj):
         source = getattr(obj, "CustomProfile", None)
@@ -1529,21 +1608,31 @@ class ViewProviderProfile:
         inv = obj.Placement.inverse()
         p1l = inv.multVec(p1) - App.Vector(0, 0, obj.OffsetA)
         p2l = inv.multVec(p2) + App.Vector(0, 0, obj.OffsetB)
+        offset = App.Vector(0, 0, max(obj.Width.Value, obj.Height.Value) / 2)
+        p1_label_pos = p1l - offset
+        p2_label_pos = p2l + offset
+        path = [p1l, p2l]
+
+        if is_circular_arc(edge):
+            # A bent profile: the ends of its arc, past them by OffsetA and OffsetB along it, and the arc between.
+            center, axis, radius, angle, end = bent_path(obj, edge)
+            first = -obj.OffsetA / radius
+            angle += (obj.OffsetA + obj.OffsetB) / radius
+            path = [_turn(end, center, axis, first + angle * step / 32) for step in range(33)]
+            p1l, p2l = path[0], path[-1]
+            ahead = axis.cross(p1l - center).normalize() * offset.z
+            p1_label_pos = p1l - ahead
+            p2_label_pos = p2l + _turn(ahead, App.Vector(), axis, angle)
 
         # Spheres
         self.p1_tr.translation.setValue(p1l.x, p1l.y, p1l.z)
         self.p2_tr.translation.setValue(p2l.x, p2l.y, p2l.z)
 
-        offset = App.Vector(0, 0, max(obj.Width.Value, obj.Height.Value) / 2)
-
-        p1_label_pos = p1l - offset
-        p2_label_pos = p2l + offset
-
         self.p1_label_tr.translation.setValue(p1_label_pos.x, p1_label_pos.y, p1_label_pos.z)
         self.p2_label_tr.translation.setValue(p2_label_pos.x, p2_label_pos.y, p2_label_pos.z)
 
         # Normal Line
-        self.dir_coords.point.setValues(0, 2, [(p1l.x, p1l.y, p1l.z), (p2l.x, p2l.y, p2l.z)])
+        self.dir_coords.point.setValues(0, len(path), [(point.x, point.y, point.z) for point in path])
 
         # Coord system
         L = max(obj.Width.Value, obj.Height.Value)

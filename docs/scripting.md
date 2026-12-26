@@ -148,8 +148,9 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   sizes whose size or family name contains it, ignoring case.
 - `make_profile` makes one Profile per edge and returns them in input order. `edges` is a list of
   `(object, ["Edge1", ...])`; an empty list stands for every edge of a sketch, wire, `Part::Line` or parametric
-  line. Every edge must be straight: a curved one (an arc, a circle, a spline) raises `ValueError` naming it, also
-  when it comes from an empty list. Without `dims`, `family` and `size` are catalog names and `material` picks the library (by default the first
+  line. Every edge must be straight or an open circular arc, which gives a bent profile (`Length` is its developed
+  length on the axis through the section's centroid, `BendRadius` and `BendAngle` its bend); another curve (a whole
+  circle, an ellipse, a spline) raises `ValueError` naming it, also when it comes from an empty list. Without `dims`, `family` and `size` are catalog names and `material` picks the library (by default the first
   one holding them). With `dims`, the catalog is not read: `family` is a section family and `dims` holds the
   dimensions it needs. `alignment` is `(x, y)` with `"Left"`/`"Center"`/`"Right"` and `"Bottom"`/`"Center"`/`"Top"`
   (or 0, 1, 2). Each profile goes beside its path, or into `parent` (a Part or group). Custom sections from a library

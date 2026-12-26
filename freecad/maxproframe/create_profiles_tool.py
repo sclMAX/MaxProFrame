@@ -12,7 +12,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
-from freecad.maxproframe._utils import is_straight_edge
+from freecad.maxproframe._utils import is_profile_path
 from freecad.maxproframe.alignment_widget import AlignmentWidget
 from freecad.maxproframe.custom_profile_cards import custom_section_cache_key, render_custom_section_thumbnail
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
@@ -1586,8 +1586,8 @@ _SECTION_CONTROLS = (
 _PLACEMENT_SPINS = {"sb_offset_x": "offset_x", "sb_offset_y": "offset_y"}
 
 
-def _straight(obj, edge):
-    return is_straight_edge(obj.getSubObject(edge))
+def _followable(obj, edge):
+    return is_profile_path(obj.getSubObject(edge))
 
 
 class CreateProfileTaskPanel(BaseProfileTaskPanel):
@@ -2812,13 +2812,14 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
 
     @classmethod
     def _selection_edges(cls, selection):
-        """The same path expansion is used by creation and its placement summary; curved edges are left out."""
-        return [edge for edge in cls._picked_edges(selection) if _straight(selection.Object, edge)]
+        """The same path expansion is used by creation and its placement summary; curves other than circular arcs
+        are left out."""
+        return [edge for edge in cls._picked_edges(selection) if _followable(selection.Object, edge)]
 
     @classmethod
     def _curved_edges(cls, selection):
-        """The picked edges a Profile cannot follow yet: a straight extrusion on an arc would be a wrong bar."""
-        return [edge for edge in cls._picked_edges(selection) if not _straight(selection.Object, edge)]
+        """The picked edges a Profile cannot follow yet: curves other than open circular arcs."""
+        return [edge for edge in cls._picked_edges(selection) if not _followable(selection.Object, edge)]
 
     @staticmethod
     def _picked_edges(selection):

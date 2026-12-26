@@ -190,16 +190,19 @@ class TestPathSelectionFilter(unittest.TestCase):
         self.assertEqual(profiles, [profile])
 
     def test_curved_sketch_edges_are_skipped_and_named(self):
-        """Curved profiles S1: the panel previews the straight edges only and names the curved ones."""
+        """Curved profiles S1, S2: the panel previews lines and circular arcs, and names the other curves."""
         sketch = self.sketch("Bent", [(0, 0), (100, 0)])
-        arc = Part.ArcOfCircle(Part.Circle(App.Vector(100, 30, 0), App.Vector(0, 0, 1), 30), -1.5708, 1.5708)
+        ellipse = Part.ArcOfEllipse(Part.Ellipse(App.Vector(100, 30, 0), 40, 20), -1.5708, 1.5708)
+        sketch.addGeometry(ellipse, False)
+        arc = Part.ArcOfCircle(Part.Circle(App.Vector(0, 30, 0), App.Vector(0, 0, 1), 30), 1.5708, 4.7124)
         sketch.addGeometry(arc, False)
         self.doc.recompute()
-        self.assertEqual(self.edges(sketch), ["Edge1"])
+        self.assertEqual(self.edges(sketch), ["Edge1", "Edge3"])
         self.assertEqual(self.edges(sketch, ["Edge2"]), [])
         Gui.Selection.addSelection(self.doc.Name, sketch.Name)
         panel = self.panel()
-        self.assertEqual(list(panel._objects), [(sketch, "Edge1")])
+        self.assertEqual(list(panel._objects), [(sketch, "Edge1"), (sketch, "Edge3")])
+        self.assertEqual(len(panel._objects[(sketch, "Edge3")].Shape.Solids), 1)
         self.assertEqual(self.notice(panel), "Curved edges are skipped: Bent Edge2")
         Gui.Selection.clearSelection()
         panel.update_selection()
