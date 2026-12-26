@@ -1,0 +1,27 @@
+# Faster miters: compute a profile section once while its inputs do not change
+Every miter recompute slices the profile solid again to get its section (miter_geometry._slice), several times for the
+same body. Branch perf/miter-sections (worktree ../MaxProFrame-miter-cache), apart from the test tooling of PR #237.
+Delivery: its own PR; push, PR and merge stay the user's decisions.
+
+## Specs
+- S1 (L2): the section of a profile is computed once while its inputs do not change: "Guarda la sección mientras el
+  perfil no cambie."
+- S2 (L2): never a stale section: "una sección vieja daría un corte mal, así que va con tests de invalidación". A
+  changed size, length, offset, rotation, path or placement gives the same planes, cuts, angles and errors as a
+  computation from scratch.
+- S3 (L2): "medición antes y después": seconds and number of slices, on the same tests, before and after.
+
+## Tasks
+- P1 [S1, S2, S3] measure, remove the repeated slices, invalidation tests, CHANGELOG. route=worker (context
+  backstop); commit=
+
+## Log
+- L1 (2026-12-26): "Me gustaria analizar puntos de mejora con respecto a rendimiento."
+- L2 (2026-12-26, user choice): "Sí, en una rama y PR aparte (recomendado)": "Guarda la sección mientras el perfil no
+  cambie. Riesgo: una sección vieja daría un corte mal, así que va con tests de invalidación, medición antes y
+  después, y revisión."
+- L3 (evidence, F4b profile of ci/faster-tests, local cProfile): Part.Shape.slice under TrimmedProfile.miter_planes
+  takes 45.7 of 87 s in test_miter_finger_interlock, 40.8 of 65 s in test_extend_cut_lost_face_probes, 23.4 of 36.5 s
+  in test_interlock_face_links, 21 of 51 s in test_miter_finger_panel; 429 calls of miter_planes in one module.
+  Callers: trimmed_profile.py:523 (execute), describe.py:294, miter_finger_interlock.py:357. Each call builds new
+  Member objects (_stretch_member); _section_parameter slices once only to test that the section is not empty.
