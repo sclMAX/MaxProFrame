@@ -17,6 +17,7 @@ from freecad.maxproframe._utils import (
     get_profile_from_trimmedbody,
     is_profile,
     is_profile_pattern,
+    is_straight_edge,
     resolve_object,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, place_in_container_of, translate
@@ -105,10 +106,6 @@ def link_sub(link):
     if not link or link[0] is None or not link[1]:
         return None
     return link[0], link[1][0]
-
-
-def is_straight_edge(element):
-    return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Line) and len(element.Vertexes) == 2
 
 
 def is_planar_face(element):

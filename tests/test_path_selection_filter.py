@@ -189,6 +189,22 @@ class TestPathSelectionFilter(unittest.TestCase):
         profiles = [obj for obj in self.doc.Objects if hasattr(obj, "ProfileLength")]
         self.assertEqual(profiles, [profile])
 
+    def test_curved_sketch_edges_are_skipped_and_named(self):
+        """Curved profiles S1: the panel previews the straight edges only and names the curved ones."""
+        sketch = self.sketch("Bent", [(0, 0), (100, 0)])
+        arc = Part.ArcOfCircle(Part.Circle(App.Vector(100, 30, 0), App.Vector(0, 0, 1), 30), -1.5708, 1.5708)
+        sketch.addGeometry(arc, False)
+        self.doc.recompute()
+        self.assertEqual(self.edges(sketch), ["Edge1"])
+        self.assertEqual(self.edges(sketch, ["Edge2"]), [])
+        Gui.Selection.addSelection(self.doc.Name, sketch.Name)
+        panel = self.panel()
+        self.assertEqual(list(panel._objects), [(sketch, "Edge1")])
+        self.assertEqual(self.notice(panel), "Curved edges are skipped: Bent Edge2")
+        Gui.Selection.clearSelection()
+        panel.update_selection()
+        self.assertIsNone(self.notice(panel))
+
     def test_spanish_notice(self):
         self._language("Spanish", "es_ES")
         Gui.Selection.addSelection(self.doc.Name, self.body.Name)

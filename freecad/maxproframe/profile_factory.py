@@ -327,7 +327,11 @@ def _edge_references(edges, doc):
             if not is_path_source(obj):
                 raise ValueError(f"{obj.Name} is not a path (sketch, wire or line): name its edges, such as 'Edge1'.")
             names = [f"Edge{index + 1}" for index in range(len(obj.Shape.Edges))]
-        references.extend((obj, ffu.check_subelement(obj, name, "Edge")) for name in names)
+        for name in names:
+            name = ffu.check_subelement(obj, name, "Edge")
+            if not ffu.is_straight_edge(obj.getSubObject(name)):
+                raise ValueError(f"{obj.Name} {name} is curved: profiles follow straight edges only.")
+            references.append((obj, name))
     if not references:
         raise ValueError("make_profile needs at least one edge, such as [(sketch, ['Edge1'])].")
     return references

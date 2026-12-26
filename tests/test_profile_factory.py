@@ -256,6 +256,21 @@ class TestMakeProfileErrors(FactoryCase):
     def test_missing_edge(self):
         self.assert_rejected(self.make(edges=[(self.sketch, ["Edge1", "Edge9"])]), "Edge9")
 
+    def add_arc(self):
+        arc = Part.ArcOfCircle(Part.Circle(App.Vector(100, 30, 0), App.Vector(0, 0, 1), 30), -1.5708, 1.5708)
+        self.sketch.addGeometry(arc, False)
+        self.doc.recompute()
+
+    def test_curved_edge_is_rejected(self):
+        """Curved profiles S1: a profile is never built on an arc as a straight bar."""
+        self.add_arc()
+        message = self.assert_rejected(self.make(edges=[(self.sketch, ["Edge1", "Edge3"])]), "Path", "Edge3")
+        self.assertIn("straight", message)
+
+    def test_whole_sketch_with_a_curved_edge_is_rejected(self):
+        self.add_arc()
+        self.assert_rejected(self.make(edges=[(self.sketch, [])]), "Path", "Edge3")
+
     def test_sub_element_that_is_not_an_edge(self):
         box = self.doc.addObject("Part::Box", "Box")
         self.doc.recompute()

@@ -12,6 +12,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
+from freecad.maxproframe._utils import is_straight_edge
 from freecad.maxproframe.alignment_widget import AlignmentWidget
 from freecad.maxproframe.custom_profile_cards import custom_section_cache_key, render_custom_section_thumbnail
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
@@ -1585,6 +1586,10 @@ _SECTION_CONTROLS = (
 _PLACEMENT_SPINS = {"sb_offset_x": "offset_x", "sb_offset_y": "offset_y"}
 
 
+def _straight(obj, edge):
+    return is_straight_edge(obj.getSubObject(edge))
+
+
 class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def __init__(self):
         self._session_imported_sketches = set()
@@ -2805,9 +2810,18 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def clearSelection(self, other):
         self._selection_changed()
 
+    @classmethod
+    def _selection_edges(cls, selection):
+        """The same path expansion is used by creation and its placement summary; curved edges are left out."""
+        return [edge for edge in cls._picked_edges(selection) if _straight(selection.Object, edge)]
+
+    @classmethod
+    def _curved_edges(cls, selection):
+        """The picked edges a Profile cannot follow yet: a straight extrusion on an arc would be a wrong bar."""
+        return [edge for edge in cls._picked_edges(selection) if not _straight(selection.Object, edge)]
+
     @staticmethod
-    def _selection_edges(selection):
-        """The same path expansion is used by creation and its placement summary."""
+    def _picked_edges(selection):
         obj = selection.Object
         if _is_container(obj):
             return []
@@ -2903,8 +2917,16 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         if hasattr(self, "label_ignored_selection"):
             ignored = self._ignored_selections()
             notice = translate("MaxProFrame", "Ignored %s: select a sketch, wire or specific edges.")
-            self.label_ignored_selection.setText("\n".join(notice % obj.Label for obj in ignored))
-            self.label_ignored_selection.setVisible(bool(ignored))
+            lines = [notice % obj.Label for obj in ignored]
+            curved = [
+                f"{selection.Object.Label} {edge}"
+                for selection in self._current_selections()
+                for edge in self._curved_edges(selection)
+            ]
+            if curved:
+                lines.append(translate("MaxProFrame", "Curved edges are skipped: %s") % ", ".join(curved))
+            self.label_ignored_selection.setText("\n".join(lines))
+            self.label_ignored_selection.setVisible(bool(lines))
 
         edges_list = []
         for selection, (_name, edges) in zip(selections, details):

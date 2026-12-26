@@ -15,7 +15,10 @@
 
   - **`CuttingAngleA` and `CuttingAngleB` of mitered pieces are the angles of ends A and B** ([#221](https://github.com/sclMAX/MaxProFrame/issues/221)): on an End Miter they followed the numeric order of the cut angles, and a single miter or cut was always shown on end B, so reading the two properties could swap the angles of the two ends. They now agree with the cut list and `describe`. A profile bevel stays on its own end: a bevel on the end a single cut replaces no longer shows on the square end, and the bevel of the other end shows, to one decimal, instead of `?` when both ends are beveled or that end is beveled on both axes.
 
+  - **A profile is no longer built on a curved edge as a straight bar**: a profile follows straight edges only, and on an arc or another curve it was a straight bar of the curve's length, tangent to one of its ends, without a warning. The Create Profile panel now leaves curved edges out and names them ("Curved edges are skipped: Sketch Edge3"); profiles already in a document are unchanged.
+
   **Changes for scripts that call the functions directly**
+  - `make_profile` refuses a curved edge with `ValueError` naming the object and the edge, also when the whole sketch is given, before it creates any profile.
   - `populate_ids` refuses, with `ValueError` and before writing any ID, a prefix that would read back as part of the ID (`"P"` before letters, a digit or `" x"` before numbers) and, with `"start_at"`, a start number that is not a whole number from 1 or a start letter that is not letters A-Z.
   - `make_interlock` removes the Interlock it made when it refuses its values, leaving the document as it was.
   - `make_bom` and `make_cut_list` return the sheet they wrote.

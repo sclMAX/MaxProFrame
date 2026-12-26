@@ -83,6 +83,11 @@ def is_link(obj):
     return obj.TypeId == "App::Link" and hasattr(obj, "AttachmentOffset")
 
 
+def is_straight_edge(element):
+    """A straight edge with two ends: the only path a Profile's straight extrusion follows."""
+    return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Line) and len(element.Vertexes) == 2
+
+
 def is_foldedbar(obj):
     """A Folded Bar: tubes joined by folded corners, one piece of its developed length."""
     return obj.TypeId == "Part::FeaturePython" and hasattr(obj, "Segments") and hasattr(obj, "DevelopedLength")

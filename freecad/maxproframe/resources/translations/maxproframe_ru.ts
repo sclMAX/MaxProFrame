@@ -224,6 +224,10 @@
         <translation>Проигнорировано %s: выберите эскиз, проводник или отдельные ребра.</translation>
     </message>
     <message>
+        <source>Curved edges are skipped: %s</source>
+        <translation>Криволинейные рёбра пропущены: %s</translation>
+    </message>
+    <message>
         <source>Pending changes</source>
         <translation>Ожидающие изменения</translation>
     </message>
