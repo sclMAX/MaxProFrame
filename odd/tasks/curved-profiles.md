@@ -34,11 +34,13 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   route=inline (headless) + explore for the panel; commit=21c4311 (full suite pending, running in a worktree)
 - T2 [S2, S4] bent profile on one circular arc: swept solid, developed length on the centroid axis, reported Length,
   Bend radius/angle properties, A/B gizmo on the arc ends; S1 guard relaxed to circular arcs. route=worker (context
-  backstop); commit=6c7c717 [verify pending]
+  backstop); commit=6c7c717, 393c441 [verify passed on 6c7c717]
 - T2f [S2, S4] review follow-ups of T2 (advisory, lineage review-73b830667cb2f106): reversed / wire-reversed arcs
   and arcs on solid faces covered by tests (R3-arc-frame-coverage); gizmo coords shrink when an arc becomes straight
   (R3-gizmo-stale-coords, setNum); OffsetA+OffsetB that leave an angle <= 0 or > 360 deg refused
-  (R3-offset-angle-unguarded); arc-to-line transition test (R3-stale-bend-length-on-path-change). route=tbd; commit=
+  (R3-offset-angle-unguarded); arc-to-line transition test (R3-stale-bend-length-on-path-change); the verifier's
+  regression tests (L11: reversed/tilted arcs, arcs of a filleted solid, asymmetric section on its centroid, retarget
+  to a line); OffsetA/OffsetB measured on the neutral axis (L12). route=tbd; commit=
 - T3 [S3, S4] tangent chain as one bent piece (default) or one piece per edge; design after exploring the Folded Bar
   model (folded_bar.py, folded_chain.py). route=tbd; commit=
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -93,3 +95,12 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   lenses reliability + risk). Correction R3-bevels-silently-ignored (CRITICAL): a bevel set on a bent profile was
   dropped silently -> 393c441 warns in the report view (RED/GREEN test_curved_profile 11 OK). Targeted validator
   approved; authority burned. Four advisory findings recorded as T2f.
+- L11 (T2 verify, gentle-ai-verify on 6c7c717): S2, S4, S5, S6 and the T2 rules met; straight profiles identical to
+  21c4311 in 9 setups (geometry, properties, shape hash). Runs: test_curved_profile 10 OK, test_profile_factory 39
+  OK, test_length_restore 10 OK, test_headless_trims 10 OK, probe 11 OK. Length = Volume / area within 1e-6 for
+  centred, offset_x +/-20, offset_y 20, mirrored, rotated and anchored sections; reversed, tilted and solid-face
+  arcs stay between the arc ends. Follow-ups: offsets measured on the sketch radius (OffsetA=B=50 with offset_x=20
+  adds 104, not 100) -> user decision; out-of-range offsets unguarded; trimmed pieces measure the chord (T6).
+- L12 (user decision on the verifier's finding): OffsetA/OffsetB of a bent profile are measured "Sobre el eje neutro
+  (recomendado)": +50 adds exactly 50 to the cut length, as on a straight profile (angle = offset / bend radius on
+  the centroid axis, not the sketch radius).
