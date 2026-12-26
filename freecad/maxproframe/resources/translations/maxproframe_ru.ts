@@ -2546,6 +2546,10 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Перемещение детали между гранями осуществляется путем задания смещений ее профиля; для перемещения детали поперек нее выберите ребро (в поперечном, а не продольном направлении) либо воспользуйтесь параметрами «Количество» (Count) и «Шаг» (Pitch).</translation>
     </message>
     <message>
+        <source>Between faces moves the piece by the offsets of its profile, and in the plane of its bend they would bend {} to another radius: click an edge along the axis of the bend, or use Count and pitch.</source>
+        <translation>«Между гранями» перемещает деталь смещениями её профиля, и в плоскости гиба они изменили бы радиус {}: щёлкните ребро вдоль оси гиба или используйте «Количество и шаг».</translation>
+    </message>
+    <message>
         <source>Between faces moves the piece by the offsets of its profile, and an expression sets {} of {}.</source>
         <translation>Между гранями фигура перемещается согласно смещениям своего профиля, а выражение задаёт {} от {}.</translation>
     </message>

@@ -5,8 +5,8 @@ import math
 import os
 import shutil
 import tempfile
-import time
 import unittest
+from unittest.mock import patch
 
 import FreeCAD as App
 import Part
@@ -20,6 +20,7 @@ from freecad.maxproframe import (
     create_notch_tool,
     drill_hole,
     folded_chain,
+    profile_chain,
     profile_factory,
     profile_pattern,
     tab_interlock,
@@ -538,8 +539,23 @@ class TestRefusedSections(ChainCase):
                     self.assertTrue(cut.isValid())
                     self.assertAlmostEqual(cut.Volume + common.Volume, profile.Shape.Volume, places=2)
 
-    def test_long_paths_are_checked_in_a_moment(self):
-        """A long hairpin of flat bar and a serpentine of 20 legs, on a diagonal from their first edge."""
+    def coil(self, radius, turns, climb):
+        """Half turns of ``radius``, each a little out of the plane of the one before: a coil that climbs."""
+        point, ahead, axis, edges = App.Vector(), App.Vector(X), App.Vector(Z), []
+        slope = math.degrees(math.asin(climb / (2 * radius)))
+        for index in range(turns):
+            axis = App.Rotation(ahead, slope * (2 if index else 1)).multVec(axis)
+            center = point + axis.cross(ahead) * radius
+            ends = [App.Rotation(axis, 180 * k).multVec(point - center) + center for k in (0.5, 1)]
+            edges.append(Part.Arc(point, *ends).toShape())
+            point, ahead = ends[1], App.Rotation(axis, 180).multVec(ahead)
+            edges.append(Part.makeLine(point, point + ahead * 300))
+            point = point + ahead * 300
+        return edges
+
+    def test_the_work_on_long_paths_is_bounded(self):
+        """A long hairpin of flat bar and a serpentine of 20 legs, on a diagonal from their first edge, and a wide coil
+        of 8 half turns 0.3 mm apart: how many places of the section are looked at, not how long it takes."""
         half = math.sqrt(0.5)
         start = (
             line(-100 * half - 70, 100 * (1 - half) + 70, -100 * half, 100 * (1 - half)),
@@ -553,17 +569,30 @@ class TestRefusedSections(ChainCase):
             if leg < 19:
                 serpentine.append(arc(1000, y + 30, 30, -90, 90) if leg % 2 == 0 else arc(0, y + 30, 30, 90, 270))
         bar = {"family": "Flat Sections", "dims": {"width": 50.0, "height": 3.0}}
-        for name, curves, section in (("hairpin", hairpin, bar), ("serpentine", serpentine, TUBE)):
+        coil = self.coil(3000, 8, 20.15 * 1.01)
+        places = []
+
+        def counted(lane, *args, _foot=profile_chain._Lane.foot):
+            places.append(1)
+            return _foot(lane, *args)
+
+        for name, edges, section in (
+            ("hairpin", [curve.toShape() for curve in (*start, *hairpin)], bar),
+            ("serpentine", [curve.toShape() for curve in (*start, *serpentine)], TUBE),
+            ("coil", coil, TUBE),
+        ):
             with self.subTest(path=name):
                 path = self.doc.addObject("Part::Feature", name)
-                path.Shape = Part.Compound([curve.toShape() for curve in (*start, *curves)])
+                path.Shape = Part.Compound(edges)
                 # End A, the one with the greatest x, is that of the slanted edge.
                 path.Placement = App.Placement(App.Vector(), App.Rotation(Z, 180))
                 (profile,) = profile_factory.make_profile([(path, [])], **section)
-                started = time.perf_counter()
-                self.doc.recompute()
-                self.assertLess(time.perf_counter() - started, 3)
+                places.clear()
+                with patch.object(profile_chain._Lane, "foot", counted):
+                    self.doc.recompute()
                 self.assertEqual(profile.getStatusString(), "Valid")
+                self.assertGreater(len(places), 0)
+                self.assertLess(len(places), 100000)
 
     def test_a_section_of_separate_regions_says_so(self):
         """Its regions are not joined to each other: no one piece, bent or straight."""
@@ -754,7 +783,7 @@ class TestClosedChain(ChainCase):
     def test_an_arc_ring_is_one_piece(self):
         profile = self.make(self.sketch(RING))
         self.assert_one_solid(profile, 100 * 4 * HALF_PI, shells=2)
-        self.assertEqual([round(angle, 6) for angle in profile.BendAngles], [180, 180])
+        self.assertEqual([round(angle, 6) for angle in profile.BendAngles], [360])
 
     def test_ends_that_overlap_at_the_joint_are_refused(self):
         profile = self.make(self.sketch(FRAME))
@@ -783,6 +812,38 @@ class TestBendData(ChainCase):
             self.assertIn("ReadOnly", profile.getEditorMode(name))
         for name in ("BendRadius", "BendAngle"):
             self.assertNotIn(name, profile.PropertiesList)
+
+    def bends(self, profile):
+        return [(round(r, 4), round(a, 4)) for r, a in zip(profile.BendRadii, profile.BendAngles)]
+
+    def test_a_bend_drawn_as_several_arcs_is_one(self):
+        """The same radius, sense and plane with no straight between them; offsets included, the length as it was."""
+        halves = (arc(300, 100, 100, -90, -30), arc(300, 100, 100, -30, 0))
+        whole = self.make(self.sketch(BEND), offset_x=10.0)
+        for curves in ((BEND[0], *halves, BEND[2]), (BEND[0], *halves[::-1], BEND[2])):
+            profile = self.make(self.sketch(curves), offset_x=10.0)
+            self.assertEqual(self.bends(profile), self.bends(whole))
+            self.assertAlmostEqual(profile.Length.Value, whole.Length.Value, places=5)
+        only = self.make(self.sketch(halves))
+        self.assertEqual(self.bends(only), [(100, 90)])
+        self.assertNotIn("BendRadius", only.PropertiesList)
+        only.OffsetA, only.OffsetB = 100 * math.radians(10), 100 * math.radians(5)
+        self.doc.recompute()
+        self.assertEqual(self.bends(only), [(100, 105)])
+        self.assertAlmostEqual(only.Length.Value, 100 * math.radians(105), places=5)
+        # Almost as large: one bend of their mean, weighted by length. Larger, the other way or apart: two.
+        near = (
+            arc(300, 100, 100, -90, -30),
+            arc(300 + 0.03 * -math.cos(math.radians(30)), 100 + 0.015, 100.03, -30, 0),
+        )
+        radius = (100 * 60 + 100.03 * 30) / 90
+        self.assertEqual(self.bends(self.make(self.sketch(near))), [(round(radius, 4), 90)])
+        turn = math.radians(30)
+        for curves in (
+            (halves[0], arc(300 - 5 * math.cos(turn), 100 + 5 * math.sin(turn), 105, -30, 0)),
+            (halves[0], arc(300 + 200 * math.cos(turn), 100 - 200 * math.sin(turn), 100, 100, 150)),
+        ):
+            self.assertEqual(len(self.make(self.sketch(curves)).BendRadii), 2)
 
     def test_a_profile_on_one_edge_keeps_its_own_properties(self):
         sketch = self.sketch(BEND)

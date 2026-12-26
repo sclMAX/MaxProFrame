@@ -15,6 +15,7 @@ from freecad.maxproframe._utils import (
     check_choice,
     check_subelement,
     get_profile_from_trimmedbody,
+    is_circular_arc,
     is_profile,
     is_profile_pattern,
     is_straight_edge,
@@ -343,7 +344,8 @@ def _has_expression(obj, prop):
 def between_faces_problem(piece, direction):
     """Why Between faces cannot move ``piece`` along ``direction``, or None when it can.
 
-    It moves the piece by the offsets of its profile (OffsetX, OffsetY): across the profile, not along it.
+    It moves the piece by the offsets of its profile (OffsetX, OffsetY): across the profile, not along it, and one on
+    an arc only along the axis of the arc: in its plane the offsets change the radius of the bend.
     """
     profile = get_profile_from_trimmedbody(piece)
     if (
@@ -360,6 +362,13 @@ def between_faces_problem(piece, direction):
     problem = chain_problem(profile)
     if problem is not None:
         return problem
+    edge = global_element(*link_sub(profile.Target)) if link_sub(getattr(profile, "Target", None)) else None
+    if is_circular_arc(edge) and edge.Curve.Axis.cross(direction).Length > ACROSS_TOLERANCE:
+        return translate(
+            "MaxProFrame",
+            "Between faces moves the piece by the offsets of its profile, and in the plane of its bend they would bend "
+            "{} to another radius: click an edge along the axis of the bend, or use Count and pitch.",
+        ).format(profile.Label)
     axis, along_x, along_y = offset_axes(profile)
     if abs(axis.dot(direction)) > ACROSS_TOLERANCE:
         return translate(

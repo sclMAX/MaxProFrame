@@ -53,7 +53,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   T3c)
 - T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
 - T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=24e207e (review approved, CI green; verify: open findings, T3e)
-- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=
+- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=(T3e commit; review, verify and CI pending)
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -265,3 +265,14 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   piece in error, also trims, cutouts and Folded Bars, is named and has its own ID and row; a split arc is one bend while
   its path can be read (the saved lists get one entry per bend in T3e); one warning per piece in the piece table. RED per
   item; GREEN 24 list modules on 4dfcf8e 316 OK. To enable after T3e: test_a_split_arc_without_its_path_is_one_bend.
+- L36 (T3e evidence, worker): W1 the check moves only as far as it cannot go 0.025 mm deep unseen: 4142 random paths
+  against OCC, no overlap over 0.05 mm missed; 8 half turns of R3000 11.6 -> 1.4 s, tight serpentines take twice as long
+  (0.94 s). W2 "up" is read in the coordinates of the source. W3, W6 BendEdge lists the edges of the path; a piece no
+  longer joined to a bend of it becomes a profile on its own, told once. W4 each piece has the section the one-piece bar
+  has there. W5 refused with a message. One entry per bend in BendRadii / BendAngles. RED 18 and 121 failures; GREEN 234,
+  393, 181 and 130 OK; by the parent 283 OK on stable 1.1.4 and on weekly 2026.12.23, host 311 OK. Open: end A is still
+  chosen by the greatest x in the document, so one sketch placed elsewhere may start from its other end and mirror an
+  asymmetric section; miters, trims and holes on pieces attached the other way are for T5-T7.
+- L37 (T4 review, lineage review-a461dd6b29185d8d over 4dfcf8e..ffd33c5, approved after the correction ffd33c5: the piece
+  table kept shapes by Name, unique only in a document). Left for the final pass of T4: a straight custom profile whose
+  section is gone and not recomputed yet; a test of a Folded Bar in error.

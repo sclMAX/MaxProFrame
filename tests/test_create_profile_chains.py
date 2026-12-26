@@ -410,7 +410,7 @@ class TestProfileChains(unittest.TestCase):
         self.assertEqual(panel.label_editing_edge.text(), "Editing 2 edges")
         straight, bend = sorted(self.profiles(), key=lambda profile: profile.Target[1][0])
         self.assertEqual((straight.RotationAngle, bend.RotationAngle), (90, 90))
-        self.assertEqual(straight.BendEdge, (sketch, ["Edge2"]))
+        self.assertEqual((straight.BendEdge[0], sorted(straight.BendEdge[1])), (sketch, ["Edge1", "Edge2"]))
         for x in (0, 1):
             ways = [
                 profile.Placement.Rotation.multVec(App.Vector(1 - x, x, 0)).cross(

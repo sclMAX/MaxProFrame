@@ -2640,8 +2640,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         """Whether there is a ``preview``, attached as ``piece``: that of an edge on its own, or None for several."""
         if preview is None:
             return False
-        bend = getattr(preview, "BendEdge", None)
-        return piece is None or (preview.MapReversed, bend[1][0] if bend else None) == (piece.forward, piece.bend)
+        path = getattr(preview, "BendEdge", None)
+        return piece is None or (preview.MapReversed, tuple(path[1]) if path else ()) == (piece.forward, piece.path)
 
     def _profile_names(self, sketch):
         """Internal Name and Label for a profile on the sketch path, from the current section.

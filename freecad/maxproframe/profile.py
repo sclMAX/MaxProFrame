@@ -28,7 +28,7 @@ from freecad.maxproframe.extrusions import (
     vslot20x60,
     vslot20x80,
 )
-from freecad.maxproframe.profile_chain import JOIN_GAP, above, chain_runs, edge_run, overlap
+from freecad.maxproframe.profile_chain import JOIN_GAP, above, carried_up, chain_runs, edge_run, overlap
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -125,6 +125,8 @@ def bent_path(obj):
             raise ValueError(f"{obj.Label}: the path of this bent piece is gone")
         return [], False
     source, names = target
+    if was_bent and not any(names):
+        raise ValueError(f"{obj.Label}: its Target names no edge of {source.Label} to follow")
     gone = "{}: {} has no straight edge or circular arc {} any more"
     if len(names) < 2:
         edge = target_edge(obj)
@@ -132,7 +134,7 @@ def bent_path(obj):
             if was_bent and not is_profile_path(edge):
                 raise ValueError(gone.format(obj.Label, source.Label, *names))
             return [], False
-        _check_attached(obj, (0 if obj.MapReversed else 1,))
+        _check_attached(obj)
         return [edge_run(edge, obj.MapReversed)], False
     edges = []
     for name in names:
@@ -150,18 +152,19 @@ def bent_path(obj):
         cause = " (MapPathParameter 0.5)" if middle else ""
         raise ValueError(f"{obj.Label}: the path of this bent piece is broken: {error}{cause}") from None
     # The profile_chain.Piece it was made from: at an end of its first edge, or in the middle of it.
-    _check_attached(obj, (0.5, 0 if obj.MapReversed else 1))
+    _check_attached(obj, middle=True)
     if getattr(obj, "ClosedPath", False) and not closed:
         raise ValueError(f"{obj.Label}: the path of this bent piece is broken: it was closed and is open now")
     return runs, closed
 
 
-def _check_attached(obj, parameters):
-    """ValueError when ``obj`` is not attached at one of ``parameters`` of its first edge: its section is elsewhere."""
-    if obj.MapPathParameter not in parameters:
+def _check_attached(obj, middle=False):
+    """ValueError when ``obj`` is not attached at end A of its path: at an end of its first edge, or in the ``middle``."""
+    end = 0 if obj.MapReversed else 1
+    if obj.MapPathParameter != end and not (middle and obj.MapPathParameter == 0.5):
         raise ValueError(
-            f"{obj.Label}: its MapPathParameter is {obj.MapPathParameter:g}, away from end A of its path: "
-            f"set it to {parameters[-1]:g}"
+            f"{obj.Label}: its section is away from end A of its path: with MapReversed "
+            f"{'on' if obj.MapReversed else 'off'} its MapPathParameter must be {end}, not {obj.MapPathParameter:g}"
         )
     along = obj.AttachmentOffset.Base.z
     if obj.MapMode != "Deactivated" and abs(along) > EDGE_EPSILON:
@@ -171,37 +174,59 @@ def _check_attached(obj, parameters):
         )
 
 
-def weld_bend(obj):
-    """The axis of the bend the straight profile ``obj`` is welded to (BendEdge), or None: a profile that is not made
-    as one of the pieces of a bent path has none, nor one whose bend is no longer an arc."""
-    link = getattr(obj, "BendEdge", None)
-    try:
-        edge = link[0].getSubObject(link[1][0])
-    except Exception:
+def _upward(obj, axis):
+    """``axis`` or its opposite: the one that looks up in the source of the path of ``obj`` (``above``), so that a section
+    keeps its side of a sketch wherever the sketch is. A sketch has its normal up."""
+    frame = obj.Target[0].getSubObject(obj.Target[1][0], 3).Rotation
+    return frame.multVec(above(frame.inverted().multVec(axis)))
+
+
+def _welded_up(obj):
+    """Where the section of ``obj`` looks up as a piece to weld into the bent path of its BendEdge, or None: it is none,
+    or its edge is not joined tangent to a bend of that path any more."""
+    path, target = getattr(obj, "BendEdge", None), obj.Target
+    if not path or path[0] != target[0] or target[1][0] not in path[1]:
         return None
-    return edge.Curve.Axis if is_circular_arc(edge) else None
+
+    def edge_of(name):
+        try:
+            return path[0].getSubObject(name)
+        except Exception:
+            return None
+
+    edges = [(name, edge_of(name)) for name in path[1]]
+    return carried_up(edges, target[1][0], obj.MapReversed, lambda axis: _upward(obj, axis))
 
 
-def bending_roll(obj, axis):
-    """(roll, placement): how much the section of the profile ``obj`` turns about its path to lie on the bending plane
-    of the bend about ``axis`` (degrees, L21, L24), and the placement it has then.
+def _leave_path(obj):
+    """Make ``obj`` a profile like any other: the path it was to be welded into is none of its own any more."""
+    if hasattr(obj, "BendEdge"):
+        obj.removeProperty("BendEdge")
+        App.Console.PrintWarning(
+            f"{obj.Label}: its edge is not joined to the bends it was made to match any more: its section is that of a "
+            "profile on its own.\n"
+        )
+
+
+def bending_roll(obj, up):
+    """(roll, placement): how much the section of the profile ``obj`` turns about its path to look ``up`` (degrees), and
+    the placement it has then.
 
     FreeCAD attaches a profile upright, which rolls its section against the plane of a tilted sketch. The frame its
-    offsets and its rotation start from is turned until its Y looks along ``axis``, upward (in an upright plane: toward
-    +Y, else +X). It does so already in a level sketch: no roll. An AttachmentOffset with expressions of the user stays
-    as it is, with a warning when the section is off that plane.
+    offsets and its rotation start from is turned until its Y looks along ``up``: on the bending plane (L21), or as the
+    bent piece it is welded into has it there (L33). It does so already in a level sketch: no roll. An AttachmentOffset
+    with expressions of the user stays as it is, with a warning when it turns the section otherwise.
     """
     before = getattr(obj, "BendRoll", 0.0)
     if obj.MapMode == "Deactivated":
         return before, obj.Placement
     frame = obj.Placement.multiply(obj.AttachmentOffset.inverse())
-    ahead, up = (frame.Rotation.multVec(unit) for unit in (vec(0, 0, 1), vec(0, 1, 0)))
-    axis = above(axis)
-    roll = math.degrees(math.atan2(up.cross(axis).dot(ahead), up.dot(axis)))
+    ahead, now = (frame.Rotation.multVec(unit) for unit in (vec(0, 0, 1), vec(0, 1, 0)))
+    roll = math.degrees(math.atan2(now.cross(up).dot(ahead), now.dot(up)))
     # The roll it has already, or none, but for the rounding.
     roll = next((same for same in (0.0, before) if abs(roll - same) < ROLL_EPSILON), roll)
     if not _drives_attachment(obj):
-        if roll != before:
+        if not obj.AttachmentOffset.Rotation.isSame(_turned_offset(obj, roll).Rotation, 1e-7):
             App.Console.PrintWarning(
                 f"{obj.Label}: its AttachmentOffset does not follow RotationAngle, OffsetX and OffsetY: it is left as it "
                 "is, and the section is not turned to the plane of the bend.\n"
@@ -246,10 +271,14 @@ def _attachment_expressions(obj, roll):
 
 
 def _drives_attachment(obj):
-    """Whether every expression of the AttachmentOffset of ``obj`` is one of _attachment_expressions, not the user's."""
+    """Whether every expression of the AttachmentOffset of ``obj`` is one of _attachment_expressions, not the user's.
+    One that moves it along its path does not turn it."""
     current = dict(obj.ExpressionEngine)
     plain, longer = (_attachment_expressions(obj, roll) for roll in (False, True))
-    return all(current.get(path) in (plain[path], longer[path]) for path in plain)
+    others = {path for path in current if path.lstrip(".").startswith("AttachmentOffset")} - {*plain}
+    return others <= {".AttachmentOffset.Base.z"} and all(
+        current.get(path) in (plain[path], longer[path]) for path in plain
+    )
 
 
 def _is_turned(obj, roll):
@@ -1443,13 +1472,18 @@ class Profile:
             obj.positionBySupport()
             try:
                 # The path in the profile's frame: the section sits at its end A.
-                roll, placement = bending_roll(obj, next(run.axis for run in runs if run.bent))
+                up = welded = _welded_up(obj)
+                if up is None:
+                    up = _upward(obj, next(run.axis for run in runs if run.bent))
+                roll, placement = bending_roll(obj, up)
                 local = placement.inverse()
                 solid, developed, bends = self._bent_shape(obj, p, [run.placed(local) for run in runs], closed)
             except Exception:
                 obj.Placement = pl
                 raise
             _set_roll(obj, roll)
+            if welded is None:
+                _leave_path(obj)
             obj.ProfileLength = developed
             obj.ApproxWeight = obj.LinearWeight * developed / 1000
             obj.Price = obj.UnitPrice * developed / 1000
@@ -1516,11 +1550,14 @@ class Profile:
 
         if not bent:
             _set_bend(obj, {})
-            roll, axis = 0.0, weld_bend(obj)
-            if axis is not None:
-                obj.positionBySupport()
-                roll, _ = bending_roll(obj, axis)
-            _set_roll(obj, roll)
+            if edge is not None:  # Else its path is gone: it stays as it was.
+                roll, up = 0.0, _welded_up(obj)
+                if up is None:
+                    _leave_path(obj)
+                else:
+                    obj.positionBySupport()
+                    roll, _ = bending_roll(obj, up)
+                _set_roll(obj, roll)
 
         self._update_structure_data(obj)
 
@@ -1531,7 +1568,7 @@ class Profile:
     def _bent_shape(self, obj, section, runs, closed):
         """(solid, developed length, bends) of ``section`` swept along ``runs`` (bent_path, in the frame of the
         profile), the first one longer by OffsetA and the last one by OffsetB. The bends are (radius, angle in
-        degrees), from end A to end B. Sets nothing.
+        degrees), from end A to end B; consecutive arcs of one bend (Run.goes_on) are one. Sets nothing.
 
         The offsets are lengths on the neutral axis: they add to the cut length as on a straight profile (L12).
         ValueError naming ``obj`` when they leave nothing of an end or a bend of more than a full turn, or make the
@@ -1576,7 +1613,13 @@ class Profile:
                 first = run.carry(section, -before / radius)
             section = run.carry(section, run.size)
             if run.bent:
-                bends.append((radius, math.degrees(swept[-1].size)))
+                angle = swept[-1].size
+                if index and run.goes_on(runs[index - 1]):
+                    # One bend drawn as several arcs: its length over its angle.
+                    before, turned = bends.pop()
+                    angle += turned
+                    radius = (before * turned + length) / angle
+                bends.append((radius, angle))
             developed += length
         end = runs[last].point(runs[last].start, runs[last].size)
         crossed = overlap(swept, first, loop=(end - runs[0].start).Length <= JOIN_GAP)
@@ -1586,7 +1629,7 @@ class Profile:
         solid = self._swept_solid(first, swept, closed and abs(obj.OffsetA + obj.OffsetB) <= EDGE_EPSILON)
         if solid is None or abs(solid.Volume / (area * developed) - 1) > VOLUME_TOLERANCE:
             raise ValueError(f"{obj.Label}: no valid solid of its section can be made along its path")
-        return solid, developed, bends
+        return solid, developed, [(radius, math.degrees(angle)) for radius, angle in bends]
 
     def _swept_solid(self, section, runs, closed):
         """The solid of ``section`` along ``runs``, with no end faces when ``closed``; None when it is not valid.
@@ -1879,9 +1922,8 @@ class ViewProviderProfile:
             return
         p1 = edge.Vertexes[1].Point
         p2 = edge.Vertexes[0].Point
-        if (
-            getattr(obj, "MapReversed", False) and obj.MapPathParameter == 0
-        ):  # Attached at its first end, to match the pieces it is welded to.
+        # Attached at its first end, to match the pieces it is welded to.
+        if getattr(obj, "MapReversed", False) and obj.MapPathParameter == 0:
             p1, p2 = p2, p1
 
         # Local coordinates

@@ -28,7 +28,12 @@ from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, 
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.piece_table import table_rows
 from freecad.maxproframe.profile_factory import make_profile
-from freecad.maxproframe.profile_pattern import BETWEEN_FACES, make_profile_pattern, offset_axes
+from freecad.maxproframe.profile_pattern import (
+    BETWEEN_FACES,
+    between_faces_problem,
+    make_profile_pattern,
+    offset_axes,
+)
 
 X = App.Vector(1, 0, 0)
 Y = App.Vector(0, 1, 0)
@@ -73,6 +78,30 @@ class TestOffsetAxesOfBends(unittest.TestCase):
                     setattr(profile, prop, 5.0)
                     doc.recompute()
                     self.assertLess((profile.getGlobalPlacement().Base - before - axis * 5).Length, 1e-6)
+
+
+class TestBetweenFacesOfABend(unittest.TestCase):
+    def test_only_along_the_axis_of_the_bend(self):
+        """W5: in the plane of the bend the offsets would give it another radius."""
+        doc = App.newDocument("BendBetweenFaces")
+        self.addCleanup(App.closeDocument, doc.Name)
+        sketch = doc.addObject("Sketcher::SketchObject", "Path")
+        circle = Part.Circle(App.Vector(300, 100, 0), Z, 100)
+        sketch.addGeometry(Part.ArcOfCircle(circle, -math.pi / 2, 0), False)
+        sketch.Placement = App.Placement(App.Vector(1, 2, 3), App.Rotation(App.Vector(1, 1, 0), 40))
+        part = doc.addObject("App::Part", "Part")
+        part.addObject(sketch)
+        part.Placement = TABLE_PLACEMENT
+        doc.recompute()
+        (profile,) = make_profile([(sketch, [])], "Square Hollow", "40x3.0", rotation=20.0)
+        doc.recompute()
+        turn = part.Placement.Rotation.multiply(sketch.Placement.Rotation)
+        for way in (Z, -Z):
+            self.assertIsNone(between_faces_problem(profile, turn.multVec(way)))
+        for way in (X, Y, App.Vector(1, 1, 0).normalize(), App.Vector(0, 0.1, 1).normalize()):
+            problem = between_faces_problem(profile, turn.multVec(way))
+            self.assertIn(profile.Label, problem or "")
+            self.assertIn("bend", problem)
 
 
 class SceneFixture(PieceTableFixture):

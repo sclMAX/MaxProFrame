@@ -284,6 +284,11 @@ class TestOneArcInError(InErrorCase):
         text = " / ".join(f"R{radius} {angle}°" for radius, angle in order)
         self.assert_in_error([merged], split, [text] * 2)
 
+    def test_a_split_arc_without_its_path_is_one_bend(self):
+        lost, sound = self.bent(self.HALVES), self.bent(self.HALVES)
+        self.doc.removeObject(lost.Target[0].Name)
+        self.assert_in_error([lost], sound, ["R150.0 90.0°"] * 2)
+
 
 class TestSmallCurves(BentListCase):
     def test_a_segment_that_rounds_to_no_length(self):

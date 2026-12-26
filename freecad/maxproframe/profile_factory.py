@@ -180,13 +180,13 @@ def build_profile(
         if family == "C" and "lip_length" in dims:
             kwargs["init_lip_length"] = dims["lip_length"]
 
-        if piece.bend:
+        if piece.path:
             obj.addProperty(
                 "App::PropertyLinkSubGlobal",
                 "BendEdge",
                 "Bend",
-                "Arc of the bend this straight piece is welded to: its section lies on the plane of that bend",
-            ).BendEdge = (source, [piece.bend])
+                "Edges, from end A to end B, of the bent path this piece is welded into: it has the section of that path",
+            ).BendEdge = (source, list(piece.path))
             obj.setEditorMode("BendEdge", 1)
         if piece.closed:
             # An all-arc ring that is opened at its joint is still a tangent chain: this tells it was one ring.
@@ -423,9 +423,9 @@ def make_profile(
 
     Each edge gives one Profile, except that edges of one object joined tangent to each other, one of them an arc at
     least, give one bent piece: one Profile, in the place of its first edge. ``one_piece`` False gives one Profile per
-    edge there too (the straights and the bends, to weld): their sections match at the joints of a path in one plane,
-    the straights lying on the bending plane as the bends do. A bent piece ends at a sharp corner, where more than one edge
-    continues it, and where edges nearly meet or are nearly tangent (past profile_chain.JOIN_GAP and JOIN_KINK): each
+    edge there too (the straights and the bends, to weld): each one has the section the bent piece has there, so they
+    match at the joints and their lengths add up to the one of that piece. A bent piece ends at a sharp corner, where
+    more than one edge continues it, and where edges nearly meet or are nearly tangent (past profile_chain.JOIN_GAP and JOIN_KINK): each
     such point goes to ``warnings`` when a list is given. A closed path is one piece with its joint in the middle of its
     longest straight edge, or between two arcs without one. A chain of straight edges gives one Profile per edge.
 
