@@ -21,6 +21,7 @@ from freecad.maxproframe._utils import (
     resolve_object,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, place_in_container_of, translate
+from freecad.maxproframe.profile_chain import chain_problem, refuse_chain
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -326,8 +327,10 @@ def find_element(obj, sub, kept, kind):
 def offset_axes(profile):
     """(axis, x, y): global unit vectors of the path of ``profile`` and of what its OffsetX and OffsetY move it along.
 
-    The offsets drive its AttachmentOffset, applied in the frame of the path edge.
+    The offsets drive its AttachmentOffset, applied in the frame of the path edge. ValueError for a path of several
+    edges.
     """
+    refuse_chain(profile)
     frame = container_placement(profile).multiply(profile.Placement.multiply(profile.AttachmentOffset.inverse()))
     return tuple(frame.Rotation.multVec(axis) for axis in (Z, X, Y))
 
@@ -353,6 +356,9 @@ def between_faces_problem(piece, direction):
             "Between faces moves the piece by the offsets of its profile, and {} has no path edge to offset from. "
             "Use Count and pitch.",
         ).format(piece.Label)
+    problem = chain_problem(profile)
+    if problem is not None:
+        return problem
     axis, along_x, along_y = offset_axes(profile)
     if abs(axis.dot(direction)) > ACROSS_TOLERANCE:
         return translate(

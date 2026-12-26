@@ -16,13 +16,10 @@ import Part
 from freecad.maxproframe._utils import is_extrudedcutout, is_profile, is_trimmedbody, piece_stack
 from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.profile import section_shift
+from freecad.maxproframe.profile_chain import meeting_points, parallel, refuse_chain, walk
 from freecad.maxproframe.profile_pattern import container_placement, newest_piece
 
 FOLDABLE_FAMILIES = ("Square Hollow", "Rectangular Hollow")
-# Path ends closer than this meet (mm).
-MEET_TOLERANCE = 1e-4
-# Squared sine below which two directions are parallel.
-PARALLEL_TOLERANCE = 1e-10
 # A section moved less than this across a fold continues the previous one (mm).
 CONTINUITY_TOLERANCE = 1e-4
 SIZE_TOLERANCE = 1e-6
@@ -90,6 +87,7 @@ def _path_edge(profile):
     target = getattr(profile, "Target", None)
     if not target or not target[1]:
         raise ChainError(translate("MaxProFrame", "{} has no path to fold.").format(_label(profile)))
+    refuse_chain(profile, ChainError)
     sketch, subs = target
     edge = Part.getShape(sketch, subs[0], needSubElement=True).copy()
     edge.Placement = container_placement(sketch).multiply(edge.Placement)
@@ -136,15 +134,13 @@ def _check_tubes(profiles):
 
 def _meeting_points(edges, labels):
     """Points where path ends meet, each with the (segment, end) pairs there; raises on three at one point."""
-    points = []
-    for index, edge in enumerate(edges):
-        for end, vertex in enumerate((edge.Vertexes[0].Point, edge.Vertexes[-1].Point)):
-            for point in points:
-                if (point[0] - vertex).Length <= MEET_TOLERANCE:
-                    point[1].append((index, end))
-                    break
-            else:
-                points.append((vertex, [(index, end)]))
+    points = meeting_points(
+        {
+            (index, end): vertex
+            for index, edge in enumerate(edges)
+            for end, vertex in enumerate((edge.Vertexes[0].Point, edge.Vertexes[-1].Point))
+        }
+    )
     meetings = [point for point in points if len(point[1]) > 1]
     if any(len(ends) > 2 for _, ends in meetings):
         raise ChainError(translate("MaxProFrame", "More than two of the selected profiles meet at one point."))
@@ -170,20 +166,6 @@ def _corner_between(partner, first, second):
     return None
 
 
-def _walk(partner, start, end, count):
-    """Segments in order as (index, entry end), from ``start`` entered at ``end``."""
-    order = [(start, end)]
-    while True:
-        index, entry = order[-1]
-        found = partner.get((index, 1 - entry))
-        if found is None or found[0][0] == start:
-            break
-        order.append(found[0])
-        if len(order) > count:
-            break
-    return order
-
-
 def _segment(profile, edge, entry):
     points = (edge.Vertexes[0].Point, edge.Vertexes[-1].Point)
     start, end = points[entry], points[1 - entry]
@@ -204,10 +186,6 @@ def _segment(profile, edge, entry):
     )
 
 
-def _parallel(a, b):
-    return a.cross(b).Length ** 2 < PARALLEL_TOLERANCE
-
-
 def section_offset(segment):
     """Center of the section of ``segment`` seen from its path: the anchor, offsets and rotation together."""
     profile = segment.profile
@@ -219,7 +197,7 @@ def section_offset(segment):
 def _corner(index, first, second):
     labels = (_label(first.profile), _label(second.profile))
     d1, d2 = first.direction, second.direction
-    if _parallel(d1, d2):
+    if parallel(d1, d2):
         if d1.dot(d2) > 0:
             message = translate("MaxProFrame", "{} and {} are in line: there is nothing to fold.").format(*labels)
         else:
@@ -228,7 +206,7 @@ def _corner(index, first, second):
             ).format(*labels)
         raise ChainError(message)
     axis = d1.cross(d2).normalize()
-    if not (_parallel(axis, first.x_axis) or _parallel(axis, first.y_axis)):
+    if not (parallel(axis, first.x_axis) or parallel(axis, first.y_axis)):
         raise ChainError(
             translate(
                 "MaxProFrame",
@@ -238,8 +216,8 @@ def _corner(index, first, second):
         )
     fold = App.Rotation(d1, d2)
     turned_x = fold.multVec(first.x_axis)
-    same_axes = _parallel(turned_x, second.x_axis) or (
-        abs(first.width - first.height) <= SIZE_TOLERANCE and _parallel(turned_x, second.y_axis)
+    same_axes = parallel(turned_x, second.x_axis) or (
+        abs(first.width - first.height) <= SIZE_TOLERANCE and parallel(turned_x, second.y_axis)
     )
     moved = (fold.multVec(section_offset(first)) - section_offset(second)).Length
     if not same_axes or moved > CONTINUITY_TOLERANCE:
@@ -251,7 +229,7 @@ def _corner(index, first, second):
         )
     inward = d2 - d1 * d2.dot(d1)
     outer = inward.normalize() * -1
-    depth = first.width if _parallel(outer, first.x_axis) else first.height
+    depth = first.width if parallel(outer, first.x_axis) else first.height
     bend_angle = math.degrees(math.acos(max(-1.0, min(1.0, d1.dot(d2)))))
     return Corner(index, index + 1, App.Vector(first.end), bend_angle, axis, outer, depth)
 
@@ -341,7 +319,7 @@ def build_chain(selection, open_corner=None):
         found = _corner_between(partner, 0, len(profiles) - 1)
         start_end, open_point = found if found else (0, partner[(0, 0)][1])
 
-    order = _walk(partner, 0, start_end, len(profiles))
+    order = walk(partner, 0, start_end, len(profiles))
     if len(order) != len(profiles):
         raise ChainError(translate("MaxProFrame", "The selected profiles do not form one chain."))
     segments = [_segment(profiles[index], edges[index], entry) for index, entry in order]

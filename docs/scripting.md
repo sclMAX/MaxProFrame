@@ -139,14 +139,15 @@ to the active document.
 find_profiles(family=None, query=None) -> list[dict]
 make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("Center", "Center"),
              offset_x=0.0, offset_y=0.0, rotation=0.0, mirror_h=False, mirror_v=False, make_fillet=None,
-             pre_extend=False, parent=None, doc=None, warnings=None) -> list
+             pre_extend=False, parent=None, doc=None, warnings=None, one_piece=True) -> list
 ```
 
 - `find_profiles` lists the catalog sizes, one dict per library, family and size: `material` (the library name),
   `family`, `canonical_family`, `size`, `fillet` and `dims` (`width`, `height`, `thickness`, `flange_thickness`,
   `radius1`, `radius2`, `lip_length` in mm, `weight` in kg/m). `family` is an exact catalog family; `query` keeps the
   sizes whose size or family name contains it, ignoring case.
-- `make_profile` makes one Profile per edge and returns them in input order. `edges` is a list of
+- `make_profile` makes one Profile per edge, or one bent piece per tangent chain with an arc (see below), and returns
+  them in input order. `edges` is a list of
   `(object, ["Edge1", ...])`; an empty list stands for every edge of a sketch, wire, `Part::Line` or parametric
   line. Every edge must be straight or an open circular arc, which gives a bent profile (`Length` is its developed
   length on the axis through the section's centroid, `BendRadius` and `BendAngle` its bend); another curve (a whole
@@ -155,6 +156,18 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   dimensions it needs. `alignment` is `(x, y)` with `"Left"`/`"Center"`/`"Right"` and `"Bottom"`/`"Center"`/`"Top"`
   (or 0, 1, 2). Each profile goes beside its path, or into `parent` (a Part or group). Custom sections from a library
   still need the Create Profiles panel.
+- Edges of one object joined tangent to each other, with at least one arc among them, make **one bent piece**: one
+  Profile whose `Target` lists its edges from end A to end B, in the place of the first of them. `Length` is its
+  developed length, the straights included, and `BendRadii` (mm) and `BendAngles` (degrees) list its bends from end A
+  to end B (a profile on a single arc has `BendRadius` and `BendAngle` instead). End A is the end of the path with the
+  greatest x, then y, then z, whatever the order and the sense of the edges. `one_piece=False` makes one Profile per
+  edge instead: the straights and the bends, to weld. A chain of straight edges always gives one Profile per edge.
+- A bent piece ends at a sharp corner, and at a point where more than one edge continues it tangent; each such point
+  goes to `warnings`. A closed path is one piece with its joint in the middle of its longest straight edge, or between
+  two arcs without one; `pre_extend` does not extend it.
+- End Miter, Notch, Extend / Cut, Drill Hole, Cutout, Folded Bar and Profile Pattern between faces refuse a bent piece
+  over several edges for now, as a body or as a target: "... is one bent piece over several path edges: this tool does
+  not work on it yet."
 
 ```python
 from freecad.maxproframe.profile_factory import find_profiles, make_profile
@@ -389,7 +402,7 @@ A piece (a Profile, or a trim, cutout or hole made from one) adds:
 | `ends` | `{"A": [...], "B": [...]}`: the treatments of each end, from the profile up: `bevel` (`angle_y`, `angle_x`), `miter` (`boundary`, `angle` from a square cut, `gap`, `extend`), `extend_cut` (`boundary`, `angle`, `gap`), `notch` (`boundary`, `gap`), each with `by`, the object making it. |
 | `unresolved_treatments` | Treatments whose end cannot be read, each with a `reason`. Empty on a well-formed frame. |
 | `cutouts`, `holes` | `{by, type, face, sketch, cut_type}` and `{by, face, vertex, diameter, count, cut_type}`. |
-| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute). |
+| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; one bent piece over several path edges has no one axis: its `axes`, `start`, `end` and `path` are None and its `ends` empty). |
 
 **End A** is the end the cut list and the `BevelACut` properties call A: the lower position along the piece's axis
 (`axes.z` runs from A to B). It is not necessarily the first vertex of the path edge: `path.points` tells which path

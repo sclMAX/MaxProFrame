@@ -35,6 +35,7 @@ from freecad.maxproframe.extruded_cutout import (
 from freecad.maxproframe.ff_tools import ICONPATH, place_in_container_of, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 from freecad.maxproframe.profile import section_shift
+from freecad.maxproframe.profile_chain import refuse_chain
 from freecad.maxproframe.view_restore import restore_view
 
 # Depth of a new drill hole: the wall under the face.
@@ -60,6 +61,7 @@ def _checked_face(selected_face, vertex, doc):
     selected_object = resolve_object(selected_object, doc)
     if not (is_profile(selected_object) or is_trimmedbody(selected_object) or is_extrudedcutout(selected_object)):
         raise ValueError(translate("MaxProFrame", "{} is not a profile").format(selected_object.Label))
+    refuse_chain(selected_object)
     faces = [faces] if isinstance(faces, str) else list(faces)
     if len(faces) != 1:
         raise ValueError(f"expected one face name such as 'Face3', got {faces}")
@@ -379,7 +381,8 @@ def _resolve_face(shape, name, normal, point):
 
 
 def _profile_axis(profile):
-    """Direction ``profile`` is extruded along: its local Z."""
+    """Direction ``profile`` is extruded along: its local Z. FrameForgeException for a path of several edges."""
+    refuse_chain(profile, FrameForgeException)
     return profile.Placement.Rotation.multVec(App.Vector(0, 0, 1))
 
 

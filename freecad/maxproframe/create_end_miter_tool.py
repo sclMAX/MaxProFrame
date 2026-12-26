@@ -26,6 +26,7 @@ from freecad.maxproframe.folded_bar import release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar
 from freecad.maxproframe.miter_geometry import Member, real_stretch
 from freecad.maxproframe.miter_joints import find_joints
+from freecad.maxproframe.profile_chain import chain_problem, refuse_chain
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import TrimmedProfile, ViewProviderTrimmedProfile
@@ -193,10 +194,12 @@ def _global_point(obj, point):
 
 def _boundary(item, doc):
     """The trimming boundary ``item`` with its object found and its sub-elements checked (``make_end_miter_profile``)."""
-    if not isinstance(item, (tuple, list)):
-        return resolve_object(item, doc)
-    obj, subs = item
+    whole = not isinstance(item, (tuple, list))
+    obj, subs = (item, ()) if whole else item
     obj = resolve_object(obj, doc)
+    refuse_chain(obj)
+    if whole:
+        return obj
     for sub in [subs] if isinstance(subs, str) else subs:
         if sub:
             check_subelement(obj, sub)
@@ -374,6 +377,10 @@ class EndMiterTaskPanel:
         """(usable members, joints, skipped points, errors); joints and points index ``usable``."""
         usable, measured, errors = [], [], []
         for obj in self.members:
+            problem = chain_problem(obj)
+            if problem is not None:
+                errors.append(problem)
+                continue
             try:
                 profile = _base_profile(obj)
                 sketch, subs = profile.Target

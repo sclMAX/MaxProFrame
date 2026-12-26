@@ -20,6 +20,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.cut_ends import _in_profile_frame
 from freecad.maxproframe.drill_hole import _pattern, pattern_count
+from freecad.maxproframe.profile_chain import chain_problem
 from freecad.maxproframe.trimmed_profile import _container_placement, _path_frame, face_normal, is_flat_face
 
 FRAME = "global"
@@ -38,6 +39,8 @@ SIDES = {(0, 1): "right", (0, -1): "left", (1, 1): "top", (1, -1): "bottom"}
 WALLED_FAMILIES = ("Square Hollow", "Rectangular Hollow", "Square", "Flat Sections")
 # The hollow ones: a face a cut makes inside one of their walls (Thickness thick) belongs to that wall.
 HOLLOW_FAMILIES = ("Square Hollow", "Rectangular Hollow")
+# What _face_role tells of a face.
+FACE_FIELDS = ("role", "end", "side", "layer", "wall")
 X, Y, Z = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)
 
 
@@ -80,7 +83,8 @@ def describe(
     - "cutouts": {"by", "type", "face", "sketch", "cut_type"} and "holes": {"by", "face", "vertex", "diameter",
       "count", "cut_type"}, from the profile up to this piece.
 
-    Fields that cannot be read (no profile under the piece, no shape yet) are None, with a "reason".
+    Fields that cannot be read (no profile under the piece, no shape yet) are None, with a "reason". So are "axes",
+    "start", "end" and "path" of one bent piece over several path edges, which has no one axis; its "ends" are empty.
 
     "subelement" holds "sub" (as given), "type" ("Face", "Edge" or "Vertex"), "center" (point; the point of a vertex)
     and, for an element of a piece, "nearest_end" ("A" or "B") and "owner" (the piece, a reference). A face adds
@@ -96,6 +100,8 @@ def describe(
       wall of a tube looks to the "bottom" side, its wall is "top"), or of a hollow one whose thickness holds a cut
       face (both walls of a slot through the top wall: "top"); None for an end face and on round, open or custom
       sections.
+
+    On one bent piece over several path edges all of these and "nearest_end" are None, with a "reason".
 
     An edge or a vertex adds "faces" (each face it bounds, with its "sub" in the form of the given one, a path
     included, and the fields above), "end" (the end of the end faces among them, None unless one), "sides" and
@@ -158,7 +164,8 @@ def _value(quantity):
     return getattr(quantity, "Value", quantity)
 
 
-def _bound_box(obj):
+def _bound_box(obj, exact=False):
+    """Global bounding box of ``obj``. ``exact``: FreeCAD's quick box is loose around the curved faces of a bend."""
     try:
         shape = Part.getShape(obj)
     except Exception:
@@ -167,7 +174,7 @@ def _bound_box(obj):
         return None
     shape = shape.copy()
     shape.transformShape(_container_placement(obj).toMatrix())
-    box = shape.BoundBox
+    box = shape.optimalBoundingBox(False) if exact else shape.BoundBox
     return {"min": _point((box.XMin, box.YMin, box.ZMin)), "max": _point((box.XMax, box.YMax, box.ZMax))}
 
 
@@ -210,6 +217,10 @@ def _piece(obj):
     if obj.Shape.isNull():
         data["reason"] = "no shape yet: recompute the document"
         return data
+    problem = chain_problem(profile)
+    if problem is not None:
+        data.update(reason=problem, bound_box=_bound_box(obj, exact=True))
+        return data
     to_global = _container_placement(profile).multiply(profile.Placement)
     box = _in_profile_frame(profile, obj, obj.Shape).BoundBox
     path_frame = _path_frame(profile)
@@ -222,9 +233,10 @@ def _piece(obj):
 
 
 def _path(profile, to_local):
-    """(path entry of ``profile``, whether the first point of its edge is at end A), (None, None) without a path."""
+    """(path entry of ``profile``, whether the first point of its edge is at end A), (None, None) without a path or
+    with one of several edges."""
     target = getattr(profile, "Target", None)
-    if not target or target[0] is None or not target[1] or not target[1][0]:
+    if chain_problem(profile) is not None or not target or target[0] is None or not target[1] or not target[1][0]:
         return None, None
     source, sub = target[0], target[1][0]
     edge = source.getSubObject(sub)
@@ -344,6 +356,15 @@ def _subelement(obj, sub):
     profile = get_profile_from_trimmedbody(owner) if _is_piece(owner) else None
     if profile is None or not is_profile(profile):
         return data
+    problem = chain_problem(profile)
+    if problem is not None:
+        # Ends, sides and walls are told along one straight axis.
+        fields = (
+            dict.fromkeys(FACE_FIELDS)
+            if data["type"] == "Face"
+            else {"faces": [], "end": None, "sides": [], "walls": []}
+        )
+        return {**data, "owner": _ref(owner), "nearest_end": None, **fields, "reason": problem}
     shape = _in_profile_frame(profile, owner, owner.Shape)
     box = shape.optimalBoundingBox(False)
     frame = _section_frame(profile, box)
@@ -395,7 +416,7 @@ def _face_role(face, frame):
 
     ``frame`` is the _SectionFrame of the piece.
     """
-    role = {"role": None, "end": None, "side": None, "layer": None, "wall": None}
+    role = dict.fromkeys(FACE_FIELDS)
     section, family = frame.section, frame.family
     if is_flat_face(face):
         normal = face_normal(face)

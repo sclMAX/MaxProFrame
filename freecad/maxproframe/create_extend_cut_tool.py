@@ -40,6 +40,7 @@ from freecad.maxproframe.folded_bar import bar_chain, release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar, whole_bar_target_message
 from freecad.maxproframe.folded_chain import base_profile
 from freecad.maxproframe.miter_geometry import TOLERANCE
+from freecad.maxproframe.profile_chain import chain_problem, refuse_chain
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import (
@@ -133,7 +134,7 @@ def trimmed_body_problem(fp, obj):
         return translate("MaxProFrame", "{} is not a profile").format(obj.Label)
     if fp is not None and fp in _trim_chain(obj):
         return translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)
-    return None
+    return chain_problem(obj)
 
 
 def make_target_joint(
@@ -158,6 +159,7 @@ def make_target_joint(
         raise ValueError(problem)
     target_obj, faces = target
     target_obj = resolve_object(target_obj, body.Document)
+    refuse_chain(target_obj)
     faces = [faces] if isinstance(faces, str) else list(faces)
     target = (target_obj, [check_subelement(target_obj, face, "Face") for face in faces])
     check_choice(joint, JOINTS, "joint")
@@ -261,10 +263,10 @@ def fold_problem(body, target):
 def _profile_axis(obj):
     """The direction of the straight path of the profile under ``obj``, in the coordinates of its container.
 
-    None for a curved path or no profile: the recompute then judges the target.
+    None for a curved path, a path of several edges or no profile: the recompute then judges the target.
     """
     profile = _base_profile(obj)
-    if profile is None:
+    if profile is None or chain_problem(profile) is not None:
         return None
     try:
         # Attachment does not follow containers: the profile keeps its path edge in its own coordinates,
@@ -532,6 +534,7 @@ class ExtendCutTaskPanel:
     def _set_target(self, obj, subs):
         """Make ``obj``, with the faces _target_faces keeps, the target; return the problems."""
         faces, problem = self._target_faces(obj, subs)
+        problem = problem or chain_problem(obj)
         if problem is not None:
             return [problem]
         if any(_related(obj, profile) for profile in self.profiles):
@@ -559,6 +562,9 @@ class ExtendCutTaskPanel:
         """List ``obj`` as a profile to extend or cut; return the problems."""
         if _base_profile(obj) is None:
             return [translate("MaxProFrame", "{} is not a profile").format(obj.Label)]
+        problem = chain_problem(obj)
+        if problem is not None:
+            return [problem]
         if self.target is not None and _related(obj, self.target[0]):
             return [translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)]
         problem = fold_problem(obj, self.target[0]) if self.target is not None else None

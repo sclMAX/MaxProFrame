@@ -9,6 +9,7 @@ from freecad.maxproframe._utils import (
     add_custom_profile_link,
     get_readable_cutting_angles,
     is_circular_arc,
+    is_profile_path,
     length_along_normal,
     normalize_anchor,
     restore_custom_profile_link,
@@ -27,6 +28,7 @@ from freecad.maxproframe.extrusions import (
     vslot20x60,
     vslot20x80,
 )
+from freecad.maxproframe.profile_chain import chain_runs, edge_run
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -100,43 +102,66 @@ def target_edge(obj):
         return None
 
 
-def bent_path(obj, edge):
-    """The circular arc ``edge`` the profile ``obj`` is bent along, in the profile's frame (its Placement).
+def bent_path(obj):
+    """(runs, closed) of the path the profile ``obj`` is bent along, in the coordinates of its container.
 
-    (center, axis, angle, end): the section, in the plane z = 0 at ``end`` (the end of the arc, end A
-    before OffsetA), turns about the line through ``center`` along the unit ``axis`` by ``angle`` (radians) to the
-    start of the arc (end B).
+    The runs (profile_chain.Run) go from end A to end B, without OffsetA and OffsetB: one for a profile on a circular
+    arc, from the end of the arc to its start; those of its chain for a profile over several edges. None for a
+    profile that is not bent. ValueError naming ``obj`` when its edges are no longer one tangent chain.
     """
-    local = obj.Placement.inverse()
-    circle = edge.Curve
-    center = local.multVec(circle.Center)
-    axis = local.Rotation.multVec(circle.Axis)
-    end = local.multVec(edge.valueAt(edge.LastParameter))
-    ahead = local.Rotation.multVec(edge.tangentAt(edge.LastParameter))
-    if axis.cross(end - center).dot(ahead) > 0:
-        # Turned the other way, the section goes back along the arc.
-        axis = -axis
-    return center, axis, edge.LastParameter - edge.FirstParameter, end
+    target = getattr(obj, "Target", None)
+    if not target or target[0] is None:
+        if "BendRadii" in getattr(obj, "PropertiesList", ()):
+            raise ValueError(f"{obj.Label}: the path of this bent piece is gone")
+        return [], False
+    source, names = target
+    if len(names) < 2:
+        edge = target_edge(obj)
+        return ([edge_run(edge, False)] if is_circular_arc(edge) else []), False
+    edges = []
+    for name in names:
+        try:
+            edge = source.getSubObject(name)
+        except Exception:
+            edge = None
+        if not is_profile_path(edge):
+            raise ValueError(f"{obj.Label}: {source.Label} has no straight edge or circular arc {name} any more")
+        edges.append((name, edge))
+    try:
+        return chain_runs(edges, obj.MapReversed, 0 < obj.MapPathParameter < 1)
+    except ValueError as error:
+        raise ValueError(f"{obj.Label}: the path of this bent piece is broken: {error}") from None
 
 
-def offset_bend(obj, angle, bend_radius):
-    """(first, angle): where end A of the bent profile ``obj`` is, in radians from the end of its arc, and the angle
-    from there to end B, for an arc of ``angle``. OffsetA and OffsetB are lengths on the neutral axis, at
-    ``bend_radius`` from the arc axis: they add to the cut length as on a straight profile (L12).
-    """
-    return -obj.OffsetA / bend_radius, angle + (obj.OffsetA + obj.OffsetB) / bend_radius
-
-
-def _turn(point, center, axis, angle):
-    """``point`` turned by ``angle`` radians about the line through ``center`` along ``axis``."""
-    return App.Rotation(axis, math.degrees(angle)).multVec(point - center) + center
-
-
-# Read-only properties of a bent profile only: the cut list reads its bend (S4).
+# Read-only properties of a bent profile only: the cut list reads its bend (S4). The first two are those of a profile on
+# one arc; one over a chain of edges has the lists instead, one value per bend from end A to end B.
 BEND_PROPERTIES = (
     ("BendRadius", "App::PropertyLength", "Bend radius on the axis through the section centroid"),
     ("BendAngle", "App::PropertyAngle", "Bend angle, OffsetA and OffsetB included"),
+    (
+        "BendRadii",
+        "App::PropertyFloatList",
+        "Radius (mm) of each bend from end A to end B, on the axis through the section centroid",
+    ),
+    (
+        "BendAngles",
+        "App::PropertyFloatList",
+        "Angle (degrees) of each bend from end A to end B, OffsetA and OffsetB included in a bend at that end",
+    ),
 )
+
+
+def _set_bend(obj, values):
+    """Give ``obj`` the bend properties ``values`` ({name: value}) and take away the other ones."""
+    for name, kind, doc in BEND_PROPERTIES:
+        if name not in values:
+            if name in obj.PropertiesList:
+                obj.removeProperty(name)
+            continue
+        if name not in obj.PropertiesList:
+            obj.addProperty(kind, name, "Bend", doc)
+            obj.setEditorMode(name, 1)
+        setattr(obj, name, values[name])
 
 
 class Profile:
@@ -529,9 +554,10 @@ class Profile:
         if getattr(obj, "Family", None) == "Custom Profile":
             custom_section_face = self._validate_and_build_custom_section(obj)
 
-        edge = target_edge(obj)
-        bent = is_circular_arc(edge)
+        runs, closed = bent_path(obj)
+        bent = bool(runs)
         if not bent:  # A bent profile gets its length from its section (_bent_shape).
+            edge = target_edge(obj)
             try:
                 L = edge.Length
                 L += obj.OffsetA + obj.OffsetB
@@ -1270,8 +1296,9 @@ class Profile:
                 App.Console.PrintWarning(
                     f"{obj.Label}: bevels are not cut on a bent profile yet; its ends stay square to the arc.\n"
                 )
-            obj.positionBySupport()  # The arc in the profile's frame: the section sits at its end A.
-            obj.Shape = self._bent_shape(obj, p, bent_path(obj, edge))
+            obj.positionBySupport()  # The path in the profile's frame: the section sits at its end A.
+            local = obj.Placement.inverse()
+            obj.Shape = self._bent_shape(obj, p, [run.placed(local) for run in runs], closed)
 
         elif L:
             p = p.copy()
@@ -1328,9 +1355,7 @@ class Profile:
             obj.Shape = Part.Face(wire1)
 
         if not bent:
-            for name, _kind, _doc in BEND_PROPERTIES:
-                if name in obj.PropertiesList:
-                    obj.removeProperty(name)
+            _set_bend(obj, {})
 
         self._update_structure_data(obj)
 
@@ -1338,38 +1363,60 @@ class Profile:
         obj.positionBySupport()
         obj.recompute()
 
-    def _bent_shape(self, obj, section, bend):
-        """The solid of ``section`` swept along the arc ``bend`` (bent_path), OffsetA and OffsetB extending it along
-        the arc (offset_bend); sets the developed length and the bend properties.
+    def _bent_shape(self, obj, section, runs, closed):
+        """The solid of ``section`` swept along ``runs`` (bent_path, in the frame of the profile), the first one longer
+        by OffsetA and the last one by OffsetB; sets the developed length and the bend properties.
 
-        A section normal to a planar arc keeps its orientation along it: the sweep is a revolution. ValueError,
-        before anything is set, when the offsets leave no bend or more than a full turn.
+        The offsets are lengths on the neutral axis: they add to the cut length as on a straight profile (L12).
+        ValueError, before anything is set, when they leave nothing of an end or a bend of more than a full turn, or
+        when they make the ends of a closed path overlap.
         """
-        center, axis, angle, _end = bend
         faces = section.Faces
         area = sum(face.Area for face in faces)
         centroid = sum((face.CenterOfMass * face.Area for face in faces), App.Vector()) * (1 / area)
-        # Neutral axis (L4): the axis through the section centroid, at its distance from the arc axis.
-        radial = centroid - center
-        bend_radius = (radial - axis * radial.dot(axis)).Length
-        developed = bend_radius * angle + obj.OffsetA + obj.OffsetB
-        offsets = f"{obj.Label}: OffsetA ({obj.OffsetA:g} mm) and OffsetB ({obj.OffsetB:g} mm) leave"
-        if developed <= EDGE_EPSILON:
-            raise ValueError(f"{offsets} no bend: together they take off its {bend_radius * angle:g} mm or more")
-        if developed - bend_radius * 2 * math.pi > EDGE_EPSILON:
-            raise ValueError(f"{offsets} a bend of more than 360 degrees")
-        first, angle = offset_bend(obj, angle, bend_radius)
+        texts = [f"{name} ({getattr(obj, name):g} mm)" for name in ("OffsetA", "OffsetB")]
+        both = f"{obj.Label}: {texts[0]} and {texts[1]}"
+        if closed and obj.OffsetA + obj.OffsetB > EDGE_EPSILON:
+            raise ValueError(f"{both} overlap at the joint of its closed path")
+        bends, swept, developed = [], [], 0
+        for index, run in enumerate(runs):
+            # Neutral axis (L4): the axis through the section centroid, at its distance from the arc axis.
+            radius = run.radius_of(centroid)
+            centroid = run.point(centroid, run.size)
+            before = obj.OffsetA if index == 0 else 0
+            after = obj.OffsetB if index == len(runs) - 1 else 0
+            length = radius * run.size + before + after
+            if length <= EDGE_EPSILON:
+                if len(runs) == 1:
+                    raise ValueError(
+                        f"{both} leave no bend: together they take off its {radius * run.size:g} mm or more"
+                    )
+                raise ValueError(
+                    f"{obj.Label}: {texts[0 if index == 0 else 1]} takes off all of the {radius * run.size:g} mm of "
+                    "the path edge at that end"
+                )
+            if run.bent and length - radius * 2 * math.pi > EDGE_EPSILON:
+                subject = f"{both} leave" if len(runs) == 1 else f"{obj.Label}: {texts[0 if index == 0 else 1]} leaves"
+                raise ValueError(f"{subject} a bend of more than 360 degrees")
+            swept.append(run.extended(before, after, radius))
+            if index == 0:
+                section = run.carry(section, -before / radius)
+            if run.bent:
+                bends.append((radius, math.degrees(swept[-1].size)))
+            developed += length
         obj.ProfileLength = developed
         obj.ApproxWeight = obj.LinearWeight * developed / 1000
         obj.Price = obj.UnitPrice * developed / 1000
-        for (name, kind, doc), value in zip(BEND_PROPERTIES, (bend_radius, math.degrees(angle))):
-            if name not in obj.PropertiesList:
-                obj.addProperty(kind, name, "Bend", doc)
-                obj.setEditorMode(name, 1)
-            setattr(obj, name, value)
-        section = section.copy()
-        section.rotate(center, axis, math.degrees(first))
-        return section.revolve(center, axis, math.degrees(angle))
+        if len(runs) == 1:
+            _set_bend(obj, {"BendRadius": bends[0][0], "BendAngle": bends[0][1]})
+        else:
+            _set_bend(obj, {"BendRadii": [radius for radius, _ in bends], "BendAngles": [angle for _, angle in bends]})
+        solids = []
+        for run in swept:
+            solids.append(run.sweep(section))
+            section = run.carry(section, run.size)
+        # Each solid starts on the face the one before it ends with. A closed path keeps the edges of its joint.
+        return solids[0] if len(solids) == 1 else solids[0].fuse(solids[1:])
 
     def _validate_and_build_custom_section(self, obj):
         source = getattr(obj, "CustomProfile", None)
@@ -1635,17 +1682,18 @@ class ViewProviderProfile:
         p2_label_pos = p2l + offset
         path = [p1l, p2l]
 
-        # The bend radius is known once the profile is computed: updateData then draws the arc.
-        bend_radius = obj.BendRadius.Value if hasattr(obj, "BendRadius") else 0
-        if bend_radius and is_circular_arc(edge):
-            # A bent profile: the ends of its arc, past them by OffsetA and OffsetB along it, and the arc between.
-            center, axis, angle, end = bent_path(obj, edge)
-            first, angle = offset_bend(obj, angle, bend_radius)
-            path = [_turn(end, center, axis, first + angle * step / 32) for step in range(33)]
+        # The bend radii are known once the profile is computed: updateData then draws the path.
+        radii = [obj.BendRadius.Value] if hasattr(obj, "BendRadius") else getattr(obj, "BendRadii", ())
+        runs = bent_path(obj)[0] if any(radii) else []
+        if runs:
+            # A bent profile: the ends of its path, past them by OffsetA and OffsetB along it, and the path between.
+            runs = [run.placed(inv) for run in runs]
+            runs[0] = runs[0].extended(obj.OffsetA, 0, radii[0] if runs[0].bent else 1)
+            runs[-1] = runs[-1].extended(0, obj.OffsetB, radii[-1] if runs[-1].bent else 1)
+            path = [point for run in runs for point in run.points()]
             p1l, p2l = path[0], path[-1]
-            ahead = axis.cross(p1l - center).normalize() * offset.z
-            p1_label_pos = p1l - ahead
-            p2_label_pos = p2l + _turn(ahead, App.Vector(), axis, angle)
+            p1_label_pos = p1l - runs[0].ahead * offset.z
+            p2_label_pos = p2l + runs[-1].ahead_at(runs[-1].size) * offset.z
 
         # Spheres
         self.p1_tr.translation.setValue(p1l.x, p1l.y, p1l.z)
@@ -1697,7 +1745,7 @@ class ViewProviderProfile:
         )
 
     def updateData(self, fp, prop):
-        if prop in ["Target", "OffsetA", "OffsetB", "RotationAngle", "BendRadius"]:
+        if prop in ["Target", "OffsetA", "OffsetB", "RotationAngle", "BendRadius", "BendRadii"]:
             try:
                 self._updatePoints()
             except Exception:

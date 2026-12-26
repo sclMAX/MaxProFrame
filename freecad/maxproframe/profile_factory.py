@@ -21,6 +21,7 @@ from freecad.maxproframe.profile import (
     ViewProviderCustomProfile,
     ViewProviderProfile,
 )
+from freecad.maxproframe.profile_chain import Piece, group_edges
 
 # Catalog size keys and the dimension names of make_profile(dims=...) and find_profiles() entries.
 CATALOG_DIMS = {
@@ -102,7 +103,7 @@ def build_profile(
     doc,
     name: str,
     source=None,
-    edge: str | None = None,
+    edge: "str | Piece | None" = None,
     *,
     material: str,
     family: str,
@@ -125,12 +126,15 @@ def build_profile(
 ):
     """Add one Profile to ``doc``, attached to ``edge`` (such as "Edge3") of ``source``, from validated values.
 
+    ``edge`` may be a Piece of profile_chain.group_edges: the profile is then one bent piece over all its edges.
+
     ``family`` is the canonical section family and ``catalog_family`` the catalog name it was picked as. ``dims``
     holds every name of DIM_NAMES except "lip_length", which a C section reads when present (mm, kg/m). ``anchor``
     is (x, y) with 0 = left/bottom, 1 = center, 2 = right/top. ``rotation`` is in degrees, offsets and ``length``
     (the length of a profile without a source edge) in mm. ``pre_extend`` extends both ends by the larger of width
-    and height. ``parent`` None puts the profile beside its source; a given group receives it, or the nearest
-    group holding that one when it rejects profiles (a Body). The object is removed again when building fails.
+    and height, but not those of a closed piece, which meet at its joint. ``parent`` None puts the profile beside its
+    source; a given group receives it, or the nearest group holding that one when it rejects profiles (a Body). The
+    object is removed again when building fails.
     No transaction, no recompute.
     """
     obj = None
@@ -144,17 +148,20 @@ def build_profile(
         else:
             _place_in(obj, parent)
 
+        piece = edge if isinstance(edge, Piece) else Piece((edge,))
         link_sub = None
         if source is not None and edge is not None:
-            link_sub = (source, edge)
+            link_sub = (source, list(piece.names))
             obj.MapMode = "NormalToEdge"
             try:
-                obj.AttachmentSupport = (source, edge)
+                obj.AttachmentSupport = (source, piece.names[0])
             except AttributeError:  # for Freecad <= 0.21 support
-                obj.Support = (source, edge)
+                obj.Support = (source, piece.names[0])
 
-        init_offset = max(dims["width"], dims["height"]) if pre_extend else 0.0
-        obj.MapPathParameter = 1
+        init_offset = max(dims["width"], dims["height"]) if pre_extend and not piece.closed else 0.0
+        obj.MapPathParameter = piece.parameter
+        if piece.forward:
+            obj.MapReversed = True
 
         kwargs = {
             "init_mirror_h": mirror_h,
@@ -337,6 +344,35 @@ def _edge_references(edges, doc):
     return references
 
 
+def _grouped(references):
+    """([(source, Piece)], [(source, Split)]) of the checked ``references``, in the order of their first edge.
+
+    An edge given twice is one edge of its bent piece; on a piece of its own it makes a profile each time.
+    """
+    picked = {}
+    for source, name in references:
+        picked.setdefault(source, {})[name] = source.getSubObject(name)
+    owner, splits = {}, []
+    for source, edges in picked.items():
+        pieces, split = group_edges(list(edges.items()))
+        owner.update(((source, name), piece) for piece in pieces for name in piece.names)
+        splits.extend((source, item) for item in split)
+    grouped = []
+    for source, name in references:
+        item = (source, owner[source, name])
+        if len(item[1].names) == 1 or item not in grouped:
+            grouped.append(item)
+    return grouped, splits
+
+
+def _split_warning(source, split):
+    x, y, z = (round(value, 3) + 0.0 for value in split.point)
+    where = f"at ({x:g}, {y:g}, {z:g}), where {', '.join(split.names)} meet"
+    if split.fork:
+        return f"{source.Label}: a bent piece ends {where}: more than one edge continues it."
+    return f"{source.Label}: a bent piece ends at the sharp corner {where}: the path is separate pieces there."
+
+
 def make_profile(
     edges: Iterable[tuple[object, Sequence[str]]],
     family: str,
@@ -355,8 +391,16 @@ def make_profile(
     parent=None,
     doc=None,
     warnings: list | None = None,
+    one_piece: bool = True,
 ) -> list:
-    """Create one Profile per referenced edge and return them in input order. Units: mm and degrees.
+    """Create the Profiles along the referenced edges and return them in input order. Units: mm and degrees.
+
+    Each edge gives one Profile, except that edges of one object joined tangent to each other, one of them an arc at
+    least, give one bent piece: one Profile, in the place of its first edge. ``one_piece`` False gives one Profile per
+    edge there too (the straights and the bends, to weld). A bent piece ends at a sharp corner and where more than one
+    edge continues it: each such point goes to ``warnings`` when a list is given. A closed path is one piece with its
+    joint in the middle of its longest straight edge, or between two arcs without one. A chain of straight edges gives
+    one Profile per edge.
 
     ``edges`` is a list of ``(obj, ["Edge1", ...])``: ``obj`` is a document object or its Name (looked up in ``doc``,
     by default the active document) and each name a sub-element of its shape such as "Edge3". ``(obj, [])`` stands
@@ -374,7 +418,7 @@ def make_profile(
     Placement: ``alignment`` is (x, y) as names ("Left"/"Center"/"Right", "Bottom"/"Center"/"Top") or 0/1/2.
     ``offset_x``/``offset_y`` move the section from the edge in mm, ``rotation`` turns it in degrees, ``mirror_h``/
     ``mirror_v`` flip it. ``make_fillet`` None follows the catalog family (False with ``dims``). ``pre_extend``
-    extends both ends by the larger of width and height.
+    extends both ends by the larger of width and height; the ends of a closed piece meet and are not extended.
 
     ``parent`` None puts each profile beside its source, in the source's group or the nearest one accepting it, as
     the Create Profile panel does; a given Part or group receives the profiles. A group rejecting profiles (a Body)
@@ -410,6 +454,9 @@ def make_profile(
     if parent is not None and not is_container(parent):
         raise ValueError(f"parent {getattr(parent, 'Name', parent)!r} is not a Part or group.")
     references = _edge_references(edges, doc if doc is not None else App.ActiveDocument)
+    splits = []
+    if one_piece:
+        references, splits = _grouped(references)
 
     label = PROFILE_LABEL.format(size=f"{size}_" if size else "")
     created = []
@@ -453,4 +500,6 @@ def make_profile(
             except Exception:
                 pass
         raise
+    if warnings is not None:
+        warnings.extend(_split_warning(*split) for split in splits)
     return created

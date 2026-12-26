@@ -23,6 +23,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
+from freecad.maxproframe.profile_chain import refuse_chain
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -168,8 +169,12 @@ def cut_face(fp):
 
 
 def profile_path_direction(fp, normal):
-    """path_direction on the face of normal ``normal`` of the cutout ``fp``."""
+    """path_direction on the face of normal ``normal`` of the cutout ``fp``.
+
+    FrameForgeException for a profile over several path edges: no one direction is along it.
+    """
     profile = get_profile_from_extrudedcutout(fp)
+    refuse_chain(profile, FrameForgeException)
     # Profiles are extruded along their local Z.
     return path_direction(normal, profile.Placement.Rotation.multVec(App.Vector(0, 0, 1)))
 
@@ -431,6 +436,7 @@ class ExtrudedCutout:
         # axis, an end face, which has no direction.
         direction = None
         if fp.baseObject:
+            refuse_chain(fp.baseObject[0], FrameForgeException)
             _, face = cut_face(fp)
             if len(offsets) > 1:
                 direction = profile_path_direction(fp, face.normalAt(0, 0))

@@ -361,6 +361,9 @@ def length_along_normal(obj):
         if hasattr(obj, "BendAngle"):
             # A bent profile is cut to its developed length, on the axis through its section's centroid.
             return obj.BendRadius.Value * math.radians(obj.BendAngle.Value)
+        if hasattr(obj, "BendRadii"):
+            # One bent piece over a chain of edges: the straights and every bend, as its recompute adds them up.
+            return obj.ProfileLength
         if hasattr(obj, "Target"):
             target = obj.Target
             edge = doc.getObject(target[0].Name).getSubObject(target[1][0])

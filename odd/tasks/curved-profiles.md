@@ -49,7 +49,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   (CI green)
 - T3a [S3, S4, S10, S11] geometry and headless: one Profile over a tangent chain (several edges in Target), pure
   chain grouping, make_profile option, developed length, unsupported tools refuse a chain. route=worker (context
-  backstop); commit=
+  backstop); commit=(T3a commit; review, verify and CI pending)
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -140,3 +140,12 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   between two arcs. About 20 sites in 12 modules read only the first edge of Target: until T5-T7 the tools that
   cannot handle a chain refuse it with a message. A chain that is broken after a sketch edit is an error, never a
   straight bar.
+- L17 (T3a evidence, worker, stable 1.1.4): new profile_chain.py (grouping, runs, refusal). NormalToEdge puts Z against
+  the sense of the edge: a backwards first edge needs MapPathParameter 0 and MapReversed, a closed joint 0.5. A chain
+  has BendRadii / BendAngles (lists, A to B); one arc keeps BendRadius / BendAngle. End A is the end with the greatest
+  x, then y, then z. make_profile(one_piece=True). RED on HEAD plus the new module: 45 run, 4 failures and 48 errors;
+  GREEN 45 OK, and 189, 156 and 252 OK in the modules of the touched tools. Single-edge profiles equal before and after
+  over 45 setups. End Miter, Notch, Extend / Cut, Drill Hole, Cutout, Folded Bar and Pattern between faces refuse a
+  chain. Open: the joint stays on the straight chosen at creation; an all-arc ring opened at its joint becomes a valid
+  open piece; cut_ends on a chain (T4); describe omits a bevel set on a chain; agent_tools.make_profile has no
+  one_piece argument (T8).
