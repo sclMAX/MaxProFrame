@@ -14,7 +14,8 @@ new ones, as if they were valid. Branch fix/rewritten-lists (worktree ../MaxProF
 ## Tasks
 - R1 [S1, S2] BOM and cut list (and the piece table if it has the same fault): the sheet remembers what the add-on wrote,
   and only that is replaced. route=worker; commit=d02d11c (CI green; replaced by R2)
-- R2 [S1, S3] simpler design: replace in place only when it is safe, else a new sheet. route=worker; commit=
+- R2 [S1, S3] simpler design: replace in place only when it is safe, else a new sheet. route=worker; commit=(R2 commit; review, verify and
+  CI pending)
 
 ## Log
 - L1 (2026-12-26, user choice): "Sí, en un PR aparte (recomendado)": "Al regenerar se borra la lista anterior completa y
@@ -35,3 +36,9 @@ new ones, as if they were valid. Branch fix/rewritten-lists (worktree ../MaxProF
   list in the same sheet is erased; formulas of other sheets by alias change; moved cells go diagonally and past the last
   column; one row inserted and one removed hides the shift; undoing an insertion breaks aliases (a FreeCAD 1.1.4 fault).
   1000 rows and sheets without structural changes were right.
+- L6 (R2 evidence, worker): write_list replaces in place only a list that is as it was written, with nothing of the user
+  or merged or bound where the new one goes; else the sheet is not touched, the list goes to a new one and the Report view
+  names both and the cell. No cell is moved and no row inserted: create_bom.py -254 +67 lines against d02d11c. The piece
+  table view follows its sheet. RED 36 failures and 2 errors of 54 on d02d11c; GREEN 54, other modules 100, 139, 243 and
+  82 OK, host 311 OK. 48 new sheets and 3 piece tables equal to origin/main. Limit: merges are read from the saved form
+  of the cells; a test covers it.

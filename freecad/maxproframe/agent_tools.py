@@ -27,6 +27,7 @@ BOM_COLUMNS = {"Length": "E", "Name": "N"}
 CUT_LIST_COLUMNS = {"Length": "D", "Quantity": "H"}
 
 _NAME = "Object Name, as the results and describe give it, or its Label (a Label two objects share is refused)."
+_REPLACED_SHEET = "Existing sheet whose list is replaced; a new sheet is made instead if the user changed it. "
 _SUBS = {"type": ["string", "array"], "items": {"type": "string"}}
 
 
@@ -222,8 +223,8 @@ TOOLS = [
                     "type": "number",
                     "description": "Saw cut, mm; left out: the factory default (currently 1 mm).",
                 },
-                "bom_spreadsheet": {"type": "string", "description": "Existing sheet to rewrite. " + _NAME},
-                "cutlist_spreadsheet": {"type": "string", "description": "Existing sheet to rewrite. " + _NAME},
+                "bom_spreadsheet": {"type": "string", "description": _REPLACED_SHEET + _NAME},
+                "cutlist_spreadsheet": {"type": "string", "description": _REPLACED_SHEET + _NAME},
             },
         },
         "fn": "agent_tools:make_bom",

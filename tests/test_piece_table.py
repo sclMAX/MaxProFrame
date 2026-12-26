@@ -246,6 +246,44 @@ class TestPieceTable(PieceTableFixture):
         self.assertEqual(self.rows(table.Source), before)
         self.assertEqual(table.CellEnd, "F3")
 
+    def test_a_table_the_user_changed_stays_and_the_view_shows_a_new_one(self):
+        first, second = self.tube_with_id("1"), self.tube_with_id("2")
+        view = self.add_view("View", first, second)
+        self.run_command(view)
+        table = self.table()
+        table.X, table.Y = 120.0, 80.0
+        old = table.Source
+        old.set("B2", "Left post")
+        self.doc.recompute()
+        before = old.Content
+        warnings = []
+        self.addCleanup(setattr, App.Console, "PrintWarning", App.Console.PrintWarning)
+        App.Console.PrintWarning = warnings.append
+        first.PID = second.PID = "7"
+        undo_count = self.doc.UndoCount
+        self.run_command(view)
+        self.assertEqual(self.doc.UndoCount, undo_count + 1)
+        new = table.Source
+        self.assertEqual(self.tables(), [table])
+        self.assertEqual(self.sheets(), [old, new])
+        self.assertEqual(old.Content, before)
+        self.assertEqual(self.rows(new)[1:], [["7", "80x40x2", "2", self.length(first), "0.0", "0.0"]])
+        self.assertEqual((table.CellStart, table.CellEnd, table.X.Value, table.Y.Value), ("A1", "F2", 120.0, 80.0))
+        self.assertNotIn("Left post", table.Symbol)
+        self.assertEqual(
+            warnings,
+            [f"{old.Label} was kept as it is: cell B2 of its list was changed. The new list is in {new.Label}.\n"],
+        )
+        self.doc.undo()
+        self.assertEqual(self.sheets(), [old])
+        self.assertEqual((table.Source, table.CellEnd), (old, "F3"))
+        self.doc.redo()
+        self.assertEqual((table.Source, table.CellEnd), (new, "F2"))
+        # Run again, it refreshes the new one.
+        self.run_command(view)
+        self.assertEqual(self.sheets(), [old, new])
+        self.assertEqual(len(warnings), 1)
+
     def test_the_page_shows_the_table(self):
         tube = self.tube_with_id("1", BevelACutY=45.0)
         tube.SizeName = "TC80x40x1.5"

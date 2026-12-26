@@ -12,7 +12,7 @@ from freecad.maxproframe.create_edit_balloons_tool import (
     show_status,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, add_command, translate
-from freecad.maxproframe.piece_table import table_rows, write_table
+from freecad.maxproframe.piece_table import SHEET_NAME, table_rows, write_table
 
 COMMAND = "MaxProFrame_CreatePieceTable"
 
@@ -33,7 +33,7 @@ def find_table(views):
 def add_table(page, views):
     """A new sheet, shown on ``page`` by a spreadsheet view that remembers ``views``."""
     doc = page.Document
-    sheet = doc.addObject("Spreadsheet::Sheet", "PieceTable")
+    sheet = doc.addObject("Spreadsheet::Sheet", SHEET_NAME)
     table = doc.addObject("TechDraw::DrawViewSpreadsheet", "PieceTableView")
     table.addProperty(
         "App::PropertyStringList", "SourceViews", "MaxProFrame", "Views whose pieces the table lists"
@@ -54,7 +54,7 @@ def create_piece_table(views):
         def apply():
             table = existing or add_table(find_page(views[0]), views)
             table.CellStart = "A1"
-            table.CellEnd = write_table(table.Source, rows)
+            table.Source, table.CellEnd = write_table(table.Source, rows)
             table.Source.recompute()
             table.recompute()
 

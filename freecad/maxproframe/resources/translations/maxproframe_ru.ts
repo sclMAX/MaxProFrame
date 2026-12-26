@@ -220,10 +220,6 @@
         <translation>Выберите рёбра или целый объект, чтобы использовать его рёбра, либо введите положительное значение длины.</translation>
     </message>
     <message>
-        <source>{}: cells you wrote in the place of the list were moved: {}.</source>
-        <translation>{}: ячейки, которые вы записали на месте списка, перемещены: {}.</translation>
-    </message>
-    <message>
         <source>Ignored %s: select a sketch, wire or specific edges.</source>
         <translation>Проигнорировано %s: выберите эскиз, проводник или отдельные ребра.</translation>
     </message>
@@ -2350,6 +2346,26 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>Stock</source>
         <translation>Ассортимент</translation>
+    </message>
+    <message>
+        <source>{} was kept as it is: {}. The new list is in {}.</source>
+        <translation>{} оставлен без изменений: {}. Новый список — в {}.</translation>
+    </message>
+    <message>
+        <source>it has cells and no record of a list made by MaxProFrame</source>
+        <translation>в нём есть ячейки, но нет записи о списке, созданном MaxProFrame</translation>
+    </message>
+    <message>
+        <source>cell {} of its list was changed</source>
+        <translation>ячейка {} его списка изменена</translation>
+    </message>
+    <message>
+        <source>cell {} is merged or bound to other cells</source>
+        <translation>ячейка {} объединена или связана с другими ячейками</translation>
+    </message>
+    <message>
+        <source>you wrote in cell {}, which the new list needs</source>
+        <translation>вы заполнили ячейку {}, которая нужна новому списку</translation>
     </message>
     <message>
         <source>CutPart ID</source>

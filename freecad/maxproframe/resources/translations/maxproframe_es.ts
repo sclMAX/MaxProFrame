@@ -107,7 +107,6 @@
     <message><source>Edges</source><translation>Aristas</translation></message>
     <message><source>Length</source><translation>Longitud</translation></message>
     <message><source>Define a length</source><translation>Definí una longitud</translation></message>
-    <message><source>{}: cells you wrote in the place of the list were moved: {}.</source><translation>{}: se movieron celdas que escribiste en el lugar de la lista: {}.</translation></message>
     <message><source>Manual length</source><translation>Longitud manual</translation></message>
     <message><source>1 edge selected</source><translation>1 arista seleccionada</translation></message>
     <message><source>%s edges selected</source><translation>%s aristas seleccionadas</translation></message>
@@ -1334,6 +1333,11 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Yes</source><translation>Sí</translation></message>
     <message><source>Legend</source><translation>Leyenda</translation></message>
     <message><source>Stock</source><translation>Barra</translation></message>
+    <message><source>{} was kept as it is: {}. The new list is in {}.</source><translation>{} se dejó como está: {}. La lista nueva está en {}.</translation></message>
+    <message><source>it has cells and no record of a list made by MaxProFrame</source><translation>tiene celdas y ningún registro de una lista hecha por MaxProFrame</translation></message>
+    <message><source>cell {} of its list was changed</source><translation>se cambió la celda {} de su lista</translation></message>
+    <message><source>cell {} is merged or bound to other cells</source><translation>la celda {} está combinada o vinculada con otras</translation></message>
+    <message><source>you wrote in cell {}, which the new list needs</source><translation>escribiste en la celda {}, que la lista nueva necesita</translation></message>
     <message><source>CutPart ID</source><translation>ID de pieza</translation></message>
     <message><source>{} / used = {}, left = {}</source><translation>{} / usado = {}, sobrante = {}</translation></message>
     <message><source>×{} bars</source><translation>×{} barras</translation></message>

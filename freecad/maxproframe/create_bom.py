@@ -1,9 +1,6 @@
-import glob
 import math
-import os
 import re
 from collections import defaultdict
-from difflib import SequenceMatcher
 from itertools import groupby
 
 import Assembly
@@ -28,7 +25,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
 from freecad.maxproframe.cut_ends import ONE_SQUARE, PARALLELOGRAM, TRAPEZOID, cut_ends
-from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, TRANSLATIONSPATH, translate
+from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
 from freecad.maxproframe.populate_ids import int_to_letters, letters_to_int
 
 # The marks the angle and Ends columns print, with what they mean (translated when written).
@@ -71,25 +68,6 @@ NO_NUMBER = math.inf
 
 # The hidden property of a sheet with the list written in it: {address: content}, as the sheet gives it back.
 WRITTEN = "WrittenList"
-# What tells a list in a sheet without that property (made before it existed): the first titles of each list, the
-# titles above a section, the columns with a whole number and with a number in every row, the marks of older legends.
-FIRST_TITLES = (("Parent", "ID", "Family"), ("Material", "Stock", "CutPart ID"), ("ID", "Piece", "Quantity"))
-LIST_TITLES = ("Profiles", "Parts", "Legend")
-COUNT_TITLES = ("Quantity", "Stock Count")
-NUMBER_TITLES = ("Length", "Length Used", "Stock Used")
-OTHER_TITLES = (
-    "SizeName",
-    "CutAngle1",
-    "CutAngle2",
-    "Ends",
-    "Drill/Cutout",
-    "ApproxWeight",
-    "Price/U",
-    "Name",
-    "Part/Type",
-)
-STATISTICS_TITLES = ("Stock statistics", "Length Used", "Stock Used", "Stock Count")
-OLD_MARKS = ("-", "~")
 
 
 def cell_position(address):
@@ -98,236 +76,72 @@ def cell_position(address):
     return int(row), letters_to_int(letters)
 
 
-def cell_address(row, column):
-    return f"{int_to_letters(column)}{row}"
-
-
-def cell_contents(sheet):
-    """{address: content} of the cells of ``sheet`` that are not empty."""
-    return {address: sheet.getContents(address) for address in sheet.getNonEmptyCells()}
-
-
-def lines_now(before, now):
-    """{line: line} from the lines ``before`` (1, 2...) to where they are ``now``, after some were inserted or removed.
-
-    Nothing moved while the last line is in its place, whatever was edited before it or copied after it.
-    """
-    if before[-1:] == now[len(before) - 1 : len(before)]:
-        return {line: line for line in range(1, len(before) + 1)}
-    moved = {}
-    for _, first, end, first_now, end_now in SequenceMatcher(None, before, now, autojunk=False).get_opcodes():
-        moved.update(zip(range(first + 1, end + 1), range(first_now + 1, end_now + 1)))
-    return moved
-
-
-def follow_list(written, contents):
-    """The list ``written`` with the addresses it has now in the sheet of ``contents``.
-
-    The user may have inserted or removed rows and columns in it: a column is told by its title, a row by its cells.
-    """
-    before, now = ({cell_position(a): text for a, text in cells.items()} for cells in (written, contents))
-    if not before:
-        return {}
-
-    def titles(cells):
-        first = {column: text for (_, column), text in sorted(cells.items(), reverse=True)}
-        return [first.get(column) for column in range(1, max(first, default=0) + 1)]
-
-    def rows(cells, columns):
-        last = max((row for row, _ in cells), default=0)
-        return [tuple(cells.get((row, column)) for column in columns) for row in range(1, last + 1)]
-
-    columns = lines_now(titles(before), titles(now))
-    moved = lines_now(rows(before, columns), rows(now, columns.values()))
+def joined_cells(sheet):
+    """The addresses of ``sheet`` in merged cells or bound to other cells: they do not hold what is written in them."""
+    ranges = []
+    # Only the saved form of the cells tells the merged ones.
+    for first, rows, columns in re.findall(
+        r'<Cell address="([A-Z]+[0-9]+)"[^<]* rowSpan="([0-9]+)" colSpan="([0-9]+)"', sheet.cells.Content
+    ):
+        if (rows, columns) != ("1", "1"):
+            row, column = cell_position(first)
+            ranges.append(((row, column), (row + int(rows) - 1, column + int(columns) - 1)))
+    for path, _ in sheet.ExpressionEngine:
+        bound = re.fullmatch(r"\.?cells\.Bind\w*\.([A-Z]+[0-9]+)\.([A-Z]+[0-9]+)", path)
+        if bound:
+            ranges.append(tuple(map(cell_position, bound.groups())))
     return {
-        cell_address(moved[row], columns[column]): text
-        for (row, column), text in before.items()
-        if row in moved and column in columns
+        f"{int_to_letters(column)}{row}"
+        for (first_row, first_column), (last_row, last_column) in ranges
+        for row in range(first_row, last_row + 1)
+        for column in range(first_column, last_column + 1)
     }
 
 
-def list_words():
-    """[{text: source}] of the titles and legend texts of the lists, in English and in each language shipped."""
-    sources = {
-        *LIST_TITLES,
-        *COUNT_TITLES,
-        *NUMBER_TITLES,
-        *OTHER_TITLES,
-        *STATISTICS_TITLES,
-        *(text for _, text in LEGEND),
-    }
-    sources.update(title for titles in FIRST_TITLES for title in titles)
-    words = [{source: source for source in sources}]
-    for path in sorted(glob.glob(os.path.join(TRANSLATIONSPATH, "*.qm"))):
-        translator = QtCore.QTranslator()
-        if translator.load(path):
-            words.append({translator.translate("MaxProFrame", source): source for source in sources})
-    return words
+def why_not_replaced(sheet, cells):
+    """Why the list ``cells`` cannot go on ``sheet`` in the place of the one written there; None when it can."""
+    contents = {address: sheet.getContents(address) for address in sheet.getNonEmptyCells()}
+    written = getattr(sheet, WRITTEN, {})
+    if contents and WRITTEN not in sheet.PropertiesList:
+        return translate("MaxProFrame", "it has cells and no record of a list made by MaxProFrame")
+    for address in sorted(written, key=cell_position):
+        if contents.get(address) != written[address]:
+            return translate("MaxProFrame", "cell {} of its list was changed").format(address)
+    joined = joined_cells(sheet)
+    for address in sorted({*cells, *written}, key=cell_position):
+        if address in joined:
+            return translate("MaxProFrame", "cell {} is merged or bound to other cells").format(address)
+        if address in contents and address not in written:
+            return translate("MaxProFrame", "you wrote in cell {}, which the new list needs").format(address)
+    return None
 
 
-def recognised_list(contents):
-    """The cells of the list in the sheet of ``contents`` that has no record of it, {address: content}.
+def write_list(sheet, cells, name):
+    """Write the list ``cells`` ({address: text}) in the place of the one ``sheet`` has; returns the sheet written.
 
-    Also the rows a longer list left below a shorter one, in the releases that did not clear them. Taken: the titles,
-    the legend, and the rows with numbers where the titles want them. Anything else is left out, as the user's: a
-    formula, a row of another kind, what is beside the list or below its legend.
+    A sheet remembers the list written in it. That list is replaced only while it is as it was written and nothing of
+    the user is where the new one goes (``why_not_replaced``): its cells keep their format and alias, and every other
+    cell stays. Else ``sheet`` is left as it is and the list goes to a new sheet called ``name``, with a warning.
     """
-    if not contents:
-        return {}
-    words = list_words()
-    legends = {source for _, source in LEGEND}
-    marks = {mark for mark, _ in LEGEND}.union(OLD_MARKS)
-    rows = defaultdict(dict)
-    for address, content in contents.items():
-        row, column = cell_position(address)
-        rows[row][column] = content.removeprefix("'")
-
-    def sources(row):
-        """{column: source} of the titles in ``row``, in the language that knows most of them."""
-        found = [{c: known[text] for c, text in rows[row].items() if text in known} for known in words]
-        return max(found, key=len)
-
-    titles = {row: sources(row) for row in range(1, max(rows) + 1)}
-    starts = [row for row, found in titles.items() if tuple(map(found.get, (1, 2, 3))) in FIRST_TITLES]
-    if not starts:
-        return {}
-    # A second list further down is a copy the user made.
-    stop = starts[1] - 1 if len(starts) > 1 else max(rows)
-    width = max(titles[starts[0]])
-    legend = []
-    for row in range(starts[0], stop + 1):
-        under = titles.get(row - 1, {}).get(1) == "Legend" or row - 1 in legend
-        if rows[row].get(1) in marks and (under or titles[row].get(2) in legends):
-            legend.append(row)
-
-    def is_row_of(header, row):
-        """Whether ``row`` has the numbers of a list with the titles ``header``, but where a later list wrote over."""
-        for column, title in header.items():
-            text = rows[row].get(column, "")
-            if title in COUNT_TITLES and not text.isdecimal():
-                return False
-            if title in NUMBER_TITLES and not (row in legend and column < 3) and column not in titles[row]:
-                if text and not re.fullmatch(r"[\d.,]+(e[-+]?\d+)?", text):
-                    return False
-        return any(title in COUNT_TITLES for title in header.values())
-
-    taken, headers = set(), []
-    if titles[starts[0]][1] == "Material":
-        # A longer list may have written over the titles of old statistics, and not over their rows.
-        headers.append(dict(enumerate(STATISTICS_TITLES, start=1)))
-    if titles.get(starts[0] - 1, {}).get(1) == "Profiles":
-        taken.add((starts[0] - 1, 1))
-    for row in range(starts[0], stop + 1):
-        found = {c: title for c, title in titles[row].items() if c <= width and (c > 2 or row not in legend)}
-        cells = set()
-        if len(found) > 1:
-            headers.append(found)
-            cells.update(found)
-        if row in legend:
-            cells.update((1, 2))
-        if found.get(1) in LIST_TITLES:
-            cells.add(1)
-        for header in headers:
-            if is_row_of(header, row):
-                cells.update(range(1, max(header) + 1))
-        if not cells and row > max(legend, default=0):
-            break
-        taken.update((row, column) for column in cells)
-    addresses = [cell_address(*position) for position in sorted(taken)]
-    return {a: contents[a] for a in addresses if a in contents and not is_formula(contents[a])}
-
-
-def is_formula(content):
-    """Whether ``content`` calculates something: an amount with its unit (=1.2 kg) does not."""
-    return content.startswith("=") and not re.fullmatch(r"=[-\d.]+(e[-+]?\d+)? [^\W\d]+", content)
-
-
-def make_room(sheet, written, cells):
-    """Insert rows and columns after the list ``written`` on ``sheet`` where the new ``cells`` would reach the user's.
-
-    What is below goes down, what is beside goes right, with its format, alias and the formulas that use it.
-    """
-    for axis, insert in enumerate((sheet.insertRows, sheet.insertColumns)):
-        end = max((cell_position(address)[axis] for address in written), default=0)
-        after = [address for address in sheet.getNonEmptyCells() if cell_position(address)[axis] > end]
-        if any(address in cells for address in after):
-            first = min(cell_position(address)[axis] for address in after)
-            new_end = max(cell_position(address)[axis] for address in cells)
-            insert(int_to_letters(first) if axis else str(first), new_end - end)
-
-
-def move_alias(sheet, address, target):
-    """Give ``target`` the alias of ``address``; the formulas and expressions that use the alias keep doing so."""
-    alias = sheet.getAlias(address)
-    contents = cell_contents(sheet)
-    expressions = {obj: obj.ExpressionEngine for obj in sheet.Document.Objects}
-    # Removing the alias turns it into the address in all of them.
-    sheet.setAlias(address, None)
-    sheet.setAlias(target, alias)
-    sheet.recompute()
-    for changed, content in contents.items():
-        if sheet.getContents(changed) != content:
-            sheet.set(changed, content)
-    for obj, before in expressions.items():
-        now = dict(obj.ExpressionEngine)
-        for path, expression in before:
-            if now.get(path) != expression:
-                obj.setExpression(path, expression)
-
-
-def move_beside(sheet, address, content, of_list):
-    """Put ``content``, the user's, where the list wrote at ``address``, in the same row past every column used.
-
-    Its format goes with it, and its alias unless the cell was ``of_list``. Returns the new address.
-    """
-    row, _ = cell_position(address)
-    target = cell_address(row, max(cell_position(used)[1] for used in sheet.getUsedCells()) + 1)
-    sheet.set(target, content)
-    for name in ("Alignment", "Background", "DisplayUnit", "Foreground", "Style"):
-        value = getattr(sheet, f"get{name}")(address)
-        if value:
-            getattr(sheet, f"set{name}")(target, value)
-    if sheet.getAlias(address) and not of_list:
-        move_alias(sheet, address, target)
-    return target
-
-
-def write_list(sheet, cells):
-    """Write the list ``cells`` ({address: text}) on ``sheet`` in the place of the one written there before.
-
-    The sheet remembers what was written: only the cells that still have it are replaced or emptied, and they keep
-    their format and alias. The rest is the user's and stays; what is in the way goes down or right (``make_room``)
-    or, inside the list, past the last column with a warning (``move_beside``).
-    """
-    # A cell set to an empty text loses its format and alias; the quote alone empties it and keeps them.
     cells = {address: text for address, text in cells.items() if text not in ("", "'")}
-    contents = cell_contents(sheet)
-    if WRITTEN in sheet.PropertiesList:
-        written = follow_list(getattr(sheet, WRITTEN), contents)
-    else:
-        written = recognised_list(contents)
+    reason = why_not_replaced(sheet, cells)
+    if reason:
+        kept = sheet
+        sheet = kept.Document.addObject("Spreadsheet::Sheet", name)
+        message = translate("MaxProFrame", "{} was kept as it is: {}. The new list is in {}.")
+        FreeCAD.Console.PrintWarning(message.format(kept.Label, reason, sheet.Label) + "\n")
+    if WRITTEN not in sheet.PropertiesList:
         sheet.addProperty(
             "App::PropertyMap", WRITTEN, "MaxProFrame", "The list as MaxProFrame wrote it", 0, False, True
         )
-    if contents:
-        make_room(sheet, written, cells)
-        contents = cell_contents(sheet)
-
-    for address, content in contents.items():
-        if address not in cells and content == written.get(address):
+    for address in getattr(sheet, WRITTEN):
+        if address not in cells:
+            # The quote alone empties a cell and keeps its format and alias; an empty text or clear() lose them.
             sheet.set(address, "'")
     for address, text in cells.items():
         sheet.set(address, text)
     setattr(sheet, WRITTEN, {address: sheet.getContents(address) for address in cells})
-
-    moved = [
-        f"{address} -> {move_beside(sheet, address, contents[address], address in written)}"
-        for address in cells
-        if address in contents and contents[address] not in (written.get(address), sheet.getContents(address))
-    ]
-    if moved:
-        message = translate("MaxProFrame", "{}: cells you wrote in the place of the list were moved: {}.")
-        FreeCAD.Console.PrintWarning(message.format(sheet.Label, ", ".join(moved)) + "\n")
+    return sheet
 
 
 def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_path=False):
@@ -521,9 +335,9 @@ def make_bom(
 ) -> "FreeCAD.DocumentObject":
     """Write the BOM rows of ``profiles_data`` and ``links_data`` (``traverse_assembly``, maybe grouped) and the legend.
 
-    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has (``write_list``), else
-    into a new sheet named ``bom_name`` in ``doc`` (by default the active document). Lengths are in mm, angles in
-    degrees. Returns the sheet.
+    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has. Without it, or when that
+    could lose something of the user (``write_list``), into a new sheet named ``bom_name`` in ``doc`` (by default the
+    active document). Lengths are in mm, angles in degrees. Returns the sheet written.
     No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
@@ -594,8 +408,7 @@ def make_bom(
             row += 1
 
     write_legend(cells, row + 2)
-    write_list(spreadsheet, cells)
-    return spreadsheet
+    return write_list(spreadsheet, cells, bom_name)
 
 
 def decimal_text(value):
@@ -668,9 +481,9 @@ def make_cut_list(
 ) -> "FreeCAD.DocumentObject":
     """Write the cutting plan ``sorted_stocks`` ({"<material>_<family>_<size>": bars of ``best_fit_decreasing``}).
 
-    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has (``write_list``), else
-    into a new sheet named ``cutlist_name`` in ``doc`` (by default the active document). Lengths are in mm, angles in
-    degrees. Returns the sheet. No transaction, no recompute.
+    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has. Without it, or when that
+    could lose something of the user (``write_list``), into a new sheet named ``cutlist_name`` in ``doc`` (by default
+    the active document). Lengths are in mm, angles in degrees. Returns the sheet written. No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
 
@@ -730,8 +543,7 @@ def make_cut_list(
         row += 1
 
     write_legend(cells, row + 1)
-    write_list(spreadsheet, cells)
-    return spreadsheet
+    return write_list(spreadsheet, cells, cutlist_name)
 
 
 def is_bom_source(obj):
@@ -769,11 +581,12 @@ def make_bom_from_objects(
     "<label>_BOM" for one object, else "BOM"; the cut list is "<name>_CutList". ``full_parent_path``: the Parent
     column names every level. ``include_links``: list the links too. ``group``: one row per identical piece or link.
     ``stock_length`` and ``kerf`` (mm): the bars the cut list fits pieces in, and the saw cut. ``bom_spreadsheet`` and
-    ``cutlist_spreadsheet``: existing sheets (or their Names) whose list is replaced, instead of new ones;
-    what the user added to them stays.
+    ``cutlist_spreadsheet``: existing sheets (or their Names) whose list is replaced, instead of new ones.
+    A sheet where that could lose something of the user is left as it is, and its list goes to a new one with a
+    warning in the Report view (``write_list``).
 
-    Returns (BOM sheet, cut list sheet or None). ValueError, before anything is written, for a Name in no object or an
-    object a BOM cannot list. No transaction, no recompute.
+    Returns the sheets written (BOM, cut list or None). ValueError, before anything is written, for a Name in no object
+    or an object a BOM cannot list. No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
     objects = [resolve_object(obj, doc) for obj in objects]
