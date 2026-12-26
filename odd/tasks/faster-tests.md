@@ -36,7 +36,8 @@ user's decisions.
   dir). route=tbd; commit=
 - F4 [S4] speed up the top offenders from the CI durations (L6), without weakening assertions or isolation.
   F4a test_folded_bar_panel + test_drill_hole_panel; F4b interlock / miter-finger / lost-face-probe modules.
-  route=2 workers in parallel (disjoint test files); commit=
+  route=2 workers in parallel (disjoint test files); commit=F4a (this commit), F4b 1d207f7
+  [CI timing pending]
 
 ## Log
 - L1 (2026-12-26): "PRegunta, hay manera de hacer mas eficiente la corrida de test, para que no tarde tanto?"
@@ -82,3 +83,8 @@ user's decisions.
   and of their shape naming history. Only change: one fixed 1 s wait now waits for its event (1.58 -> 0.79 s).
   Six modules 330 s before, 340 s and 327 s after: no measurable gain (noise about 5 %). 81 tests OK, also with
   --shuffle-seed 1234. A miter_planes cache is a change to freecad/, outside S4: user decision.
+- L9 (F4a, worker, local stable): test_drill_hole_panel 116.1 -> 47.9 s (99 tests OK; shuffle seed 1234 53.5 s OK).
+  60 of 119 s was a fixed sleep: self.wait() now fires the panel's pending timers and returns once they are done; the
+  debounce test still lets the timer run out by itself. A duplicated language switch per test is gone. Limit: only the
+  debounce test still checks the real preview delay. test_folded_bar_panel unchanged (191 s): folded_bar.execute takes
+  126 of 196 s, runtime geometry; reopened or merged copies of the bar are not the same state and were rejected.
