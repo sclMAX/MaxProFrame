@@ -228,6 +228,42 @@
         <translation>Криволинейные рёбра пропущены: %s</translation>
     </message>
     <message>
+        <source>Curved path</source>
+        <translation>Криволинейный путь</translation>
+    </message>
+    <message>
+        <source>One bent piece</source>
+        <translation>Одна гнутая деталь</translation>
+    </message>
+    <message>
+        <source>One piece per edge</source>
+        <translation>Отдельная деталь на каждое ребро</translation>
+    </message>
+    <message>
+        <source>Straight edges and arcs joined tangent: bend them from one tube, or make one piece per edge and weld them.</source>
+        <translation>Прямые рёбра и дуги, соединённые по касательной: согните их из одной трубы или сделайте отдельную деталь на каждое ребро и сварите их.</translation>
+    </message>
+    <message>
+        <source>Editing %s pieces</source>
+        <translation>Редактирование деталей: %s</translation>
+    </message>
+    <message>
+        <source>Remove piece</source>
+        <translation>Удалить деталь</translation>
+    </message>
+    <message>
+        <source>Split into separate pieces at sharp corners: %s</source>
+        <translation>Разделено на отдельные детали в острых углах: %s</translation>
+    </message>
+    <message>
+        <source>Split into separate pieces where more than one edge continues the path: %s</source>
+        <translation>Разделено на отдельные детали там, где путь продолжает более одного ребра: %s</translation>
+    </message>
+    <message>
+        <source>{} is one bent piece over several path edges: this tool does not work on it yet.</source>
+        <translation>{} — одна гнутая деталь на нескольких рёбрах пути: этот инструмент пока с ней не работает.</translation>
+    </message>
+    <message>
         <source>Pending changes</source>
         <translation>Ожидающие изменения</translation>
     </message>

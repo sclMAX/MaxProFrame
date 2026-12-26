@@ -49,10 +49,11 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   (CI green)
 - T3a [S3, S4, S10, S11] geometry and headless: one Profile over a tangent chain (several edges in Target), pure
   chain grouping, make_profile option, developed length, unsupported tools refuse a chain. route=worker (context
-  backstop); commit=(T3a commit; review, verify and CI pending)
+  backstop); commit=7f03b3e (review approved; verify: B1 and B2 open, see
+  T3c)
 - T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=after verify; commit=
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
-  messages, edit panel, translations. route=worker after T3a; commit=
+  messages, edit panel, translations. route=worker after T3a; commit=(T3b commit; review and CI pending)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
   route=tbd; commit=
 - T5 [S7] bevels and End Miter at the ends of a bent profile. route=tbd; commit=
@@ -156,3 +157,18 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   (after the sketch is deleted the piece is no longer seen as a chain); R3-loop-corner-warning-wrong (a teardrop loop
   warns of separate pieces though it is one); R2-middle-run-blames-offset-b; R2-describe-reuses-refusal-text;
   R2-bent-path-none-contract (docstring).
+- L19 (T3b evidence, worker): "Curved path" drop-down under the edge list, shown only for a chain with an arc,
+  remembered on OK (Default One Piece). RED 13 of 13, GREEN 13 OK; the 40 modules that open either panel 456 OK. When
+  the edges of a piece had different values it takes those of the row being edited, else of its first row. CI of T3a
+  failed in the host suite only: the Spanish of its new message was missing; added here. Host suite 311 OK.
+- L20 (T3a verify, gentle-ai-verify on bc2a417): S3 and S11 met, S10 met with follow-ups, S4 UNMET.
+  B1: fuse of the runs of a 3D path can freeze FreeCAD for good (intermittent; an L 30x40x4 over five edges with two
+  arcs in different planes: 3 of 6 recomputes). B2: a section entirely past the arc axis (R50, offset_x=-80) gives a
+  Valid bar folded over itself: the sign of the radius is lost. F1: a bend too tight for the section fails with
+  "BRep_API: command not done" after Length, weight, price and radii were overwritten (single arcs too). F2: radius
+  exactly half the section: Valid with an invalid shape. F3: MapPathParameter edited by hand is not refused. F4:
+  self-crossing paths are Valid with 1-3 % of the volume missing. F5: a joint gap over 1e-4 mm (3-4 decimal DXF)
+  splits without a warning. F6: in tilted sketches the section is rolled against the sketch plane, so the tube bends
+  on a skew (single arcs too). F7: the agent tool text still says one profile per edge. Tab Interlock has no refusal
+  (unverified). BOM merges different bends into one row (T4); a bevel set on a chain shows in the cut list (T5).
+  Unchanged from the baseline: 298 records of single-edge and straight profiles.

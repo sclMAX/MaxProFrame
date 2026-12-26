@@ -48,6 +48,8 @@ You can change the size just below the family, the tool has a lot of predefined 
 
 (You can also select the sketch in the view before launching the create profile tool, it will create profiles for all edges in the profiles)
 
+If the sketch has arcs tangent to its lines (rounded corners, for example), the lines and arcs make **One bent piece**, a tube bent along them. Choose **One piece per edge** in **Curved path**, under the list of edges, to get the straight pieces and the bends apart, to weld them. The path is cut into separate pieces at sharp corners, and the panel says where.
+
 1. And press OK in the Create Profile Task. Now, you have four profiles !
 
 ![Profiles](images/14-profiles-done.png)

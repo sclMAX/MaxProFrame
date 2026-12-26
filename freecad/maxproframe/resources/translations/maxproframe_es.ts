@@ -113,6 +113,15 @@
     <message><source>Select edges or a whole object to use its edges, or enter a positive length.</source><translation>Seleccioná aristas o un objeto completo para usar sus aristas, o ingresá una longitud positiva.</translation></message>
     <message><source>Ignored %s: select a sketch, wire or specific edges.</source><translation>Se ignoró %s: seleccioná un croquis, un alambre o aristas específicas.</translation></message>
     <message><source>Curved edges are skipped: %s</source><translation>Se omiten las aristas curvas: %s</translation></message>
+    <message><source>Curved path</source><translation>Trayectoria curva</translation></message>
+    <message><source>One bent piece</source><translation>Una pieza curvada</translation></message>
+    <message><source>One piece per edge</source><translation>Una pieza por arista</translation></message>
+    <message><source>Straight edges and arcs joined tangent: bend them from one tube, or make one piece per edge and weld them.</source><translation>Aristas rectas y arcos unidos en tangencia: curvalas de un solo tubo, o hacé una pieza por arista y soldalas.</translation></message>
+    <message><source>Editing %s pieces</source><translation>Editando %s piezas</translation></message>
+    <message><source>Remove piece</source><translation>Quitar pieza</translation></message>
+    <message><source>Split into separate pieces at sharp corners: %s</source><translation>Se separó en piezas distintas en las esquinas vivas: %s</translation></message>
+    <message><source>Split into separate pieces where more than one edge continues the path: %s</source><translation>Se separó en piezas distintas donde más de una arista continúa la trayectoria: %s</translation></message>
+    <message><source>{} is one bent piece over several path edges: this tool does not work on it yet.</source><translation>{} es una sola pieza curvada sobre varias aristas de la trayectoria: esta herramienta todavía no funciona con ella.</translation></message>
     <message><source>Pending changes</source><translation>Cambios pendientes</translation></message>
     <message><source>Preview updated</source><translation>Previsualización actualizada</translation></message>
     <message><source>Apply: update preview. OK: confirm. Cancel: discard.</source><translation>Aplicar: actualizar la previsualización. OK: confirmar. Cancelar: descartar.</translation></message>
