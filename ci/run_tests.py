@@ -8,6 +8,8 @@ variables, without vendor platform overrides or unsupported Qt CLI options.
 On Windows the portable bin/FreeCAD.exe runs with an isolated user profile.
 Enforces process-group (Windows: process-tree) timeouts (exit 124) and validates summary.json.
 With --shard INDEX/COUNT only that shard of the discovered tests runs.
+--test (repeatable) or --affected [BASE] (ci/affected_tests.py) select the test modules; the selectors reach the
+macro comma-separated in FF_TEST.
 """
 
 import argparse
@@ -170,7 +172,7 @@ def selected_suite(tests_dir, selector, shuffle_seed=None, shard=None):
     return suite if shuffle_seed is None else shuffled(suite, shuffle_seed)
 
 
-def _selected_suite(tests_dir, selector):
+def _selected_suite(tests_dir, selector, loaded=None):
     """Discover only the local module; resolve attributes without further imports."""
     import importlib.util
     import types
@@ -179,9 +181,23 @@ def _selected_suite(tests_dir, selector):
     loader = unittest.TestLoader()
     if selector is None:
         return loader.discover(str(tests_dir), pattern="test_*.py")
+    if "," in selector:
+        # A test that several selectors name (repeated, or a module and one of its classes) runs once, where it
+        # first appears; each module is imported once. The id alone does not identify a test: instances a load_tests
+        # builds with different arguments share it, and so do loader errors, so their attributes must be equal too.
+        loaded, tests, earlier = {}, [], {}
+        for part in selector.split(","):
+            selected = list(flatten_suite(_selected_suite(tests_dir, part, loaded)))
+            tests += [test for test in selected if vars(test) not in earlier.get(test.id(), ())]
+            for test in selected:
+                earlier.setdefault(test.id(), []).append(vars(test))
+        return unittest.TestSuite(tests)
     if not valid_test_selector(selector):
         raise ValueError("invalid test selector")
     module_name, _, suffix = selector.partition(".")
+    if loaded is not None and module_name in loaded:
+        module = loaded[module_name]
+        return loader.loadTestsFromName(suffix, module) if suffix else loader.loadTestsFromModule(module)
     tests_dir = pathlib.Path(tests_dir).resolve()
     module_path = tests_dir / (module_name + ".py")
     if not module_path.is_file() or module_path.resolve().parent != tests_dir:
@@ -199,6 +215,8 @@ def _selected_suite(tests_dir, selector):
             raise error
 
         return unittest.TestSuite([unittest.FunctionTestCase(import_error)])
+    if loaded is not None:
+        loaded[module_name] = module
     if suffix:
         return loader.loadTestsFromName(suffix, module)
     return loader.loadTestsFromModule(module)
@@ -234,9 +252,21 @@ def main() -> None:
         action="store_true",
         help="Manual stable-only GDB capture at 150s, then continue; requires gdb and timeout >160s",
     )
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
         "--test",
-        help="Run one dotted test_ module[.Class[.method]] from tests/ (default: full discovery)",
+        action="append",
+        help="Run a dotted test_ module[.Class[.method]] from tests/; repeat it to run several (default: full "
+        "discovery)",
+    )
+    selection.add_argument(
+        "--affected",
+        nargs="?",
+        const="origin/main",
+        metavar="BASE",
+        help="Run only the test modules whose imports reach a file changed since BASE (default: origin/main), "
+        "including uncommitted and untracked files (see ci/affected_tests.py); a doc a test reads runs that test, "
+        "other docs run nothing, and a change that cannot be mapped runs the full suite",
     )
     parser.add_argument(
         "--no-crash-rerun",
@@ -255,7 +285,7 @@ def main() -> None:
         "so each test runs in exactly one shard (default: all selected tests)",
     )
     args = parser.parse_args()
-    if args.test is not None and not valid_test_selector(args.test):
+    if args.test is not None and not all(map(valid_test_selector, args.test)):
         parser.error("--test must be test_module[.Class[.method]] using ASCII identifiers, without paths")
     if args.shard is not None:
         try:
@@ -264,6 +294,29 @@ def main() -> None:
             parser.error(str(exc))
     if args.native_diagnostics and (args.target != "stable" or args.timeout <= 160):
         parser.error("--native-diagnostics requires --target stable and --timeout greater than 160")
+    if args.affected is not None:
+        import affected_tests
+
+        root = pathlib.Path(__file__).resolve().parents[1]
+        try:
+            paths = affected_tests.changed_paths(root, args.affected)
+        except RuntimeError as exc:
+            sys.stderr.write(f"run_tests error: {exc}\n")
+            sys.exit(1)
+        affected = affected_tests.select(root, paths)
+        if affected.fallback:
+            sys.stdout.write(f"run_tests: full suite: {affected.fallback}\n")
+        elif not affected.modules:
+            sys.stdout.write(
+                f"run_tests: no test module is affected by the changes since {args.affected}; nothing to run.\n"
+            )
+            sys.exit(0)
+        else:
+            sys.stdout.write(
+                f"run_tests: affected test modules (base {args.affected}): {', '.join(affected.modules)}\n"
+            )
+            args.test = affected.modules
+        sys.stdout.flush()
 
     freecad_bin = pathlib.Path(args.freecad_bin).resolve()
     if not freecad_bin.is_file():
@@ -291,6 +344,8 @@ def main() -> None:
         "qt-events.jsonl",
         "native-stacks.jsonl",
         "native-inferior.pid",
+        "durations.json",
+        "durations.jsonl",
     ):
         stale_file = reports_dir / stale_name
         if stale_file.is_file():
@@ -375,7 +430,7 @@ def main() -> None:
             env.update(windows_profile_env(isolated_home, isolated_tmp))
         env.pop("FF_TEST", None)
         if args.test is not None:
-            env["FF_TEST"] = args.test
+            env["FF_TEST"] = ",".join(args.test)
         env.pop("FF_SHARD", None)
         if args.shard is not None:
             env["FF_SHARD"] = args.shard

@@ -2,6 +2,7 @@
 
 import math
 import os
+import time
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -9,12 +10,13 @@ from unittest.mock import patch
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
+import test_cutout_flow
 from miter_helpers import use_language
 from PySide import QtCore, QtGui, QtWidgets
 from test_cutout_flow import END, SIDE, UP, CutoutFixture
 from test_drill_hole_geometry import DIAMETER, ONE_HOLE, WALL, DrillHoleFixture
 from test_end_miter_geometry import CENTER
-from test_extend_cut_preview import keep_auto_preview, wait
+from test_extend_cut_preview import keep_auto_preview
 
 from freecad.maxproframe import create_drill_hole_tool, drill_hole
 from freecad.maxproframe.create_drill_hole_tool import PATTERN_ROWS, DrillHoleCommand
@@ -88,9 +90,22 @@ class RecomputeCounter:
             self._running -= 1
 
 
+def pending_timers(panels):
+    """The timers of ``panels`` (the preview delay, any QTimer the panel keeps) that have not fired yet."""
+    return [
+        value
+        for panel in panels
+        for value in vars(panel).values()
+        if isinstance(value, QtCore.QTimer) and value.isActive()
+    ]
+
+
 class DrillHolePanelFixture(CutoutFixture, DrillHoleFixture):
     def setUp(self):
-        super().setUp()
+        # DrillHoleFixture already switches to English for the test and back after it: the same switch again in
+        # CutoutFixture changes nothing and costs a GUI retranslation each way.
+        with patch.object(test_cutout_flow, "use_language", lambda *args: None):
+            super().setUp()
         keep_auto_preview(self, SimpleNamespace(auto_preview_param=AUTO_PREVIEW_PARAM))
         keep_remembered_diameter(self)
         self.recorded = []
@@ -114,6 +129,26 @@ class DrillHolePanelFixture(CutoutFixture, DrillHoleFixture):
     def events(self):
         for _ in range(3):
             QtWidgets.QApplication.processEvents()
+
+    def wait(self, seconds=0.6, delay=False):
+        """Let the preview timer fire: processEvents alone does not wait for it.
+
+        A pending timer of the panels opened fires now, as when its delay is over; with ``delay`` it runs out by
+        itself. Returns once none is pending and three more rounds of events (the work they queue with no delay)
+        ran, or after ``seconds``, the most it waits, as a fixed wait of that long did.
+        """
+        deadline = time.monotonic() + seconds
+        quiet = 0
+        while quiet < 3 and time.monotonic() < deadline:
+            QtWidgets.QApplication.processEvents()
+            pending = pending_timers(self.recorded)
+            if pending and not delay:
+                for timer in pending:
+                    timer.stop()
+                    timer.timeout.emit()
+                pending = pending_timers(self.recorded)
+            quiet = 0 if pending else quiet + 1
+            time.sleep(0.01)
 
     def run_command(self, *items):
         """Run the command on a selection and return the panel it opens."""
@@ -260,7 +295,7 @@ class DrillHolePanelFixture(CutoutFixture, DrillHoleFixture):
         before = self.names()
         panel = self.run_command((body, self.face_towards(body, UP)), (body, self.vertex_at(body, CORNER)))
         self.set_values(panel, **values)
-        wait()
+        self.wait()
         return body, panel, self.preview(before), before
 
 
@@ -418,13 +453,13 @@ class TestDrillHoleCornerPicks(DrillHolePanelFixture):
         self.assertEqual((panel.face, panel.vertex), ((body, top), corner))
         self.assertEqual(panel.form.vertex_label.text(), corner)
         self.assertEqual(self.message(panel), "")
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertEqual(obj.ReferenceVertex, corner)
         # Another click on the same face moves the corner.
         self.click_at(body, top, (330, 15, 25))
         self.assertEqual((panel.face, panel.vertex), ((body, top), far))
-        wait()
+        self.wait()
         self.assertEqual(obj.ReferenceVertex, far)
         # A click on another face takes its own nearest corner.
         side_face = body.Shape.getElement(side)
@@ -507,7 +542,7 @@ class TestDrillHoleCornerPicks(DrillHolePanelFixture):
         self.assertEqual((panel.face, panel.vertex), ((body, top), far))
         self.assertEqual(panel.form.vertex_label.text(), far)
         self.assertTrue(panel.corner_marker().isEqual(App.Vector(*FAR_CORNER), 1e-6))
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertEqual(obj.ReferenceVertex, far)
         # A vertex off the face is no marker: nothing changes.
@@ -680,7 +715,7 @@ class TestDrillHoleMidpoints(MidpointFixture):
         self.assert_points([panel.corner_marker()], [self.vertex_point(body, panel.vertex)])
         # L11: only the point the offsets are measured from is filled.
         self.assert_points(panel.highlighted_markers(), [TOP_MIDDLES[LONG_FAR][0]])
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertEqual((obj.ReferenceVertex, obj.CenterAlong, obj.CenterAcross), (panel.vertex, True, False))
         # Across from the far long edge, 10 mm into the face; along from the middle.
@@ -710,7 +745,7 @@ class TestDrillHoleMidpoints(MidpointFixture):
         self.assertEqual(self.centers(panel), (True, True))
         self.assertEqual(panel.form.vertex_label.text(), "Center of the face")
         self.assert_points(panel.highlighted_markers(), [(150, 0, 25)])
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertEqual((obj.CenterAlong, obj.CenterAcross), (True, True))
         self.assertTrue(self.empty(obj.Shape, 150, 0, 24))
@@ -770,7 +805,7 @@ class TestDrillHoleMidpoints(MidpointFixture):
                 self.assertEqual(panel.vertex, vertex)
                 self.assertEqual(panel.form.vertex_label.text(), panel.vertex)
                 self.assert_points(panel.highlighted_markers(), [panel.corner_marker()])
-                wait()
+                self.wait()
                 obj = self.preview(before)
                 self.assertEqual((obj.ReferenceVertex, obj.CenterAlong, obj.CenterAcross), (panel.vertex, False, False))
         self.assertTrue(panel.reject())
@@ -801,7 +836,7 @@ class TestDrillHoleMidpointEdit(MidpointFixture):
         panel = self.edit(obj)
         self.assertEqual(self.centers(panel), (False, False))
         panel.pick_marker(self.marker_at_point(panel, TOP_CENTER))
-        wait()
+        self.wait()
         self.assertTrue(self.empty(obj.Shape, 180, 10, 24))
         self.assertTrue(panel.accept())
         self.events()
@@ -827,7 +862,7 @@ class TestDrillHoleMidpointEdit(MidpointFixture):
                 self.doc.UndoMode = undo_mode
                 self.addCleanup(setattr, self.doc, "UndoMode", 1)
                 panel.pick_marker(corner)
-                wait()
+                self.wait()
                 self.assertEqual((obj.CenterAlong, obj.CenterAcross), (False, False))
                 self.assertTrue(self.empty(obj.Shape, -40, -15, 24))
                 self.assertTrue(panel.reject())
@@ -846,7 +881,7 @@ class TestDrillHoleMidpointEdit(MidpointFixture):
                 if change_back:
                     # Off, previewed, then on again from the same corner: nothing changed in the end.
                     panel.pick_marker(corner)
-                    wait()
+                    self.wait()
                     self.assertFalse(obj.CenterAlong)
                     panel.pick_marker(self.edge_at(body, LONG_NEAR))
                 self.assertTrue(panel.accept())
@@ -913,7 +948,7 @@ class TestDrillHoleOriginMarker(MidpointFixture):
         panel = self.run_command((body, self.face_towards(body, UP)), (body, self.vertex_at(body, FAR_CORNER)))
         self.set_values(panel, along=0.0, across=0.0)
         panel.pick_marker(self.marker_at_point(panel, TOP_CENTER))
-        wait()
+        self.wait()
         origin = panel.origin_marker()
         self.assertTrue(origin.isEqual(App.Vector(*TOP_CENTER), 1e-6), origin)
         self.assertTrue(self.empty(panel.obj.Shape, origin.x, origin.y, origin.z - 1))
@@ -1071,7 +1106,7 @@ class TestDrillHoleNinePoints(MidpointFixture):
                     self.assertTrue(panel.pick_marker(self.marker_at_point(panel, start)))
                     self.assertTrue(panel.pick_marker(self.marker_at_point(panel, point)))
                     self.assert_reference(panel, body, point, kind, centers)
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertEqual((obj.ReferenceVertex, obj.CenterAlong, obj.CenterAcross), (panel.vertex, True, True))
         self.assertTrue(panel.reject())
@@ -1096,7 +1131,7 @@ class TestDrillHoleNinePoints(MidpointFixture):
                 self.assertEqual(panel.face, (body, top))
                 self.assert_reference(panel, body, point, kind, centers)
                 self.assertEqual(self.message(panel), "")
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertEqual((obj.CenterAlong, obj.CenterAcross), (True, True))
         self.assertTrue(self.empty(obj.Shape, *TOP_CENTER[:2], 24))
@@ -1132,31 +1167,31 @@ class TestDrillHolePreview(DrillHolePanelFixture):
         self.assertAlmostEqual(form.spin_depth.value(), WALL, places=6)
         # Value changes are previewed once typing pauses (S9).
         self.set_values(panel)
-        wait()
+        self.wait()
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - ONE_HOLE, places=3)
         self.assertTrue(self.empty(obj.Shape, -20, 0, 24))
         form.groupBox_pattern.setChecked(True)
         form.spin_along_forward_count.setValue(2)
         self.assertTrue(form.spin_along_forward_pitch.isEnabled())
         form.spin_along_forward_pitch.setValue(40.0)
-        wait()
+        self.wait()
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - 3 * ONE_HOLE, places=3)
         self.assertTrue(self.empty(obj.Shape, 60, 0, 24))
         form.spin_diameter.setValue(6.0)
-        wait()
+        self.wait()
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - 3 * hole_volume(6.0, WALL), places=3)
         self.set_cut_type(panel, "Through All")
         self.assertFalse(form.spin_depth.isEnabled())
-        wait()
+        self.wait()
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - 6 * hole_volume(6.0, WALL), places=3)
         self.set_cut_type(panel, "Distance")
         self.assertTrue(form.spin_depth.isEnabled())
         form.spin_depth.setValue(1.0)
-        wait()
+        self.wait()
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - 3 * hole_volume(6.0, 1.0), places=3)
         form.spin_along_forward_count.setValue(0)
         self.assertFalse(form.spin_along_forward_pitch.isEnabled())
-        wait()
+        self.wait()
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - hole_volume(6.0, 1.0), places=3)
         self.assertEqual(self.preview(before), obj)
 
@@ -1167,7 +1202,7 @@ class TestDrillHolePreview(DrillHolePanelFixture):
         typed = self.type_during_next_recompute(hooks, panel, 12.0, self.events)
         panel.form.spin_diameter.setValue(1.0)
         # The value typed during the recompute restarts the preview delay: wait for both previews.
-        wait(SETTLE)
+        self.wait(SETTLE)
         self.assertEqual(typed, [1.0])
         self.assertAlmostEqual(obj.Diameter.Value, 12.0, places=6)
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - hole_volume(12.0, WALL), places=3)
@@ -1179,10 +1214,10 @@ class TestDrillHolePreview(DrillHolePanelFixture):
         hooks = self.hook_execute()
         body, panel, obj, before = self.previewed_panel()
         counter = self.count_recomputes(panel)
-        typed = self.type_during_next_recompute(hooks, panel, 12.0, wait)
+        typed = self.type_during_next_recompute(hooks, panel, 12.0, self.wait)
         panel.form.spin_diameter.setValue(1.0)
         # The value typed during the recompute restarts the preview delay: wait for both previews.
-        wait(SETTLE)
+        self.wait(SETTLE)
         self.assertEqual(typed, [1.0])
         self.assertEqual(counter.nested, 0)
         self.assertEqual(counter.calls, 2)
@@ -1210,7 +1245,7 @@ class TestDrillHolePreview(DrillHolePanelFixture):
         counter = self.count_recomputes(panel)
         returned = self.press_during_next_recompute(hooks, panel, "accept", 14.0)
         panel.form.spin_diameter.setValue(12.0)
-        wait(SETTLE)
+        self.wait(SETTLE)
         # The dialog stays open until the recompute ends, then OK runs and closes it.
         self.assertEqual(returned, [False])
         self.assertFalse(Gui.Control.activeDialog())
@@ -1228,7 +1263,7 @@ class TestDrillHolePreview(DrillHolePanelFixture):
         counter = self.count_recomputes(panel)
         returned = self.press_during_next_recompute(hooks, panel, "reject")
         panel.form.spin_diameter.setValue(12.0)
-        wait(SETTLE)
+        self.wait(SETTLE)
         self.assertEqual(returned, [False])
         self.assertFalse(Gui.Control.activeDialog())
         self.assertEqual(counter.nested, 0)
@@ -1237,7 +1272,7 @@ class TestDrillHolePreview(DrillHolePanelFixture):
         self.assertTrue(body.ViewObject.Visibility)
 
     def test_quick_changes_are_previewed_once_after_the_delay_and_cancel_stops_a_pending_one(self):
-        # S9: debounced.
+        # S9: debounced. The preview timer runs out by itself here, the other tests fire it when they wait.
         body, panel, obj, before = self.previewed_panel()
         self.assertEqual(self.status(panel), "Preview updated")
         counter = self.count_recomputes(panel)
@@ -1246,13 +1281,13 @@ class TestDrillHolePreview(DrillHolePanelFixture):
             self.events()
         self.assertEqual(counter.calls, 0)
         self.assertEqual(self.status(panel), "Pending changes")
-        wait()
+        self.wait(delay=True)
         self.assertEqual(counter.calls, 1)
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - hole_volume(8.0, WALL), places=3)
         self.assertEqual(self.status(panel), "Preview updated")
         panel.form.spin_diameter.setValue(6.0)
         self.assertTrue(panel.reject())
-        wait()
+        self.wait(delay=True)
         self.assertEqual(counter.calls, 1)
         self.assertEqual(self.names(), before)
         self.assertEqual(self.doc.UndoCount, 0)
@@ -1268,7 +1303,7 @@ class TestDrillHolePreview(DrillHolePanelFixture):
         form.cb_auto_update.setChecked(False)
         counter = self.count_recomputes(panel)
         form.spin_diameter.setValue(6.0)
-        wait()
+        self.wait()
         self.assertEqual(counter.calls, 0)
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - ONE_HOLE, places=3)
         self.assertEqual(self.status(panel), "Pending changes")
@@ -1300,7 +1335,7 @@ class TestDrillHolePreview(DrillHolePanelFixture):
         counter = self.count_recomputes(panel)
         self.set_values(panel, diameter=12.0)
         self.set_pattern(panel, along_forward=(1, 40.0))
-        wait()
+        self.wait()
         self.assertEqual(counter.calls, 0)
         self.assertEqual(self.names(), before)
         self.assertEqual(self.status(panel), "Pending changes")
@@ -1364,7 +1399,7 @@ class TestDrillHoleCreation(DrillHolePanelFixture):
         self.assertEqual(panel.form.spin_offset_along.value(), 0.0)
         self.assertEqual(panel.form.spin_offset_across.value(), 0.0)
         self.click_at(body, top, (150, 0, 25))
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertEqual((obj.OffsetAlong.Value, obj.OffsetAcross.Value), (0.0, 0.0))
         normal, centers = obj.Proxy.centers(obj)
@@ -1478,7 +1513,7 @@ class TestDrillHoleRememberedDiameter(DrillHolePanelFixture):
         self.assertEqual(panel.form.spin_diameter.value(), 8.0)
         # Off the corner, for a whole hole; the diameter is left as the panel opened.
         self.set_values(panel)
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertAlmostEqual(obj.Diameter.Value, 8.0, places=6)
         self.assertAlmostEqual(obj.Shape.Volume, other.Shape.Volume - hole_volume(8.0, WALL), places=3)
@@ -1620,7 +1655,7 @@ class TestDrillHoleApplyAndContinue(DrillHolePanelFixture):
         self.set_pattern(panel, along_forward=(2, 40.0))
         self.set_cut_type(panel, "Distance")
         panel.form.spin_depth.setValue(1.5)
-        wait()
+        self.wait()
         kept = self.form_values(panel)
         self.apply(panel)
         self.assertTrue(Gui.Control.activeDialog())
@@ -1642,7 +1677,7 @@ class TestDrillHoleApplyAndContinue(DrillHolePanelFixture):
         # Only the face and the point change with the next clicks.
         self.click(other, top)
         self.click(other, vertex)
-        wait()
+        self.wait()
         second = self.preview(before + [first.Name])
         self.assertEqual(second.baseObject, (other, [top]))
         self.assertEqual(self.values(second), (vertex, *self.values(first)[1:]))
@@ -1704,7 +1739,7 @@ class TestDrillHoleApplyAndContinue(DrillHolePanelFixture):
         # The next hole's preview binds the fields to it again.
         self.click(other, top)
         self.click(other, vertex)
-        wait()
+        self.wait()
         second = self.preview(before + [first.Name])
         self.assertEqual(self.shown_fx_icons(panel), len(self.fields(panel)))
         self.assertTrue(all(Gui.ExpressionBinding(spin).isBound() for spin in self.fields(panel)))
@@ -1732,7 +1767,7 @@ class TestDrillHoleApplyAndContinue(DrillHolePanelFixture):
         self.assertEqual(self.doc.UndoNames, ["Create Drill Hole"])
         self.click(other, top)
         self.click(other, vertex)
-        wait()
+        self.wait()
         second = self.preview(before + [first.Name])
         self.assertEqual(dict(second.ExpressionEngine), {"Diameter": f"{varset.Name}.Diameter"})
         self.assertEqual(second.Diameter.Value, 6.0)
@@ -1749,7 +1784,7 @@ class TestDrillHoleApplyAndContinue(DrillHolePanelFixture):
         self.assertEqual(self.message(panel), "")
         self.assertEqual(panel.face, (first, top))
         self.assertEqual(panel.vertex, self.vertex_at(first, FAR_CORNER))
-        wait()
+        self.wait()
         second = self.preview(before + [first.Name])
         self.assertEqual(second.baseObject, (first, [top]))
         self.assertTrue(panel.accept())
@@ -1772,7 +1807,7 @@ class TestDrillHoleApplyAndContinue(DrillHolePanelFixture):
         self.apply(panel)
         self.click(other, top)
         self.click(other, vertex)
-        wait()
+        self.wait()
         self.preview(before + [first.Name])
         self.assertFalse(other.ViewObject.Visibility)
         self.assertTrue(panel.reject())
@@ -1788,7 +1823,7 @@ class TestDrillHoleApplyAndContinue(DrillHolePanelFixture):
         body, panel, first, before = self.previewed_panel()
         self.apply(panel)
         self.click_at(first, self.face_towards(first, UP), (340, 20, 25))
-        wait()
+        self.wait()
         self.preview(before + [first.Name])
         self.assertFalse(first.ViewObject.Visibility)
         self.assertTrue(panel.reject())
@@ -1813,7 +1848,7 @@ class TestDrillHoleApplyAndContinue(DrillHolePanelFixture):
         # S2: like OK, the panel keeps the hole and shows why.
         body, panel, obj, before = self.previewed_panel()
         self.set_pattern(panel, False)
-        wait()
+        self.wait()
         self.apply(panel)
         self.assertIn("Drill Hole: no hole to drill.", self.message(panel))
         self.assertEqual(panel.face, (body, self.face_towards(body, UP)))
@@ -1835,7 +1870,7 @@ class TestDrillHoleApplyAndContinue(DrillHolePanelFixture):
 
         hooks.append(press)
         panel.form.spin_diameter.setValue(12.0)
-        wait(SETTLE)
+        self.wait(SETTLE)
         self.assertTrue(Gui.Control.activeDialog())
         self.assertEqual(self.new_objects(before), [first])
         self.assertAlmostEqual(first.Diameter.Value, 14.0, places=6)
@@ -1882,7 +1917,7 @@ class TestDrillHoleEdit(DrillHolePanelFixture):
         self.click(obj, self.vertex_at(obj, FAR_CORNER))
         form.spin_diameter.setValue(DIAMETER)
         form.spin_along_forward_count.setValue(0)
-        wait()
+        self.wait()
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - ONE_HOLE, places=3)
         self.assertTrue(panel.accept())
         self.assertEqual(self.names(), before)
@@ -1907,7 +1942,7 @@ class TestDrillHoleEdit(DrillHolePanelFixture):
         self.assertEqual(self.doc.UndoCount, 0)
         panel = self.edit(obj)
         panel.form.spin_along_forward_count.setValue(2)
-        wait()
+        self.wait()
         self.assertTrue(panel.accept())
         self.events()
         self.assertEqual(obj.AlongForwardCount, 2)
@@ -1923,7 +1958,7 @@ class TestDrillHoleEdit(DrillHolePanelFixture):
                 if change_back:
                     # Previewed, then set back: nothing changed in the end.
                     panel.form.spin_diameter.setValue(6.0)
-                    wait()
+                    self.wait()
                     self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - hole_volume(6.0, WALL), places=3)
                     panel.form.spin_diameter.setValue(DIAMETER)
                 self.assertTrue(panel.accept())
@@ -1941,7 +1976,7 @@ class TestDrillHoleEdit(DrillHolePanelFixture):
         self.assertAlmostEqual(form.spin_depth.value(), 1.5, places=6)
         self.set_pattern(panel, along_forward=(2, 50.0))
         self.set_cut_type(panel, "Through All")
-        wait()
+        self.wait()
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - 6 * ONE_HOLE, places=3)
         self.assertTrue(panel.reject())
         self.assertEqual(self.values(obj), stored)
@@ -2021,7 +2056,7 @@ class TestDrillHoleSpanish(DrillHolePanelFixture):
         self.assertEqual(self.message(panel), f"{body.Label}: {bottom} no es un vértice de {top}")
         before = self.names()
         self.click(body, corner)
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertEqual(self.status(panel), "Previsualización actualizada")
         self.assertEqual(
@@ -2052,7 +2087,7 @@ class TestDrillHoleMidpointsSpanish(MidpointFixture):
         self.assertEqual(panel.form.vertex_label.text(), corner)
         panel.pick_marker(short)
         self.assertEqual(panel.form.vertex_label.text(), f"Medio de {short}")
-        wait()
+        self.wait()
         obj = panel.obj
         self.assertEqual((obj.CenterAlong, obj.CenterAcross), (False, True))
         self.assertEqual(
@@ -2102,7 +2137,7 @@ class TestDrillHoleExpressions(DrillHolePanelFixture):
         # Without a vertex there is no drill hole yet: plain fields.
         self.assertEqual(set(self.bindings(panel).values()), {False})
         self.click(body, self.vertex_at(body, CORNER))
-        wait()
+        self.wait()
         hole = self.preview(before)
         self.assertEqual(set(self.bindings(panel).values()), {True})
         # What the Fx editor does: the expression goes on the bound property and the field shows its value.
@@ -2118,7 +2153,7 @@ class TestDrillHoleExpressions(DrillHolePanelFixture):
         body, panel, hole, before = self.previewed_panel()
         hole.setExpression("Diameter", f"{varset.Name}.Diameter")
         self.set_pattern(panel, along_forward=(1, 50.0))
-        wait()
+        self.wait()
         self.assertTrue(panel.accept())
         self.assertEqual(dict(hole.ExpressionEngine), {"Diameter": f"{varset.Name}.Diameter"})
         self.assertEqual((hole.Diameter.Value, hole.AlongForwardCount), (6.0, 1))
@@ -2138,10 +2173,10 @@ class TestDrillHoleExpressions(DrillHolePanelFixture):
         # Another face without the vertex drops the preview; its vertex makes a new one.
         bottom = self.face_towards(body, App.Vector(0, 0, -1))
         self.click(body, bottom)
-        wait()
+        self.wait()
         self.assertEqual(self.names(), before)
         self.click(body, self.vertex_at(body, BOTTOM_CORNER))
-        wait()
+        self.wait()
         again = self.preview(before)
         self.assertEqual(dict(again.ExpressionEngine), {"Diameter": f"{varset.Name}.Diameter"})
         self.assertEqual(set(self.bindings(panel).values()), {True})
@@ -2171,7 +2206,7 @@ class TestDrillHoleExpressions(DrillHolePanelFixture):
         self.assertTrue(Gui.ExpressionBinding(form.spin_diameter).hasExpression())
         self.assertAlmostEqual(form.spin_diameter.value(), 8.0, places=6)
         self.set_pattern(panel, along_forward=(1, 50.0))
-        wait()
+        self.wait()
         self.assertTrue(panel.accept())
         self.assertEqual(dict(obj.ExpressionEngine), {"Diameter": f"{varset.Name}.Diameter"})
         self.assertEqual(obj.AlongForwardCount, 1)
@@ -2186,7 +2221,7 @@ class TestDrillHoleExpressions(DrillHolePanelFixture):
         panel = self.edit(obj)
         obj.setExpression("Diameter", f"{varset.Name}.Diameter")
         self.doc.recompute()
-        wait()
+        self.wait()
         self.assertTrue(panel.accept())
         self.assertEqual(dict(obj.ExpressionEngine), {"Diameter": f"{varset.Name}.Diameter"})
         self.assertEqual(self.doc.UndoCount, 1)
@@ -2200,7 +2235,7 @@ class TestDrillHoleExpressions(DrillHolePanelFixture):
         self.addCleanup(setattr, self.doc, "UndoMode", 1)
         obj.setExpression("Diameter", f"{varset.Name}.Diameter")
         self.doc.recompute()
-        wait()
+        self.wait()
         self.assertTrue(panel.reject())
         self.assertEqual(dict(obj.ExpressionEngine), {})
         self.assertEqual(self.values(obj), stored)
@@ -2262,7 +2297,7 @@ class TestDrillHolePatternPanel(PatternPanelFixture):
         )
         self.assertEqual(self.fields_of(panel), (True, 0, 50.0, 0, 50.0, 0, 50.0, 0, 50.0))
         self.set_values(panel)
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertEqual(self.pattern_of(obj), (True, 0, 50.0, 0, 50.0, 0, 50.0, 0, 50.0))
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - ONE_HOLE, places=3)
@@ -2322,7 +2357,7 @@ class TestDrillHolePatternPanel(PatternPanelFixture):
         panel = self.run_command((body, self.face_towards(body, UP)), (body, self.vertex_at(body, CORNER)))
         self.set_values(panel, along=100.0)
         self.set_pattern(panel, **USER_EXAMPLE)
-        wait()
+        self.wait()
         obj = self.preview(before)
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - 9 * ONE_HOLE, places=3)
         self.assertTrue(panel.accept())
@@ -2337,14 +2372,14 @@ class TestDrillHolePatternPanel(PatternPanelFixture):
     def test_without_the_hole_at_the_point_or_any_count_the_panel_shows_the_error(self):
         body, panel, obj, before = self.previewed_panel()
         self.set_pattern(panel, False)
-        wait()
+        self.wait()
         self.assertIn(
             "Drill Hole: no hole to drill. Check Hole at the point or set a count in the pattern.", self.message(panel)
         )
         self.assertFalse(panel.accept())
         self.assertTrue(Gui.Control.activeDialog())
         self.set_pattern(panel, False, across_forward=(1, 15.0))
-        wait()
+        self.wait()
         self.assertEqual(self.message(panel), "")
         self.assertTrue(panel.accept())
         self.assertEqual(self.pattern_of(obj), (False, 0, 50.0, 0, 50.0, 0, 50.0, 1, 15.0))
@@ -2425,7 +2460,7 @@ class TestDrillHolePatternEdit(PatternPanelFixture):
         form = panel.form
         self.assertEqual(form.groupBox_pattern.title(), "Pattern: 2 holes")
         form.groupBox_pattern.setChecked(False)
-        wait()
+        self.wait()
         self.assertEqual(form.groupBox_pattern.title(), "Pattern")
         self.assertEqual(self.pattern_of(obj), (True, 0, 50.0, 0, 40.0, 0, 50.0, 0, 50.0))
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - ONE_HOLE, places=3)
@@ -2433,7 +2468,7 @@ class TestDrillHolePatternEdit(PatternPanelFixture):
         # The fields keep their values for when the group is checked again.
         self.assertEqual(self.fields_of(panel), (False, 0, 50.0, 2, 40.0, 0, 50.0, 0, 50.0))
         form.groupBox_pattern.setChecked(True)
-        wait()
+        self.wait()
         self.assertEqual(self.pattern_of(obj), (False, 0, 50.0, 2, 40.0, 0, 50.0, 0, 50.0))
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - 2 * ONE_HOLE, places=3)
         form.groupBox_pattern.setChecked(False)
@@ -2451,7 +2486,7 @@ class TestDrillHolePatternEdit(PatternPanelFixture):
         stored = self.values(obj)
         panel = self.edit(obj)
         self.set_pattern(panel, **USER_EXAMPLE, across_forward=(1, 15.0))
-        wait()
+        self.wait()
         self.assertTrue(panel.accept())
         self.events()
         self.assertEqual(self.pattern_of(obj), (True, 3, 20.0, 5, 30.0, 0, 50.0, 1, 15.0))
@@ -2471,7 +2506,7 @@ class TestDrillHolePatternEdit(PatternPanelFixture):
                 self.doc.UndoMode = undo
                 self.addCleanup(setattr, self.doc, "UndoMode", 1)
                 self.set_pattern(panel, **USER_EXAMPLE, across_backward=(1, 12.0), across_forward=(1, 12.0))
-                wait()
+                self.wait()
                 self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - 27 * ONE_HOLE, places=3)
                 self.assertTrue(panel.reject())
                 self.assertEqual(self.values(obj), stored)
@@ -2490,7 +2525,7 @@ class TestDrillHolePatternEdit(PatternPanelFixture):
                 if toggle:
                     # Unchecked and previewed, then checked again: nothing changed in the end.
                     panel.form.groupBox_pattern.setChecked(False)
-                    wait()
+                    self.wait()
                     self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - ONE_HOLE, places=3)
                     panel.form.groupBox_pattern.setChecked(True)
                 self.assertTrue(panel.accept())
@@ -2518,7 +2553,7 @@ class TestDrillHolePatternEdit(PatternPanelFixture):
         self.assertEqual(form.spin_along_forward_count.value(), 2)
         self.assertAlmostEqual(form.spin_across_forward_pitch.value(), 15.0, places=6)
         form.spin_across_forward_count.setValue(1)
-        wait()
+        self.wait()
         self.assertTrue(panel.accept())
         self.assertEqual(
             dict(obj.ExpressionEngine),
@@ -2609,7 +2644,7 @@ class TestDrillHolePatternFeedback(PatternPanelFixture):
         # Overlapping can be on purpose: a warning, not an error.
         body, panel, obj, before = self.previewed_panel(diameter=8.0)
         self.set_pattern(panel, across_backward=(2, 5.0), across_forward=(2, 5.0))
-        wait()
+        self.wait()
         self.assertEqual(self.warning(panel), (overlap("across", "5 mm", "8 mm"), True))
         self.assertEqual(self.message(panel), "")
         self.assertTrue(panel.accept())
@@ -2733,13 +2768,13 @@ class TestDrillHolePatternSpanish(PatternPanelFixture):
         self.set_pattern(panel, False, **{row: (0, 50.0) for row, _ in PATTERN_ROWS})
         self.assertEqual(form.groupBox_pattern.title(), "Patrón: 0 agujeros")
         # Pending events can hold the preview timer past the default wait here: give it room.
-        wait(SETTLE)
+        self.wait(SETTLE)
         self.assertIn(
             "Agujero: no hay ningún agujero para perforar. Marcá Agujero en el punto o poné una cantidad en el patrón.",
             self.message(panel),
         )
         self.set_pattern(panel, True, along_forward=(1000, 1.0))
-        wait(SETTLE)
+        self.wait(SETTLE)
         self.assertIn("Agujero: el patrón da 1001 agujeros, como máximo 1000.", self.message(panel))
         self.assertTrue(panel.reject())
 
