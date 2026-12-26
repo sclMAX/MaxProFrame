@@ -101,7 +101,8 @@ def joined_cells(sheet):
 def why_not_replaced(sheet, cells):
     """Why the list ``cells`` cannot go on ``sheet`` in the place of the one written there; None when it can."""
     contents = {address: sheet.getContents(address) for address in sheet.getNonEmptyCells()}
-    written = getattr(sheet, WRITTEN, {})
+    # A sheet the user emptied has nothing to lose, whatever it remembers.
+    written = getattr(sheet, WRITTEN, {}) if contents else {}
     if contents and WRITTEN not in sheet.PropertiesList:
         return translate("MaxProFrame", "it has cells and no record of a list made by MaxProFrame")
     for address in sorted(written, key=cell_position):
@@ -119,12 +120,14 @@ def why_not_replaced(sheet, cells):
 def write_list(sheet, cells, name):
     """Write the list ``cells`` ({address: text}) in the place of the one ``sheet`` has; returns the sheet written.
 
+    ``cells`` has the blank ones too (text ""): what the user wrote there would read as data of a piece.
+
     A sheet remembers the list written in it. That list is replaced only while it is as it was written and nothing of
     the user is where the new one goes (``why_not_replaced``): its cells keep their format and alias, and every other
     cell stays. Else ``sheet`` is left as it is and the list goes to a new sheet called ``name``, with a warning.
     """
-    cells = {address: text for address, text in cells.items() if text not in ("", "'")}
     reason = why_not_replaced(sheet, cells)
+    cells = {address: text for address, text in cells.items() if text not in ("", "'")}
     if reason:
         kept = sheet
         sheet = kept.Document.addObject("Spreadsheet::Sheet", name)

@@ -84,7 +84,6 @@ def write_table(sheet, rows):
     cells = {f"{column}1": translate("MaxProFrame", title) for column, title in zip(COLUMNS, HEADER)}
     for number, row in enumerate(rows, start=2):
         for column, text in zip(COLUMNS, row):
-            if text:
-                # The quote keeps the text as written: an ID 01, a length 1442,0.
-                cells[f"{column}{number}"] = "'" + text
+            # The quote keeps the text as written: an ID 01, a length 1442,0.
+            cells[f"{column}{number}"] = "'" + text
     return write_list(sheet, cells, SHEET_NAME), f"{COLUMNS[-1]}{len(rows) + 1}"

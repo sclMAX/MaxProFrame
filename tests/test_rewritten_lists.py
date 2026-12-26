@@ -15,6 +15,7 @@ from freecad.maxproframe.create_bom import make_bom_from_objects, write_list
 from freecad.maxproframe.piece_table import write_table
 
 RED = (1.0, 0.0, 0.0, 1.0)
+BLACK, WHITE = (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0, 1.0)
 NO_RECORD = "it has cells and no record of a list made by MaxProFrame"
 
 
@@ -185,14 +186,14 @@ class TestReplacedInPlace(RewrittenListsFixture):
         self.assertEqual((other.getContents("A1"), other.get("A1")), (f"={sheets[0].Name}.margin * 4", 10.0))
         self.assertEqual(self.warnings, [])
 
-    def test_a_note_in_a_blank_cell_the_new_list_does_not_need_stays(self):
+    def test_a_note_in_a_blank_row_of_the_list_stays(self):
         bom, cuts = self.make(self.many)
         fresh = contents(bom)
-        bom.set("A5", "left side")
-        bom.setStyle("A5", "italic")
+        bom.set("A15", "left side")
+        bom.setStyle("A15", "italic")
         self.assertEqual(self.make(self.many, bom, cuts), (bom, cuts))
-        self.assertEqual(contents(bom), fresh | {"A5": "'left side"})
-        self.assertEqual(bom.getStyle("A5"), {"italic"})
+        self.assertEqual(contents(bom), fresh | {"A15": "'left side"})
+        self.assertEqual(bom.getStyle("A15"), {"italic"})
 
     def test_format_and_alias_given_to_cells_of_the_list_stay(self):
         bom, cuts = self.make(self.many)
@@ -228,6 +229,22 @@ class TestReplacedInPlace(RewrittenListsFixture):
         self.assertEqual(contents(bom), fresh | copy)
 
     def test_undo_and_redo_in_one_step(self):
+        def state(sheet):
+            # What the user sees of each cell. The undo of FreeCAD 27.1 (weekly) gives every cell explicit default
+            # colors, black on white, which the saved form shows.
+            cells = {}
+            for address in sheet.getUsedCells():
+                colors = sheet.getForeground(address), sheet.getBackground(address)
+                seen = (
+                    sheet.getContents(address),
+                    sheet.getAlias(address),
+                    sheet.getStyle(address),
+                    *(None if color == plain else color for color, plain in zip(colors, (BLACK, WHITE))),
+                )
+                if any(seen):
+                    cells[address] = seen
+            return cells, dict(sheet.WrittenList)
+
         sheets = self.make(self.many)
         sheets[0].setBackground("E9", RED)
         sheets[0].setAlias("E9", "seventh")
@@ -251,6 +268,14 @@ class TestReplacedInPlace(RewrittenListsFixture):
         # The list undone is still known as the list.
         self.assertEqual(self.make(self.one, *sheets), sheets)
         self.assertEqual([state(sheet) for sheet in sheets], after)
+
+    def test_a_sheet_the_user_emptied_is_used_again(self):
+        for sheet in (sheets := self.make(self.many)):
+            for address in sheet.getNonEmptyCells():
+                sheet.clear(address)
+        self.doc.recompute()
+        self.assertEqual(self.make(self.one, *sheets), sheets)
+        self.assertEqual([contents(sheet) for sheet in sheets], [contents(sheet) for sheet in self.make(self.one)])
 
     def test_saved_reopened_renamed_and_copied_sheets(self):
         self.many[3].Label = 'Post <4> "ñ" & co'
@@ -378,7 +403,7 @@ class TestKeptWithANewSheet(RewrittenListsFixture):
     def test_merged_cells_below_between_or_beside(self):
         for name, cells, note, address in (
             ("below", "A17:D18", "A17", "A17"),
-            ("between", "A4:N5", "A4", "B4"),
+            ("between", "A4:N5", "A4", "A4"),
             ("empty", "C10:D11", None, "C10"),
         ):
             with self.subTest(name):
@@ -570,6 +595,89 @@ class TestRewrittenPieceTable(RewrittenListsFixture):
         self.assertEqual(sheet.Content, before)
         self.assertEqual(contents(new), contents(self.table(self.rows(700))))
         self.assert_warned((sheet, changed("B2"), new))
+
+
+class TestWhatTheUserTypesInBlankCells(RewrittenListsFixture):
+    """A blank cell of the new list is one it needs: a text of the user there would read as data of a piece."""
+
+    def assert_kept(self, old, before, new, fresh):
+        self.assertNotEqual(new, old)
+        self.assertEqual(old.Content, before)
+        self.assertEqual(contents(new), contents(fresh))
+        self.assertEqual(len(self.warnings), 1)
+
+    def test_ids_typed_beside_pieces_without_id(self):  # S3
+        pieces = self.many[:3]
+        for obj in pieces:
+            obj.PID = ""
+        for index, column, first in ((0, "B", 3), (1, "C", 2)):
+            with self.subTest(sheet=index):
+                self.warnings.clear()
+                fresh = self.make(pieces[1:])
+                sheets = self.make(pieces)
+                for number in range(3):
+                    sheets[index].set(f"{column}{first + number}", f"P{number + 1}")
+                self.doc.recompute()
+                before = sheets[index].Content
+                new = self.make(pieces[1:], *sheets)
+                self.assert_kept(sheets[index], before, new[index], fresh[index])
+
+    def test_a_note_beside_the_legend_where_the_new_list_has_a_blank_cell(self):  # S3
+        fresh = self.make(self.many)[0]
+        bom, cuts = self.make(self.one)
+        # I9 is the Drill/Cutout of the seventh piece, which has none.
+        bom.set("I9", "Yes")
+        self.doc.recompute()
+        before = bom.Content
+        new, _ = self.make(self.many, bom, cuts)
+        self.assert_kept(bom, before, new, fresh)
+
+    def test_a_note_in_a_blank_angle_of_the_piece_table(self):  # S3
+        def rows(*ids):
+            return [(pid, "80x40x2", "1", "300,0", "", "") for pid in ids]
+
+        fresh, sheet = (self.doc.addObject("Spreadsheet::Sheet", "PieceTable") for _ in range(2))
+        write_table(fresh, rows("0", "1", "2"))
+        write_table(sheet, rows("1", "2"))
+        sheet.set("E2", "notch")
+        before = sheet.Content
+        new, end = write_table(sheet, rows("0", "1", "2"))
+        self.assertEqual(end, "F4")
+        self.assert_kept(sheet, before, new, fresh)
+
+
+class TestMoreRewrittenLists(RewrittenListsFixture):
+    def test_formulas_over_a_range_of_the_list_read_only_the_new_one(self):  # S1
+        bom, cuts = self.make(self.many)
+        formulas = {"Q3": "=sum(J3:J50)", "Q4": "=count(E3:E14)", "Q5": "=average(L3:L30)", "Q6": "=max(E3:E14)"}
+        for address, formula in formulas.items():
+            bom.set(address, formula)
+        self.doc.recompute()
+        self.assertEqual((bom.get("Q3"), bom.get("Q4")), (12, 12))
+        self.assertEqual(self.make(self.one, bom, cuts), (bom, cuts))
+        fresh = self.make(self.one)[0]
+        for address, formula in formulas.items():
+            fresh.set(address, formula)
+        self.doc.recompute()
+        self.assertEqual([bom.get(address) for address in formulas], [fresh.get(address) for address in formulas])
+        self.assertEqual(bom.get("Q3"), 1)
+
+    def test_texts_the_sheet_rewrites_do_not_look_changed(self):  # S3, the normal case
+        odd = ("=1+1", "=A1", "'5", "''", " ", "a\nb", "a\r\nb", "1e5", "1E400", "05", "1/2", "12/3", "2024-01-02")
+        odd += ("1 mm", "3.5 kg", "5'", '5"', "45°", "nan", str(1 / 3), "1.23456789012345678", "😀 ñ ш", "x" * 5000)
+        cells = {f"B{row}": text for row, text in enumerate(odd, start=1)}
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Odd")
+        write_list(sheet, cells, "Odd")
+        self.doc.recompute()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "odd.FCStd")
+            self.doc.saveCopy(path)
+            reopened = App.openDocument(path)
+            self.addCleanup(App.closeDocument, reopened.Name)
+        for found in (sheet, reopened.getObject("Odd"), self.doc.copyObject(sheet)):
+            self.assertEqual(write_list(found, {"B1": "x"}, "Odd"), found)
+            self.assertEqual(contents(found), {"B1": "'x"})
+        self.assertEqual(self.warnings, [])
 
 
 if __name__ == "__main__":

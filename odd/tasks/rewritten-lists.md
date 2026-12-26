@@ -14,8 +14,8 @@ new ones, as if they were valid. Branch fix/rewritten-lists (worktree ../MaxProF
 ## Tasks
 - R1 [S1, S2] BOM and cut list (and the piece table if it has the same fault): the sheet remembers what the add-on wrote,
   and only that is replaced. route=worker; commit=d02d11c (CI green; replaced by R2)
-- R2 [S1, S3] simpler design: replace in place only when it is safe, else a new sheet. route=worker; commit=(R2 commit; review, verify and
-  CI pending)
+- R2 [S1, S3] simpler design: replace in place only when it is safe, else a new sheet. route=worker; commit=89415ba + (L7 commit) (review
+  approved; CI pending)
 
 ## Log
 - L1 (2026-12-26, user choice): "Sí, en un PR aparte (recomendado)": "Al regenerar se borra la lista anterior completa y
@@ -42,3 +42,10 @@ new ones, as if they were valid. Branch fix/rewritten-lists (worktree ../MaxProF
   table view follows its sheet. RED 36 failures and 2 errors of 54 on d02d11c; GREEN 54, other modules 100, 139, 243 and
   82 OK, host 311 OK. 48 new sheets and 3 piece tables equal to origin/main. Limit: merges are read from the saved form
   of the cells; a test covers it.
+- L7 (gentle-ai-verify on 89415ba): 10,600 random rewrites over 2,120 sheets lost or changed nothing of the user; S1 met.
+  One blocking fault, fixed by the parent (RED 4 failures, GREEN): a text of the user in a cell the new list leaves
+  blank stayed there and read as data of another piece; blank cells of the list now count as needed, also in the Piece
+  Table. Also fixed: a sheet the user emptied is used again (review advisory R3-001, lineage review-791b4be354b30cb5). On
+  the weekly 2026.12.23 the undo of any sheet gives every cell explicit default colors, a FreeCAD fault reproduced
+  without the add-on: the undo test compares what the user sees. Follow-ups left: stale rows when an older add-on
+  refreshed a Piece Table in between; one sheet given for both lists.
