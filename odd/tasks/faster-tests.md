@@ -73,3 +73,12 @@ user's decisions.
   twice + test_scripting_doc ran 37 distinct tests, durations.json + durations.jsonl (37 lines), stdout.log empty.
   describe.py now selects 157 modules, docs/scripting.md 1, docs/ci.md 0, version.py 208. Parent: CI upload step
   also keeps durations.jsonl.
+- L8 (F4b, worker): the six interlock / miter-finger / lost-face modules are slow in runtime geometry, not in test
+  setup (at most ~15 %). cProfile, local: Part.Shape.slice under trimmed_profile.miter_planes takes 45.7 of 87 s in
+  test_miter_finger_interlock, 40.8 of 65 s in test_extend_cut_lost_face_probes, 23.4 of 36.5 s in
+  test_interlock_face_links, 21 of 51 s in test_miter_finger_panel; 429 uncached calls in one module, from
+  TrimmedProfile.execute, miter_finger_interlock and describe._trim_treatments. Sharing setup through a reopened
+  FCStd was measured (0.12 s against 1.5-2 s) and rejected: it drops the coverage of objects made in the session
+  and of their shape naming history. Only change: one fixed 1 s wait now waits for its event (1.58 -> 0.79 s).
+  Six modules 330 s before, 340 s and 327 s after: no measurable gain (noise about 5 %). 81 tests OK, also with
+  --shuffle-seed 1234. A miter_planes cache is a change to freecad/, outside S4: user decision.

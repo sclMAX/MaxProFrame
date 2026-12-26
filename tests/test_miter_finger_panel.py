@@ -14,6 +14,7 @@ End Miter against the other, not why they make no T joint; a T joint keeps its T
 """
 
 import time
+from unittest import mock
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -169,6 +170,20 @@ class MiterPanelFixture(TabPanelFixture):
             QtWidgets.QApplication.processEvents()
             time.sleep(0.02)
         return condition()
+
+    def tries(self, panel):
+        """[(open, busy)] of ``panel`` at each of its tries, from now on, to take the clicks waiting."""
+        tries = []
+        take = panel._take_clicks
+
+        def counted():
+            tries.append((panel._active(), panel._busy()))
+            take()
+
+        patcher = mock.patch.object(panel, "_take_clicks", counted)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return tries
 
 
 class MiterPickTest(MiterPanelFixture):
@@ -647,6 +662,7 @@ class MiterRegressionTest(MiterPanelFixture):
     def test_clicks_waiting_for_a_recompute_are_dropped_when_the_panel_closes(self):
         _, _, miter_a, miter_b = self.straight_corner()
         panel = self.run_command()
+        tries = self.tries(panel)
         panel._recomputing = True
         self.click(miter_a, A_INNER)
         self.click(miter_b, B_INNER)
@@ -655,7 +671,8 @@ class MiterRegressionTest(MiterPanelFixture):
 
         self.close_dialog()
         panel._recomputing = False
-        self.wait_for(lambda: False, seconds=1.0)
+        # The try waiting for the recompute comes after the panel closed.
+        self.wait_for(lambda: (False, False) in tries, seconds=1.0)
 
         self.assertEqual([], panel._clicks)
         self.assertEqual([], self.interlocks())
