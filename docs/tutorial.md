@@ -808,7 +808,7 @@ The table lists only the pieces of the selected Views, one row per ID, with how 
 
 The table is a spreadsheet (Spreadsheet workbench) shown on the page of the first selected View; move it on the page where you want it. The status bar tells how many rows and pieces it lists and how many pieces have no ID; those are named in the Report view. If no piece has an ID, no table is made.
 
-If you change the design, run the Command again on the same Views: their table is refreshed, where you put it, instead of adding another. One Undo (Ctrl+Z) removes a new table, or brings back the previous contents of a refreshed one.
+If you change the design, run the Command again on the same Views: their table is refreshed, where you put it, instead of adding another. One Undo (Ctrl+Z) removes a new table, or brings back the previous contents of a refreshed one. What you added to its spreadsheet stays, as in a BOM made again (see below).
 
 ## BOM Tool
 
@@ -854,5 +854,13 @@ Both sheets end with a Legend of these marks.
 The column titles, the section titles, the stock bar titles ("used", "left", "×2 bars"), the "Yes" of Drill/Cutout and the Legend of both sheets follow the FreeCAD language (Spanish is available); the marks and IDs are the same in every language.
 
 The numbers written in a text, the stock bar titles and the angles, take the decimal separator of the FreeCAD language: `used = 1442.0` and `45.0 <80` in English, `usado = 1442,0` and `45,0 <80` in Spanish. Lengths, weights, prices and the Stock statistics stay numbers, shown the way the spreadsheet shows numbers.
+
+To make both lists again after a change of the design, select the BOM sheet first, then the CutList sheet, then the pieces, and click on "Create BOM". The new list takes the place of the whole old one, legend and statistics included, and what you added stays:
+- Texts, formulas, formats and aliases in other columns or rows, and the format, alias and width you gave to cells of the list.
+- When the list grows, the rows you wrote below it go down with their formats, and the formulas that use them follow. When it gets wider, your columns beside it go right.
+- A cell of the list you changed is yours. If the new list writes there, your content moves to the same row, past the last used column, and the Report view says from where to where; else it stays in its place.
+- Rows and columns you inserted in the list do not confuse it. The new list is always written from A1.
+
+A sheet made with a version that did not remember what it wrote is recognized by its titles, its legend and the numbers of its rows. A cell that is not clearly of the list stays: check such a sheet once. A value typed over one of the list in it cannot be told apart, and is replaced.
 
 Check your BOM for error !

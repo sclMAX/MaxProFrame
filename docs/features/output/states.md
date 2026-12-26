@@ -88,7 +88,7 @@ stateDiagram-v2
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
 | none | Shown | Piece Table | `table_rows` gives rows; `find_table` finds no table with the same sorted `SourceViews` and a `Source` | `create_piece_table` → `add_table`, `write_table` |
-| Shown | Shown (rewritten) | Piece Table | same view set (any order), rows > 0 | `create_piece_table` (`existing`), `write_table` clears the other used cells one by one |
+| Shown | Shown (rewritten) | Piece Table | same view set (any order), rows > 0 | `create_piece_table` (`existing`), `write_table` → `write_list` replaces the table it wrote and keeps the user's cells |
 | Shown | Shown (unchanged) | Piece Table | no piece has an ID | `create_piece_table`: `if rows:` false, message "No piece with ID." |
 
 ## BOM and Cut List sheets
@@ -104,13 +104,10 @@ stateDiagram-v2
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
 | none | Written | OK in Create BOM | selection has only frame objects | `CreateBOMTaskPanel.accept` → `make_bom`, `make_cut_list` (new `Spreadsheet::Sheet`) |
-| Written | Overwritten | OK in Create BOM | ≥ 2 objects selected; `sel[0]` (and `sel[1]`) are sheets | `accept` (`bom_spreadsheet`, `cutlist_spreadsheet`) |
+| Written | Overwritten | OK in Create BOM | ≥ 2 objects selected; `sel[0]` (and `sel[1]`) are sheets | `accept` (`bom_spreadsheet`, `cutlist_spreadsheet`) → `write_list`: replaces the list recorded in `WrittenList`, keeps the user's cells |
 
 ## Findings
 
-- **Overwritten sheets keep stale rows.** `make_bom` and `make_cut_list` only call `spreadsheet.set`; they never
-  clear cells. When the new BOM or Cut List is shorter, the old rows (and the old Legend) stay below it. The Piece
-  Table avoids this on purpose (`write_table`: clears every other used cell).
 - **A Piece Table with no IDs is not refreshed.** After Reset IDs, running Piece Table on the same views shows "No
   piece with ID." and leaves the old rows in the existing table (`create_piece_table`, `if rows:`).
 - **Refresh writes an empty balloon.** After Reset IDs, Refresh Balloons sets `Text = piece_id(obj)`, that is `""`;

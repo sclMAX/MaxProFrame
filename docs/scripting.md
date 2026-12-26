@@ -319,7 +319,9 @@ create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None
 - `make_bom_from_objects` writes the BOM of pieces, links, groups, Parts or fusions, as Create BOM does, and with
   `cut_list=True` the cut list in `stock_length` bars with `kerf`. The BOM sheet is `name` (by default
   `<label>_BOM` for one object, else `BOM`), the cut list `<name>_CutList`; `bom_spreadsheet` and
-  `cutlist_spreadsheet` rewrite existing sheets. It returns both sheets.
+  `cutlist_spreadsheet` take existing sheets: the new list replaces the whole old one, from A1, and what the user
+  added stays. User cells below a list that grows go down, those beside a wider one go right; one inside the list
+  that the new one needs moves past the last used column, with a warning in the Report view. It returns both sheets.
 - `make_bom` and `make_cut_list` are the lower-level writers it uses (rows of `create_bom.traverse_assembly`, bars of
   `best_fit.best_fit_decreasing`); each returns its sheet.
 

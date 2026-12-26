@@ -220,6 +220,10 @@
         <translation>Выберите рёбра или целый объект, чтобы использовать его рёбра, либо введите положительное значение длины.</translation>
     </message>
     <message>
+        <source>{}: cells you wrote in the place of the list were moved: {}.</source>
+        <translation>{}: ячейки, которые вы записали на месте списка, перемещены: {}.</translation>
+    </message>
+    <message>
         <source>Ignored %s: select a sketch, wire or specific edges.</source>
         <translation>Проигнорировано %s: выберите эскиз, проводник или отдельные ребра.</translation>
     </message>

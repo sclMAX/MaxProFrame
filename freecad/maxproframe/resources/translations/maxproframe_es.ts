@@ -107,6 +107,7 @@
     <message><source>Edges</source><translation>Aristas</translation></message>
     <message><source>Length</source><translation>Longitud</translation></message>
     <message><source>Define a length</source><translation>Definí una longitud</translation></message>
+    <message><source>{}: cells you wrote in the place of the list were moved: {}.</source><translation>{}: se movieron celdas que escribiste en el lugar de la lista: {}.</translation></message>
     <message><source>Manual length</source><translation>Longitud manual</translation></message>
     <message><source>1 edge selected</source><translation>1 arista seleccionada</translation></message>
     <message><source>%s edges selected</source><translation>%s aristas seleccionadas</translation></message>
