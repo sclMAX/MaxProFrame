@@ -6,11 +6,15 @@ new ones, as if they were valid. Branch fix/rewritten-lists (worktree ../MaxProF
 - S1 (L1): "Al regenerar se borra la lista anterior completa".
 - S2 (L1): "y se conserva lo que hayas agregado vos en otras columnas o filas": the texts, formulas, formats and aliases
   of the user stay, also the format the user gave to cells of the list.
+- S3 (L4): "Crear una hoja nueva y avisar (recomendado)": "La hoja vieja queda intacta con todo lo tuyo. En el caso normal,
+  con notas al costado o sin notas, se reemplaza en la misma hoja. Nunca se pierde nada." It applies when the user wrote
+  where the new list goes, inserted rows or columns inside the list, or the sheet is from an earlier version. S3 rules over S2
+  where they differ.
 
 ## Tasks
 - R1 [S1, S2] BOM and cut list (and the piece table if it has the same fault): the sheet remembers what the add-on wrote,
-  and only that is replaced. route=worker; commit=(R1 commit; review, verify
-  and CI pending)
+  and only that is replaced. route=worker; commit=d02d11c (CI green; replaced by R2)
+- R2 [S1, S3] simpler design: replace in place only when it is safe, else a new sheet. route=worker; commit=
 
 ## Log
 - L1 (2026-12-26, user choice): "Sí, en un PR aparte (recomendado)": "Al regenerar se borra la lista anterior completa y
@@ -25,3 +29,9 @@ new ones, as if they were valid. Branch fix/rewritten-lists (worktree ../MaxProF
   failures and 1 error; GREEN 28 new tests, 32 modules in four runs (522 OK). New sheets are identical cell by cell.
   Limits: a value typed over an old list without record is replaced; in 86 of 4900 simulated old sheets some old Parts
   rows stay; a formula by address to a moved cell reads the list.
+- L4 (2026-12-26, user choice after the verification): "Crear una hoja nueva y avisar (recomendado)".
+- L5 (gentle-ai-verify on d02d11c): S1 and S2 unmet, seven blocking faults, all from accommodating the user's cells in place:
+  sheets without record lose user columns and rows that look like the list's; merged cells redirect a write; a copy of the
+  list in the same sheet is erased; formulas of other sheets by alias change; moved cells go diagonally and past the last
+  column; one row inserted and one removed hides the shift; undoing an insertion breaks aliases (a FreeCAD 1.1.4 fault).
+  1000 rows and sheets without structural changes were right.
