@@ -35,6 +35,10 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T2 [S2, S4] bent profile on one circular arc: swept solid, developed length on the centroid axis, reported Length,
   Bend radius/angle properties, A/B gizmo on the arc ends; S1 guard relaxed to circular arcs. route=worker (context
   backstop); commit=6c7c717 [verify pending]
+- T2f [S2, S4] review follow-ups of T2 (advisory, lineage review-73b830667cb2f106): reversed / wire-reversed arcs
+  and arcs on solid faces covered by tests (R3-arc-frame-coverage); gizmo coords shrink when an arc becomes straight
+  (R3-gizmo-stale-coords, setNum); OffsetA+OffsetB that leave an angle <= 0 or > 360 deg refused
+  (R3-offset-angle-unguarded); arc-to-line transition test (R3-stale-bend-length-on-path-change). route=tbd; commit=
 - T3 [S3, S4] tangent chain as one bent piece (default) or one piece per edge; design after exploring the Folded Bar
   model (folded_bar.py, folded_chain.py). route=tbd; commit=
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -85,3 +89,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   is curved: profiles follow straight edges and circular arcs only." Open: offsets can drive the angle <= 0 or past
   360 deg (no guard yet); trimmed/cut-out pieces of a bent profile still measure the chord (T6); gizmo X/Y guide at
   end B stays on local axes.
+- L10 (T2 native review): lineage review-73b830667cb2f106 over 21c4311..6c7c717 (tier high, escalated item 3,
+  lenses reliability + risk). Correction R3-bevels-silently-ignored (CRITICAL): a bevel set on a bent profile was
+  dropped silently -> 393c441 warns in the report view (RED/GREEN test_curved_profile 11 OK). Targeted validator
+  approved; authority burned. Four advisory findings recorded as T2f.
