@@ -1255,7 +1255,11 @@ class Profile:
         edge = target_edge(obj) if L else None
         if is_circular_arc(edge):
             # Bevels (B1X..B2Z, split or combined) are not cut on a bent profile yet (curved profiles T5): its ends
-            # stay square to the arc.
+            # stay square to the arc, and a bevel that is set says so instead of vanishing without a word.
+            if any((B1X, B1Y, B1Z, B2X, B2Y, B2Z)):
+                App.Console.PrintWarning(
+                    f"{obj.Label}: bevels are not cut on a bent profile yet; its ends stay square to the arc.\n"
+                )
             obj.positionBySupport()  # The arc in the profile's frame: the section sits at its end A.
             obj.Shape = self._bent_shape(obj, p, bent_path(obj, edge))
 

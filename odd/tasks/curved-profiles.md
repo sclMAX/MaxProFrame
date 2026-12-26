@@ -34,7 +34,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   route=inline (headless) + explore for the panel; commit=21c4311 (full suite pending, running in a worktree)
 - T2 [S2, S4] bent profile on one circular arc: swept solid, developed length on the centroid axis, reported Length,
   Bend radius/angle properties, A/B gizmo on the arc ends; S1 guard relaxed to circular arcs. route=worker (context
-  backstop); commit=d44d441 [verify pending]
+  backstop); commit=6c7c717 [verify pending]
 - T3 [S3, S4] tangent chain as one bent piece (default) or one piece per edge; design after exploring the Folded Bar
   model (folded_bar.py, folded_chain.py). route=tbd; commit=
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.

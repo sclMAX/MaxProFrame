@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -170,6 +171,19 @@ class TestBevelsOnArcs(BentCase):
         # A bevel would tilt an end face (keeping the volume of a centred section): both stay normal to the arc.
         self.assertEqual(len(self.end_faces(profile, QUARTER)), 1)
         self.assertEqual(len(self.end_faces(profile, 0)), 1)
+
+    def test_a_bevel_set_on_a_bent_profile_warns(self):
+        profile = self.make()
+        profile.touch()
+        with patch.object(App.Console, "PrintWarning") as warning:
+            self.doc.recompute()
+        warning.assert_not_called()
+        profile.BevelACutY = 30.0
+        with patch.object(App.Console, "PrintWarning") as warning:
+            self.doc.recompute()
+        warning.assert_called_once_with(
+            f"{profile.Label}: bevels are not cut on a bent profile yet; its ends stay square to the arc.\n"
+        )
 
     def test_combined_bevels_are_ignored(self):
         dims = dict.fromkeys(profile_factory.DIM_NAMES, 0.0)
