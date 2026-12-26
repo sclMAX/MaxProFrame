@@ -18,7 +18,7 @@ from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.extruded_cutout import ExtrudedCutout
 from freecad.maxproframe.piece_table import table_rows, write_table
-from freecad.maxproframe.populate_ids import populate_ids
+from freecad.maxproframe.populate_ids import bent_shape, populate_ids
 from freecad.maxproframe.profile_chain import group_edges
 
 FLAT = {"family": "Rectangular Hollow", "dims": {"width": 80.0, "height": 40.0, "thickness": 2.0}}
@@ -558,7 +558,7 @@ class TestPiecesInError(BentListCase):
     def assert_listed_in_error(self, make, lose, recompute):
         """A piece of ``make`` that ``lose`` leaves without its path: in every list, told, and no other's equal."""
         lost, sound = make(), make()
-        length, bends = f"{lost.Length.Value:.1f}", bends_text(lost)
+        length, bends = f"{lost.Length.Value:.1f}", bends_text(lost, bent_shape(lost))
         lose(lost)
         if recompute:
             self.doc.recompute()

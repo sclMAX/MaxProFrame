@@ -52,12 +52,12 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   backstop); commit=7f03b3e (review approved; verify: B1 and B2 open, see
   T3c)
 - T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
-- T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=(T3d commit; review, verify and CI pending)
+- T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=24e207e (review approved, CI green; verify pending)
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
-  route=worker; commit=f4fc802 (review approved, CI green) + (L27 commit; verify
-  pending)
+  route=worker; commit=f4fc802 (review approved, CI green) + bb4250c + (L30
+  commit; verify pending)
 - T5 [S7] bevels and End Miter at the ends of a bent profile. route=tbd; commit=
 - T6 [S8] trims, Extend Cut and Notch with bent profiles. route=tbd; commit=
 - T7 [S9] Drill Hole and Cutout along the curved part. route=tbd; commit=
@@ -235,3 +235,14 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   lists; B3, B4 rewriting a sheet loses the format of the Bends column and takes a user's look-alike text. B1, B2, B5
   and F2 (one arc in two edges is one bend) by the T4 worker; B3, B4 and F1 by the sheet record of
   odd/tasks/rewritten-lists.md (own PR, user choice).
+- L30 (T4 equality, worker, for L29): each bend and the piece are also compared by their developed length in mm; the
+  section by its outline as it sits in the bend, within 0.05 mm; arcs of one circle are one bend; sections or bases that
+  are gone, and pieces never recomputed, are listed in error. 631 random pairs agree with an independent superposition
+  (116 of square tube, 121 of T-Slot). 400 pieces: IDs 0.9 to 1.2 s. RED per item; GREEN 21 list modules 262 OK, again
+  by the parent 181 OK, host 311 OK. Limit: angles within 0.05 degrees are one (5 mm at the end of a 6 m straight).
+  Pending: the sheet tests of L29 (B3, B4, F1), kept out until odd/tasks/rewritten-lists.md is merged here.
+- L31 (T3d native review, lineage review-1fc3c3bc77dbc83f over bb4250c..24e207e, approved; CI green, run 52003051069).
+  Advisories, to fix with the verifier's findings: BendEdge stale after a retarget or a joint that is no longer tangent;
+  its loss is silent; ends A / B of a straight attached the other way unproved with miters, trims, holes, bevels and
+  describe; a flipped single arc is refused with a message that does not name MapReversed; IndexError on a Target
+  without an edge name; one more wall-clock assertion.

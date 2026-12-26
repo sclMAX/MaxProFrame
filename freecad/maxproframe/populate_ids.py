@@ -1,11 +1,14 @@
+import cmath
 import itertools
 import math
 import os
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from functools import cached_property, lru_cache
 
 import FreeCAD as App
+import Part
 
 from freecad.maxproframe._utils import (
     check_choice,
@@ -32,6 +35,8 @@ COUNT_SUFFIX = re.compile(r" x[1-9][0-9]*\Z")
 SHAPE_TOLERANCE = 1e-6
 # Bent pieces whose lengths (mm) and angles (degrees) differ less are the same piece: the BOM writes one decimal.
 BEND_TOLERANCE = 0.05
+# A bent profile has one of these properties, or the other.
+BEND_NAMES = {"BendRadius", "BendRadii"}
 # What the section of a profile is built from.
 SECTION_PARAMETERS = (
     "Family",
@@ -179,13 +184,25 @@ class IdGenerator:
         return self.prefix + self.from_int(n)
 
 
+def lost_base(obj):
+    """The trim or cutout under the piece ``obj``, or itself, whose own base was deleted; None when it has them all."""
+    if not (is_trimmedbody(obj) or is_extrudedcutout(obj)):
+        return None
+    *_, last = piece_stack(obj)
+    return last if is_trimmedbody(last) or is_extrudedcutout(last) else None
+
+
 def profile_source(profile):
     """The profile a trim or cutout is made from, which holds its ID; a profile is its own source.
 
-    A Profile Pattern copy has the source of the piece it copies.
+    A Profile Pattern copy has the source of the piece it copies. A piece whose profile was deleted has none left: the
+    ID is held by the last piece there is (``lost_base``).
     """
     if is_pattern_link(profile) and profile.LinkedObject is not None:
         return profile_source(profile.LinkedObject)
+    lost = lost_base(profile)
+    if lost is not None:
+        return lost
     if is_trimmedbody(profile):
         return get_profile_from_trimmedbody(profile)
     if is_extrudedcutout(profile):
@@ -288,16 +305,27 @@ def bent_profile(obj):
     *cuts, profile = piece_stack(obj)
     if not is_profile(profile) or any(is_trimmedbody(piece) for piece in cuts):
         return None
-    return profile if {"BendRadius", "BendRadii"}.intersection(profile.PropertiesList) else None
+    return profile if BEND_NAMES.intersection(profile.PropertiesList) or _never_bent(profile) else None
+
+
+def _never_bent(profile):
+    """Whether ``profile`` is on the path of a bent piece that never had a valid recompute: it has no bends yet."""
+    if profile.isValid():
+        return False
+    try:
+        return bool(bent_path(profile)[0])
+    except ValueError:  # Only the path of a bent piece is refused.
+        return True
 
 
 def bend_list(obj):
     """[(radius, angle)] of the bends of the piece ``obj`` from end A to end B: mm on the neutral axis, and degrees.
 
-    Empty for a piece without ``bent_profile``.
+    Empty for a piece without ``bent_profile``, or whose profile never had a valid recompute. One entry per arc of the
+    path: ``bent_shape`` takes those of one circle as one bend.
     """
     profile = bent_profile(obj)
-    if profile is None:
+    if profile is None or not BEND_NAMES.intersection(profile.PropertiesList):
         return []
     if "BendRadii" in profile.PropertiesList:
         return list(zip(profile.BendRadii, profile.BendAngles))
@@ -305,34 +333,119 @@ def bend_list(obj):
 
 
 @dataclass(frozen=True)
-class BentShape:
-    """What a bent piece is, wherever it is placed, from end A to end B.
-
-    ``straights``: straight length before, between and after the ``bends`` [(radius, angle)]; ``twists``: degrees the
-    piece turns about its path from the plane of each bend to that of the next one (0: a U, 180: an S);
-    ``sections``: ``section_measures`` at the first and at the last bend. ``axes``: to the center of the bend, along its
-    axis and ahead, where the first bend starts and, reading back from end B, where the last one does, in the
-    coordinates of the container of the piece.
+class Curve:
+    """An edge of a section, its points as complex numbers x + iy: a segment (``center`` None) between its two points,
+    or an arc through its three points, a whole circle when the last one is the first one.
     """
 
-    straights: list
-    bends: list
+    points: tuple
+    center: complex = None
+
+    def moved(self, move):
+        return Curve(
+            tuple(_rounded(move(point)) for point in self.points),
+            None if self.center is None else _rounded(move(self.center)),
+        )
+
+    def samples(self):
+        """Points along the curve, its ends included, the same ones whatever its sense."""
+        start, end = self.points[0], self.points[-1]
+        if self.center is None:
+            return [start + (end - start) * step / 4 for step in range(5)]
+        # From its middle, which tells the way it goes round.
+        middle = self.points[1] - self.center
+        return [self.center + middle * cmath.rect(1, self.half_angle * step / 2) for step in range(-2, 3)]
+
+    @cached_property
+    def half_angle(self):
+        middle = self.points[1] - self.center
+        return abs(cmath.phase((self.points[0] - self.center) / middle))
+
+    def distance(self, point):
+        start, end = self.points[0], self.points[-1]
+        if self.center is None:
+            along = end - start
+            share = ((point - start) * along.conjugate()).real / abs(along) ** 2
+            return abs(point - start - along * min(1.0, max(0.0, share)))
+        radial, middle = point - self.center, self.points[1] - self.center
+        if radial and abs(cmath.phase(radial / middle)) <= self.half_angle:
+            return abs(abs(radial) - abs(middle))
+        return min(abs(point - start), abs(point - end))
+
+
+def _rounded(point):
+    # Far under BEND_TOLERANCE: only so that equal sections are the same key for same_outline.
+    return complex(round(point.real, 5), round(point.imag, 5))
+
+
+def section_outline(face):
+    """The Curves of the edges of the section ``face``, about its centroid."""
+
+    def flat(point):
+        return complex(point.x - center.x, point.y - center.y)
+
+    center, curves = face.CenterOfMass, []
+    for edge in face.Edges:
+        first, last = edge.FirstParameter, edge.LastParameter
+        ends = flat(edge.valueAt(first)), flat(edge.valueAt(last))
+        if isinstance(edge.Curve, Part.Line):
+            curves.append(Curve(ends))
+        elif isinstance(edge.Curve, Part.Circle):
+            middle = flat(edge.valueAt((first + last) / 2))
+            curves.append(Curve((ends[0], middle, ends[1]), flat(edge.Curve.Center)))
+        else:
+            points = [flat(point) for point in edge.discretize(Deflection=BEND_TOLERANCE / 10)]
+            curves.extend(Curve(pair) for pair in zip(points, points[1:]) if pair[0] != pair[1])
+    return tuple(curves)
+
+
+@lru_cache(maxsize=256)
+def catalog_outline(values):
+    """(outline, area) of the section of SECTION_PARAMETERS ``values`` ((name, value) pairs): one for many pieces."""
+    face = build_section_face(dict(values)).Faces[0]
+    return section_outline(face), face.Area
+
+
+@lru_cache(maxsize=4096)
+def same_outline(a, b):
+    """Whether the outlines ``a`` and ``b`` are one: each point of either lies on the other, within BEND_TOLERANCE."""
+
+    def on(curves, others):
+        return all(
+            any(other.distance(point) < BEND_TOLERANCE for other in others)
+            for curve in curves
+            for point in curve.samples()
+        )
+
+    return a == b or on(a, b) and on(b, a)
+
+
+@dataclass(frozen=True)
+class Reading:
+    """A bent piece read from one of its ends.
+
+    ``lengths`` (mm): the straight before, between and after the bends, the radii, the developed length of each bend
+    and that of the piece; ``angles`` (degrees) of the bends; ``twists``: degrees the piece turns about its path from
+    the plane of each bend to that of the next one (0: a U, 180: an S); ``section``: the outline as it sits in the
+    first bend, X to its center and Y along its axis. ``axes``: to the center of that bend, along its axis and ahead,
+    where it starts, in the coordinates of the container of the piece.
+    """
+
+    lengths: list
+    angles: list
     twists: list
-    sections: tuple
+    section: tuple
     axes: tuple
 
-    def read(self, turned):
-        """(lengths, angles, twists, section) of the piece, read from end B when ``turned``.
 
-        Read from there it turns the same way about its path, and its section is seen from behind.
-        """
-        way = -1 if turned else 1
-        radii, angles = zip(*self.bends[::way])
-        low_x, high_x, low_y, high_y, xx, yy, xy, area = self.sections[way < 0]
-        if turned:
-            low_y, high_y, xy = -high_y, -low_y, -xy
-        section = (low_x, high_x, low_y, high_y, xx, yy, xy, area)
-        return [*self.straights[::way], *radii], angles, self.twists[::way], section
+@dataclass(frozen=True)
+class BentShape:
+    """What a bent piece is, wherever it is placed: its ``bends`` [(radius, angle)] from end A to end B, the area of its
+    section and its ``readings`` from end A and from end B."""
+
+    bends: list
+    area: float
+    readings: tuple
 
 
 @dataclass(frozen=True)
@@ -348,6 +461,8 @@ def warn_if_in_error(obj, shape):
         reason = shape.reason
     elif not obj.isValid():
         reason = obj.getStatusString()
+    elif lost_base(obj):
+        reason = f"{obj.Label}: the piece it is made from is gone"
     else:
         return
     App.Console.PrintWarning(
@@ -359,96 +474,127 @@ def warn_if_in_error(obj, shape):
     )
 
 
-def section_measures(section, inward):
-    """Extents (mm) of the face ``section`` about its centroid, its second moments and its area, with X looking
-    ``inward`` (degrees in the frame of the section), at the center of a bend, and Y along the axis of the bend.
-    """
-    section = section.copy()
-    section.translate(-section.CenterOfMass)
-    section.rotate(App.Vector(), App.Vector(0, 0, 1), -inward)
-    box, inertia = section.optimalBoundingBox(False), section.MatrixOfInertia
-    # By the size of the section: in mm, as its extents.
-    scale = 1 / (section.Area * box.DiagonalLength)
-    moments = (inertia.A11 * scale, inertia.A22 * scale, inertia.A12 * scale)
-    return (box.XMin, box.XMax, box.YMin, box.YMax, *moments, section.Area)
-
-
 def bent_shape(obj):
     """The BentShape of ``obj``; None when it is not bent (``bent_profile``), a BentInError when it is in error."""
-    bends = bend_list(obj)
-    if not bends:
-        return None
     piece, obj = obj, bent_profile(obj)
+    if obj is None:
+        return None
     for failed in (piece, obj):
         if not failed.isValid():
             return BentInError(failed.getStatusString())
-    custom = getattr(obj, "CustomProfile", None)
-    parameters = {name: getattr(obj, name) for name in SECTION_PARAMETERS if hasattr(obj, name)}
     try:
         runs, _ = bent_path(obj)
-        section = build_section_face(parameters, custom.Shape if custom else None)
-    except ValueError as error:
+        section = _section_of(obj)
+    except (ValueError, Part.OCCError) as error:
         return BentInError(str(error))
     # Its path or its section taken away, or its path changed, since its last recompute.
-    if sum(run.bent for run in runs) != len(bends):
+    if sum(run.bent for run in runs) != len(bend_list(obj)):
         return BentInError(f"{obj.Label}: the path of this bent piece is gone or is another one")
     if section is None:
         return BentInError(f"{obj.Label}: the custom section of this bent piece is gone")
-    section = section.Faces[0]
-    local = obj.Placement.inverse()
-    straights, inwards, carried = [0.0], [], App.Rotation()
-    for index, run in enumerate(run.placed(local) for run in runs):
+    return _read_bends(obj, runs, *section)
+
+
+def _section_of(profile):
+    """(outline, area) of the section of ``profile``, without its mirrors; None when its custom section is gone."""
+    parameters = tuple((name, getattr(profile, name)) for name in SECTION_PARAMETERS if hasattr(profile, name))
+    if profile.Family != "Custom Profile":
+        return catalog_outline(parameters)
+    # A Link whose source was deleted has no shape.
+    shape = getattr(getattr(profile, "CustomProfile", None), "Shape", None)
+    if shape is None or shape.isNull():
+        return None
+    face = build_section_face(dict(parameters), shape).Faces[0]
+    return section_outline(face), face.Area
+
+
+def _read_bends(obj, runs, outline, area):
+    """The BentShape of the bent profile ``obj`` along ``runs`` (``bent_path``)."""
+    local, last = obj.Placement.inverse(), len(runs) - 1
+    straights, bends, inwards, axes, carried = [0.0], [], [], [], App.Rotation()
+    radii = iter(bend_list(obj))
+    for index, run in enumerate(runs):
+        before = obj.OffsetA if index == 0 else 0
+        after = obj.OffsetB if index == last else 0
         if not run.bent:
-            straights[-1] += run.size
-            straights[-1] += obj.OffsetA if index == 0 else 0
-            straights[-1] += obj.OffsetB if index == len(runs) - 1 else 0
+            straights[-1] += run.size + before + after
             continue
+        radius, angle = next(radii)
+        there = run.placed(local)
         # Where the bend goes, on the section as it was at end A.
-        inward = carried.inverted().multVec(run.axis.cross(run.ahead))
-        inwards.append(math.degrees(math.atan2(inward.y, inward.x)))
-        carried = App.Rotation(run.axis, math.degrees(run.size)).multiply(carried)
+        inward = carried.inverted().multVec(there.axis.cross(there.ahead))
+        inward = math.degrees(math.atan2(inward.y, inward.x))
+        carried = App.Rotation(there.axis, math.degrees(run.size)).multiply(carried)
+        ahead, back = run.ahead_at(-before / radius), -run.ahead_at(run.size + after / radius)
+        start = (run.axis.cross(ahead), run.axis, ahead)
+        end = (back.cross(run.axis), -run.axis, back)
+        if index and runs[index - 1].bent and _goes_on(bends[-1][0] - radius, inwards[-1] - inward):
+            # One arc drawn as several edges is one bend.
+            length = math.radians(bends[-1][1]) * bends[-1][0] + math.radians(angle) * radius
+            angle += bends[-1][1]
+            bends[-1] = (length / math.radians(angle), angle)
+            axes[-1] = (axes[-1][0], end)
+            continue
+        bends.append((radius, angle))
+        inwards.append(inward)
+        axes.append((start, end))
         straights.append(0.0)
-    for mirror, normal in (("MirrorH", App.Vector(1, 0, 0)), ("MirrorV", App.Vector(0, 1, 0))):
-        if getattr(obj, mirror, False):
-            section = section.mirror(App.Vector(), normal)
-    twists = [after - before for before, after in zip(inwards, inwards[1:])]
-    sections = (section_measures(section, inwards[0]), section_measures(section, inwards[-1]))
-    curved = [index for index, run in enumerate(runs) if run.bent]
-    first, last = curved[0], curved[-1]
-    start, end = runs[first], runs[last]
-    ahead = start.ahead_at(-obj.OffsetA / bends[0][0] if first == 0 else 0)
-    back = -end.ahead_at(end.size + (obj.OffsetB / bends[-1][0] if last == len(runs) - 1 else 0))
-    axes = ((start.axis.cross(ahead), start.axis, ahead), (back.cross(end.axis), -end.axis, back))
-    return BentShape(straights, bends, twists, sections, axes)
+
+    def mirrored(point):
+        point = -point.conjugate() if getattr(obj, "MirrorH", False) else point
+        return point.conjugate() if getattr(obj, "MirrorV", False) else point
+
+    def reading(way, inward, axes):
+        turn = cmath.rect(1, -math.radians(inward))
+
+        def seen(point):
+            point = mirrored(point) * turn
+            return point if way > 0 else point.conjugate()  # From end B the section is seen from behind.
+
+        radii, angles = zip(*bends[::way])
+        developed = [radius * math.radians(angle) for radius, angle in bends[::way]]
+        # Read from end B the piece turns the same way about its path.
+        twists = [after - before for before, after in zip(inwards, inwards[1:])][::way]
+        lengths = [*straights[::way], *radii, *developed, sum(straights) + sum(developed)]
+        return Reading(lengths, list(angles), twists, tuple(curve.moved(seen) for curve in outline), axes)
+
+    return BentShape(bends, area, (reading(1, inwards[0], axes[0][0]), reading(-1, inwards[-1], axes[-1][1])))
+
+
+def _goes_on(radius, twist):
+    """Whether an arc tangent to the one before it, whose radius and plane differ by ``radius`` and ``twist``, is the
+    same bend: tangent and as large, the same way in the same plane, both have the same center."""
+    return abs(radius) < BEND_TOLERANCE and abs(_turn(twist)) < BEND_TOLERANCE
+
+
+def _turn(degrees):
+    """``degrees`` from -180 to 180."""
+    return (degrees + 180) % 360 - 180
 
 
 def bend_matches(a, b):
-    """The ways, not ``turned`` (False) and turned end for end (True), the ``BentShape`` ``b`` is bent as ``a``.
+    """The ways, not turned (0) and turned end for end (1), the ``BentShape`` ``b`` is bent as ``a``: the indexes of the
+    ``readings`` of ``b`` that are the first one of ``a``.
 
     The same bends in the same planes with the same straights between them, and the section the same way in them:
     moving and turning one piece gives the other. A mirror image is another piece unless it also is the piece turned
     over, as that of a flat piece whose section is symmetric about its bending plane.
     """
-    if len(a.bends) != len(b.bends):
+    if len(a.bends) != len(b.bends) or not math.isclose(a.area, b.area, rel_tol=SHAPE_TOLERANCE):
         return []
 
     def near(ours, theirs):
         return all(abs(x - y) < BEND_TOLERANCE for x, y in zip(ours, theirs))
 
-    lengths, angles, twists, section = a.read(False)
-    ways = []
-    for turned in (False, True):
-        other_lengths, other_angles, other_twists, other_section = b.read(turned)
-        turns = [(x - y + 180) % 360 - 180 for x, y in zip(twists, other_twists)]
-        if (
-            near(lengths, other_lengths)
-            and near(angles, other_angles)
-            and near(turns, [0.0] * len(turns))
-            and near(section[:-1], other_section[:-1])
-            and math.isclose(section[-1], other_section[-1], rel_tol=SHAPE_TOLERANCE)
-        ):
-            ways.append(turned)
-    return ways
+    ours = a.readings[0]
+    return [
+        way
+        for way, theirs in enumerate(b.readings)
+        if near(ours.lengths, theirs.lengths)
+        and near(ours.angles, theirs.angles)
+        and all(abs(_turn(x - y)) < BEND_TOLERANCE for x, y in zip(ours.twists, theirs.twists))
+        and same_outline(ours.section, theirs.section)
+    ]
 
 
 def same_bends(a, b):
@@ -472,7 +618,7 @@ def cut_moments(obj, bends):
     center = profile.Shape.Solids[0].CenterOfMass
     offset = sum(((solid.CenterOfMass - center) * solid.Volume for solid in solids), App.Vector()) * (1 / volume)
     readings = []
-    for axes in bends.axes:
+    for axes in (reading.axes for reading in bends.readings):
         first = [offset.dot(axis) for axis in axes]
         second = [
             sum(x.dot(solid.MatrixOfInertia.multVec(y)) for solid in solids) / volume
@@ -491,9 +637,8 @@ def same_cuts(a, b, ways):
         return all(abs(x - y) <= tolerance for x, y in zip(ours, theirs))
 
     return any(
-        near(first, b[turned][0], SHAPE_TOLERANCE * math.sqrt(size))
-        and near(second, b[turned][1], SHAPE_TOLERANCE * size)
-        for turned in ways
+        near(first, b[way][0], SHAPE_TOLERANCE * math.sqrt(size)) and near(second, b[way][1], SHAPE_TOLERANCE * size)
+        for way in ways
     )
 
 
@@ -740,6 +885,9 @@ def populate_ids(
 
     else:
         for sp in sel_profiles:
+            bends = bent_shape(sp)
+            if isinstance(bends, BentInError):
+                warn_if_in_error(sp, bends)
             set_profile_pid(sp, gen_profiles.next())
         for sl in sel_links:
             sl.PID = gen_links.next()

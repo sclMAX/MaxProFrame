@@ -846,7 +846,7 @@ About Bends (bent pieces, in the BOM, the CutList and the Piece Table):
 | one arc | 785.4 | 0.0 | 0.0 | R500.0 90.0° |
 | two bends | 864.2 | 0.0 | 0.0 | R100.0 90.0° / R200.0 45.0° |
 
-- Bent pieces are the same piece when their section, straight lengths, radii and angles are the same, and so are the planes of their bends and the way the section sits in them: a U and an S of the same bends are two pieces, and so is an 80x40 tube bent the flat way and the hard way. Lengths and angles within 0.05 mm and 0.05° are the same. A piece moved, rotated or turned end for end is the same piece; its mirror image is not, unless it is the same piece turned over, as with a tube bent in one plane. The left-hand and the right-hand version of a tube bent in two planes are two rows with two IDs, and so are, in general, those of an angle section.
+- Bent pieces are the same piece when their section, straight lengths, radii and angles are the same, and so are the planes of their bends and the way the section sits in them: a U and an S of the same bends are two pieces, and so is an 80x40 tube bent the flat way and the hard way. They are the same when every length, in mm, is within 0.05 mm (each straight, each radius, the developed length of each bend and that of the piece), every angle within 0.05°, and the outline of the section, as it sits in the bend, within 0.05 mm: on a large radius, a few hundredths of a degree are millimeters to cut, and another piece. An arc drawn as several edges is one bend, written once. A piece moved, rotated or turned end for end is the same piece; its mirror image is not, unless it is the same piece turned over, as with a tube bent in one plane. The left-hand and the right-hand version of a tube bent in two planes are two rows with two IDs, and so are, in general, those of an angle section.
 - The straight lengths between the bends and the planes of the bends are not in the column: two rows can show the same Length and Bends and be different pieces.
 - A cutout or a drill hole on a bent profile is that bent piece. A trim of a bent profile has no Bends yet.
 
@@ -867,7 +867,7 @@ The Ends column tells how both ends sit:
 
 Both sheets end with a Legend of these marks.
 
-A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a bent piece whose sketch was deleted; the Piece Table and Populate IDs name it too, and it gets an ID of its own. Correct it and make the lists again.
+A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a bent piece whose sketch or custom section was deleted, and a cutout whose profile was; the Piece Table and Populate IDs name it too, and it gets an ID of its own. Correct it and make the lists again.
 
 The column titles, the section titles, the stock bar titles ("used", "left", "×2 bars"), the "Yes" of Drill/Cutout and the Legend of both sheets follow the FreeCAD language (Spanish is available); the marks and IDs are the same in every language.
 
