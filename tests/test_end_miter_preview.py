@@ -10,7 +10,7 @@ from miter_helpers import keep_auto_preview, use_language
 from PySide import QtCore, QtWidgets
 from test_end_miter_geometry import CENTER, CHAINED, MiterFixture
 
-from freecad.maxproframe import create_end_miter_tool
+from freecad.maxproframe import create_end_miter_tool, miter_geometry
 from freecad.maxproframe.create_end_miter_tool import AUTO_PREVIEW_PARAM
 from freecad.maxproframe.ff_tools import get_param_group
 from freecad.maxproframe.trimmed_profile import TrimmedProfile
@@ -144,6 +144,23 @@ class TestEndMiterPreview(MiterFixture):
             self.assertFalse(trim.MiterExtend)
             self.assertAlmostEqual(trim.MiterGap.Value, 0.5)
         self.assertAlmostEqual(self.trim_of(p1).Shape.distToShape(self.trim_of(p2).Shape)[0], 0.5, places=5)
+
+    def test_refreshing_an_unchanged_panel_slices_no_profile_again(self):
+        """Faster miters S1, also before any trim exists: the panel releases what it keeps as trims do."""
+        get_param_group().SetBool(AUTO_PREVIEW_PARAM, False)
+        p1, p2 = self.profiles(CHAINED)
+        panel = self.open_panel([p1, p2])
+        self.assertEqual(self.trims(), [])
+        with patch.object(miter_geometry, "_slice", wraps=miter_geometry._slice) as sliced:
+            panel.refresh()
+            self.assertEqual(sliced.call_count, 0)
+            p1.ProfileWidth = 40.0
+            self.doc.recompute()
+            panel.refresh()
+            self.assertGreater(sliced.call_count, 0)
+        self.assertEqual({name for _doc, name in miter_geometry.SECTIONS}, {p1.Name, p2.Name})
+        self.doc.removeObject(p1.Name)
+        self.assertEqual({name for _doc, name in miter_geometry.SECTIONS}, {p2.Name})
 
     def test_removing_a_profile_removes_stale_previews_and_shows_it_again(self):
         p1, p2 = self.profiles(CHAINED)

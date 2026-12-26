@@ -15,7 +15,7 @@ Delivery: its own PR; push, PR and merge stay the user's decisions.
 - P1 [S1, S2, S3] measure, remove the repeated slices, invalidation tests, CHANGELOG. route=worker (context
   backstop); commit=31e4dfb [x] (review, verify and CI passed)
 - P2 [S1, S2] keep only the current version of each live profile and release it when the profile or its document goes
-  away; tests of L5 and L6. route=worker; commit=
+  away; tests of L5 and L6. route=worker; commit=(P2 commit; review and CI pending)
 
 ## Log
 - L1 (2026-12-26): "Me gustaria analizar puntos de mejora con respecto a rendimiento."
@@ -39,3 +39,10 @@ Delivery: its own PR; push, PR and merge stay the user's decisions.
 - L6 (gentle-ai-verify on 31e4dfb): S1, S2, S3 met, same results as ac2eeaf over 21 families, 17 edits, 17 undo and
   redo steps, reopen and twin documents. Medium finding: 128 kept versions of one profile hold 54 MB (400x16 tube) to
   about 850 MB (V-Slot 20x80), also after its document closes. Not accepted by the parent: P2.
+- L7 (P2 evidence, worker + parent, local stable 1.1.4): SECTIONS keeps the current shape of each profile with at most
+  8 path positions, reused only when isEqual, released by TrimPlacementObserver on a Shape change, a delete or a
+  closed document. V-Slot 20x80, 128 resizes: +900 MB -> +18 MB held; after closing, 916 -> 15 MB over empty and no
+  shape kept. Slices and times as in P1 (63, 219, 15; 45.2, 27.7, 15.2 s). The End Miter panel builds members too: it
+  passes its profiles and installs the observer (parent, RED 4 != 0 slices, GREEN). RED 9 failures and 1 error on P1;
+  GREEN test_miter_section_reuse 26, test_end_miter_preview 27, test_observer_lifetime 11, and the miter, notch and
+  interlock modules. L5 and L6 closed.

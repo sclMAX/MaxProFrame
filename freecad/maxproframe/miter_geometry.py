@@ -7,7 +7,6 @@ from the joint into each member.
 """
 
 import math
-from collections import OrderedDict
 
 import FreeCAD as App
 import Part
@@ -21,10 +20,12 @@ EXTENSION_LIMIT = 10.0
 REACH_DEFLECTION = 0.01
 # How far, in mm, a body end must be from the profile end to count as moved by a trim.
 MOVED_TOLERANCE = 1e-3
-# How many sliced profiles are kept for reuse: the oldest used one goes first, so closed documents are let go.
-SECTIONS_KEPT = 128
-# (shape hash, path point, path tangent) -> (profile shape, its wires there), for ``_section_wires``.
-_SECTION_WIRES = OrderedDict()
+# How many path positions of one profile keep their section: each new length of a trimmed body is another one.
+SECTIONS_PER_PROFILE = 8
+# (document name, profile name) -> (shape of the profile, {(path point, path tangent): its wires there}), for
+# ``_section_wires``. ``TrimPlacementObserver`` drops the entry of a profile that changes, is deleted or whose document
+# closes, so the only shapes kept are the ones the open documents hold.
+SECTIONS = {}
 
 
 class MiterError(RuntimeError):
@@ -32,13 +33,17 @@ class MiterError(RuntimeError):
 
 
 class Member:
-    """A profile path edge and the axis of its placed section."""
+    """A profile path edge and the axis of its placed section.
 
-    def __init__(self, edge, profile_shape):
+    ``owner`` is the profile object ``profile_shape`` is the shape of: its sections are kept for the next member. Only
+    a caller with ``TrimPlacementObserver`` installed gives it (any trim installs it), or nothing would release them.
+    """
+
+    def __init__(self, edge, profile_shape, owner=None):
         self.edge = edge
         # The section is taken at a path point the profile body covers, then moved from there to each end.
-        self.param = _section_parameter(edge, profile_shape)
-        self.section = _section(edge, profile_shape, self.param)
+        self.param = _section_parameter(edge, profile_shape, owner)
+        self.section = _section(edge, profile_shape, self.param, owner)
 
     def end(self, at_start):
         """Point, inward direction (into the member) and section centroid at one end."""
@@ -213,41 +218,51 @@ def _slice(edge, profile_shape, param):
     return profile_shape.slice(tangent, tangent.dot(point))
 
 
-def _section_wires(edge, profile_shape, param):
-    """The wires of ``_slice``, sliced once while the profile shape and the path at ``param`` stay the same.
+def _section_wires(edge, profile_shape, param, owner):
+    """The wires of ``_slice``, sliced once while the shape of the profile ``owner`` and the path at ``param`` stay.
 
-    A hash can repeat, so only the very same shape (geometry, placement and orientation) reuses its wires; the shape
-    is kept with them, so FreeCAD cannot give its identity to a new one. A recomputed profile is a new shape.
+    Only the very same shape (geometry, placement and orientation) reuses the wires kept: names can be used again, and
+    the shape kept with the wires cannot be freed and its identity given to a new one. Without ``owner`` it slices.
     """
-    key = (profile_shape.hashCode(), tuple(edge.valueAt(param)), tuple(edge.tangentAt(param)))
-    kept = _SECTION_WIRES.get(key)
+    if owner is None:
+        return _slice(edge, profile_shape, param)
+    key = (owner.Document.Name, owner.Name)
+    kept = SECTIONS.get(key)
     if kept is None or not kept[0].isEqual(profile_shape):
-        kept = _SECTION_WIRES[key] = (profile_shape, _slice(edge, profile_shape, param))
-        if len(_SECTION_WIRES) > SECTIONS_KEPT:
-            _SECTION_WIRES.popitem(last=False)
-    _SECTION_WIRES.move_to_end(key)
+        SECTIONS.pop(key, None)
+        kept = (profile_shape, {})
+    sections = kept[1]
+    position = (tuple(edge.valueAt(param)), tuple(edge.tangentAt(param)))
+    wires = sections.pop(position, None)
+    if wires is None:
+        wires = _slice(edge, profile_shape, param)
+    # Kept only once sliced (a null shape raises), the last used one at the end.
+    sections[position] = wires
+    SECTIONS[key] = kept
+    if len(sections) > SECTIONS_PER_PROFILE:
+        del sections[next(iter(sections))]
     # A face made of wires shares them: copies keep the stored ones out of reach of the callers.
-    return [wire.copy() for wire in kept[1]]
+    return [wire.copy() for wire in wires]
 
 
-def _section_parameter(edge, profile_shape):
+def _section_parameter(edge, profile_shape, owner=None):
     """Path parameter where the profile body is cut: mid-edge, or the path point nearest the body bounding box centre.
 
     End offsets can shorten the body past the path midpoint, which then lies outside the body.
     """
     param = _mid_parameter(edge)
-    if _section_wires(edge, profile_shape, param) or profile_shape.isNull():
+    if _section_wires(edge, profile_shape, param, owner) or profile_shape.isNull():
         return param
     _, points, _ = edge.distToShape(Part.Vertex(profile_shape.BoundBox.Center))
     nearest = edge.Curve.parameter(points[0][0])
     return min(max(nearest, edge.FirstParameter), edge.LastParameter)
 
 
-def _section(edge, profile_shape, param=None):
+def _section(edge, profile_shape, param=None, owner=None):
     """Profile section at ``param`` (mid-edge by default): a face, or its wires when they do not bound one."""
     param = _mid_parameter(edge) if param is None else param
     point = edge.valueAt(param)
-    wires = _section_wires(edge, profile_shape, param)
+    wires = _section_wires(edge, profile_shape, param, owner)
     if not wires:
         raise MiterError("End Miter: the profile does not cross its own path.")
     reach = profile_shape.BoundBox.DiagonalLength
