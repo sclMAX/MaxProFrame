@@ -13,7 +13,9 @@ Delivery: its own PR; push, PR and merge stay the user's decisions.
 
 ## Tasks
 - P1 [S1, S2, S3] measure, remove the repeated slices, invalidation tests, CHANGELOG. route=worker (context
-  backstop); commit=(P1 commit; review, verify and CI pending)
+  backstop); commit=31e4dfb [x] (review, verify and CI passed)
+- P2 [S1, S2] keep only the current version of each live profile and release it when the profile or its document goes
+  away; tests of L5 and L6. route=worker; commit=
 
 ## Log
 - L1 (2026-12-26): "Me gustaria analizar puntos de mejora con respecto a rendimiento."
@@ -32,3 +34,8 @@ Delivery: its own PR; push, PR and merge stay the user's decisions.
   16 new tests OK; mutants of the key, the copies and the bound are caught. Also OK: test_end_miter_geometry 7,
   test_miter_followups_geometry 8, test_miter_after_extend_cut 12, test_miter_finger_panel 21, test_end_miter_preview
   26. Limits: up to 128 profile shapes stay in memory; other FreeCAD versions only through CI.
+- L5 (native review of 31e4dfb, lineage review-cddf010b86ea1375, approved): R3-001 no test exercises the isEqual guard;
+  R4-001 the comment says closed documents are let go, but closing frees nothing. CI green (run 51966236217).
+- L6 (gentle-ai-verify on 31e4dfb): S1, S2, S3 met, same results as ac2eeaf over 21 families, 17 edits, 17 undo and
+  redo steps, reopen and twin documents. Medium finding: 128 kept versions of one profile hold 54 MB (400x16 tube) to
+  about 850 MB (V-Slot 20x80), also after its document closes. Not accepted by the parent: P2.
