@@ -672,7 +672,8 @@ class MiterRegressionTest(MiterPanelFixture):
         self.close_dialog()
         panel._recomputing = False
         # The try waiting for the recompute comes after the panel closed.
-        self.wait_for(lambda: (False, False) in tries, seconds=1.0)
+        self.assertTrue(self.wait_for(lambda: (False, False) in tries, seconds=1.0))
+        self.wait_for(lambda: False, seconds=0.1)  # Whatever that try could have queued.
 
         self.assertEqual([], panel._clicks)
         self.assertEqual([], self.interlocks())

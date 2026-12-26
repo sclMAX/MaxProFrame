@@ -37,7 +37,7 @@ user's decisions.
 - F4 [S4] speed up the top offenders from the CI durations (L6), without weakening assertions or isolation.
   F4a test_folded_bar_panel + test_drill_hole_panel; F4b interlock / miter-finger / lost-face-probe modules.
   route=2 workers in parallel (disjoint test files); commit=F4a (this commit), F4b 1d207f7
-  [CI timing pending]
+  [x] (CI green, L11)
 
 ## Log
 - L1 (2026-12-26): "PRegunta, hay manera de hacer mas eficiente la corrida de test, para que no tarde tanto?"
@@ -93,3 +93,9 @@ user's decisions.
   in one literal selects its test. R3-real-tree-assertions-pass-on-fallback: a fallback now fails those tests.
   R4-jsonl-wiped-by-rerun does not hold: the crash rerun writes to its own scratch reports directory
   (crash_diagnosis.py:108-120; checked with a real SIGSEGV and a fake gdb). No change.
+- L11 (F4 on CI, run 51964706752 on 3cdfbff, green; against L6): test_drill_hole_panel 103 -> 35 s (stable) and
+  103 -> 34 s (weekly). Total test time 1674 -> 1558 s and 1602 -> 1524 s with the same 2721 tests; about 68 s of
+  each is this module, the rest is runner noise. Slowest shard 441 -> 331 s and 532 -> 428 s, mostly runner variance.
+- L12 (native review of ead88d2..c66e9d2, lineage review-8656fecf9a354fef, approved): one suggestion,
+  R3-miter-close-wait-unasserted, applied: the test asserts that the retry ran and drains events before its checks
+  (test_miter_finger_panel 21 OK).
