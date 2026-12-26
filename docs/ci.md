@@ -53,6 +53,21 @@ project's `tests/` directory, without `.py`, package prefixes or filesystem path
 components use ASCII identifiers, with at most module, class and method.
 Empty or malformed selectors fail before launching FreeCAD or clearing reports.
 Unknown valid names produce failed unittest loader tests, never a skip or success.
+`--test` can be repeated to run several selectors in one FreeCAD process; they reach the macro comma-separated in
+`FF_TEST`.
+
+`--affected [BASE]` (default `origin/main`, not combined with `--test`) runs the test modules whose imports reach a
+file changed since BASE, uncommitted and untracked files included (`ci/affected_tests.py`, a static `ast` import
+graph of `tests/` and `freecad/maxproframe/`). Changes it cannot map run the full suite and print the reason:
+`ci/`, `freecad/maxproframe/resources/`, `__init__.py`, `init.py`, `init_gui.py`, non-Python files in `freecad/`,
+unparsable modules and anything outside the graph (`.github/`, `tools/`, `package.xml`). Changes to `docs/`, `odd/`
+and Markdown files only run nothing and exit 0 before FreeCAD starts; an unknown BASE exits 1.
+`python3 ci/affected_tests.py --explain [--base BASE | --paths PATH...]` shows the selection and its import chains.
+
+Each run writes `durations.json` beside `tests.log` (per test: id, module, class, seconds with setUp and tearDown,
+outcome; per module: seconds, tests, class fixture seconds) and ends `tests.log` with the slowest tests and modules.
+The macro's stdout stays the JSON summary alone. CI uploads `durations.json` of every shard as the
+`test-durations-<target>-shard-<n>` artifact, also when the run passes.
 
 Without `--test`, discovery still runs the entire suite, even if `FF_TEST` was
 inherited. The wrapper forwards only an explicit selection to the existing macro

@@ -20,10 +20,10 @@ user's decisions.
 
 ## Tasks
 - F1 [S2] per-test durations in run-tests.FCMacro / run_tests.py, report + output summary, CI artifact, host tests.
-  route=worker (parallel with F2); commit=
+  route=worker (parallel with F2); commit=267b704 [x]
 - F2 [S3] change-based module selection (static import graph of tests/ and freecad/), run_tests.py option, multiple
-  modules per run, fallback, host tests. route=worker (parallel with F1); commit=
-- F3 [S1, S2, S3] docs: docs/local-freecad-testing.md and docs/ci.md. route=parent; commit=
+  modules per run, fallback, host tests. route=worker (parallel with F1); commit=11cd0d3 [x]
+- F3 [S1, S2, S3] docs: docs/local-freecad-testing.md and docs/ci.md. route=parent; commit=(F3 commit) [x]
 - F4 [S4] measure a full local run with F1, then speed up the top offenders (shared setup, cheaper language switch).
   route=tbd after data; commit=
 
@@ -34,3 +34,9 @@ user's decisions.
   wrote: "implementa todas las medidas para mejorar el tiempo".
 - L3 (evidence): single local process hit 40 min at 2236/2686 tests; 2 local shards ~16-45 min; CI ~9-10 min.
   Existing: ci/tests/test_shards.py, ci/tests/test_test_selection.py, ci/changed_files.py (CI change planning).
+- L4 (F1+F2 evidence): host suite `python3 -m unittest discover -s ci/tests` 295 OK after integration; the parent
+  kept the macro's stdout and stderr contracts (summary JSON alone on stdout, stderr empty): the slowest lists go to
+  tests.log only. test_policy pin counts updated for the new upload step (3 upload-artifact pins, 10 uses lines).
+  Native smoke: `--test test_profile_factory --test test_path_selection_filter` ran 42 tests, durations.json with 2
+  modules, stdout.log empty. `--paths freecad/maxproframe/profile_factory.py` selects 150 of 210 modules (static
+  coupling profile -> view_restore -> profile_factory): the gain is largest for test, helper and docs changes.
