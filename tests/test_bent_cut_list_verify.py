@@ -13,6 +13,7 @@ from test_profile_chain import BEND, TUBE, line
 from freecad.maxproframe import profile_factory
 from freecad.maxproframe._utils import get_profiles_and_links_from_document
 from freecad.maxproframe.create_bom import make_bom_from_objects
+from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.piece_table import table_rows
 from freecad.maxproframe.populate_ids import populate_ids
 from freecad.maxproframe.profile_pattern import make_profile_pattern
@@ -158,7 +159,201 @@ class TestNeverValid(BentListCase):
         self.assertEqual(self.rows(bom, 3, "EJ"), [["0.0", "1"]] * 3)
 
 
-class TestBaseGone(BentListCase):
+class InErrorCase(BentListCase):
+    def assert_in_error(self, lost, sound, bends=None):
+        """Every list names each piece of ``lost`` once and keeps it apart, the ``sound`` one too, never stopping."""
+        pieces = [*lost, sound]
+        apart = [str(k) for k in range(1, len(pieces) + 1)]
+        everything, links = get_profiles_and_links_from_document(doc=self.doc)
+        for grouped in (True, False):
+            with mock.patch.object(App.Console, "PrintWarning") as warning:
+                populate_ids(
+                    pieces, [], everything, links, "all_numbers", False, grouped, False, False, "fill_selection"
+                )
+            self.assertEqual([piece.PID for piece in pieces], apart)
+            self.assert_told(warning, lost)
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            bom, cuts = self.lists(*pieces)
+        self.assert_told(warning, lost)
+        self.assertEqual([row[0] for row in self.rows(bom, 3, "J")], ["1"] * len(pieces))
+        self.assertEqual(sorted(text for text in self.column(cuts, "C").values() if text in apart), apart)
+        with (
+            mock.patch("freecad.maxproframe.piece_table.view_sources", side_effect=lambda view: view),
+            mock.patch.object(App.Console, "PrintWarning") as warning,
+        ):
+            rows, _, _ = table_rows([pieces])
+        self.assert_told(warning, lost)
+        self.assertEqual([row[0] for row in rows], apart)
+        if bends is not None:
+            self.assertEqual([row[-1] for row in rows], bends)
+            self.assertEqual(
+                sorted(t for t in self.column(bom, "O").values() if t != "Bends"), sorted(filter(None, bends))
+            )
+
+    def assert_told(self, warning, lost):
+        start = WARNING.split("({})")[0]
+        told = [call.args[0] for call in warning.call_args_list]
+        self.assertEqual(
+            sorted(text[: len(start.format(piece.Label))] for text, piece in zip(told, lost)),
+            sorted(start.format(piece.Label) for piece in lost),
+        )
+        self.assertEqual(len(told), len(lost))
+
+
+class TestBrokenTarget(InErrorCase):
+    BREAKS = {
+        "no object": lambda piece, path: setattr(piece, "Target", None),
+        "no edge name": lambda piece, path: setattr(piece, "Target", (path, [])),
+        "an edge that is gone": lambda piece, path: setattr(piece, "Target", (path, ["Edge9"])),
+        "an empty path": lambda piece, path: setattr(path, "Shape", Part.Shape()),
+        # The pole of a sphere: OCC gives no curve for it.
+        "an edge without curve": lambda piece, path: (
+            setattr(path, "Shape", Part.makeSphere(10)),
+            setattr(piece, "Target", (path, [edge_without_curve(path)])),
+        ),
+    }
+
+    def test_a_broken_target_is_listed_in_error(self):
+        for name, steps in (("straight", [500]), ("arc", [(500, 90, 0)]), ("chain", SPACE)):
+            for how, break_target in self.BREAKS.items():
+                for recompute in (False, True):
+                    with self.subTest(name, how=how, recompute=recompute):
+                        lost = [self.bent(steps), self.bent(steps)]
+                        sound = self.bent(steps)
+                        for piece in lost:
+                            break_target(piece, piece.Target[0])
+                        if recompute:
+                            self.doc.recompute()
+                        self.assert_in_error(lost, sound)
+
+    def test_a_straight_bar_that_was_never_valid(self):
+        path = self.route([500])
+        (piece,) = profile_factory.make_profile([(path, [])], **TUBE)
+        piece.Target = (path, ["Edge9"])
+        self.doc.recompute()
+        self.assert_in_error([piece], self.straight(500))
+
+    def test_a_bar_without_a_path_is_sound(self):
+        """Its length is written by hand: it has no Target at all."""
+        bar = self.straight(500)
+        bar.Target = None
+        bar.removeProperty("Target")
+        self.doc.recompute()
+        self.assertTrue(bar.isValid())
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.number(bar, self.straight(500)), ["1", "1"])
+        warning.assert_not_called()
+
+
+def edge_without_curve(path):
+    """The name of the edge of ``path`` without a curve."""
+    for index, edge in enumerate(path.Shape.Edges, 1):
+        try:
+            edge.Curve
+        except TypeError:
+            return f"Edge{index}"
+    raise AssertionError("every edge has a curve")
+
+
+class TestOneArcInError(InErrorCase):
+    HALVES = [100, (150, 45, 0), (150, 45, 0), 200]
+
+    def test_a_split_arc_in_error_is_one_bend_while_its_path_is_there(self):
+        lost, sound = self.bent(self.HALVES), self.bent(self.HALVES)
+        lost.OffsetA = -5000  # More than its end has: refused, the path is as it was.
+        self.doc.recompute()
+        self.assertFalse(lost.isValid())
+        self.assert_in_error([lost], sound, ["R150.0 90.0°"] * 2)
+
+    def test_the_lists_of_bends_may_have_one_entry_per_bend(self):
+        """As profile.py is to write them: the same piece as one with an entry per edge, named so without its path."""
+        steps = [*self.HALVES, (200, 30, 90), (200, 30, 0), 120]
+        merged, split = self.bent(steps), self.bent(steps)
+        bends = [(150.0, 90.0), (200.0, 60.0)]
+        order = bends if split.BendRadii[0] < 175 else bends[::-1]
+        merged.BendRadii, merged.BendAngles = map(list, zip(*order))
+        # As a document saved before has them.
+        halves = [(radius, angle / 2) for radius, angle in order for _ in range(2)]
+        split.BendRadii, split.BendAngles = map(list, zip(*halves))
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.number(merged, split), ["1", "1"])
+        warning.assert_not_called()
+        self.doc.removeObject(merged.Target[0].Name)
+        text = " / ".join(f"R{radius} {angle}°" for radius, angle in order)
+        self.assert_in_error([merged], split, [text] * 2)
+
+
+class TestSmallCurves(BentListCase):
+    def test_a_segment_that_rounds_to_no_length(self):
+        """Two corners 2e-6 mm apart in the drawn section."""
+        corners = ((0, 0), (40, 0), (40, 20), (40 - 2e-6, 20), (0, 20), (0, 0))
+        section = self.doc.addObject("Part::Feature", "Section")
+        section.Shape = Part.Face(Part.makePolygon([App.Vector(*corner) for corner in corners]))
+        path = self.sketch(BEND)
+        pieces = [self.custom(path, section) for _ in range(3)]
+        pieces[1].RotationAngle, pieces[2].RotationAngle = 180, 90
+        self.doc.recompute()
+        self.assertEqual(self.number(*pieces), ["1", "1", "2"])
+
+
+class TestLinksInError(InErrorCase):
+    def test_the_piece_table_names_a_piece_once_whatever_its_links(self):
+        lost, sound = self.bent([(500, 90, 0)]), self.straight(500)
+        lost.PID, sound.PID = "1", "2"
+        links = []
+        for _ in range(3):
+            link = self.doc.addObject("App::Link", "Copy")
+            link.LinkedObject = lost
+            link.addProperty("App::PropertyString", "PID", "MaxProFrame", "Profile ID").PID = "1"
+            links.append(link)
+        lost.Target = None
+        for pieces in ([lost, *links, sound], [*links, sound]):
+            with (
+                mock.patch("freecad.maxproframe.piece_table.view_sources", side_effect=lambda view: view),
+                mock.patch.object(App.Console, "PrintWarning") as warning,
+            ):
+                rows, _, _ = table_rows([pieces])
+            self.assert_told(warning, [lost])
+            self.assertEqual([(row[2], row[-1]) for row in rows], [(str(len(pieces) - 1), "R500.0 90.0°"), ("1", "")])
+
+
+class TestBaseGone(InErrorCase):
+    def mitered(self, body):
+        """An End Miter of ``body``, a bar of 500 mm along X, against a bar across its end."""
+        across = self.doc.addObject("Part::Feature", "Across")
+        across.Shape = Part.makeLine(App.Vector(500, 0, 0), App.Vector(500, 400, 0))
+        (post,) = profile_factory.make_profile([(across, [])], **TUBE)
+        self.doc.recompute()
+        trim = make_end_miter_profile(body, [post])
+        self.doc.recompute()
+        self.assertTrue(trim.isValid())
+        return trim
+
+    def test_a_trim_without_its_base_and_a_cutout_over_it(self):
+        def trim():
+            return self.mitered(self.straight(500))
+
+        def cut_trim():
+            return self.cutout(self.mitered(self.straight(500)), App.Vector(250, 0, 0))
+
+        def base(piece):
+            return piece if hasattr(piece, "TrimmedBody") else piece.baseObject[0]
+
+        for name, make in (("trim", trim), ("cutout over a trim", cut_trim)):
+            for recompute in (False, True):
+                with self.subTest(name, recompute=recompute):
+                    lost, sound = [make(), make()], make()
+                    for piece in lost:
+                        self.doc.removeObject(base(piece).TrimmedBody.Name)
+                    if recompute:
+                        self.doc.recompute()
+                    self.assert_in_error(lost, sound)
+        with self.subTest("the trim under the cutout"):
+            lost, sound = [cut_trim(), cut_trim()], cut_trim()
+            for piece in lost:
+                self.doc.removeObject(piece.baseObject[0].Name)
+            self.assert_in_error(lost, sound)
+
     def test_a_cutout_whose_profile_was_deleted_is_listed_in_error(self):
         for name in ("straight", "bent"):
             for recompute in (False, True):

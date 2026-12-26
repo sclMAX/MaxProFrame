@@ -28,8 +28,6 @@ from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
 from freecad.maxproframe.cut_ends import ONE_SQUARE, PARALLELOGRAM, TRAPEZOID, cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
 from freecad.maxproframe.populate_ids import (
-    BentShape,
-    bend_list,
     bent_shape,
     int_to_letters,
     letters_to_int,
@@ -86,12 +84,12 @@ BENDS_TEXT = re.compile(r"R\d+\D\d \d+\D\d°( / R\d+\D\d \d+\D\d°)*")
 NO_NUMBER = math.inf
 
 
-def bends_text(obj, shape):
-    """The bends of the piece ``obj`` of ``bent_shape`` ``shape``, in order: ``R100.0 90.0° / R150.0 45.0°``.
+def bends_text(shape):
+    """The bends of a piece of ``bent_shape`` ``shape``, in order: ``R100.0 90.0° / R150.0 45.0°``.
 
     Empty when it is not bent; those of its last valid recompute when it is in error.
     """
-    bends = shape.bends if isinstance(shape, BentShape) else bend_list(obj)
+    bends = () if shape is None else shape.bends
     return " / ".join(f"R{radius:.1f} {angle:.1f}°" for radius, angle in bends)
 
 
@@ -157,6 +155,8 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["material"] = obj.Material
         p["length"] = f"{obj.DevelopedLength.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = "", "", ""
+        p["bent_shape"] = bent_shape(obj)
+        warn_if_in_error(obj, p["bent_shape"])
         p["cutout"] = translate("MaxProFrame", "Yes")
         p["approx_weight"] = str(obj.ApproxWeight)
         p["price"] = str(obj.Price)
@@ -181,7 +181,7 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["length"] = f"{obj.Length.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = cut_ends(obj)
         p["bent_shape"] = bent_shape(obj)
-        p["bends"] = bends_text(obj, p["bent_shape"])
+        p["bends"] = bends_text(p["bent_shape"])
         warn_if_in_error(obj, p["bent_shape"])
         p["cutout"] = translate("MaxProFrame", "Yes") if obj.Cutout else ""
         p["approx_weight"] = str(obj.ApproxWeight)

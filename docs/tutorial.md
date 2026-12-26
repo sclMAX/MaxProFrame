@@ -867,7 +867,7 @@ The Ends column tells how both ends sit:
 
 Both sheets end with a Legend of these marks.
 
-A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a bent piece whose sketch or custom section was deleted, and a cutout whose profile was; the Piece Table and Populate IDs name it too, and it gets an ID of its own. Correct it and make the lists again.
+A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a piece whose path (or an edge of it) or custom section was deleted, and a cutout or trim whose base was; the Piece Table and Populate IDs name it too, and it gets an ID and a row of its own. Correct it and make the lists again.
 
 The column titles, the section titles, the stock bar titles ("used", "left", "×2 bars"), the "Yes" of Drill/Cutout and the Legend of both sheets follow the FreeCAD language (Spanish is available); the marks and IDs are the same in every language.
 

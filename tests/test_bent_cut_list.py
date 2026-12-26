@@ -558,7 +558,7 @@ class TestPiecesInError(BentListCase):
     def assert_listed_in_error(self, make, lose, recompute):
         """A piece of ``make`` that ``lose`` leaves without its path: in every list, told, and no other's equal."""
         lost, sound = make(), make()
-        length, bends = f"{lost.Length.Value:.1f}", bends_text(lost, bent_shape(lost))
+        length, bends = f"{lost.Length.Value:.1f}", bends_text(bent_shape(lost))
         lose(lost)
         if recompute:
             self.doc.recompute()

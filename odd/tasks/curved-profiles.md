@@ -261,3 +261,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   Advisories for the T4 worker: _never_bent catches only ValueError, so a straight profile with a broken Target may stop
   the lists; Populate IDs does not name a cutout or trim without its base; an arc in several edges shows them again once
   in error; a rounded segment of no length; lost trim bases untested.
+- L35 (T4 follow-up of L34, worker): a broken Target of any profile is listed in error and never stops the lists; every
+  piece in error, also trims, cutouts and Folded Bars, is named and has its own ID and row; a split arc is one bend while
+  its path can be read (the saved lists get one entry per bend in T3e); one warning per piece in the piece table. RED per
+  item; GREEN 24 list modules on 4dfcf8e 316 OK. To enable after T3e: test_a_split_arc_without_its_path_is_one_bend.
