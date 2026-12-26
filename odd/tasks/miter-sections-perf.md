@@ -13,7 +13,7 @@ Delivery: its own PR; push, PR and merge stay the user's decisions.
 
 ## Tasks
 - P1 [S1, S2, S3] measure, remove the repeated slices, invalidation tests, CHANGELOG. route=worker (context
-  backstop); commit=
+  backstop); commit=(P1 commit; review, verify and CI pending)
 
 ## Log
 - L1 (2026-12-26): "Me gustaria analizar puntos de mejora con respecto a rendimiento."
@@ -25,3 +25,10 @@ Delivery: its own PR; push, PR and merge stay the user's decisions.
   in test_interlock_face_links, 21 of 51 s in test_miter_finger_panel; 429 calls of miter_planes in one module.
   Callers: trimmed_profile.py:523 (execute), describe.py:294, miter_finger_interlock.py:357. Each call builds new
   Member objects (_stretch_member); _section_parameter slices once only to test that the section is not empty.
+- L4 (P1 evidence, worker, local stable 1.1.4, one run each): test_miter_finger_interlock 89.0 -> 44.1 s (1722 -> 63
+  slices), test_extend_cut_lost_face_probes 63.6 -> 28.2 s (2932 -> 219), test_interlock_face_links 38.8 -> 15.2 s
+  (858 -> 15): 191.4 -> 87.5 s. A cache of 128 entries in miter_geometry._section_wires, keyed by shape hash, path
+  point and tangent, confirmed with isEqual against a shape it keeps alive; callers get copies. RED slice counts, then
+  16 new tests OK; mutants of the key, the copies and the bound are caught. Also OK: test_end_miter_geometry 7,
+  test_miter_followups_geometry 8, test_miter_after_extend_cut 12, test_miter_finger_panel 21, test_end_miter_preview
+  26. Limits: up to 128 profile shapes stay in memory; other FreeCAD versions only through CI.
