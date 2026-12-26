@@ -56,3 +56,28 @@ python3 ci/run_tests.py --freecad-bin /path/to/weekly/squashfs-root/AppRun --rep
 ```
 
 Extract each AppImage in its own empty directory with `./FreeCAD_<...>.AppImage --appimage-extract`.
+
+The full suite takes about 45 minutes on a desktop in two local shards, and about 10 minutes on CI, where every
+shard has its own machine. Work with the two speeds:
+
+1. **While you work, run only the modules your change reaches.** `--affected` compares the branch with
+   `origin/main` (or the base you give it), adds uncommitted and untracked files, and runs the test modules whose
+   imports reach a changed file:
+
+   ```bash
+   python3 ci/run_tests.py --freecad-bin /path/to/1.1.4/squashfs-root/AppRun --reports /tmp/reports-stable --affected
+   python3 ci/affected_tests.py --explain            # which modules, and why, without running them
+   ```
+
+   A change it cannot map to modules (anything in `ci/`, the resources, the init files, a non-Python file in
+   `freecad/`) runs the full suite and says why. A doc a test reads, such as `docs/scripting.md`, runs that test;
+   a change to other docs only runs nothing. `--test` can also be given several times to run a hand-picked list;
+   a test named twice runs once.
+2. **Run the full suite on CI.** Push the branch and open a draft pull request: every push runs the whole suite on
+   stable and weekly. Run it locally only when CI cannot.
+
+Every run writes `durations.json` to its reports directory (each test's seconds, setUp and tearDown included, and
+each module's total with its class fixtures) and ends `tests.log` with the 15 slowest tests and the 10 slowest
+modules. `durations.jsonl` beside it gets each test as it finishes, so a killed or crashed run keeps the ones it
+finished. CI keeps `durations.json` and `durations.jsonl` of each shard as the `test-durations-<target>-shard-<n>` artifact. See
+[CI](ci.md) for the selection rules.
