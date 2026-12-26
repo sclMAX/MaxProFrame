@@ -31,10 +31,10 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 
 ## Tasks
 - T1 [S1] phase 0 guard: `make_profile` and the Create Profile panel refuse curved edges; tests; CHANGELOG.
-  route=inline (headless) + explore for the panel; commit=21c4311 (full suite pending, running in a worktree)
+  route=inline (headless) + explore for the panel; commit=21c4311 [x] (full suite green on CI run 51957160897, PR #236)
 - T2 [S2, S4] bent profile on one circular arc: swept solid, developed length on the centroid axis, reported Length,
   Bend radius/angle properties, A/B gizmo on the arc ends; S1 guard relaxed to circular arcs. route=worker (context
-  backstop); commit=6c7c717, 393c441 [verify passed on 6c7c717]
+  backstop); commit=6c7c717, 393c441 [x] (verify passed, review approved, CI green 3ea0596)
 - T2f [S2, S4] review follow-ups of T2 (advisory, lineage review-73b830667cb2f106): reversed / wire-reversed arcs
   and arcs on solid faces covered by tests (R3-arc-frame-coverage); gizmo coords shrink when an arc becomes straight
   (R3-gizmo-stale-coords, setNum); OffsetA+OffsetB that leave an angle <= 0 or > 360 deg refused
