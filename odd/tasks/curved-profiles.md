@@ -40,8 +40,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   (R3-gizmo-stale-coords, setNum); OffsetA+OffsetB that leave an angle <= 0 or > 360 deg refused
   (R3-offset-angle-unguarded); arc-to-line transition test (R3-stale-bend-length-on-path-change); the verifier's
   regression tests (L11: reversed/tilted arcs, arcs of a filleted solid, asymmetric section on its centroid, retarget
-  to a line); OffsetA/OffsetB measured on the neutral axis (L12). route=worker; commit=(T2f commit; review, verify and CI
-  pending)
+  to a line); OffsetA/OffsetB measured on the neutral axis (L12). route=worker; commit=f5247a6 (review and verify
+  passed) + marker fix (L14); CI pending
 - T3 [S3, S4] tangent chain as one bent piece (default) or one piece per edge; design after exploring the Folded Bar
   model (folded_bar.py, folded_chain.py). route=tbd; commit=
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -112,3 +112,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   test_length_restore 10 OK. Straight profiles byte-identical to before (status, properties, BREP, gizmo). Did not
   hold: R3-gizmo-stale-coords (the coordinates are rebuilt each time) and R3-stale-bend-length-on-path-change; both
   have a transition test now. Arc frames were already right: tests added.
+- L14 (T2f verify + review): native review review-f1906289c28ff22c approved, no findings. gentle-ai-verify on f5247a6:
+  no blocking finding; 11 sections x 11 offset pairs change Length by exactly A+B and match volume / area; refused
+  offsets change nothing and recover; straight, untargeted and custom profiles equal to 00d71d4. F1 (recomputing a
+  selected bent profile hid its A/B markers) fixed by the parent, RED/GREEN, test_curved_profile 26 OK; it also keeps
+  them for straight profiles when an offset changes. Open: F2 markers misplaced after a retarget to a straight edge
+  with Target set before AttachmentSupport (line to line has it too, before this feature); F3 markers move to refused
+  offsets; F4 BOM and cut list include Invalid profiles without a warning (0 mm or last valid length) -> look at it
+  in T4.

@@ -161,6 +161,14 @@ class TestOffsetLimits(BentCase):
             with self.subTest(offset_a=offset_a, offset_b=offset_b):
                 self.assert_refused_then_recovers(offset_a, offset_b, "more than 360 degrees")
 
+    def test_a_profile_refused_on_its_first_recompute_has_no_length(self):
+        (profile,) = profile_factory.make_profile([(self.sketch, ["Edge1"])], "Square Hollow", "40x3.0")
+        profile.OffsetA = -2 * RADIUS * QUARTER
+        self.doc.recompute()
+        self.assertIn("Invalid", profile.State)
+        self.assertTrue(profile.Shape.isNull())
+        self.assertEqual((profile.Length.Value, profile.ApproxWeight, profile.Price), (0, 0, 0))
+
     def test_offsets_up_to_the_limits_are_built(self):
         area = self.section_area()
         full = (RADIUS + 20) * 4 * QUARTER
@@ -343,6 +351,21 @@ class TestBentGizmo(BentCase):
         profile.OffsetX = -20.0
         self.doc.recompute()
         self.assert_gizmo(profile, profile.ViewObject.Proxy, RADIUS - 20)
+
+    def test_a_selected_profile_keeps_its_markers_when_it_is_recomputed(self):
+        profile = self.make()
+        provider = profile.ViewObject.Proxy
+        provider.addSelection(self.doc.Name, profile.Name, "", None)
+        shown = provider.helpersSwitch.whichChild.getValue()
+        profile.ProfileWidth = 60.0
+        self.doc.recompute()
+        self.assertEqual(provider.helpersSwitch.whichChild.getValue(), shown)
+        provider.clearSelection(self.doc.Name)
+        hidden = provider.helpersSwitch.whichChild.getValue()
+        self.assertNotEqual(hidden, shown)
+        profile.ProfileWidth = 40.0
+        self.doc.recompute()
+        self.assertEqual(provider.helpersSwitch.whichChild.getValue(), hidden)
 
     def test_direction_line_of_a_path_that_becomes_straight_has_two_points(self):
         profile = self.make()

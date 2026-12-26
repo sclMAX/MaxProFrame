@@ -1461,12 +1461,14 @@ class ViewProviderProfile:
         vobj.Proxy = self
 
     def _ensureHelpers(self):
+        shown = coin.SO_SWITCH_NONE
         if hasattr(self, "helpersSwitch") and self.helpersSwitch:
+            shown = self.helpersSwitch.whichChild.getValue()  # A selected profile keeps its markers.
             self.ViewObject.RootNode.removeChild(self.helpersSwitch)
             self.helpersSwitch = None
 
         self.helpersSwitch = coin.SoSwitch()
-        self.helpersSwitch.whichChild = coin.SO_SWITCH_NONE
+        self.helpersSwitch.whichChild = shown
 
         sph_d = max(self.Object.Width.Value, self.Object.Height.Value) / 6
         font_size = int(1.4 * max(self.Object.Width.Value, self.Object.Height.Value))
