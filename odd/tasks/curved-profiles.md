@@ -52,7 +52,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   backstop); commit=7f03b3e (review approved; verify: B1 and B2 open, see
   T3c)
 - T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
-- T3d [S3, S4, S10] advisories of L23 and the verifier's findings on T3c. route=after verify; commit=
+- T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=after verify; commit=
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -196,3 +196,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   R3-bend-roll-pattern-axes; R3-inverted-tilt-section-unasserted; R3-closed-chain-by-picks-unproved;
   R2-any-list-hides-side-effect, R2-double-set-edges-unexplained, R2-guidance-refresh-regroups-state,
   R2-panel-overwrites-list-widget-captions, R2-translate-sources-not-literal. R3-loop-corner-notice-false: fixed in T3c.
+- L24 (2026-12-26, user decision): one piece per edge in a tilted sketch: "Alinear también los rectos de esa cadena
+  (recomendado)": "Los rectos tangentes a una curva toman la orientación de la curva, así las caras coinciden para
+  soldar. Los demás perfiles rectos no cambian."
