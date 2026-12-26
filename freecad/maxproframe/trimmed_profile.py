@@ -19,6 +19,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.ff_tools import ICONPATH, translate
 from freecad.maxproframe.miter_geometry import (
+    SECTIONS,
     TOLERANCE,
     Member,
     MiterError,
@@ -128,9 +129,15 @@ class TrimPlacementObserver:
     A link to those Parts would make a cycle (the trim lives in the Part of its body), so the next recompute
     of the document is what moves the cut. A placement set again to where the trim already saw it (an
     expression recomputing its Part after the trim) leaves the trim alone.
+
+    It also releases what is kept by object name: the sections of a profile whose shape changes, and everything of an
+    object deleted or whose document closes.
     """
 
     def slotChangedObject(self, obj, prop):
+        if prop == "Shape":
+            SECTIONS.pop((obj.Document.Name, obj.Name), None)
+            return
         # Opening a document sets every placement: the trims saved with it are already where they belong.
         if prop != "Placement" or getattr(obj.Document, "Restoring", False):
             return
@@ -141,7 +148,7 @@ class TrimPlacementObserver:
                 trim.touch()
 
     def slotDeletedObject(self, obj):
-        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START):
+        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START, SECTIONS):
             kept.pop((obj.Document.Name, obj.Name), None)
 
     def slotUndoDocument(self, doc):
@@ -151,7 +158,7 @@ class TrimPlacementObserver:
         remember_target_faces(doc)
 
     def slotDeletedDocument(self, doc):
-        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START):
+        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START, SECTIONS):
             for key in [key for key in kept if key[0] == doc.Name]:
                 del kept[key]
 
@@ -503,7 +510,9 @@ class TrimmedProfile:
             return None
         try:
             member = Member(
-                Part.LineSegment(origin + axis * base_reach[0], origin + axis * base_reach[1]).toShape(), profile.Shape
+                Part.LineSegment(origin + axis * base_reach[0], origin + axis * base_reach[1]).toShape(),
+                profile.Shape,
+                profile,
             )
             if not member.section.Faces:
                 return None
@@ -778,14 +787,15 @@ class TrimmedProfile:
     def _miter_member(self, body):
         target = self.getTarget(body)
         edge = target[0].getSubObject(target[1][0])
-        return Member(edge, get_profile_from_trimmedbody(body).Shape)
+        profile = get_profile_from_trimmedbody(body)
+        return Member(edge, profile.Shape, profile)
 
     def _stretch_member(self, body):
         """The member of ``body`` along its real stretch: End Miter meets bodies where they end, trims included."""
         target = self.getTarget(body)
         edge = target[0].getSubObject(target[1][0])
-        profile_shape = get_profile_from_trimmedbody(body).Shape
-        return Member(real_stretch(edge, body.Shape, profile_shape), profile_shape)
+        profile = get_profile_from_trimmedbody(body)
+        return Member(real_stretch(edge, body.Shape, profile.Shape), profile.Shape, profile)
 
     def _update_structure_data(self, obj):
         prof = get_profile_from_trimmedbody(obj)

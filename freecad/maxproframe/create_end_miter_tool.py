@@ -29,7 +29,7 @@ from freecad.maxproframe.miter_joints import find_joints
 from freecad.maxproframe.profile_chain import chain_problem, refuse_chain
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
-from freecad.maxproframe.trimmed_profile import TrimmedProfile, ViewProviderTrimmedProfile
+from freecad.maxproframe.trimmed_profile import TrimmedProfile, ViewProviderTrimmedProfile, ensure_observer
 from freecad.maxproframe.ui_forms import load_form
 
 # Remembered state of the panel's "Update automatically" check box.
@@ -376,6 +376,7 @@ class EndMiterTaskPanel:
     def analysis(self):
         """(usable members, joints, skipped points, errors); joints and points index ``usable``."""
         usable, measured, errors = [], [], []
+        ensure_observer()  # No trim may be there yet to release the sections the members keep.
         for obj in self.members:
             problem = chain_problem(obj)
             if problem is not None:
@@ -385,7 +386,8 @@ class EndMiterTaskPanel:
                 profile = _base_profile(obj)
                 sketch, subs = profile.Target
                 # Joints are found where the shown bodies end: a trimmed profile may end away from its path ends.
-                member = Member(real_stretch(sketch.getSubObject(subs[0]), obj.Shape, profile.Shape), profile.Shape)
+                stretch = real_stretch(sketch.getSubObject(subs[0]), obj.Shape, profile.Shape)
+                member = Member(stretch, profile.Shape, profile)
             except Exception as error:
                 errors.append(f"{obj.Label}: {error}")
                 continue
