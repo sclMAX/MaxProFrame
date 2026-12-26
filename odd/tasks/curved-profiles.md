@@ -50,6 +50,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T3a [S3, S4, S10, S11] geometry and headless: one Profile over a tangent chain (several edges in Target), pure
   chain grouping, make_profile option, developed length, unsupported tools refuse a chain. route=worker (context
   backstop); commit=(T3a commit; review, verify and CI pending)
+- T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=after verify; commit=
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -149,3 +150,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   chain. Open: the joint stays on the straight chosen at creation; an all-arc ring opened at its joint becomes a valid
   open piece; cut_ends on a chain (T4); describe omits a bevel set on a chain; agent_tools.make_profile has no
   one_piece argument (T8).
+- L18 (T3a native review, lineage review-44c69a54c4dd6c7d over e0adac2..bc2a417, tier high, four lenses, approved).
+  Advisories for T3c: R3-arc-ring-opened-silently (an all-arc ring opened at its joint stays valid);
+  R3-cutout-refusal-at-creation-unproved (a cutout may be made before it is refused); R4-chain-refusal-lost-with-path
+  (after the sketch is deleted the piece is no longer seen as a chain); R3-loop-corner-warning-wrong (a teardrop loop
+  warns of separate pieces though it is one); R2-middle-run-blames-offset-b; R2-describe-reuses-refusal-text;
+  R2-bent-path-none-contract (docstring).
