@@ -27,7 +27,8 @@ user's decisions.
 - F5 [S2, S3] native review advisories (lineage review-e83fd4470567acf8, approved): `__init__.py` nodes named with
   their `__init__` segment make --affected under-select through package imports (R3-init-package-edges); durations
   lost when a run is killed or crashes: append per test, aggregate at the end (R4-001); host test wall-clock upper
-  bound can flake (R3-durations-wallclock-upper-bound). route=tbd; commit=
+  bound can flake (R3-durations-wallclock-upper-bound); verifier blocker B1 (L5); a repeated selector runs twice
+  (FU1). route=worker; commit=
 - F4 [S4] measure a full local run with F1, then speed up the top offenders (shared setup, cheaper language switch).
   route=tbd after data; commit=
 
@@ -44,3 +45,11 @@ user's decisions.
   Native smoke: `--test test_profile_factory --test test_path_selection_filter` ran 42 tests, durations.json with 2
   modules, stdout.log empty. `--paths freecad/maxproframe/profile_factory.py` selects 150 of 210 modules (static
   coupling profile -> view_restore -> profile_factory): the gain is largest for test, helper and docs changes.
+- L5 (F1-F3 verify, gentle-ai-verify on c88e09a): S1 met with a caveat, S2 met (native 2-module run: 30 tests,
+  durations.json, stdout.log empty; host suite 295 OK), S3 UNMET - blocker B1: the import graph misses tests that
+  reach code or docs without an import statement: test_headless_import (HEADLESS_MODULES imported in a child
+  process via "freecad.maxproframe." + name), test_headless_trims (child script imports), test_scripting_doc (runs
+  docs/scripting.md; a docs-only change to it selects nothing), test_library_translations (parses module sources by
+  path), test_section_asset_guard_callers (an FCStd fixture names freecad.maxproframe.parametric_line). Follow-ups:
+  FU1 repeated selectors run twice; FU2 quoted non-ASCII paths fall back (safe); FU3 untracked files force the full
+  suite (safe); FU4 addSubTest issubclass outside _guard.
