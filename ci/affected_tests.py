@@ -8,8 +8,9 @@ The tests/ modules also reach what their strings (docstrings aside) name without
 `freecad.maxproframe.X` name (a child-process script, a document fixture) imports X; a `freecad.maxproframe.` prefix
 with nothing after it (a computed name) or a path into the package outside resources/ (sources read by path)
 depends on every runtime module; a docs path read by the test (`docs/x.md`, or "docs" with "x.md") maps that doc
-to it, and "docs" with no existing doc name maps every doc; a tests/ data file named with its directory
-("data" with "x.FCStd", or "data/x.FCStd") maps to it. A test module is selected when it, or a module it reaches,
+to it, "docs" with no existing doc name maps every doc, and a docs glob (`docs/sub/*.md`) maps every doc under the
+part before its first wildcard; a tests/ data file named with its directory ("data" with "x.FCStd", or
+"data/x.FCStd") maps to it. A test module is selected when it, or a module it reaches,
 changed. A change the graph cannot map (ci/, resources, startup files, tests/ files that are not plain modules nor
 named data) selects the full suite; documentation no test reads selects nothing.
 
@@ -38,6 +39,8 @@ NAMED_MODULE = re.compile(r"\bfreecad\.maxproframe\.([A-Za-z_]\w*(?:\.[A-Za-z_]\
 FROM_PACKAGE = re.compile(r"\bfrom\s+freecad\.maxproframe\s+import\s+\(?([\w\s,]+)")
 COMPUTED_NAME = re.compile(r"\bfreecad\.maxproframe\.(?![A-Za-z_])")
 PACKAGE_PATH = re.compile(r"freecad[/\\]+maxproframe(?![/\\]+resources\b)")
+# The part of a docs glob before its first wildcard.
+DOC_GLOB = re.compile(rf"\b(?:{'|'.join(DOC_TOPS)})/[\w./-]*(?=[*?\[])")
 
 Selection = collections.namedtuple("Selection", "modules fallback reasons")
 
@@ -135,11 +138,12 @@ def import_graph(root):
 
 def readers(root, path, texts):
     """The tests/ modules whose strings name the docs or tests/ data ``path``: the whole path, or a directory of it
-    with its file name; a doc directory named with no existing doc name in it means every doc there."""
+    with its file name; a doc directory named with no existing doc name in it means every doc there, and a docs glob
+    every doc under the part before its first wildcard."""
     pure = pathlib.PurePosixPath(path)
     found = set()
     for name, values in texts.items():
-        if any(path in text for text in values):
+        if any(path in text or any(map(path.startswith, DOC_GLOB.findall(text))) for text in values):
             found.add(name)
         elif any(part in values for part in pure.parent.parts) and any(pure.name in text for text in values):
             found.add(name)

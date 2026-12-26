@@ -30,10 +30,10 @@ user's decisions.
   bound can flake (R3-durations-wallclock-upper-bound); verifier blocker B1 (L5); a repeated selector runs twice
   (FU1). route=worker; commit=6b5998b [x]
 - F6 [S2, S3] advisories of the F5 review (lineage review-6434eb4d83f991a8, approved): R3-named-module-no-parent-
-  expansion fixed by the parent (a 'pkg.module.Class' string reaches pkg.module; RED/GREEN host 307 OK). Open:
+  expansion fixed by the parent (a 'pkg.module.Class' string reaches pkg.module; RED/GREEN host 307 OK). Then:
   R3-dedupe-by-test-id (instances sharing an id collapse), R3-readers-glob-literal-gap ('docs/*.md' in one
   literal), R3-real-tree-assertions-pass-on-fallback, R4-jsonl-wiped-by-rerun (crash rerun may reuse the reports
-  dir). route=tbd; commit=
+  dir). route=worker; commit=77e01aa, (this commit) [x]
 - F4 [S4] speed up the top offenders from the CI durations (L6), without weakening assertions or isolation.
   F4a test_folded_bar_panel + test_drill_hole_panel; F4b interlock / miter-finger / lost-face-probe modules.
   route=2 workers in parallel (disjoint test files); commit=F4a (this commit), F4b 1d207f7
@@ -88,3 +88,8 @@ user's decisions.
   debounce test still lets the timer run out by itself. A duplicated language switch per test is gone. Limit: only the
   debounce test still checks the real preview delay. test_folded_bar_panel unchanged (191 s): folded_bar.execute takes
   126 of 196 s, runtime geometry; reopened or merged copies of the bar are not the same state and were rejected.
+- L10 (F6 evidence, worker): host suite 310 OK, RED observed for the three fixes. R3-dedupe-by-test-id: only a test
+  an earlier selector already produced (same id and attributes) is dropped. R3-readers-glob-literal-gap: a docs glob
+  in one literal selects its test. R3-real-tree-assertions-pass-on-fallback: a fallback now fails those tests.
+  R4-jsonl-wiped-by-rerun does not hold: the crash rerun writes to its own scratch reports directory
+  (crash_diagnosis.py:108-120; checked with a real SIGSEGV and a fake gdb). No change.

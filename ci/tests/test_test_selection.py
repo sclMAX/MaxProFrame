@@ -350,3 +350,45 @@ class TestSelectedShards(unittest.TestCase):
             self.addCleanup(sys.modules.pop, module, None)
         result = unittest.TextTestRunner(stream=io.StringIO()).run(selected_suite(tests, "test_bad1,test_bad2"))
         self.assertEqual((result.testsRun, len(result.errors)), (2, 2))
+
+    def test_only_a_test_of_an_earlier_selector_is_dropped(self):
+        import io
+
+        from ci.run_tests import flatten_suite, selected_suite
+
+        tests = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tests)
+        (tests / "test_variants.py").write_text(
+            "import unittest\n"
+            "class Case(unittest.TestCase):\n"
+            " def __init__(self, method='runTest', variant=None):\n"
+            "  super().__init__(method)\n"
+            "  self.variant = variant\n"
+            " def test_a(self): pass\n"
+            "def load_tests(loader, tests, pattern):\n"
+            " return unittest.TestSuite(Case('test_a', variant) for variant in ('x', 'y', 'y'))\n"
+        )
+        (tests / "test_plain.py").write_text(
+            "import unittest\nclass Case(unittest.TestCase):\n def test_a(self): pass\n"
+        )
+        for module in ("test_variants", "test_plain"):
+            self.addCleanup(sys.modules.pop, module, None)
+        self.addCleanup(lambda: [sys.path.remove(p) for p in list(sys.path) if p == str(tests.resolve())])
+
+        def variants(selection):
+            suite = selected_suite(tests, selection)
+            return [getattr(test, "variant", "plain") for test in flatten_suite(suite)]
+
+        # Instances of one selector that share an id all run, as with that selector alone.
+        self.assertEqual(variants("test_variants"), ["x", "y", "y"])
+        self.assertEqual(variants("test_variants,test_plain"), ["x", "y", "y", "plain"])
+        self.assertEqual(variants("test_variants,test_variants"), ["x", "y", "y"])
+        # The loader's own instance of the method is not one of the variants.
+        self.assertEqual(variants("test_variants.Case.test_a,test_variants"), [None, "x", "y", "y"])
+        # Two modules without the class: one error each, although the loader gives both the same id.
+        result = unittest.TextTestRunner(stream=io.StringIO()).run(
+            selected_suite(tests, "test_variants.Missing,test_plain.Missing")
+        )
+        self.assertEqual((result.testsRun, len(result.errors)), (2, 2))
+        self.assertIn("test_variants", result.errors[0][1])
+        self.assertIn("test_plain", result.errors[1][1])

@@ -202,6 +202,19 @@ class TestHiddenDependencies(unittest.TestCase):
         self.assertEqual(self.selected("docs/sub/other.md"), {"test_doc_dir", "test_doc_literal"})
         self.assertEqual(self.selected("docs/unread.md"), {"test_doc_dir"})
 
+    def test_a_docs_glob_in_one_literal_selects_its_reader(self):
+        make_tree(
+            self.root,
+            {
+                "tests/test_glob.py": 'PAGES = glob.glob("docs/*.md")\n',
+                "tests/test_glob_deep.py": 'PAGES = REPO.glob("../docs/**/*.md")\n',
+                "tests/test_glob_sub.py": 'PAGES = REPO.glob("docs/sub/o*.md")\n',
+            },
+        )
+        self.assertEqual(self.selected("docs/unread.md"), {"test_doc_dir", "test_glob", "test_glob_deep"})
+        self.assertLessEqual({"test_glob_deep", "test_glob_sub"}, self.selected("docs/sub/other.md"))
+        self.assertEqual(self.selected("odd/tasks/x.md"), set())
+
     def test_test_data_selects_the_tests_naming_it_and_unknown_data_falls_back(self):
         self.assertEqual(self.selected("tests/data/sample.FCStd"), {"test_data"})
         result = tool().select(self.root, ["tests/data/unknown.FCStd"])
@@ -221,14 +234,14 @@ class TestRealTreeHiddenDependencies(unittest.TestCase):
 
     ROOT = pathlib.Path(__file__).resolve().parents[2]
 
-    def selected(self, path):
-        result = tool().select(self.ROOT, [path])
-        return None if result.fallback else set(result.modules)
-
     def assertRuns(self, path, test):
-        modules = self.selected(path)
-        if modules is not None:  # a full-suite fallback runs it too
-            self.assertIn(test, modules, f"{path} must select {test}")
+        result = tool().select(self.ROOT, [path])
+        self.assertIsNone(result.fallback, f"{path} must be mapped, not run the full suite")
+        self.assertIn(test, result.modules, f"{path} must select {test}")
+
+    def test_a_full_suite_fallback_does_not_count_as_a_selection(self):
+        with self.assertRaisesRegex(AssertionError, "ci/ test infrastructure"):
+            self.assertRuns("ci/run_tests.py", "test_headless_import")
 
     def test_child_process_imports_select_the_headless_tests(self):
         for name in ("describe", "drill_hole", "tab_interlock", "folded_corner"):

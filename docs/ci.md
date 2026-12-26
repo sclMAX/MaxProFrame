@@ -62,7 +62,8 @@ graph of `tests/` and `freecad/maxproframe/`; importing a submodule also imports
 `tests/` module count too, docstrings aside: a `freecad.maxproframe.X` name in a child-process script or a document
 fixture is an import of X; a computed name (`"freecad.maxproframe." + name`) or a path into the package outside
 `resources/` (sources read by path) depends on every runtime module; a doc it reads (`"docs/scripting.md"`, or
-`"docs"` and `"scripting.md"`) and a `tests/` data file named with its directory select it. Changes it cannot map
+`"docs"` and `"scripting.md"`), the docs under the fixed part of a glob (`"docs/*.md"`) and a `tests/` data file named
+with its directory select it. Changes it cannot map
 run the full suite and print the reason: `ci/`, `freecad/maxproframe/resources/`, `__init__.py`, `init.py`,
 `init_gui.py`, non-Python files in `freecad/`, `tests/` files no test names, unparsable modules and anything outside
 the graph (`.github/`, `tools/`, `package.xml`). A doc a test reads, such as `docs/scripting.md`, runs that test;

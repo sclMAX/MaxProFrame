@@ -183,12 +183,15 @@ def _selected_suite(tests_dir, selector, loaded=None):
         return loader.discover(str(tests_dir), pattern="test_*.py")
     if "," in selector:
         # A test that several selectors name (repeated, or a module and one of its classes) runs once, where it
-        # first appears; each module is imported once. Import-error placeholders all share one id: kept each.
-        loaded, tests = {}, {}
+        # first appears; each module is imported once. The id alone does not identify a test: instances a load_tests
+        # builds with different arguments share it, and so do loader errors, so their attributes must be equal too.
+        loaded, tests, earlier = {}, [], {}
         for part in selector.split(","):
-            for test in flatten_suite(_selected_suite(tests_dir, part, loaded)):
-                tests.setdefault(id(test) if isinstance(test, unittest.FunctionTestCase) else test.id(), test)
-        return unittest.TestSuite(tests.values())
+            selected = list(flatten_suite(_selected_suite(tests_dir, part, loaded)))
+            tests += [test for test in selected if vars(test) not in earlier.get(test.id(), ())]
+            for test in selected:
+                earlier.setdefault(test.id(), []).append(vars(test))
+        return unittest.TestSuite(tests)
     if not valid_test_selector(selector):
         raise ValueError("invalid test selector")
     module_name, _, suffix = selector.partition(".")
