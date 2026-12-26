@@ -28,6 +28,10 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   or as the trimmed piece.
 - S9 Holes and cutouts (L3 choice "Agujeros y cutouts sobre el tramo curvo"): Drill Hole and Cutout are placed along
   the curved part, not along a straight axis.
+- S10 Sharp corner in one-piece mode (L15): "Cortar ahí en piezas separadas": "Cada tramo tangente queda como una pieza
+  y el panel avisa que se separó."
+- S11 Closed chain in one-piece mode (L15): "Una pieza, junta en medio de un recto": "Un tubo curvado que se cierra con
+  una sola soldadura en la mitad del tramo recto más largo."
 
 ## Tasks
 - T1 [S1] phase 0 guard: `make_profile` and the Create Profile panel refuse curved edges; tests; CHANGELOG.
@@ -41,9 +45,13 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   (R3-offset-angle-unguarded); arc-to-line transition test (R3-stale-bend-length-on-path-change); the verifier's
   regression tests (L11: reversed/tilted arcs, arcs of a filleted solid, asymmetric section on its centroid, retarget
   to a line); OffsetA/OffsetB measured on the neutral axis (L12). route=worker; commit=f5247a6 (review and verify
-  passed) + marker fix (L14); CI pending
-- T3 [S3, S4] tangent chain as one bent piece (default) or one piece per edge; design after exploring the Folded Bar
-  model (folded_bar.py, folded_chain.py). route=tbd; commit=
+  passed) + 5bf9db1 [x]
+  (CI green)
+- T3a [S3, S4, S10, S11] geometry and headless: one Profile over a tangent chain (several edges in Target), pure
+  chain grouping, make_profile option, developed length, unsupported tools refuse a chain. route=worker (context
+  backstop); commit=
+- T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
+  messages, edit panel, translations. route=worker after T3a; commit=
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
   route=tbd; commit=
 - T5 [S7] bevels and End Miter at the ends of a bent profile. route=tbd; commit=
@@ -120,3 +128,15 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   with Target set before AttachmentSupport (line to line has it too, before this feature); F3 markers move to refused
   offsets; F4 BOM and cut list include Invalid profiles without a warning (0 mm or last valid length) -> look at it
   in T4.
+- L15 (2026-12-26, user choices): sharp corner "Cortar ahí en piezas separadas (recomendado)"; closed chain "Una
+  pieza, junta en medio de un recto (recomendado)".
+- L16 (T3 design, parent, from a read-only exploration): one bent piece = ONE Profile whose Target lists the edges of
+  the chain in order, not a container like Folded Bar: one length and one BOM row for free, offsets at the two ends.
+  The section is carried edge by edge (moved along straights, turned about each arc axis), so it keeps its
+  orientation in S-shaped chains. Total length = straights + sum(Ri * angle i) + OffsetA + OffsetB, Ri from the
+  section centroid to each arc axis. Only a chain with at least one arc becomes one piece: chains of straight edges
+  keep one profile per edge, as released. At a fork the tangent pair goes on and the branch is its own piece; an
+  ambiguous fork (two tangent ways) ends the pieces there. A closed chain without a straight edge has its joint
+  between two arcs. About 20 sites in 12 modules read only the first edge of Target: until T5-T7 the tools that
+  cannot handle a chain refuse it with a message. A chain that is broken after a sketch edit is an error, never a
+  straight bar.
