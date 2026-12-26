@@ -56,7 +56,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
-  route=tbd; commit=
+  route=worker; commit=(T4 commit; review and CI pending)
 - T5 [S7] bevels and End Miter at the ends of a bent profile. route=tbd; commit=
 - T6 [S8] trims, Extend Cut and Notch with bent profiles. route=tbd; commit=
 - T7 [S9] Drill Hole and Cutout along the curved part. route=tbd; commit=
@@ -207,3 +207,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   Follow-ups: edges of 0.01 mm or less split the chain with a false reason; the overlap check takes 13 s on a coil of
   24 half turns; exact contact of flat faces is refused as crossing; narrow teardrops overlap; Base.z on a chain is
   refused with no cause. Its tests: tests/test_curved_profile_t3c_verify.py.
+- L26 (T4 evidence, worker): a last column Bends ("R100.0 90.0° / R200.0 45.0°") in the BOM, the cut list and the piece
+  table, only with a bent piece. Rows and IDs are equal only for pieces that moving and turning superposes, end for end
+  included, never by mirroring (parent's correction). Cutouts and drill holes over a bent profile are that bent piece;
+  its trims stay for T6. Ends are 0.0 without slicing. A piece in error is named in the Report view. Nesting by the
+  developed length needed no change. RED observed per rule; GREEN test_bent_cut_list 27, 21 list modules 240 OK, 14
+  others 335 OK, host 311 OK. Not printed: straight lengths between bends and their planes. CHANGELOG entry: with T3d.

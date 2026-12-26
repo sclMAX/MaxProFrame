@@ -26,6 +26,7 @@ from freecad.maxproframe._utils import (
 from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
 from freecad.maxproframe.cut_ends import ONE_SQUARE, PARALLELOGRAM, TRAPEZOID, cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
+from freecad.maxproframe.populate_ids import bend_list, bent_shape, same_bends
 
 # The marks the angle and Ends columns print, with what they mean (translated when written).
 LEGEND = (
@@ -61,8 +62,34 @@ LEGEND = (
     ),
     ("?", QT_TRANSLATE_NOOP("MaxProFrame", "Can't compute the angle, do it yourself !")),
 )
+# The column of a list with bent pieces, after the last one, and its mark in the legend.
+BENDS = QT_TRANSLATE_NOOP("MaxProFrame", "Bends")
+BENDS_LEGEND = (
+    "R",
+    QT_TRANSLATE_NOOP(
+        "MaxProFrame", "Bends: radius on the neutral axis (mm) and angle of each bend, from one end to the other"
+    ),
+)
+BOM_BENDS, CUT_LIST_BENDS = "O", "I"
 # Sort value of an angle without a number ("@ P", "?"): above every negated number, so it comes last.
 NO_NUMBER = math.inf
+
+
+def bends_text(obj):
+    """The bends of the piece ``obj`` in order, ``R100.0 90.0° / R150.0 45.0°``: empty when it is not bent."""
+    return " / ".join(f"R{radius:.1f} {angle:.1f}°" for radius, angle in bend_list(obj))
+
+
+def warn_if_in_error(obj):
+    """Warn on the console when the piece ``obj`` is in error: its row is not the piece its path asks for."""
+    if not obj.isValid():
+        FreeCAD.Console.PrintWarning(
+            translate(
+                "MaxProFrame",
+                "{}: this piece is in error ({}): the BOM and the cut list give the length, the cuts and the bends of "
+                "its last valid recompute, or 0.\n",
+            ).format(obj.Label, obj.getStatusString())
+        )
 
 
 def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_path=False):
@@ -135,6 +162,7 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         profiles_data.append(p)
 
     elif is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj):
+        warn_if_in_error(obj)
         p["parent"] = parent
         p["ID"] = obj.PID
         p["label"] = obj.Label
@@ -150,6 +178,7 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["material"] = obj.Material
         p["length"] = f"{obj.Length.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = cut_ends(obj)
+        p["bends"], p["bent_shape"] = bends_text(obj), bent_shape(obj)
         p["cutout"] = translate("MaxProFrame", "Yes") if obj.Cutout else ""
         p["approx_weight"] = str(obj.ApproxWeight)
         p["price"] = str(obj.Price)
@@ -181,11 +210,30 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         )
 
 
+def bend_keys(profiles_data):
+    """{id(row): (length, number)} of the rows ``profiles_data``: equal for the pieces bent alike (``same_bends``).
+
+    The length is that of the first of them; a straight piece has its own, and number -1.
+    """
+    firsts, keys = [], {}
+    for row in profiles_data:
+        shape = row.get("bent_shape")
+        if shape is None:
+            keys[id(row)] = (row["length"], -1)
+            continue
+        number = next((i for i, first in enumerate(firsts) if same_bends(first["bent_shape"], shape)), len(firsts))
+        if number == len(firsts):
+            firsts.append(row)
+        keys[id(row)] = (firsts[number]["length"], number)
+    return keys
+
+
 def group_profiles(profiles_data):
+    bends = bend_keys(profiles_data)
     key_func = lambda x: (
         x["parent"],
         x["family"],
-        round(float(x["length"]), 1),
+        round(float(bends[id(x)][0]), 1),
         x["material"],
         x["size_name"],
         # round(float(x["price"]), 1), # TODO: Workaround for Lenght problem
@@ -193,6 +241,7 @@ def group_profiles(profiles_data):
         x["cut_angle_2"],
         x["ends"],
         x["cutout"],
+        bends[id(x)][1],
     )
 
     profiles_data_sorted = sorted(profiles_data, key=key_func)
@@ -214,6 +263,7 @@ def group_profiles(profiles_data):
         d["cut_angle_1"] = g["cut_angle_1"]
         d["cut_angle_2"] = g["cut_angle_2"]
         d["ends"] = g["ends"]
+        d["bends"] = g.get("bends", "")
         d["cutout"] = g["cutout"]
         d["approx_weight"] = g["approx_weight"]
         d["price"] = g["price"]
@@ -244,6 +294,23 @@ def group_links(links_data):
         out_list.append(ol)
 
     return out_list
+
+
+def write_bends(spreadsheet, column, title_row, rows):
+    """Write the Bends column of a list whose titles are in ``title_row``: the ``rows`` ({row number: bends}).
+
+    Only when one has bends. A sheet written before for other pieces keeps none of its old bends.
+    """
+    title = translate("MaxProFrame", BENDS)
+    if spreadsheet.getContents(f"{column}{title_row}").removeprefix("'") == title:
+        for address in spreadsheet.getUsedCells():
+            if re.fullmatch(column + "[0-9]+", address):
+                spreadsheet.clear(address)
+    if any(rows.values()):
+        spreadsheet.set(f"{column}{title_row}", title)
+        for row, bends in rows.items():
+            if bends:
+                spreadsheet.set(f"{column}{row}", "'" + localized(bends))
 
 
 def make_bom(
@@ -285,6 +352,7 @@ def make_bom(
     spreadsheet.set("N2", translate("MaxProFrame", "Name"))
 
     row = 3
+    write_bends(spreadsheet, BOM_BENDS, 2, {row + i: prof.get("bends", "") for i, prof in enumerate(profiles_data)})
 
     for prof in profiles_data:
         spreadsheet.set("A" + str(row), prof["parent"])
@@ -327,7 +395,7 @@ def make_bom(
 
             row += 1
 
-    write_legend(spreadsheet, row + 2)
+    write_legend(spreadsheet, row + 2, any(prof.get("bends") for prof in profiles_data))
     return spreadsheet
 
 
@@ -357,16 +425,17 @@ def larger_angle_first(prof):
     return tuple(sorted((prof["cut_angle_1"], prof["cut_angle_2"]), key=key))
 
 
-def group_stock_parts(stock):
-    """(piece, quantity) of each set of identical pieces (ID, length, angles, ends) of ``stock``, first seen first.
+def group_stock_parts(stock, bends):
+    """(piece, quantity) of each set of identical pieces (ID, length, angles, ends, bends) of ``stock``.
 
-    A piece turned end for end is the same piece: angles are compared larger first.
+    First seen first. A piece turned end for end is the same piece: angles are compared larger first.
+    ``bends``: the ``bend_keys`` of its pieces.
     A piece without ID keeps its own row: nothing tells it is the same piece as another of its length and angles.
     """
     groups = {}
     for index, cut_part in enumerate(stock.parts):
         prof = cut_part.obj
-        key = (prof["ID"] or index, prof["length"], *larger_angle_first(prof), prof["ends"])
+        key = (prof["ID"] or index, *bends[id(prof)], *larger_angle_first(prof), prof["ends"])
         groups.setdefault(key, [prof, 0])[1] += 1
     return [tuple(group) for group in groups.values()]
 
@@ -374,20 +443,21 @@ def group_stock_parts(stock):
 def identical_bars(stocks):
     """(bar indexes, grouped pieces) of each cutting plan of ``stocks``, first seen first.
 
-    Bars whose grouped pieces (ID, length, angles, ends, quantity) are the same, in any order, share one plan.
+    Bars whose grouped pieces (ID, length, angles, ends, bends, quantity) are the same, in any order, share one plan.
     """
+    bends = bend_keys([part.obj for stock in stocks for part in stock.parts])
     plans = {}
     for index, stock in enumerate(stocks):
-        parts = group_stock_parts(stock)
-        rows = [(prof["ID"], prof["length"], *larger_angle_first(prof), prof["ends"], qty) for prof, qty in parts]
+        parts = group_stock_parts(stock, bends)
+        rows = [(prof["ID"], *bends[id(prof)], *larger_angle_first(prof), prof["ends"], qty) for prof, qty in parts]
         plans.setdefault(tuple(sorted(rows)), ([], parts))[0].append(index)
     return list(plans.values())
 
 
-def write_legend(spreadsheet, row):
-    """The Legend title at ``row``, then one row per mark."""
+def write_legend(spreadsheet, row, bent):
+    """The Legend title at ``row``, then one row per mark; that of the bends when the list has ``bent`` pieces."""
     spreadsheet.set("A" + str(row), translate("MaxProFrame", "Legend"))
-    for offset, (mark, text) in enumerate(LEGEND, start=1):
+    for offset, (mark, text) in enumerate((*LEGEND, BENDS_LEGEND) if bent else LEGEND, start=1):
         spreadsheet.set("A" + str(row + offset), "'" + mark)
         spreadsheet.set("B" + str(row + offset), translate("MaxProFrame", text))
 
@@ -422,6 +492,7 @@ def make_cut_list(
     spreadsheet.set("H1", translate("MaxProFrame", "Quantity"))
 
     row = 2
+    bends = {}
 
     for material, stocks in sorted_stocks.items():
         # Bars cut alike take one block, its title with the number of bars, Stock with their indexes.
@@ -443,6 +514,7 @@ def make_cut_list(
                 spreadsheet.set("F" + str(row), "'" + localized(cut_angle_2))
                 spreadsheet.set("G" + str(row), "'" + prof["ends"])
                 spreadsheet.set("H" + str(row), str(quantity))
+                bends[row] = prof.get("bends", "")
 
                 row += 1
 
@@ -462,7 +534,8 @@ def make_cut_list(
 
         row += 1
 
-    write_legend(spreadsheet, row + 1)
+    write_bends(spreadsheet, CUT_LIST_BENDS, 1, bends)
+    write_legend(spreadsheet, row + 1, any(bends.values()))
     return spreadsheet
 
 

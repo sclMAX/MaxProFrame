@@ -3,12 +3,12 @@
 import re
 
 from freecad.maxproframe._utils import is_extrudedcutout, is_link, is_profile, is_trimmedbody
-from freecad.maxproframe.create_bom import decimal_text, localized
+from freecad.maxproframe.create_bom import BENDS, bends_text, decimal_text, localized
 from freecad.maxproframe.create_edit_balloons_tool import piece_id, pieces_of, view_sources
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
 
-# The column titles, in order (translated when written).
+# The column titles, in order (translated when written); the last one only when a piece is bent.
 HEADER = (
     QT_TRANSLATE_NOOP("MaxProFrame", "ID"),
     QT_TRANSLATE_NOOP("MaxProFrame", "Piece"),
@@ -16,8 +16,9 @@ HEADER = (
     QT_TRANSLATE_NOOP("MaxProFrame", "Length"),
     QT_TRANSLATE_NOOP("MaxProFrame", "CutAngle1"),
     QT_TRANSLATE_NOOP("MaxProFrame", "CutAngle2"),
+    BENDS,
 )
-COLUMNS = "ABCDEF"
+COLUMNS = "ABCDEFG"
 
 
 def is_cut_piece(obj):
@@ -58,7 +59,8 @@ def table_rows(views):
     """(rows, pieces listed, pieces without ID) of the pieces shown in ``views``.
 
     One row per ID, in ID order: the ID, the piece, how many pieces have it, the length and both cut angles, as
-    texts. A piece shown in several views counts once; a piece without ID gets no row.
+    texts, and the bends when one of the pieces is bent. A piece shown in several views counts once; a piece without
+    ID gets no row.
     """
     pieces = pieces_of([source for view in views for source in view_sources(view)])
     groups, without_id = {}, []
@@ -68,10 +70,15 @@ def table_rows(views):
             groups.setdefault(pid, []).append(obj)
         else:
             without_id.append(obj)
-    rows = []
+    rows, bends = [], []
     for pid in sorted(groups, key=id_order):
         piece, length, angle_1, angle_2 = piece_texts(groups[pid][0])
         rows.append((pid, piece, str(len(groups[pid])), length, angle_1, angle_2))
+        obj = groups[pid][0]
+        target = obj.LinkedObject if is_link(obj) else obj
+        bends.append(localized(bends_text(target)) if target is not None else "")
+    if any(bends):
+        rows = [(*row, text) for row, text in zip(rows, bends)]
     return rows, sum(len(group) for group in groups.values()), without_id
 
 
@@ -80,9 +87,10 @@ def write_table(sheet, rows):
 
     The cells are set and cleared one by one: Undo does not bring back what Sheet.clearAll removed.
     """
-    cells = {f"{column}1": translate("MaxProFrame", title) for column, title in zip(COLUMNS, HEADER)}
+    columns = COLUMNS[: len(rows[0])]
+    cells = {f"{column}1": translate("MaxProFrame", title) for column, title in zip(columns, HEADER)}
     for number, row in enumerate(rows, start=2):
-        for column, text in zip(COLUMNS, row):
+        for column, text in zip(columns, row):
             if text:
                 # The quote keeps the text as written: an ID 01, a length 1442,0.
                 cells[f"{column}{number}"] = "'" + text
@@ -91,4 +99,4 @@ def write_table(sheet, rows):
             sheet.clear(address)
     for address, content in cells.items():
         sheet.set(address, content)
-    return f"{COLUMNS[-1]}{len(rows) + 1}"
+    return f"{columns[-1]}{len(rows) + 1}"

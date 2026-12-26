@@ -1,7 +1,9 @@
+import itertools
 import math
 import os
 import re
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 
 import FreeCAD as App
 
@@ -12,10 +14,15 @@ from freecad.maxproframe._utils import (
     is_extrudedcutout,
     is_foldedbar,
     is_pattern_link,
+    is_profile,
     is_trimmedbody,
+    piece_stack,
     resolve_object,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
+from freecad.maxproframe.profile import bent_path
+from freecad.maxproframe.section_outline import build_section_face
+from freecad.maxproframe.trimmed_profile import in_frame_of
 from freecad.maxproframe.version import __version__ as ff_version
 
 # The optional count populate_ids appends to an ID: "12 x3".
@@ -23,6 +30,20 @@ COUNT_SUFFIX = re.compile(r" x[1-9][0-9]*\Z")
 # Relative tolerance on the measures of two finished solids that are the same piece. Float noise between copies
 # of one piece, moved or turned, is about 1e-14; a hole moved 0.05 mm along a 400 mm tube changes them by 1e-6.
 SHAPE_TOLERANCE = 1e-6
+# Bent pieces whose lengths (mm) and angles (degrees) differ less are the same piece: the BOM writes one decimal.
+BEND_TOLERANCE = 0.05
+# What the section of a profile is built from.
+SECTION_PARAMETERS = (
+    "Family",
+    "ProfileWidth",
+    "ProfileHeight",
+    "Thickness",
+    "ThicknessFlange",
+    "RadiusLarge",
+    "RadiusSmall",
+    "MakeFillet",
+    "LipLength",
+)
 # Numbering mode of the profiles and of the links for each numbering type.
 NUMBERING_MODES = {
     "all_numbers": ("number", "number"),
@@ -257,15 +278,211 @@ def same_measures(a, b):
     )
 
 
+def bent_profile(obj):
+    """The bent profile the piece ``obj`` is, or is made from by cutouts and drill holes only; else None.
+
+    A trim of a bent profile is not told as bent yet: its length is not the developed one (curved profiles T6).
+    """
+    if not (is_profile(obj) or is_extrudedcutout(obj)):
+        return None
+    *cuts, profile = piece_stack(obj)
+    if not is_profile(profile) or any(is_trimmedbody(piece) for piece in cuts):
+        return None
+    return profile if {"BendRadius", "BendRadii"}.intersection(profile.PropertiesList) else None
+
+
+def bend_list(obj):
+    """[(radius, angle)] of the bends of the piece ``obj`` from end A to end B: mm on the neutral axis, and degrees.
+
+    Empty for a piece without ``bent_profile``.
+    """
+    profile = bent_profile(obj)
+    if profile is None:
+        return []
+    if "BendRadii" in profile.PropertiesList:
+        return list(zip(profile.BendRadii, profile.BendAngles))
+    return [(profile.BendRadius.Value, profile.BendAngle.Value)]
+
+
+@dataclass(frozen=True)
+class BentShape:
+    """What a bent piece is, wherever it is placed, from end A to end B.
+
+    ``straights``: straight length before, between and after the ``bends`` [(radius, angle)]; ``twists``: degrees the
+    piece turns about its path from the plane of each bend to that of the next one (0: a U, 180: an S);
+    ``sections``: ``section_measures`` at the first and at the last bend. ``axes``: to the center of the bend, along its
+    axis and ahead, where the first bend starts and, reading back from end B, where the last one does, in the
+    coordinates of the container of the piece.
+    """
+
+    straights: list
+    bends: list
+    twists: list
+    sections: tuple
+    axes: tuple
+
+    def read(self, turned):
+        """(lengths, angles, twists, section) of the piece, read from end B when ``turned``.
+
+        Read from there it turns the same way about its path, and its section is seen from behind.
+        """
+        way = -1 if turned else 1
+        radii, angles = zip(*self.bends[::way])
+        low_x, high_x, low_y, high_y, xx, yy, xy, area = self.sections[way < 0]
+        if turned:
+            low_y, high_y, xy = -high_y, -low_y, -xy
+        section = (low_x, high_x, low_y, high_y, xx, yy, xy, area)
+        return [*self.straights[::way], *radii], angles, self.twists[::way], section
+
+
+def section_measures(section, inward):
+    """Extents (mm) of the face ``section`` about its centroid, its second moments and its area, with X looking
+    ``inward`` (degrees in the frame of the section), at the center of a bend, and Y along the axis of the bend.
+    """
+    section = section.copy()
+    section.translate(-section.CenterOfMass)
+    section.rotate(App.Vector(), App.Vector(0, 0, 1), -inward)
+    box, inertia = section.optimalBoundingBox(False), section.MatrixOfInertia
+    # By the size of the section: in mm, as its extents.
+    scale = 1 / (section.Area * box.DiagonalLength)
+    moments = (inertia.A11 * scale, inertia.A22 * scale, inertia.A12 * scale)
+    return (box.XMin, box.XMax, box.YMin, box.YMax, *moments, section.Area)
+
+
+def bent_shape(obj):
+    """The BentShape of ``obj``; None when it is not bent (``bent_profile``), () when it is in error.
+
+    One in error is equal to no other.
+    """
+    bends = bend_list(obj)
+    if not bends:
+        return None
+    sound, obj = obj.isValid(), bent_profile(obj)
+    try:
+        runs, _ = bent_path(obj)
+    except ValueError:
+        runs = []
+    if not (sound and obj.isValid()) or sum(run.bent for run in runs) != len(bends):
+        return ()
+    local = obj.Placement.inverse()
+    straights, inwards, carried = [0.0], [], App.Rotation()
+    for index, run in enumerate(run.placed(local) for run in runs):
+        if not run.bent:
+            straights[-1] += run.size
+            straights[-1] += obj.OffsetA if index == 0 else 0
+            straights[-1] += obj.OffsetB if index == len(runs) - 1 else 0
+            continue
+        # Where the bend goes, on the section as it was at end A.
+        inward = carried.inverted().multVec(run.axis.cross(run.ahead))
+        inwards.append(math.degrees(math.atan2(inward.y, inward.x)))
+        carried = App.Rotation(run.axis, math.degrees(run.size)).multiply(carried)
+        straights.append(0.0)
+    custom = getattr(obj, "CustomProfile", None)
+    parameters = {name: getattr(obj, name) for name in SECTION_PARAMETERS if hasattr(obj, name)}
+    section = build_section_face(parameters, custom.Shape if custom else None).Faces[0]
+    for mirror, normal in (("MirrorH", App.Vector(1, 0, 0)), ("MirrorV", App.Vector(0, 1, 0))):
+        if getattr(obj, mirror, False):
+            section = section.mirror(App.Vector(), normal)
+    twists = [after - before for before, after in zip(inwards, inwards[1:])]
+    sections = (section_measures(section, inwards[0]), section_measures(section, inwards[-1]))
+    curved = [index for index, run in enumerate(runs) if run.bent]
+    first, last = curved[0], curved[-1]
+    start, end = runs[first], runs[last]
+    ahead = start.ahead_at(-obj.OffsetA / bends[0][0] if first == 0 else 0)
+    back = -end.ahead_at(end.size + (obj.OffsetB / bends[-1][0] if last == len(runs) - 1 else 0))
+    axes = ((start.axis.cross(ahead), start.axis, ahead), (back.cross(end.axis), -end.axis, back))
+    return BentShape(straights, bends, twists, sections, axes)
+
+
+def bend_matches(a, b):
+    """The ways, not ``turned`` (False) and turned end for end (True), the ``BentShape`` ``b`` is bent as ``a``.
+
+    The same bends in the same planes with the same straights between them, and the section the same way in them:
+    moving and turning one piece gives the other. A mirror image is another piece unless it also is the piece turned
+    over, as that of a flat piece whose section is symmetric about its bending plane.
+    """
+    if len(a.bends) != len(b.bends):
+        return []
+
+    def near(ours, theirs):
+        return all(abs(x - y) < BEND_TOLERANCE for x, y in zip(ours, theirs))
+
+    lengths, angles, twists, section = a.read(False)
+    ways = []
+    for turned in (False, True):
+        other_lengths, other_angles, other_twists, other_section = b.read(turned)
+        turns = [(x - y + 180) % 360 - 180 for x, y in zip(twists, other_twists)]
+        if (
+            near(lengths, other_lengths)
+            and near(angles, other_angles)
+            and near(turns, [0.0] * len(turns))
+            and near(section, other_section)
+        ):
+            ways.append(turned)
+    return ways
+
+
+def same_bends(a, b):
+    """Whether the ``bent_shape`` ``a`` and ``b`` are those of one piece: both straight, or bent alike
+    (``bend_matches``)."""
+    if a is None or b is None:
+        return a is b
+    return bool(a and b and bend_matches(a, b))
+
+
+def cut_moments(obj, bends):
+    """What the cutouts and drill holes of the bent piece ``obj`` take off, and where, read from each of its ends.
+
+    ``bends``: its ``bent_shape``. [(first moment by volume, mm; second moments by volume, mm2)] of the finished solid
+    about the center of its bare profile, on the axes of the first bend and, turned end for end, on those of the last
+    one. Unlike ``shape_measures``, a piece and its mirror image have different ones.
+    """
+    profile = bent_profile(obj)
+    solids = in_frame_of(profile, obj, obj.Shape).Solids
+    volume = sum(solid.Volume for solid in solids)
+    center = profile.Shape.Solids[0].CenterOfMass
+    offset = sum(((solid.CenterOfMass - center) * solid.Volume for solid in solids), App.Vector()) * (1 / volume)
+    readings = []
+    for axes in bends.axes:
+        first = [offset.dot(axis) for axis in axes]
+        second = [
+            sum(x.dot(solid.MatrixOfInertia.multVec(y)) for solid in solids) / volume
+            for x, y in itertools.combinations_with_replacement(axes, 2)
+        ]
+        readings.append((first, second))
+    return readings
+
+
+def same_cuts(a, b, ways):
+    """Whether the ``cut_moments`` ``a`` and ``b`` are those of one piece in one of the ``bend_matches`` ``ways``."""
+    first, second = a[0]
+    size = max(map(abs, second))
+
+    def near(ours, theirs, tolerance):
+        return all(abs(x - y) <= tolerance for x, y in zip(ours, theirs))
+
+    return any(
+        near(first, b[turned][0], SHAPE_TOLERANCE * math.sqrt(size))
+        and near(second, b[turned][1], SHAPE_TOLERANCE * size)
+        for turned in ways
+    )
+
+
 def group_identical_profiles(profiles):
     """Profiles of the same material, family and size whose finished solids are the same shape, wherever placed.
 
+    Bent profiles are compared by their bends (``same_bends``), as the BOM and the cut list do; those with cutouts or
+    drill holes by their finished solids too, and never as mirror images (``same_cuts``).
     Objects without a solid are grouped by their length, cutting angles and cutout flag, as before.
     """
     groups = []
     for obj in profiles:
-        measures = shape_measures(obj)
-        if measures is None and is_foldedbar(obj):
+        bends, cuts = bent_shape(obj), None
+        measures = None if bends is not None and is_profile(obj) else shape_measures(obj)
+        if bends is not None:
+            key = (profile_family(obj), obj.Material, obj.SizeName)
+            cuts = cut_moments(obj, bends) if bends and measures else None
+        elif measures is None and is_foldedbar(obj):
             # A Folded Bar has no cutting angles: its developed length tells it apart.
             key = (profile_family(obj), round(float(obj.DevelopedLength.Value), 1), obj.Material, obj.SizeName)
         elif measures is None:
@@ -275,17 +492,18 @@ def group_identical_profiles(profiles):
             )  # fmt: skip
         else:
             key = (profile_family(obj), obj.Material, obj.SizeName)
-        for group_key, group_measures, members in groups:
+        for group_key, group_bends, group_measures, group_cuts, members in groups:
             if measures and group_measures:
                 same_shape = same_measures(measures, group_measures)
             else:
                 same_shape = measures is group_measures
-            if group_key == key and same_shape:
+            same_shape = same_shape and group_key == key and same_bends(bends, group_bends)
+            if same_shape and (cuts is None or same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))):
                 members.append(obj)
                 break
         else:
-            groups.append((key, measures, [obj]))
-    return [members for _, _, members in groups]
+            groups.append((key, bends, measures, cuts, [obj]))
+    return [members for *_, members in groups]
 
 
 def update_counts(pieces, assigned, vacated, write):

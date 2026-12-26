@@ -1360,6 +1360,11 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Perfect Cut, you have to notch it !</source><translation>Corte perfecto: ¡hay que encastrarlo!</translation></message>
     <message><source>Angles 1 and 2 are rotated 90° along the edge (end that is not one flat cut)</source><translation>Los ángulos 1 y 2 están girados 90° a lo largo de la arista (extremo que no es un único corte plano)</translation></message>
     <message><source>Can't compute the angle, do it yourself !</source><translation>No se puede calcular el ángulo: ¡calculalo a mano!</translation></message>
+    <message><source>Bends</source><translation>Curvas</translation></message>
+    <message><source>Bends: radius on the neutral axis (mm) and angle of each bend, from one end to the other</source><translation>Curvas: radio sobre el eje neutro (mm) y ángulo de cada curva, de un extremo al otro</translation></message>
+    <message><source>{}: this piece is in error ({}): the BOM and the cut list give the length, the cuts and the bends of its last valid recompute, or 0.
+</source><translation>{}: esta pieza está en error ({}): la lista de materiales y la lista de cortes dan la longitud, los cortes y las curvas de su último recálculo válido, o 0.
+</translation></message>
     <message><source>Create BOM</source><translation>Crear lista de materiales</translation></message>
     <message><source>BOM</source><translation>Lista de materiales</translation></message>
     <message><source>BOM Name</source><translation>Nombre de la lista de materiales</translation></message>

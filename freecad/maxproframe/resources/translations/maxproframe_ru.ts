@@ -2456,6 +2456,20 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Угол рассчитать невозможно: вычислите его вручную!</translation>
     </message>
     <message>
+        <source>Bends</source>
+        <translation>Гибы</translation>
+    </message>
+    <message>
+        <source>Bends: radius on the neutral axis (mm) and angle of each bend, from one end to the other</source>
+        <translation>Гибы: радиус по нейтральной оси (мм) и угол каждого гиба, от одного конца к другому</translation>
+    </message>
+    <message>
+        <source>{}: this piece is in error ({}): the BOM and the cut list give the length, the cuts and the bends of its last valid recompute, or 0.
+</source>
+        <translation>{}: эта деталь содержит ошибку ({}): в спецификации и списке для раскроя указаны длина, резы и гибы её последнего успешного пересчёта или 0.
+</translation>
+    </message>
+    <message>
         <source>Create BOM</source>
         <translation>Создать спецификацию</translation>
     </message>
