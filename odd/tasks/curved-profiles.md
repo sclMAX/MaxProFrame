@@ -61,8 +61,9 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   approved)
 - T4b [S7, S8, S9] before the merge of PR #236: a profile on ONE arc is refused by the tools that follow a straight axis,
   as a chain is (L41). route=worker; commit=c977121 (review approved, CI green)
-- T5 [S7] (own PR) shared base bent_axis (end, locate, carry), then bevels and End Miter at the straight ends of a bent
-  piece; end cuts in Length, cut angles, describe and the identity of the lists. route=tbd; commit=
+- T5a [S7, S4] (branch feat/bent-end-cuts) shared base bent_axis; bevels cut at the straight ends of a bent piece; Length,
+  cut angles, Ends mark, describe and the identity of the lists. route=worker; commit=
+- T5b [S7] (same PR) End Miter with a bent piece as body and as boundary, at its straight ends. route=worker; commit=
 - T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
   route=tbd; commit=
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
@@ -336,3 +337,5 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   quarter, shared an ID; each cut is compared by itself now, which also tells three holes turned over apart. RED
   ['1', '1', '1'], GREEN 84 stable and 48 weekly; approved. T1 to T4b are ready to merge as PR #236 (L42); T5 to T7 follow
   in their own PRs.
+- L47 (2026-12-27): PR #236 merged to main (bacaad3) with the user's OK after a green CI on e466e6f. T5 goes on in
+  feat/bent-end-cuts, in two slices.
