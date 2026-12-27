@@ -48,10 +48,10 @@ class TestDiagnostics(unittest.TestCase):
                 enable.assert_called_once_with(file=session.stack_file, all_threads=True)
             timer.start.assert_called_once_with(30000)
             callback = timer.timeout.connect.call_args.args[0]
-            for _ in range(30):
+            for _ in range(40):
                 callback()
             lines = (pathlib.Path(directory) / "modal-state.jsonl").read_text().splitlines()
-            self.assertEqual(len(lines), 20)
+            self.assertEqual(len(lines), 30)
             timer.stop.assert_called()
             with (
                 mock.patch.object(diagnostics.faulthandler, "unregister", create=True),
