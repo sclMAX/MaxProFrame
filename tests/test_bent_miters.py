@@ -193,7 +193,7 @@ class TestOnlyItsEnd(MiterCase):
         chain = self.bent([(100, 90, 0), 200])
         at = 0 if chain.Target[1][0] == "Edge1" else 1
         post = self.bar(App.Vector(), App.Vector(0, -300, 0))
-        message = "{}: its end {} finishes in a bend: a miter is cut on a straight run only, add one there"
+        message = "{}: its end {} finishes in a bend: an end is cut on a straight run only, add one there"
         for miter in (make_end_miter_profile(chain, [post]), make_end_miter_profile(post, [chain])):
             self.assert_fails(miter, message.format(chain.Label, "AB"[at]))
         # At its other end it is mitered.
@@ -214,8 +214,8 @@ class TestOnlyItsEnd(MiterCase):
         sketch.setDatum(6, 15)
         self.assert_fails(
             miter,
-            f"{piece.Label}: the miter at end B goes 20 mm into the piece, which has 15 mm of straight there: "
-            "a miter is cut on a straight run only, make it longer",
+            f"{piece.Label}: the cut at end B goes 20 mm into the piece, which has 15 mm of straight there: "
+            "an end is cut on a straight run only, make it longer",
         )
         sketch.setDatum(6, 300)
         self.doc.recompute()
@@ -236,14 +236,17 @@ class TestOnlyItsEnd(MiterCase):
         joint = frame.Placement.Base
         self.assert_fails(
             make_end_miter_profile(frame, [self.bar(joint, joint + Z * 300)]),
-            f"{frame.Label}: its path is closed: its two ends meet at one joint, where no miter can be cut",
+            f"{frame.Label}: its path is closed: its two ends meet at one joint, where no cut can be made",
         )
 
-    def test_the_other_tools_refuse_a_mitered_bent_piece(self):
+    def test_notch_and_a_bent_target_refuse_a_mitered_bent_piece(self):
         bent = self.bent(FLAT)
         miter, post = self.miter(bent, self.posts(bent)[0]), self.bar(Z * 0, Z * 300)
-        for call in (make_notch_profile, lambda a, b: make_extend_cut_profile(a, (b, ()))):
-            for pair in ((miter, post), (post, miter)):
+        for call, pairs in (
+            (make_notch_profile, ((miter, post), (post, miter))),
+            (lambda a, b: make_extend_cut_profile(a, (b, ())), ((post, miter),)),
+        ):
+            for pair in pairs:
                 with self.assertRaises(ValueError) as caught:
                     call(*pair)
                 self.assertEqual(str(caught.exception), f"{bent.Label} {REFUSED}")
@@ -433,19 +436,27 @@ class TestItFollows(MiterCase):
         bent = self.bent(FLAT)
         first, second = self.posts(bent)
         lower = self.miter(bent, first)
-        shown = [(cut_ends(lower), bent_shape(lower).readings[0].cuts)]
+
+        def cuts(piece):
+            """Those the lists read, to the decimals every platform agrees on."""
+            ends = bent_shape(piece).readings[0].cuts
+            return [
+                [(round(c.real, 9) + 0.0, round(c.imag, 9) + 0.0, round(past, 9)) for c, past in end] for end in ends
+            ]
+
+        shown = [(cut_ends(lower), cuts(lower))]
         whole = self.miter(lower, second).Shape.Volume
         self.doc.openTransaction("cut")
         lower.MiterExtend, lower.MiterGap = False, 6
         self.doc.recompute()
         self.doc.commitTransaction()
-        shown.append((cut_ends(lower), bent_shape(lower).readings[0].cuts))
-        self.assertNotEqual(*(cuts for _, cuts in shown))
+        shown.append((cut_ends(lower), cuts(lower)))
+        self.assertNotEqual(shown[0][1], shown[1][1])
         for step, expected in ((self.doc.undo, shown[0]), (self.doc.redo, shown[1]), (self.doc.undo, shown[0])):
             step()
-            self.assertEqual((cut_ends(lower), bent_shape(lower).readings[0].cuts), expected)
+            self.assertEqual((cut_ends(lower), cuts(lower)), expected)
         copy = self.doc.copyObject(lower)
-        self.assertEqual(bent_shape(copy).readings[0].cuts, shown[0][1])
+        self.assertEqual(cuts(copy), shown[0][1])
         self.assertAlmostEqual(self.miter(copy, second).Shape.Volume, whole, places=3)
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
@@ -455,7 +466,7 @@ class TestItFollows(MiterCase):
         self.doc = App.openDocument(os.path.join(folder, "kept.FCStd"))
         self.addCleanup(lambda opened: opened in App.listDocuments() and App.closeDocument(opened), self.doc.Name)
         lower, second = map(self.doc.getObject, names)
-        self.assertEqual((cut_ends(lower), bent_shape(lower).readings[0].cuts), shown[0])
+        self.assertEqual((cut_ends(lower), cuts(lower)), shown[0])
         upper = make_end_miter_profile(lower, [second])
         upper.recompute()
         self.assertAlmostEqual(upper.Shape.Volume, whole, places=3)
@@ -492,7 +503,7 @@ class TestPanel(MiterCase):
         panel = EndMiterTaskPanel([chain, post, arc])
         self.addCleanup(panel.reject)
         text = panel.form.message_label.text()
-        self.assertIn("finishes in a bend: a miter is cut on a straight run only", text)
+        self.assertIn("finishes in a bend: an end is cut on a straight run only", text)
         self.assertIn(f"{arc.Label} {REFUSED}", text)
         self.assertFalse(panel.accept())
         self.assertEqual(len(self.doc.Objects), before)

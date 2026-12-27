@@ -116,17 +116,17 @@ def cut_ends(obj):
     profile (not made from a profile, no solid, no section), keeps its CuttingAngleA/B and gets no Ends symbol. A
     crossbar with tabs (``is_tab_piece``) has the ends of the piece under its tabs: they are cut with its end, which is
     then not one flat cut; so has a tube with the fingers of an End Miter corner (``is_finger_piece``): the ends of its
-    End Miter. A bent piece has those of the straight bar it is bent from, cut with its bevels and miters before it is
+    End Miter. A bent piece has those of the straight bar it is bent from, cut with its bevels and trims before it is
     bent: its section is carried along the bends, so both cuts are read in one frame. In error, it keeps its CuttingAngleA/B.
     """
     bent = bent_profile(obj)
     if bent is not None:
         piece = obj if is_trimmedbody(obj) else bent
-        gone = is_trimmedbody(obj) and not obj.TrimmingBoundary  # What it is mitered against: it is in error.
+        gone = is_trimmedbody(obj) and not obj.TrimmingBoundary  # What it is trimmed to: it is in error.
         try:
             # In error, its cuts may be those refused.
             cuts = bent_cuts(obj) if bent.isValid() and obj.isValid() and not gone else ()
-        except (ValueError, RuntimeError, Part.OCCError):  # One of its miters was never recomputed.
+        except (ValueError, RuntimeError, Part.OCCError):  # One of its trims was never recomputed.
             cuts = ()
         if [len(planes) for planes in cuts] != [1, 1]:
             return piece.CuttingAngleA, piece.CuttingAngleB, ""

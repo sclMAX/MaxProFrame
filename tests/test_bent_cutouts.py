@@ -17,6 +17,7 @@ from test_cutout_pattern_panel import PAST_THE_FACE, PatternPanelFixture
 from test_profile_chain import ANGLE
 
 from freecad.maxproframe._utils import recompute_frame_objects
+from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import (
     AddExtrudedCutoutCommandClass,
     face_at,
@@ -261,6 +262,42 @@ class TestPlaces(BentCutoutCase):
         self.assertEqual(self.pattern(cutout, forward=(1, 118)).getStatusString(), "Valid")
         self.assert_in_error(self.pattern(cutout, forward=(2, 61)), PAST)
         self.assertAlmostEqual(cutout.Length.Value, piece.Length.Value, 6)
+
+    def test_over_an_extend_cut(self):
+        """The leg to end A goes up to the target, shorter or longer than its path; the other leg and the bend are as
+        they were. A copy past the target is an error, and the cutouts follow the target."""
+        piece = self.bent(STEPS)
+        target = self.doc.addObject("Part::Feature", "Wall")
+        plane = Part.makePlane(300, 300, App.Vector(50, 0, -150), Y)  # Square to the leg, at y = 0.
+        target.Shape = plane
+
+        def move(y):
+            target.Placement.Base.y = y
+            self.doc.recompute()
+
+        move(260)
+        trim = make_extend_cut_profile(piece, (target, "Face1"))
+        self.doc.recompute()
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.assertAlmostEqual(trim.Shape.BoundBox.YMax, 260, 5)
+        leg = self.make_cutout(trim, (200, 180, 20), self.drawn(mark(200, 150, 90)))
+        self.pattern(leg, forward=(2, 40))
+        bend = self.make_cutout(trim, on_bend(45, z=20), self.drawn(bend_mark(30)))
+        self.pattern(bend, forward=(1, 25 * TURN))
+        tip = self.drill(trim, (200, 180, 20), (180, 260, 20), 30, 20)
+        for y in (260, 340, 260):
+            with self.subTest(y=y):
+                move(y)
+                self.assertAlmostEqual(trim.Shape.BoundBox.YMax, y, 5)
+                self.assert_cut(leg, [mark(200, along, 90) for along in (150, 190, 230)])
+                self.assert_cut(bend, [bend_mark(30), bend_mark(55)])
+                self.assert_holes(tip, [(200, y - 30, 18.5)])
+                for cut in (leg, bend, tip):
+                    self.assertAlmostEqual(cut.Length.Value, trim.Length.Value, 6)
+        move(220)
+        self.assert_in_error(leg, PAST)
+        self.assert_cut(bend, [bend_mark(30), bend_mark(55)])
+        self.assert_holes(tip, [(200, 190, 18.5)])
 
     def test_save_and_reopen(self):
         piece = self.bent(STEPS)
