@@ -88,7 +88,7 @@ not evidence that the full suite passes; CI continues to run full discovery.
 
 | Spec | Area | Accepted Policy Rule |
 |------|------|----------------------|
-| **S1** | Compatibility | Minimum supported: **FreeCAD 1.1.4**. Pinned matrix targets: **stable FreeCAD 1.1.4** (Python 3.11) and **weekly FreeCAD weekly-2026.12.23** (reports Version 27.1.0, Python 3.13), plus **windows FreeCAD 1.1.4** (portable archive, Python 3.11). Never `latest`. Versions validated strictly per-target. The weekly and Windows jobs are informative only; stable is blocking. |
+| **S1** | Compatibility | Minimum supported: **FreeCAD 1.1.4**. Pinned matrix targets: **stable FreeCAD 1.1.4** (Python 3.11) and **weekly FreeCAD weekly-2026.12.23** (reports Version 27.1.0, Python 3.13), plus **windows FreeCAD 1.1.4** (portable archive, Python 3.11) and **26.3 FreeCAD 26.3** (reports Version 26.3.0, Python 3.13). Never `latest`. Versions validated strictly per-target. The 26.3, weekly and Windows jobs are informative only; stable is blocking. |
 | **S2** | Formatting | **Black + isort**, 120-column limit, pinned tool versions. Enforced strictly on **new or modified Python files** (no retroactive repository reformatting). The same job lints the whole runtime package `freecad/` with **ruff** (rules `F821`, `E722`, `B`, `S307` in `pyproject.toml`) and scans it with **bandit** (`-ll`, medium and high severity); any finding fails it. |
 | **S3** | Tests | Full test suite executed on changes to code, tests, runtime resources, or execution configs. Native tests are skipped for purely documentation changes. |
 | **S4** | Failure | Formatting and native test targets run in **independent matrix jobs** (`fail-fast: false`), each target split into parallel shards. The CI policy tests (`ci/tests`) run once, in their own job (`CI policy tests`). Any test failure, error, or timeout fails CI immediately without automatic retries. |
@@ -116,8 +116,9 @@ To resolve both issues without patching vendor AppImages:
 2. The wrapper reproduces the official AppRun environment bootstrap (`PREFIX`, `PYTHONHOME`, `PATH_TO_FREECAD_LIBDIR`, font and SSL certificate paths) while preserving `QT_QPA_PLATFORM=offscreen`.
 3. Execution invokes the native binary with `--user-cfg` and the macro path, omitting any `-platform` command-line argument.
 4. Execution occurs inside isolated temporary directories for `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `TMPDIR`, and `FREECAD_USER_HOME` (which suppresses the version migration prompt).
-5. Target validation (`--target stable` or `--target weekly`):
+5. Target validation (`--target`, a name in `ci/targets.json`):
    - Default is `--target stable`, requiring FreeCAD 1.1.4 and Python 3.11.
+   - `--target 26.3` requires FreeCAD 26.3.0 and Python 3.13.
    - When `--target weekly` is selected, the macro strictly verifies FreeCAD 27.1.0 (`FreeCAD.Version()[:3] == ('27', '1', '0')`) and embedded Python 3.13. Packaging labels (e.g. `weekly-2026.12.23`) are distinguished from the runtime's internal Version tuple (`27.1.0`).
    - Any runtime or Python version mismatch terminates execution immediately with exit code 1 and writes no `summary.json`.
 6. Process-group timeouts are enforced (exit code 124 on timeout), and `ci/run-tests.FCMacro` emits structured diagnostic checkpoints (`macro-entry`, `validated-version`, `discovery-start`, `completed-summary`) to `startup.log`.
@@ -214,14 +215,16 @@ a native modal escaping the existing offscreen fixture remains unproven.
 
 ## Pinned targets (`ci/targets.json`)
 
-`ci/targets.json` is the single source of truth for the native targets, `stable`, `weekly` and `windows`. Each entry holds `label`, `url`, `sha256`, `timeout`, `blocking`, `shards` (parallel jobs, see "Parallel shards"), `platform` (`linux` runs on `ubuntu-24.04`, `windows` on `windows-latest`), `pull_request` (`false` keeps the target off pull requests), `expected_freecad` (the three strings of `FreeCAD.Version()[:3]`) and `expected_python` (major, minor). Everything else reads it:
+`ci/targets.json` is the single source of truth for the native targets, `stable`, `26.3`, `weekly` and `windows`. Each entry holds `label`, `url`, `sha256`, `timeout`, `blocking`, `shards` (parallel jobs, see "Parallel shards"), `platform` (`linux` runs on `ubuntu-24.04`, `windows` on `windows-latest`), `pull_request` (`false` keeps the target off pull requests), `expected_freecad` (the three strings of `FreeCAD.Version()[:3]`) and `expected_python` (major, minor). Everything else reads it:
 
 - `ci.yml`: the `targets` job turns the file into two matrices: one job per target shard (`Native FreeCAD (<target>, shard <n>/<count>)`, `strategy.matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}`) and one gate job per target (`Native FreeCAD (<target>)`, `${{ fromJSON(needs.targets.outputs.gates) }}`). The required check names do not change.
 - `nightly.yml`: reads the `stable` URL and SHA-256.
 - `ci/run-tests.FCMacro`: validates the runtime against `expected_freecad` and `expected_python` of the selected target.
 - `ci/run_tests.py`: `--target` accepts the names in the file (default `stable`).
 
-The `weekly` entry is **informative**: its shard jobs set `continue-on-error: ${{ !matrix.blocking }}`, so a weekly failure is visible in the run (and its reports are uploaded) but does not turn the workflow red, and its gate job never fails. `stable` (`blocking: true`) stays blocking. The weekly build is pinned to an exact release URL and SHA-256 (never `latest`).
+The `26.3` entry is the final release FreeCAD 26.3; its `sha256` is the digest GitHub publishes for the release asset. It is **informative** for now.
+
+The `weekly` entry is **informative** too: its shard jobs set `continue-on-error: ${{ !matrix.blocking }}`, so a weekly failure is visible in the run (and its reports are uploaded) but does not turn the workflow red, and its gate job never fails. `stable` (`blocking: true`) stays blocking. The weekly build is pinned to an exact release URL and SHA-256 (never `latest`).
 
 The pin is kept out of `.github/` on purpose: the default `GITHUB_TOKEN` cannot push changes to workflow files, so the automatic bump could not open its pull request if the pin lived there.
 
@@ -229,7 +232,7 @@ To bump the weekly pin by hand, edit **only** `ci/targets.json` (the `weekly` en
 
 ## Parallel shards
 
-The native suite of each target is split into `shards` parallel jobs (`ci/targets.json`: stable 6, weekly 5, windows 5; stable and weekly had 2 until the folded-bar-tools tests outgrew them, issue #148, and stable had 4 until PR #229), each with its own `timeout` (stable 480 s, weekly 540 s since the folded-miter tests; 420 s and 480 s before). Each job sets up its own runtime (apt packages, cached AppImage, extraction) and runs one shard, so wall time drops while the total of minutes grows slightly. Measured before sharding, the whole stable job took 3m34s and weekly 4m31s. The suite then grew past what two shards run within their timeout (issue #148): with four shards each job runs about a quarter of the tests after the same setup (stable shards 4m12s to 5m27s, weekly 4m45s to 5m24s, setup included, in PR #150). The stable suite kept growing: its four shard jobs took 5m23s to 6m49s in PR #219 and 7m33s to 8m16s in PR #228, setup included, and in PR #229 stable shard 1/4 hit the 480 s timeout with no failing test, so stable went to five shards. In PR #241 the tests of bent pieces took stable shard 3/5 and weekly shard 1/4 past their timeouts, again with no failing test, so stable went to six shards and weekly to five. Windows was already at 570 s of its 600 s with three shards, and all three timed out on `main` after that merge: it went to five. Its slowest shard still took 577 s and 591 s in two runs of the same tests, and the same shard 351 s and 577 s, so its timeout went from 600 s to 900 s: with about one minute of setup, a shard that times out still ends well within the 30 minutes of the job.
+The native suite of each target is split into `shards` parallel jobs (`ci/targets.json`: stable 6, 26.3 4, weekly 5, windows 5; stable and weekly had 2 until the folded-bar-tools tests outgrew them, issue #148, and stable had 4 until PR #229), each with its own `timeout` (stable, 26.3 and weekly 720 s, windows 900 s; stable had 480 s and weekly 540 s until a weekly shard took 513 s, on `main` after PR #254). Each job sets up its own runtime (apt packages, cached AppImage, extraction) and runs one shard, so wall time drops while the total of minutes grows slightly. Measured before sharding, the whole stable job took 3m34s and weekly 4m31s. The suite then grew past what two shards run within their timeout (issue #148): with four shards each job runs about a quarter of the tests after the same setup (stable shards 4m12s to 5m27s, weekly 4m45s to 5m24s, setup included, in PR #150). The stable suite kept growing: its four shard jobs took 5m23s to 6m49s in PR #219 and 7m33s to 8m16s in PR #228, setup included, and in PR #229 stable shard 1/4 hit the 480 s timeout with no failing test, so stable went to five shards. In PR #241 the tests of bent pieces took stable shard 3/5 and weekly shard 1/4 past their timeouts, again with no failing test, so stable went to six shards and weekly to five. Windows was already at 570 s of its 600 s with three shards, and all three timed out on `main` after that merge: it went to five. Its slowest shard still took 577 s and 591 s in two runs of the same tests, and the same shard 351 s and 577 s, so its timeout went from 600 s to 900 s: with about one minute of setup, a shard that times out still ends well within the 30 minutes of the job.
 
 `python3 ci/run_tests.py --shard INDEX/COUNT` runs shard INDEX (1-based) of COUNT. The tests are dealt by their measured seconds, heaviest first, each to the shard with the least time so far (ties: discovery order, lowest shard), and run in discovery order inside the shard. Each discovered test runs in exactly one shard, and the COUNT shards together run the whole suite (or the `--test` selection). The partition does not depend on the machine or on `--shuffle-seed`, which only reorders the tests inside the shard. `--shard 1/1` is the unsharded run. Values other than `INDEX/COUNT` with `1 <= INDEX <= COUNT` (for example `0/2`, `3/2`, `a/b`, `1/0`) are rejected before launching FreeCAD, with exit 2. A shard with no tests fails like any run that executes zero tests.
 
@@ -238,7 +241,7 @@ The native suite of each target is split into `shards` parallel jobs (`ci/target
 Refresh the file when the shard times drift apart or a new test takes many seconds. Take a run whose stable and weekly shards all finished, download its durations into a new directory and rebuild the file with `jq`:
 
 ```bash
-run=52106906891 dir=$(mktemp -d)
+run=52148610420 dir=$(mktemp -d)
 gh run download "$run" -p 'test-durations-stable-*' -p 'test-durations-weekly-*' -D "$dir"
 jq -s --arg run "$run" '[.[].tests[]] | group_by(.id) | map({key: .[0].id, value: (map(.seconds) | max)}) | {
   run: $run,
@@ -253,7 +256,7 @@ Run one shard locally exactly like CI does:
 python3 ci/run_tests.py \
   --freecad-bin /path/to/squashfs-root/AppRun \
   --reports /path/to/reports \
-  --timeout 480 \
+  --timeout 720 \
   --target stable \
   --shard 1/2
 ```
@@ -264,12 +267,14 @@ When a shard crashes, the gdb rerun of the single crashing test runs that test a
 
 | Event | Native targets |
 |-------|----------------|
-| Draft pull request (opened, reopened or a push to it) | the `blocking` one: stable |
-| Draft marked "Ready for review" (`ready_for_review`) | stable and weekly |
-| Ready pull request (opened, reopened or a push to it) | stable and weekly |
-| Push to `main`, `workflow_dispatch` | all: stable, weekly and windows |
+| Draft pull request (opened, reopened or a push to it) | stable |
+| Draft marked "Ready for review" (`ready_for_review`) | stable, 26.3 and weekly |
+| Ready pull request (opened, reopened or a push to it) | stable, 26.3 and weekly |
+| Push to `main`, `workflow_dispatch` | all: stable, 26.3, weekly and windows |
 
-Marking a draft as ready starts a new run, which repeats stable and cancels the draft's run if it is still going. Re-running a draft's old run keeps its draft state, so it does not add weekly. To run every target on a draft's branch, dispatch the workflow on that branch.
+GitHub runs at most 20 jobs at once for this account. A ready pull request has 21 jobs: 15 shards, `targets`, `format`, `policy` and three gates. At most 17 of them run at the same time, because the shards wait for `targets` and the gates for the shards. A push to `main` and a manual dispatch ask for 22 at the same time (20 shards, `format` and `policy`), so a few wait for a free runner.
+
+Marking a draft as ready starts a new run, which repeats stable and cancels the draft's run if it is still going. Re-running a draft's old run keeps its draft state, so it does not add the other targets. To run every target on a draft's branch, dispatch the workflow on that branch.
 
 ### Required checks and gate jobs
 
@@ -378,7 +383,7 @@ rerun is also skipped under `--native-diagnostics`, which already runs under gdb
 Dispatch CI with the boolean `native_diagnostics` enabled (default: false).
 Only the stable shard jobs pass `--native-diagnostics`; PR, push,
 Weekly and ordinary manual runs retain the normal launch path and deadlines.
-Locally, add `--native-diagnostics --target stable --timeout 480` to the native
+Locally, add `--native-diagnostics --target stable --timeout 720` to the native
 runner command above. GDB must already be installed; timeouts <=160 are rejected.
 
 The inferior is launched under GDB, not attached by a sibling process. AppImage
@@ -416,7 +421,7 @@ Diagnostics do not dismiss dialogs, synthesize input, skip tests or repair the G
 `.github/workflows/nightly.yml` ("Nightly native flakiness") looks for tests that fail only sometimes. It runs on a daily schedule (04:17 UTC) and on manual dispatch, with read-only permissions, on `ubuntu-24.04`, against the pinned stable target (FreeCAD 1.1.4, same URL, SHA-256, cache key and action SHAs as `ci.yml`; the checksum is verified on cache hits too).
 
 - **What it runs:** the full native suite `repetitions` times (default 3) in the original order, plus one run in a random order from `--shuffle-seed`. The default seed is the workflow run id and is printed at the start of the shuffled run.
-- **Shards:** every run is split into the stable shards of `ci/targets.json` (`--shard 1/6` to `--shard 6/6`), each stopped at the per-shard `timeout` (480 s), as in `ci.yml`. The whole suite in one process no longer fits that timeout. The shuffled run shuffles the tests inside each shard. The job budget (355 minutes) covers every shard of 6 repetitions plus the shuffled run timing out, plus setup (20 repetitions before the stable suite went to 4 shards, 9 before it went to 5, 7 before it went to 6). A stable `timeout` or `shards` that is not a positive integer stops the job at the first step with a message naming the value.
+- **Shards:** every run is split into the stable shards of `ci/targets.json` (`--shard 1/6` to `--shard 6/6`), each stopped at the per-shard `timeout` (720 s), as in `ci.yml`. The whole suite in one process no longer fits that timeout. The shuffled run shuffles the tests inside each shard. The job budget (355 minutes) covers every shard of 3 repetitions plus the shuffled run timing out, plus setup (20 repetitions before the stable suite went to 4 shards, 9 before it went to 5, 7 before it went to 6, 6 before its timeout went to 720 s). A stable `timeout` or `shards` that is not a positive integer stops the job at the first step with a message naming the value.
 - **Failures are never hidden:** every run executes even after a failure, there are no automatic retries, and the job fails if any run failed, even once.
 - **Reports:** each shard of each run writes to its own directory (`run-<run>-<shard>`). The job summary has one row per shard with the run and shard number, order or seed, result, test count and the crashing test (if any). The reports of all failing runs are uploaded as one `nightly-failure-reports` artifact kept for 7 days.
 
@@ -428,7 +433,7 @@ Use the seed from the failed run's log or job summary. The same seed gives the s
 python3 ci/run_tests.py \
   --freecad-bin /path/to/squashfs-root/AppRun \
   --reports /path/to/reports \
-  --timeout 480 \
+  --timeout 720 \
   --target stable \
   --shard 1/2 \
   --shuffle-seed 123456789
@@ -440,7 +445,7 @@ Use the shard of the failed row: the same seed and shard give the same order.
 
 ### Dispatch manually
 
-In GitHub, open Actions, select "Nightly native flakiness" and use "Run workflow". Optional inputs: `repetitions` (1-7, default 3) and `seed` (non-negative integer, default the run id). With the GitHub CLI: `gh workflow run nightly.yml -f repetitions=5 -f seed=123456789`.
+In GitHub, open Actions, select "Nightly native flakiness" and use "Run workflow". Optional inputs: `repetitions` (1-3, default 3) and `seed` (non-negative integer, default the run id). With the GitHub CLI: `gh workflow run nightly.yml -f repetitions=3 -f seed=123456789`.
 
 ## GitHub Actions runner infrastructure and Node 24
 
@@ -463,6 +468,7 @@ GitHub Actions JavaScript actions execute on the runner's internal Node.js runti
 - **Host validation:** CI policy tests (`ci/tests/test_policy.py`) verify planner logic, formatting wrappers, runner process isolation, AppRun binary resolution, `--target` parameter routing, summary validation contracts, and exact pinned action SHAs. Host tests are fully green.
 - **Native execution:** CI pins the following official Linux x86_64 AppImage SHA-256 checksums; local native suites used the already-extracted runtimes:
   - Stable: FreeCAD 1.1.4 py311 (`f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434`).
+  - 26.3: FreeCAD 26.3 (`e2028091b1e4168ce75f62f49e9a6694932f7865911a712efed1368ee96c39b2`).
   - Weekly: FreeCAD weekly-2026.12.23 (`d5d739c84c0dc4c52aff0587be0bf5c9ca4a7506597462138ceaa6e94ff8678d`).
   - Historical RC evidence (superseded target): FreeCAD 26.3rc2 (`2cf4212d5a348574e786da7d5a8faeeb3e83dd4245c23898dede92ce82ce4908`).
   Local results:
@@ -470,4 +476,4 @@ GitHub Actions JavaScript actions execute on the runner's internal Node.js runti
   - Historical RC evidence (initial run, FreeCAD 26.3rc2): **354/355 passed** (exit code 1, 1 failure, 0 errors, 0 skips). `test_named_forward_formula_and_metadata` failed its source BREP snapshot comparison after the test itself changed and restored a sketch datum; the diff included a numerical epsilon (`-8.8817841970012523e-16` versus `0.0`) due to registration-time evaluation in `addCleanup` mixing native OCC recompute precision with capture immutability.
   - Historical RC evidence (corrected boundary run, FreeCAD 26.3rc2): **355/355 passed** offscreen (exit code 0, 0 failures, 0 errors, 0 skips). Causal observation boundaries in `tests/test_t2_independent.py` were corrected to assert exact full source snapshot equality immediately after capture and compare against a fresh post-control baseline after editing the captured copy, without adding tolerances, skips, or application changes. Both native suites are now fully green on their pinned extracted runtimes.
 - **Review status:** Independent bounded verification of this stable/RC CI change (historical RC evidence) passed: target-validation probes, six baseline/candidate default-runner comparisons, fixture AST checks and native evidence readback found no candidate-caused blockers. Native review assessment could not resolve the current untracked scope; no native review approval is claimed.
-- **Hosted execution:** Matrix jobs test both `stable` and `weekly` targets independently (`fail-fast: false`). Historical RC evidence: prior hosted CI run `39333298411` on `main` at `7b63d90` passed 355/355 on both targets and 37 host tests under prior actions. For this new Node 24 candidate, hosted execution cannot run locally without publishing/dispatch authorization; no hosted CI claim is made for this candidate.
+- **Hosted execution:** Matrix jobs test the `stable`, `26.3` and `weekly` targets independently (`fail-fast: false`). Historical RC evidence: prior hosted CI run `39333298411` on `main` at `7b63d90` passed 355/355 on both targets and 37 host tests under prior actions. For this new Node 24 candidate, hosted execution cannot run locally without publishing/dispatch authorization; no hosted CI claim is made for this candidate.

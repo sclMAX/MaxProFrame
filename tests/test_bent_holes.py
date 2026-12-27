@@ -429,6 +429,37 @@ class TestFollows(BentHoleCase):
         self.assert_holes(leg, [(30, 0, 18.5)])
         self.assert_holes(bend, [on_bend(math.degrees(0.5))])
 
+    def test_bevels_set_after_it(self):
+        """From each corner of a leg, at the end beveled and at its bend: only the corner the bevel moves takes its hole
+        along, by as much; and back once the bevel is taken away."""
+        piece = self.bent(STEPS)
+        holes = []
+        for on, corners in (
+            ((200, 200, 20), ((180, 300), (220, 300), (180, 100), (220, 100))),
+            ((50, 0, 20), ((0, -20), (0, 20), (100, -20), (100, 20))),
+            (on_bend(45, z=20), ((100, -20), (180, 100))),
+        ):
+            for x, y in corners:
+                hole = self.drill(piece, on, (x, y, 20), 40, 9)
+                self.assertEqual(hole.getStatusString(), "Valid")
+                holes.append((hole, (x, y), self.plug(hole)))
+        slope = 20 * math.tan(math.radians(20))
+        for name, end in (("BevelACutY", 300), ("BevelACutX", 300), ("BevelBCutY", 0)):
+            for degrees in (20, 0):
+                setattr(piece, name, degrees)
+                self.doc.recompute()
+                self.assertEqual(piece.getStatusString(), "Valid")
+                for hole, corner, was in holes:
+                    with self.subTest(bevel=name, degrees=degrees, corner=corner):
+                        self.assertEqual((hole.getStatusString(), hole.ReferenceWarning), ("Valid", ""))
+                        moved = (self.plug(hole) - was).Length
+                        at_end = (corner[0] if end == 0 else corner[1]) == end
+                        self.assertAlmostEqual(moved, slope if degrees and at_end else 0, places=4)
+
+    def plug(self, hole):
+        (plug,) = hole.baseObject[0].Shape.cut(hole.Shape).Solids
+        return plug.CenterOfMass
+
 
 class TestRefused(BentHoleCase):
     def assert_refused(self, piece, face, vertex, message):

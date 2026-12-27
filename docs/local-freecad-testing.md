@@ -1,12 +1,13 @@
-# Test MaxProFrame in stable and weekly FreeCAD
+# Test MaxProFrame in FreeCAD 1.1.4, 26.3 and weekly
 
-Run both downloaded AppImages against this checkout, with separate preferences, data, cache, temporary files and logs. Gear Lever and the normal FreeCAD profile are not changed.
+Run the downloaded AppImages against this checkout, with separate preferences, data, cache, temporary files and logs. Gear Lever and the normal FreeCAD profile are not changed.
 
 ## Launch
 
 Place these executable AppImages in the checkout's parent directory:
 
 - `FreeCAD_1.1.4-Linux-x86_64-py311.AppImage` ([download](https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Linux-x86_64-py311.AppImage))
+- `FreeCAD_26.3-Linux-x86_64.AppImage` ([download](https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Linux-x86_64.AppImage)), the one pinned for CI.
 - The weekly pinned for CI: download the AppImage at the `url` of the `weekly` entry in `ci/targets.json` and check it with its `sha256`.
 
 `weekly` takes the file name from that `url`, so after a weekly bump (see [CI](ci.md)) download the new AppImage; the old one can be deleted.
@@ -15,6 +16,7 @@ From the repository root:
 
 ```bash
 python3 tools/freecad-test.py 1.1.4
+python3 tools/freecad-test.py 26.3
 python3 tools/freecad-test.py weekly
 # Optionally open a test document:
 python3 tools/freecad-test.py 1.1.4 /absolute/path/to/copy.FCStd
@@ -34,9 +36,9 @@ These host-only tests live in `ci/tests/` so native FreeCAD test discovery does 
 
 ## Profiles and logs
 
-Each version uses `.freecad-test/<version>/` (`1.1.4` or `weekly`, ignored by Git). Its `data/FreeCAD/Mod/MaxProFrame` is a symbolic link to this checkout, not an installed copy. Both versions therefore see the same source revision. The launcher refuses to replace an existing, unrelated module path.
+Each version uses `.freecad-test/<version>/` (`1.1.4`, `26.3` or `weekly`, ignored by Git). Its `data/FreeCAD/Mod/MaxProFrame` is a symbolic link to this checkout, not an installed copy. All of them therefore see the same source revision. The launcher refuses to replace an existing, unrelated module path.
 
-Preferences are stored in `config/user.cfg` and `config/system.cfg`; process output is appended to `FreeCAD.log`. These logs may contain warnings even when the application launches successfully. User data is isolated, but both applications still share the source checkout and can write Python bytecode caches there; this is not a security sandbox.
+Preferences are stored in `config/user.cfg` and `config/system.cfg`; process output is appended to `FreeCAD.log`. These logs may contain warnings even when the application launches successfully. User data is isolated, but the applications still share the source checkout and can write Python bytecode caches there; this is not a security sandbox.
 
 Locally prepared `.desktop` shortcuts under `.freecad-test/` use absolute paths. Recreate them if you move the checkout. Depending on the file manager, mark each shortcut as trusted / allow launching before double-clicking it. They are not installed into the system application menu.
 
@@ -106,16 +108,19 @@ timeout 240 dbus-run-session -- kwin_wayland --virtual --width 1600 --height 100
 
 Use separate copies of the same starting document. In each version, activate MaxProFrame, create profiles, apply miters and trims, generate a BOM, then save, close and reopen. Never overwrite the original document with the weekly: backwards-compatible saving is not guaranteed.
 
-An automated startup smoke check establishes loading and workbench activation only; it does not establish that all modeling operations work correctly in both releases.
+An automated startup smoke check establishes loading and workbench activation only; it does not establish that all modeling operations work correctly in every release.
 
 ## Native test suite
 
-Run the full suite on both versions, as CI does, from extracted AppImages (see [CI](ci.md)):
+Run the full suite on each version, as CI does, from extracted AppImages (see [CI](ci.md)):
 
 ```bash
-python3 ci/run_tests.py --freecad-bin /path/to/1.1.4/squashfs-root/AppRun --reports /tmp/reports-stable --timeout 420
-python3 ci/run_tests.py --freecad-bin /path/to/weekly/squashfs-root/AppRun --reports /tmp/reports-weekly --timeout 480 --target weekly
+python3 ci/run_tests.py --freecad-bin /path/to/1.1.4/squashfs-root/AppRun --reports /tmp/reports-stable --timeout 720 --shard 1/6
+python3 ci/run_tests.py --freecad-bin /path/to/26.3/squashfs-root/AppRun --reports /tmp/reports-26.3 --timeout 720 --target 26.3 --shard 1/4
+python3 ci/run_tests.py --freecad-bin /path/to/weekly/squashfs-root/AppRun --reports /tmp/reports-weekly --timeout 720 --target weekly --shard 1/5
 ```
+
+Each command runs the first shard: repeat it with the others (`2/6`, `3/6`...) and another reports directory. The whole suite in one process does not fit those timeouts.
 
 Extract each AppImage in its own empty directory with `./FreeCAD_<...>.AppImage --appimage-extract`.
 
@@ -136,7 +141,7 @@ shard has its own machine. Work with the two speeds:
    a change to other docs only runs nothing. `--test` can also be given several times to run a hand-picked list;
    a test named twice runs once.
 2. **Run the full suite on CI.** Push the branch and open a draft pull request: every push runs the whole suite on
-   stable. Marking it ready for review runs it on weekly too. Run it locally only when CI cannot.
+   stable. Marking it ready for review runs it on 26.3 and weekly too. Run it locally only when CI cannot.
 
 Every run writes `durations.json` to its reports directory (each test's seconds, setUp and tearDown included, and
 each module's total with its class fixtures) and ends `tests.log` with the 15 slowest tests and the 10 slowest

@@ -26,6 +26,7 @@ latency, throughput) do not apply; the open targets are listed as `TBD (owner: s
 |---|---|---|---|
 | Minimum FreeCAD | 1.1.4 | Blocking CI target `stable` (FreeCAD 1.1.4, Python 3.11, Linux AppImage) | `package.xml` `<freecadmin>`, `ci/targets.json` `stable` |
 | Minimum Python | 3.11 | `ci/tests/test_package_metadata.py` (`test_python_minimum_is_3_11`, `test_requires_python_is_3_11`) | `package.xml` `<pythonmin>`, `pyproject.toml` `requires-python`, `[tool.black] target-version` |
+| FreeCAD 26.3 | Informative only: final release 26.3 (Python 3.13, Linux AppImage), on ready pull requests and `main` | CI target `26.3`, `"blocking": false` | `ci/targets.json` `26.3` |
 | FreeCAD development builds | Informative only: pinned weekly (currently `weekly-2026.12.09`, FreeCAD 27.1.0, Python 3.13) | CI target `weekly`, `"blocking": false` | `ci/targets.json` `weekly` |
 | Windows | Informative only: FreeCAD 1.1.4 portable, push to `main` and dispatch only | CI target `windows`, `"blocking": false`, `"pull_request": false` | `ci/targets.json` `windows` |
 | macOS | Not tested automatically | — | `README.md` "Compatibility and testing" |
@@ -42,8 +43,9 @@ These are test-harness budgets, not product targets.
 
 | Budget | Value | Source |
 |---|---|---|
-| Native suite per shard, stable | 480 s, 6 shards | `ci/targets.json` `stable.timeout`, `stable.shards` |
-| Native suite per shard, weekly | 540 s, 5 shards | `ci/targets.json` `weekly` |
+| Native suite per shard, stable | 720 s, 6 shards | `ci/targets.json` `stable.timeout`, `stable.shards` |
+| Native suite per shard, 26.3 | 720 s, 4 shards | `ci/targets.json` `26.3` |
+| Native suite per shard, weekly | 720 s, 5 shards | `ci/targets.json` `weekly` |
 | Native suite per shard, Windows | 900 s, 5 shards | `ci/targets.json` `windows` |
 | `ci/run_tests.py --timeout` default | 180 s | `ci/run_tests.py:main` |
 | Shard job (Linux / Windows) | 20 / 30 min | `ci.yml` job `test` `timeout-minutes` |

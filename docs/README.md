@@ -78,7 +78,7 @@ These guides predate the architecture docs and stay where they are; the document
 | [library-translations.md](library-translations.md) | Library manager UI language. |
 | [ci.md](ci.md) | CI policy, runners and local reproduction. |
 | [development.md](development.md) | Automatic Python formatting hook. |
-| [local-freecad-testing.md](local-freecad-testing.md) | Testing against stable and weekly FreeCAD AppImages. |
+| [local-freecad-testing.md](local-freecad-testing.md) | Testing against the FreeCAD 1.1.4, 26.3 and weekly AppImages. |
 
 ## Keeping this current
 
