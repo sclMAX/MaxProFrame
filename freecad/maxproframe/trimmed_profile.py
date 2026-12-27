@@ -946,9 +946,10 @@ class TrimmedProfile:
 
         The end nearest the plane along its run moves; of two as near, the one nearest the target, then end A. KeepEnd
         can choose while the plane crosses the lines of both ends, as on a straight piece, and also when the other end
-        can end on the plane too: both legs of a U may look at one target.
+        can end on the plane too: both legs of a U may look at one target. The cut never goes to the end KeepEnd keeps:
+        MiterError when the other one meets no face of the target, or runs along its plane.
         """
-        planes, into, error = [None, None], [math.inf, math.inf], None
+        planes, into, missed = [None, None], [math.inf, math.inf], [None, None]
         ends = [member.end(at_start)[1:] for at_start in (True, False)]
         for index, (inward, centroid) in enumerate(ends):
             try:
@@ -958,20 +959,21 @@ class TrimmedProfile:
                         translate("MaxProFrame", "Extend / Cut: the target plane is parallel to the profile axis.")
                     )
             except MiterError as problem:
-                error = problem
+                missed[index] = problem
                 continue
             planes[index] = origin, normal
             into[index] = (origin - centroid).dot(normal) / normal.dot(inward)
-        if planes == [None, None]:
-            raise error
+        cut = 1 if chosen in (None, True) else 0
+        if missed[cut] is not None and (chosen is not None or planes == [None, None]):
+            raise missed[cut]
         far_start = abs(into[0]) > abs(into[1]) + MOVED_TOLERANCE
         if abs(abs(into[0]) - abs(into[1])) <= MOVED_TOLERANCE:
             gaps = [target_shape.distToShape(Part.Vertex(centroid))[0] for _, centroid in ends]
             far_start = gaps[0] > gaps[1] + MOVED_TOLERANCE
         other = 0 if far_start else 1
         choosable = into[other] < member.ends[other].straight or 0 < min(into) and max(into) < math.inf
-        if choosable and chosen == (not far_start):
-            far_start = not far_start
+        if chosen == (not far_start):
+            far_start, choosable = not far_start, True
         return far_start, *planes[1 if far_start else 0], choosable
 
     def _target_crosses(self, member, target_shape):

@@ -218,6 +218,44 @@ def _already_cut(body, target, joint):
     return cuts > (1 if is_chain(_base_profile(body)) else 0)
 
 
+def _kept_ends(cuts):
+    """The ends (True: the start) the trims ``cuts`` keep; of one that cannot be read, being in error, its KeepEnd."""
+    kept = set()
+    for link in cuts:
+        try:
+            kept.add(link.Proxy.kept_end(link)[0])
+        except Exception:
+            kept.add({START: True, END: False}.get(getattr(link, "KeepEnd", AUTO)))
+    return kept - {None}
+
+
+def _edited_end(trim, target, keep_end):
+    """(whether other trims leave no end for the Extend Cut ``trim`` of a bent piece put on ``target`` (object, face
+    names), the KeepEnd it needs there): the end it cuts now, or as ``keep_end`` says when given, if it can end on
+    ``target``; else the other one, if no other trim cuts it. AUTO when Auto takes that end."""
+    body, boundary = trim.TrimmedBody, (target[0], tuple(target[1]) or ("",))
+    # Those over it too.
+    others = [*_trim_chain(body), *(link for link in trim.InListRecursive if trim in _trim_chain(link))]
+    others = [
+        link for link in others if getattr(link, "TrimmedProfileType", "") == "Extend Cut" and link.TrimmingBoundary
+    ]
+    against = _kept_ends([link for link in others if _related(link.TrimmingBoundary[0][0], target[0])])
+    now = {START: True, END: False}.get(keep_end, next(iter(_kept_ends([trim])), None))
+    if now is None:  # In error, and it does not say its end.
+        return False, AUTO
+    for start, used in ((now, against), (not now, _kept_ends(others))):
+        if start in used:
+            continue
+        try:
+            trim.Proxy._cut_member(body).check_end(not start)
+            if trim.Proxy.kept_end(trim, boundary, START if start else END)[0] == start:
+                auto = trim.Proxy.kept_end(trim, boundary, AUTO)[0] == start
+                return False, AUTO if auto else START if start else END
+        except Exception:  # That end cannot be cut there.
+            continue
+    return bool(against), AUTO
+
+
 def _related(a, b):
     """Whether ``a`` and ``b`` are the same body or one is built on the other.
 
@@ -551,18 +589,26 @@ class ExtendCutTaskPanel:
             return [problem]
         if any(_related(obj, profile) for profile in self.profiles):
             return [translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)]
+        keep_ends = {}
         for profile in self.profiles:
             problem = fold_problem(profile, obj)
             if problem is not None:
                 return [problem]
             if self.edited is None and _already_cut(profile, (obj, faces), self.joint):
                 return [self._already_cut_message(profile)]
+            if self.edited is not None and self.joint == "Extend Cut" and is_chain(_base_profile(profile)):
+                again, keep_end = _edited_end(self.edited, (obj, faces), self.keep_ends.get(profile.Name))
+                if again:
+                    return [self._already_cut_message(profile)]
+                if keep_end != AUTO:
+                    keep_ends[profile.Name] = keep_end
             problem = parallel_problem(profile, (obj, faces))
             if problem is not None:
                 return [problem]
         if self.target is not None and self.target != (obj, faces):
-            # A side flipped for the old target means nothing for the new one: the profiles go back to Auto.
-            self.keep_ends = {}
+            # A side flipped for the old target means nothing for the new one: the profiles go back to Auto; an
+            # edited trim of a bent piece keeps its end (_edited_end).
+            self.keep_ends = keep_ends
         self.target = (obj, faces)
         return []
 

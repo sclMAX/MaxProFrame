@@ -159,11 +159,32 @@ class TestWhichEnd(TrimCase):
                 self.assertAlmostEqual(trim.Length.Value, u.Length.Value - 40, places=4)
                 self.assertLess(trim.Shape.Volume, volume)
 
-    def test_keep_end_means_nothing_for_an_end_that_cannot_reach(self):
+    def test_an_end_chosen_that_cannot_reach_is_an_error(self):
+        """Never a cut at the end KeepEnd keeps."""
         bent = self.bent(FLAT)
         for at in (0, 1):
-            for keep in ("Start", "End"):
-                self.assertEqual(self.moved(self.trim(bent, self.wall_at(bent, at, 30), keep=keep)), [at])
+            wall, keeps = self.wall_at(bent, at, 30), ("End", "Start")
+            self.assertEqual(self.moved(self.trim(bent, wall, keep=keeps[at])), [at])
+            wrong = make_extend_cut_profile(bent, (wall, "Face1"))
+            wrong.KeepEnd = keeps[1 - at]
+            self.doc.recompute()
+            message = "Extend / Cut: the target plane is parallel to the profile axis."
+            self.assertEqual(wrong.getStatusString(), message)
+
+    def test_a_target_turned_along_the_end_chosen(self):
+        """The trim keeps its last cut and says why, instead of cutting the other leg."""
+        bent = self.bent([200, (60, 90, 0), 200])
+        tips = self.tips(bent)
+        a, b = (tip + ahead * 40 for tip, ahead in tips)
+        message = "Extend / Cut: the target plane is parallel to the profile axis."
+        for at, keep in enumerate(("End", "Start")):
+            wall = self.wall((a + b) * 0.5, (b - a).normalize().cross(Z).normalize())
+            trim = self.trim(bent, wall, keep=keep)
+            length = trim.Length.Value
+            self.assertEqual(self.moved(trim), [at])
+            wall.Shape = self.wall((a + b) * 0.5, tips[at][1].cross(Z).normalize()).Shape.copy()
+            self.doc.recompute()
+            self.assertEqual((trim.getStatusString(), trim.Length.Value), (message, length))
 
     def test_both_legs_up_to_one_target(self):
         u = self.bent(U)
@@ -211,6 +232,57 @@ class TestWhichEnd(TrimCase):
         edit.form.sb_gap.setValue(10)
         self.assertTrue(edit.accept())
         self.assertAlmostEqual(both.Length.Value, u.Length.Value - 90, places=4)
+
+
+class TestEditedToAnotherTarget(TrimCase):
+    """The panel, editing a trim of a bent piece to another target."""
+
+    def edit(self, trim, target):
+        """The message of the panel; its OK is pressed when there is none."""
+        panel = ExtendCutTaskPanel(edited=trim)
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        panel.set_target(*target)
+        message = panel.form.message_label.text()
+        if message:
+            panel.reject()
+        else:
+            self.assertTrue(panel.accept(), panel._error)
+        return message
+
+    def cuts(self, trim):
+        ends = describe(trim)["ends"]
+        return [sum(entry["type"] == "extend_cut" for entry in ends[name]) for name in "AB"]
+
+    def test_each_leg_of_a_u_keeps_its_trim(self):
+        keep_auto_preview(self, False)
+        u = self.bent(U)
+        (a, ahead), (b, _) = self.tips(u)
+        side, target = (b - a).normalize(), []
+        for out, lean in ((60, 0), (120, 0), (90, -20)):  # The last one leans to be nearer to end B.
+            ends = a + ahead * (out - lean) - side * 100, b + ahead * (out + lean) + side * 100
+            target.append((self.bar(*ends), ("",)))
+        first = self.trim(u, (target[0][0], ()))
+        both = self.trim(first, (target[0][0], ()), keep="Start")
+        length = both.Length.Value
+        for trim, new in ((both, 1), (first, 2)):
+            self.assertEqual(self.edit(trim, target[new]), "")
+            self.assertEqual((first.getStatusString(), both.getStatusString()), ("Valid", "Valid"))
+            self.assertEqual((self.cuts(first), self.cuts(both)), ([1, 0], [1, 1]))
+            if trim is both:
+                self.assertAlmostEqual(both.Length.Value, length + 60, places=4)
+
+    def test_an_end_that_cannot_reach_it(self):
+        """The other one is cut, unless another trim cuts it."""
+        keep_auto_preview(self, False)
+        bent = self.bent(FLAT)
+        walls = [self.wall_at(bent, at, 30) for at in (0, 1)]
+        trim = self.trim(bent, walls[0])
+        self.assertEqual(self.edit(trim, (walls[1], ("Face1",))), "")
+        self.assertEqual(self.cuts(trim), [0, 1])
+        over = self.trim(trim, walls[0])
+        message = f"{bent.Label} is already cut against this target"
+        self.assertEqual(self.edit(over, (walls[1], ("Face1",))), message)
+        self.assertEqual((over.TrimmingBoundary, self.cuts(over)), ([(walls[0], ("Face1",))], [1, 1]))
 
 
 class TestRefused(TrimCase):
