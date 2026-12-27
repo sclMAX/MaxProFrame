@@ -14,13 +14,17 @@ Order: Specs, Tasks, Log.
 - S4 A pop-up window "solo si hay que decidir algo o se pueden perder datos". The console always gets the detail.
 - S5 One small module makes the text (which piece, what happened, how to correct it) and chooses where it is shown. The
   tools move to it one by one, not all at once.
+- S6 "Si OK de Create Profile falla y el panel queda abierto, tiene que seguir reaccionando: vista previa, selección,
+  avisos y la edición por arista, como antes de apretar OK."
 
 ## Tasks
 - E1 [S1, S2, S3, S5] the module, the Create Profile panel, the measures, the notification. route=worker; commit=see git log "E1"
 - E2 [S4, S5] pop-ups that only inform follow the same rule, tool by tool. Branch feat/error-popups, own PR.
   - E2a [S4, S5] the shared helper in error_messages.py and the three pop-ups of Create Profile. route=worker; commit=see git log "E2a"
   - E2b [S4, S5] the library manager and the profile editor, after E2a. route=worker; commit=see git log "E2b"
-  - E2c translations and CHANGELOG, once, after rebasing on the merge of PR #241. route=parent; commit=
+  - E2c translations and CHANGELOG, once, after rebasing on the merge of PR #241. route=parent; commit=see git log "E2c"
+- E3 [S6] Create Profile keeps working after an OK that failed. Branch fix/create-profile-after-failed-ok, own PR.
+  route=inline; commit=see git log "E3"
 
 ## Log
 - L1 (user, 2026-12-27): "El mensaje de error sale solo en la consola? o los mostramos en otro lado tambien?" and "Si
@@ -59,3 +63,15 @@ Order: Specs, Tasks, Log.
   "Security Warning", "Error". "Create Profile" and "Information" look unused but tests or a plain string still need them.
 - L12 Follow-up, also on main: after a failed OK that keeps the panel open, Create Profile no longer reacts to changes
   (clean() already stopped it), so its reason stays until the next OK or Cancel.
+- L13 (Orquestador session, approved by the user, 2026-12-27): S6, and "OK falla, se corrige el dato, la vista previa y el
+  aviso se actualizan, y un segundo OK crea el perfil una sola vez. Que Cancelar después de un OK fallido no deje objetos ni
+  observadores, y que el OK normal siga igual." E2 is merged (PR #245).
+- L14 (E3) clean() stays before the creation, so an OK that works does what it did; when a direct OK fails, _resume() opens
+  the transaction again and observes again. The previews are not made at once, they would fail the same way: the first
+  change makes them, and the reason stays until then. A preview that still fails puts its own reason. The deferred OK has
+  no panel to resume. A ReferenceError used to skip the rollback and the reason; now it is a failure like any other.
+- L15 (E3) RED 19 tests with 5 failures and 5 errors. GREEN on the 27 modules that use the panel: 276 tests on the weekly;
+  on stable 275, and the one left was a race of the test helper notified(), also on main: a slow OK leaves the Report view
+  text posted behind its timer. Reproduced with a delay, fixed in the helper.
+- L16 (E2c) The six texts of L11 are out of both catalogs, nothing on main used them; no new texts. The CHANGELOG has a line
+  for E2 and one for E3. E3 is merged (PR #247). The catalogs keep many older unused texts, out of this scope.
