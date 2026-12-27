@@ -72,7 +72,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   T7 is done by its own session, for the Orquestador, on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
   - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=2d86e93 [x]
   - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=2eecc86 [x]
-  - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=
+  - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=f768e1c [x]
   - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46). commit=
   - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
@@ -391,3 +391,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   runs are not those of the pick is possible, open. R3-bend-pattern-middle-unproved: does not apply, cut_tools reads the
   middle only for Through All, which a bent piece turns into a Distance. R3-straight-reference-on-bent-hole: reference
   and centers have no caller but execute, which sends bent pieces to bent_centers.
+- L-T7.4 (T7c, and the user's leave to push a draft PR, #246): the circles of a bent piece are those of the run of the
+  face, laid out along the neutral axis; a pick clears the reference only on a piece that is or was bent. Straight pieces
+  as before, Cancel with undo off included. 182 tests on stable and weekly after the last edit. The Orquestador lets T7
+  add its own texts to the .ts files, one commit per batch (31bd807): CI refuses a text without a Spanish message. Left:
+  one flat face over a bend and both its legs would hide the bend from the panel; none is made today, look again with T6.
