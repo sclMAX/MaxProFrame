@@ -425,6 +425,17 @@ def _bar_maker(section, turns, size, corner, miters=None):
     return bar
 
 
+def _by_order(solid):
+    """``solid`` with its faces and edges named by their order only, as those of a straight profile.
+
+    FreeCAD gives the repeated faces of a bent piece other names at every recompute: what is attached to one would lose it
+    once the path changes.
+    """
+    solid = solid.copy()
+    solid.ElementMap = {}
+    return solid
+
+
 def _bevel_box(turns, end, at, size, corner):
     """The box of ``size`` that cuts off all there is past the end ``end`` (0: A, 1: B) of a bar along Z, ``at`` its Z,
     beveled by ``turns`` (bevel_turns); ``corner``: where the anchor puts the section."""
@@ -1723,7 +1734,7 @@ class Profile:
                 taped = longest_side(whole, vec(0, 0, 1))
         if solid is None or abs(solid.Volume / volume - 1) > VOLUME_TOLERANCE:
             raise ValueError(f"{obj.Label}: no valid solid of its section can be made along its path")
-        return solid, developed, [(radius, math.degrees(angle)) for radius, angle in bends], taped
+        return _by_order(solid), developed, [(radius, math.degrees(angle)) for radius, angle in bends], taped
 
     def _beveled_ends(self, obj, section, ends, closed, bar, miters):
         """{end: (BentEnd, solid)} of the ``ends`` (0: A, 1: B) of a bent piece that have a bevel or one of the ``miters``

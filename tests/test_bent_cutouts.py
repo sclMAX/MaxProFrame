@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -275,6 +276,43 @@ class TestPlaces(BentCutoutCase):
         doc.recompute()
         self.assert_cut(opened, outlines)
         self.assertAlmostEqual(opened.Length.Value, piece.Length.Value, 6)
+
+    def test_a_file_saved_with_the_names_freecad_gave(self):
+        """Before, the faces of a bent piece had names of FreeCAD, not their order: what was on a face is on the same one
+        in the file opened now, recomputed too."""
+        outlines = {
+            (50, 0, 20): [mark(50, 0), mark(75, 0)],
+            on_bend(45, z=20): [bend_mark(30), bend_mark(30 + 25 / TURN)],
+            (200, 200, 20): [mark(200, 180, 90), mark(200, 205, 90)],
+        }
+        with mock.patch("freecad.maxproframe.profile._by_order", lambda solid: solid):
+            piece, cutouts, holes = self.bent(STEPS), {}, {}
+            for on, (outline, _) in outlines.items():
+                cutout = self.make_cutout(piece, on, self.make_attached(piece, on, outline))
+                self.assert_cut(self.pattern(cutout, forward=(1, 25)), outlines[on])
+                cutouts[cutout.Name] = outlines[on]
+            for on, vertex, place in (
+                ((50, 0, 20), (0, -20, 20), (30, 0, 18.5)),
+                ((200, 200, 20), (180, 300, 20), (200, 270, 18.5)),
+            ):
+                holes[self.drill(piece, on, vertex, 30, 20).Name] = place
+            folder = tempfile.mkdtemp(prefix="bent_names_")
+            self.addCleanup(shutil.rmtree, folder, True)
+            path = os.path.join(folder, "names.FCStd")
+            self.doc.saveCopy(path)
+        doc = App.openDocument(path)
+        self.addCleanup(App.closeDocument, doc.Name)
+        for step in ("opened", "recomputed", "recomputed again"):
+            if step != "opened":
+                for obj in doc.Objects:
+                    obj.touch()
+                doc.recompute()
+            for name, expected in cutouts.items():
+                with self.subTest(step, cutout=name):
+                    self.assert_cut(doc.getObject(name), expected)
+            for name, place in holes.items():
+                with self.subTest(step, hole=name):
+                    self.assert_holes(doc.getObject(name), [place])
 
 
 class TestDepth(BentCutoutCase):
