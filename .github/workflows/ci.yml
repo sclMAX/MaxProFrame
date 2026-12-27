@@ -323,6 +323,6 @@ jobs:
           elif [[ "$SHARDS_RESULT" == "success" && "$POLICY_RESULT" == "success" ]]; then
             echo "Native FreeCAD ($TARGET): every blocking shard job and the CI policy tests passed (result '$SHARDS_RESULT')."
           else
-            echo "::error::Native FreeCAD ($TARGET) is blocking: its shard jobs ended with '$SHARDS_RESULT' and the CI policy tests with '$POLICY_RESULT'."
+            echo "::error::Native FreeCAD ($TARGET) is blocking: the shard jobs of the blocking targets ended with '$SHARDS_RESULT' and the CI policy tests with '$POLICY_RESULT'."
             exit 1
           fi
