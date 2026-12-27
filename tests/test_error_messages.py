@@ -1,6 +1,7 @@
 """What is wrong with a profile is told where the user looks (odd/tasks/error-messages.md: S1, S2, S3, S5)."""
 
 import math
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -35,6 +36,8 @@ def notified():
     loop = QtCore.QEventLoop()
     QtCore.QTimer.singleShot(100, loop.quit)
     loop.exec_()
+    # A slow step leaves the texts of the Report view posted behind the timer.
+    QtWidgets.QApplication.processEvents()
     menu = Gui.getMainWindow().findChild(QtWidgets.QPushButton, "notificationArea").menu()
     menu.aboutToShow.emit()
     (tree,) = menu.findChildren(QtWidgets.QTreeWidget)
@@ -306,6 +309,180 @@ class TestCreateProfileOk(ErrorCase):
         self.assertEqual(self.failing_ok(panel, button, "already closed", deferred=True), 1)
 
         self.assertFalse(Gui.Control.activeDialog())
+
+    def click(self, name):
+        """Click the button ``name`` of the task view."""
+        boxes = Gui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox)
+        (button,) = filter(None, (box.button(getattr(QtWidgets.QDialogButtonBox, name)) for box in boxes))
+        button.click()
+
+    def profiles(self):
+        return [obj for obj in self.doc.Objects if hasattr(obj, "ProfileLength")]
+
+    def fail_ok(self, panel, reason, error=RuntimeError):
+        """An OK that fails in ``panel`` and leaves it open, without previews."""
+        with patch.object(panel, "create_or_update_profile", side_effect=error(reason)):
+            self.click("Ok")
+        self.assertTrue(Gui.Control.activeDialog())
+        self.assertEqual(self.shown(panel), f"Failed to create profile: {reason}")
+        self.assertEqual(self.profiles(), [])
+
+    def test_after_a_failed_ok_a_change_brings_the_preview_back_and_ok_creates_it_once(self):
+        for error in (RuntimeError, ReferenceError):
+            with self.subTest(error=error.__name__):
+                panel, _button = self.open()
+                panel.form_proxy.sb_length.setValue(100)
+                self.fail_ok(panel, "not now", error)
+                self.assertEqual(self.state(), self.before)
+
+                panel.form_proxy.sb_length.setValue(200)
+
+                (preview,) = self.profiles()
+                self.assertAlmostEqual(preview.ProfileLength, 200)
+                self.assertIsNone(self.shown(panel))
+                self.click("Ok")
+                self.assertFalse(Gui.Control.activeDialog())
+                self.assertEqual(self.profiles(), [preview])
+                self.assertEqual(preview.getStatusString(), "Valid")
+                self.assertEqual(preview.ViewObject.Transparency, 0)
+                self.assertEqual(self.doc.UndoCount, self.before[1] + 1)
+                self.doc.undo()
+                self.assertEqual(self.state(), self.before)
+
+    def test_after_a_failed_ok_the_edges_are_still_edited_one_by_one(self):
+        self.sketch = self.arcs(2)
+        self.before = self.state()
+        for edge in ("Edge1", "Edge2"):
+            Gui.Selection.addSelection(self.doc.Name, self.sketch.Name, edge)
+        panel, _button = self.open()
+        first, second = panel._edge_properties
+        self.assertEqual(len(self.profiles()), 2)
+        self.fail_ok(panel, "not now")
+        self.assertEqual(self.state(), self.before)
+
+        panel.edge_list_widget.select_edge(second)
+        self.assertEqual(self.shown(panel), "Failed to create profile: not now")
+        panel.form_proxy.sb_offset_x.setValue(5)
+
+        self.assertIsNone(self.shown(panel))
+        self.assertEqual(list(panel._objects), [first, second])
+        self.assertEqual([panel._objects[key].OffsetX for key in (first, second)], [0, 5])
+        self.assertCountEqual(self.profiles(), panel._objects.values())
+        panel.form_proxy.sb_offset_x.setValue(-105)
+        reached = panel._objects[second]
+        self.assertEqual(self.shown(panel), f"{reached.Label}: {reached.getStatusString().split(': ', 1)[1]}")
+        panel.form_proxy.sb_offset_x.setValue(7)
+        self.assertIsNone(self.shown(panel))
+        self.click("Ok")
+        self.assertFalse(Gui.Control.activeDialog())
+        self.assertEqual(sorted(profile.OffsetX for profile in self.profiles()), [0, 7])
+        self.assertEqual(self.doc.UndoCount, self.before[1] + 1)
+
+    def test_after_a_failed_ok_the_selection_still_adds_and_removes_edges(self):
+        self.sketch = self.arcs(2)
+        self.before = self.state()
+        Gui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge1")
+        panel, _button = self.open()
+        (first,) = panel._edge_properties
+        self.fail_ok(panel, "not now")
+
+        Gui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge2")
+
+        self.assertIsNone(self.shown(panel))
+        self.assertEqual(len(self.profiles()), 2)
+        self.fail_ok(panel, "again")
+        panel.edge_list_widget.edgeRemoved.emit(first)
+        self.assertIsNone(self.shown(panel))
+        (left,) = self.profiles()
+        self.assertEqual(list(left.Target[1]), ["Edge2"])
+
+        self.fail_ok(panel, "the last one")
+        panel.edge_list_widget.edgeRemoved.emit(*panel._edge_properties)
+        self.assertIsNone(self.shown(panel))
+        self.assertEqual(self.state()[0], self.before[0])
+
+    def test_after_a_failed_ok_a_preview_that_still_fails_tells_its_own_reason(self):
+        panel, _button = self.open()
+        panel.form_proxy.sb_length.setValue(100)
+        self.fail_ok(panel, "the first reason")
+        self.doc.recompute()
+        self.assertEqual(self.shown(panel), "Failed to create profile: the first reason")
+
+        # As before OK, the live preview leaves its error to sys.excepthook.
+        with (
+            patch.object(sys, "excepthook"),
+            patch.object(panel, "create_or_update_profile", side_effect=RuntimeError("the second reason")),
+        ):
+            panel.form_proxy.sb_length.setValue(150)
+        self.assertEqual(self.shown(panel), "Failed to create profile: the second reason")
+
+        panel.form_proxy.sb_length.setValue(200)
+        self.assertIsNone(self.shown(panel))
+        self.assertEqual(len(self.profiles()), 1)
+
+    def test_after_a_failed_ok_the_part_is_made_again(self):
+        Gui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge1")
+        panel, _button = self.open()
+        panel.form_proxy.rb_profiles_in_part.setChecked(True)
+        self.assertIsNotNone(self.sketch.getParentGeoFeatureGroup())
+        self.fail_ok(panel, "not now")
+        self.assertEqual(self.state(), self.before)
+        self.assertIsNone(self.sketch.getParentGeoFeatureGroup())
+
+        panel.form_proxy.sb_offset_x.setValue(5)
+        self.click("Ok")
+
+        self.assertFalse(Gui.Control.activeDialog())
+        (part,) = self.doc.findObjects("App::Part")
+        (profile,) = self.profiles()
+        self.assertCountEqual([obj for obj in part.Group if obj in (self.sketch, profile)], [self.sketch, profile])
+
+    def test_after_a_failed_ok_cancel_and_close_leave_nothing(self):
+        def cancel(panel):
+            self.click("Cancel")
+
+        def close(panel):
+            Gui.Control.closeDialog()
+            QtWidgets.QApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+
+        for leave in (cancel, close):
+            for corrected in (False, True):
+                with (
+                    self.subTest(leave=leave.__name__, corrected=corrected),
+                    # FreeCAD looks the slots up when the panel starts observing.
+                    patch.object(CreateProfileTaskPanel, "slotRecomputedDocument") as recomputed,
+                    patch.object(CreateProfileTaskPanel, "clearSelection") as cleared,
+                ):
+                    panel, _button = self.open()
+                    panel.form_proxy.sb_length.setValue(100)
+                    self.fail_ok(panel, "not now")
+                    for observed in (recomputed, cleared):
+                        observed.reset_mock()
+                    Gui.Selection.addSelection(self.doc.Name, self.sketch.Name)
+                    Gui.Selection.clearSelection()
+                    self.assertEqual(cleared.call_count, 1)
+                    self.sketch.touch()
+                    self.doc.recompute()
+                    self.assertEqual(recomputed.call_count, 1)
+                    if corrected:
+                        panel.edge_list_widget.edgeRemoved.emit(*panel._edge_properties)
+                        panel.form_proxy.sb_length.setValue(200)
+                        self.assertEqual(len(self.profiles()), 1)
+
+                    leave(panel)
+
+                    self.assertFalse(Gui.Control.activeDialog())
+                    self.assertEqual(self.state(), self.before)
+                    self.assertFalse(self.doc.HasPendingTransaction)
+                    for observed in (recomputed, cleared):
+                        observed.reset_mock()
+                    Gui.Selection.addSelection(self.doc.Name, self.sketch.Name)
+                    Gui.Selection.clearSelection()
+                    self.sketch.touch()
+                    self.doc.recompute()
+                    recomputed.assert_not_called()
+                    cleared.assert_not_called()
+                    self.assertEqual(self.state(), self.before)
 
 
 class TestAxisText(ErrorCase):
