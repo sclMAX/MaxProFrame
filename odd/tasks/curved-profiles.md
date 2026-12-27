@@ -53,7 +53,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   T3c)
 - T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
 - T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=24e207e (review approved, CI green; verify: open findings, T3e)
-- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=d879214 (CI green) + (L40 commit; CI pending)
+- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=d879214, aab3c65 (CI green), f3d41f4, 403f13f
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -308,3 +308,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L42 (2026-12-26, user decisions): a bevel or miter on an end that finishes in a bend: "No por ahora: pedir un tramo recto
   (recomendado)". Holes: "Caras planas: rectos y costados (recomendado)". Distance of a hole along a bend: "El eje neutro
   (recomendado)". Delivery: "Mergear lo hecho y seguir en PRs aparte (recomendado)".
+- L43 (native review of T3e, in two parts because the reviewers ran out of time on the whole; reliability lens). Part 1
+  (paths and overlaps): approved after R3-001, a division by zero in the overlap check when a run starts at the center of
+  another bend; RED "float division by zero", GREEN 152 tests. Part 2 (sections and trims): one finding, pieces per edge
+  saved between 24e207e and d879214 lose their match when recomputed; never on main, and the user has no such documents
+  ("No (recomendado: no agregar codigo)"), so nothing is read from that form. Its note on a test that skipped invalid
+  trims: every trim is now asserted Valid before and after. Its lineage, that of the whole T3e and the old one of T3b
+  abandoned with the user's authorization. Follow-up: overlap() needs at least one bend; its only caller asks for one before.
