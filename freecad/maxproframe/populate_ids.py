@@ -23,7 +23,7 @@ from freecad.maxproframe._utils import (
     resolve_object,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
-from freecad.maxproframe.profile import bent_path
+from freecad.maxproframe.profile import bent_path, cut_normals, section_shift
 from freecad.maxproframe.section_outline import build_section_face
 from freecad.maxproframe.trimmed_profile import in_frame_of
 from freecad.maxproframe.version import __version__ as ff_version
@@ -414,9 +414,15 @@ def section_outline(face):
 
 @lru_cache(maxsize=256)
 def catalog_outline(values):
-    """(outline, area) of the section of SECTION_PARAMETERS ``values`` ((name, value) pairs): one for many pieces."""
-    face = build_section_face(dict(values)).Faces[0]
-    return section_outline(face), face.Area
+    """The ``_section_data`` of the section of SECTION_PARAMETERS ``values`` ((name, value) pairs): one for many pieces."""
+    return _section_data(build_section_face(dict(values)).Faces[0])
+
+
+def _section_data(face):
+    """(outline, area, middle of the box, centroid) of the section ``face``, the last two from the corner of its box."""
+    box, center = face.BoundBox, face.CenterOfMass
+    middle = complex(box.XLength, box.YLength) / 2
+    return section_outline(face), face.Area, middle, complex(center.x - box.XMin, center.y - box.YMin)
 
 
 @lru_cache(maxsize=4096)
@@ -437,17 +443,19 @@ def same_outline(a, b):
 class Reading:
     """A bent piece read from one of its ends.
 
-    ``lengths`` (mm): the straight before, between and after the bends, the radii, the developed length of each bend
-    and that of the piece; ``angles`` (degrees) of the bends; ``twists``: degrees the piece turns about its path from
-    the plane of each bend to that of the next one (0: a U, 180: an S); ``section``: the outline as it sits in the
-    first bend, X to its center and Y along its axis. ``axes``: to the center of that bend, along its axis and ahead,
-    where it starts, in the coordinates of the container of the piece.
+    ``lengths`` (mm, on the neutral axis): the straight before, between and after the bends, the radii, the developed
+    length of each bend and that of the piece; ``angles`` (degrees) of the bends; ``twists``: degrees the piece turns
+    about its path from the plane of each bend to that of the next one (0: a U, 180: an S); ``section``: the outline as
+    it sits in the first bend, X to its center and Y along its axis; ``cuts``: mm the near end goes further, and the far
+    one, per mm across the section, as it sits there (x + iy; 0 for a square cut); ``axes``: to the center of that bend,
+    along its axis and ahead, where it starts, in the coordinates of the container of the piece.
     """
 
     lengths: list
     angles: list
     twists: list
     section: tuple
+    cuts: tuple
     axes: tuple
 
 
@@ -600,15 +608,14 @@ def _custom_shape(profile):
 
 
 def _section_of(profile):
-    """(outline, area) of the section of ``profile``, without its mirrors."""
+    """The ``_section_data`` of the section of ``profile``, without its mirrors."""
     parameters = tuple((name, getattr(profile, name)) for name in SECTION_PARAMETERS if hasattr(profile, name))
     if profile.Family != "Custom Profile":
         return catalog_outline(parameters)
-    face = build_section_face(dict(parameters), _custom_shape(profile)).Faces[0]
-    return section_outline(face), face.Area
+    return _section_data(build_section_face(dict(parameters), _custom_shape(profile)).Faces[0])
 
 
-def _read_bends(obj, runs, bends, outline, area):
+def _read_bends(obj, runs, bends, outline, area, middle, center):
     """The BentShape of the bent profile ``obj`` along ``runs`` (``bent_path``), with one of ``bends`` per bend."""
     local, last = obj.Placement.inverse(), len(runs) - 1
     straights, inwards, axes, carried = [0.0], [], [], App.Rotation()
@@ -634,19 +641,26 @@ def _read_bends(obj, runs, bends, outline, area):
         point = -point.conjugate() if getattr(obj, "MirrorH", False) else point
         return point.conjugate() if getattr(obj, "MirrorV", False) else point
 
+    cuts = [complex(-normal.x, -normal.y) / abs(normal.z) for normal in cut_normals(obj)]
+    # The cuts are about the path: the bar goes from one to the other on its neutral axis, wherever the path is.
+    shift = section_shift(obj)
+    center = complex(shift.x, shift.y) + middle + mirrored(center - middle)
+    for end, cut in zip((0, -1), cuts):
+        straights[end] += (cut.conjugate() * center).real
+
     def reading(way, inward, axes):
         turn = cmath.rect(1, -math.radians(inward))
 
-        def seen(point):
-            point = mirrored(point) * turn
-            return point if way > 0 else point.conjugate()  # From end B the section is seen from behind.
+        def across(point):
+            return point * turn if way > 0 else (point * turn).conjugate()  # From end B it is seen from behind.
 
         radii, angles = zip(*bends[::way])
         developed = [radius * math.radians(angle) for radius, angle in bends[::way]]
         # Read from end B the piece turns the same way about its path.
         twists = [after - before for before, after in zip(inwards, inwards[1:])][::way]
         lengths = [*straights[::way], *radii, *developed, sum(straights) + sum(developed)]
-        return Reading(lengths, list(angles), twists, _placed(outline, seen), axes)
+        section = _placed(outline, lambda point: across(mirrored(point)))
+        return Reading(lengths, list(angles), twists, section, tuple(map(across, cuts[::way])), axes)
 
     return BentShape(bends, area, (reading(1, inwards[0], axes[0][0]), reading(-1, inwards[-1], axes[-1][1])))
 
@@ -660,7 +674,8 @@ def bend_matches(a, b):
     """The ways, not turned (0) and turned end for end (1), the ``BentShape`` ``b`` is bent as ``a``: the indexes of the
     ``readings`` of ``b`` that are the first one of ``a``.
 
-    The same bends in the same planes with the same straights between them, and the section the same way in them:
+    The same bends in the same planes with the same straights between them, and the section and the cuts of the ends the
+    same way in them:
     moving and turning one piece gives the other. A mirror image is another piece unless it also is the piece turned
     over, as that of a flat piece whose section is symmetric about its bending plane.
     """
@@ -671,12 +686,14 @@ def bend_matches(a, b):
         return all(abs(x - y) < BEND_TOLERANCE for x, y in zip(ours, theirs))
 
     ours = a.readings[0]
+    reach = max(abs(point) for curve in ours.section for point in curve.points)
     return [
         way
         for way, theirs in enumerate(b.readings)
         if near(ours.lengths, theirs.lengths)
         and near(ours.angles, theirs.angles)
         and all(abs(_turn(x - y)) < BEND_TOLERANCE for x, y in zip(ours.twists, theirs.twists))
+        and near([cut * reach for cut in ours.cuts], [cut * reach for cut in theirs.cuts])
         and same_outline(ours.section, theirs.section)
     ]
 

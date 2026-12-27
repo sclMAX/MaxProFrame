@@ -339,3 +339,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   in their own PRs.
 - L47 (2026-12-27): PR #236 merged to main (bacaad3) with the user's OK after a green CI on e466e6f. T5 goes on in
   feat/bent-end-cuts, in two slices.
+- L48 (T5a, gentle-ai-worker): bent_axis.bent_ends gives each end as that of a straight bar along its last run; only that
+  run is cut, as a bar, and sewn to the bends: no boolean touches another leg. A bevel that does not fit in the straight
+  of its end, on a bend or on a closed piece is an error with both lengths. Length: longest side of the straight bar.
+  Lists: angles and Ends of that bar; pieces that are the same turned end for end share a row, with the angles of the
+  first. 22 of 25 new tests RED on the code before; GREEN on stable and weekly; 276 straight shapes and their lists as
+  before. For T6 and T7: _utils.length_along_normal gives a chain its length without bevels.

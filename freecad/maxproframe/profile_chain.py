@@ -331,6 +331,11 @@ class Run:
             thing.translate(self.ahead * amount)
         return thing
 
+    def carry_frame(self, frame, amount):
+        """The Placement ``frame`` moved ``amount`` along the run, as ``carry`` moves a shape."""
+        turn = App.Rotation(self.axis, math.degrees(amount)) if self.bent else App.Rotation()
+        return App.Placement(self.point(frame.Base, amount), turn.multiply(frame.Rotation))
+
     def point(self, point, amount):
         """``point`` moved ``amount`` along the run."""
         if not self.bent:

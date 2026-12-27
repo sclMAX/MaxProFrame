@@ -443,7 +443,7 @@ class TestCutPieces(BentListCase):
     MIDDLE = App.Vector(500 * math.sin(math.pi / 4), 500 - 500 * math.cos(math.pi / 4), 0)
 
     def assert_bent_row(self, cut):
-        """The rows of ``cut``, made of a bent profile with a bevel, and of the same cut on a straight bar."""
+        """The rows of ``cut``, made of a bent profile, and of the same cut on a straight bar."""
         body = self.straight(785.398163)
         straight = self.cutout(body, App.Vector(400, 0, 0))
         self.assertEqual(len(set(self.number(cut, straight))), 2)
@@ -453,18 +453,12 @@ class TestCutPieces(BentListCase):
         self.assertEqual(sorted(self.rows(bom, 3, "EFGHIJO"), key=lambda row: row[-1]), columns)
         self.assertEqual(sorted(row[-1] for row in self.rows(cuts, 2, "HI")), ["", "R500.0 90.0°"])
 
-    def beveled_arc(self):
-        arc = self.bent([(500, 90, 0)])
-        arc.BevelACutY = 45.0
-        self.doc.recompute()
-        return arc
-
     def test_a_cutout_over_a_bent_profile(self):
-        self.assert_bent_row(self.cutout(self.beveled_arc(), self.MIDDLE))
+        self.assert_bent_row(self.cutout(self.bent([(500, 90, 0)]), self.MIDDLE))
 
     def test_a_drill_hole_over_a_cutout_of_a_bent_profile(self):
-        self.assert_bent_row(self.hole(self.beveled_arc()))
-        self.assert_bent_row(self.hole(self.cutout(self.beveled_arc(), self.MIDDLE)))
+        self.assert_bent_row(self.hole(self.bent([(500, 90, 0)])))
+        self.assert_bent_row(self.hole(self.cutout(self.bent([(500, 90, 0)]), self.MIDDLE)))
 
     def test_ids_still_tell_the_holes_apart(self):
         plain, *cuts = [self.bent([(500, 90, 0)]) for _ in range(4)]
@@ -579,7 +573,7 @@ class TestCutPieces(BentListCase):
 
 
 class TestSquareEnds(BentListCase):
-    def test_square_ends_at_once_and_no_bevel_that_is_not_cut(self):
+    def test_square_ends_at_once(self):
         pieces = {
             "arc": self.bent([(500, 90, 0)]),
             "chain": self.bent(SPACE, ANGLE),
@@ -587,9 +581,6 @@ class TestSquareEnds(BentListCase):
         }
         for name, piece in pieces.items():
             with self.subTest(name):
-                self.assertEqual(cut_ends(piece), cut_ends(self.straight(500)))
-                piece.BevelACutY = 45.0
-                self.doc.recompute()
                 with mock.patch.object(cut_ends_module, "_section", return_value=None) as sliced:
                     self.assertEqual(cut_ends(piece), ("0.0", "0.0", ""))
                     sliced.assert_not_called()

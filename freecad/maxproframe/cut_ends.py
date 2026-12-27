@@ -11,7 +11,8 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe._utils import is_profile, sets_its_length
-from freecad.maxproframe.populate_ids import bend_list, profile_source
+from freecad.maxproframe.populate_ids import bent_profile, profile_source
+from freecad.maxproframe.profile import cut_normals
 from freecad.maxproframe.trimmed_profile import face_normal, in_frame_of
 
 ROUND_FAMILIES = ("Round Bar", "Pipe")
@@ -116,10 +117,14 @@ def cut_ends(obj):
     profile (not made from a profile, no solid, no section), keeps its CuttingAngleA/B and gets no Ends symbol. A
     crossbar with tabs (``is_tab_piece``) has the ends of the piece under its tabs: they are cut with its end, which is
     then not one flat cut; so has a tube with the fingers of an End Miter corner (``is_finger_piece``): the ends of its
-    End Miter. A bent piece has square ends, cut before it is bent: a bevel set on one is not cut (curved profiles T5).
+    End Miter. A bent piece has those of the straight bar it is bent from, cut with its bevels before it is bent: its
+    section is carried along the bends, so both cuts are read in one frame. In error, it keeps its CuttingAngleA/B.
     """
-    if bend_list(obj):
-        return "0.0", "0.0", ""
+    bent = bent_profile(obj)
+    if bent is not None:
+        if not bent.isValid():  # Its bevels may be those that were refused.
+            return bent.CuttingAngleA, bent.CuttingAngleB, ""
+        return _texts(bent, cut_normals(bent), bent.ProfileWidth, bent.ProfileHeight)
     if sets_its_length(obj) and obj.baseObject:
         return cut_ends(obj.baseObject[0])
     fallback = (obj.CuttingAngleA, obj.CuttingAngleB, "")
@@ -136,6 +141,12 @@ def cut_ends(obj):
     normals = [_end_normal(shape, end, area) for end in (-1, 1)]
     if None in normals:
         return fallback
+    return _texts(source, normals, width, height)
+
+
+def _texts(source, normals, width, height):
+    """What cut_ends returns for the outward ``normals`` of both ends of a piece of the profile ``source``, whose
+    section is ``width`` by ``height``."""
     round_section = getattr(source, "Family", None) in ROUND_FAMILIES
     angles = [_angle_text(normal, width, height, round_section) for normal in normals]
     return angles[0], angles[1], _ends(*normals)

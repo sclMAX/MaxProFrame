@@ -86,7 +86,7 @@ def describe(
       "count", "cut_type"}, from the profile up to this piece.
 
     Fields that cannot be read (no profile under the piece, no shape yet) are None, with a "reason". So are "axes",
-    "start", "end" and "path" of a bent piece, which has no one straight axis; its "ends" are empty.
+    "start", "end" and "path" of a bent piece, which has no one straight axis; its "ends" have its bevels.
 
     "subelement" holds "sub" (as given), "type" ("Face", "Edge" or "Vertex"), "center" (point; the point of a vertex)
     and, for an element of a piece, "nearest_end" ("A" or "B") and "owner" (the piece, a reference). A face adds
@@ -221,6 +221,7 @@ def _piece(obj):
         return data
     if is_bent(profile):
         data.update(reason=BENT_REASON, bound_box=_bound_box(obj, exact=True))
+        _treatments(obj, None, data)
         return data
     to_global = _container_placement(profile).multiply(profile.Placement)
     box = _in_profile_frame(profile, obj, obj.Shape).BoundBox
