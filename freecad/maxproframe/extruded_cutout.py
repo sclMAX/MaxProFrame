@@ -271,7 +271,7 @@ def side_changed(fp, path, face):
     """Whether the ``face`` of the cutout ``fp`` is another side of the piece bent along ``path`` than the one it was
     placed on, or its sketch is in another run of it: FreeCAD names the faces by their order, which a hole under it may
     change, and a sketch goes where its attachment takes it."""
-    before = getattr(fp, "PathRuns", "").rpartition(SIDE)[2].split()
+    before = "".join(getattr(fp, "PathRuns", "").split(SIDE)[2:]).split()
     now = _place_of(fp, path, face).split() if before and path is not None else []
     # A sketch that was empty has its place once something is drawn on it.
     return any(one != other for one, other in zip(before, now))

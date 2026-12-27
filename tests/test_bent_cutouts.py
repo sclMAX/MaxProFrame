@@ -22,6 +22,7 @@ from freecad.maxproframe.bent_axis import bent_axis, bent_path, bent_side
 from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import (
     AddExtrudedCutoutCommandClass,
+    CreateExtrudedCutoutTaskPanel,
     face_at,
     make_cutout_sketch,
     make_extruded_cutout,
@@ -731,8 +732,10 @@ class TestFollows(BentCutoutCase):
         piece = self.bent(STEPS)
         cutout = self.make_cutout(piece, (50, 0, 20), self.make_attached(piece, (50, 0, 20), mark(50, 0)))
         drawn = self.make_cutout(piece, (50, 0, 20), self.drawn(mark(70, 0)))
-        own = {name: getattr(piece, name) for name in ("OffsetX", "OffsetY", "RotationAngle", "AnchorX", "AnchorY")}
-        for name, value in (("OffsetX", 9), ("OffsetY", 5), ("RotationAngle", 90), ("AnchorX", 0), ("AnchorY", 0)):
+        changes = {"OffsetX": 9, "OffsetY": 5, "RotationAngle": 90, "AnchorX": 0, "AnchorY": 0, "MirrorH": True}
+        changes["MirrorV"] = True
+        own = {name: getattr(piece, name) for name in changes}
+        for name, value in changes.items():
             with self.subTest(name):
                 setattr(piece, name, value)
                 self.doc.recompute()
@@ -744,9 +747,12 @@ class TestFollows(BentCutoutCase):
                 self.assert_cut(cutout, [mark(50, 0)])
         piece.OffsetX = 3
         self.doc.recompute()
-        extruded_cutout.write_runs(cutout, "")
-        self.doc.recompute()
+        self.assert_in_error(cutout, SECTION.format(piece.Label))
+        panel = CreateExtrudedCutoutTaskPanel(cutout)
+        self.assertEqual(panel.form.warning_label.text(), "")
+        self.assertTrue(panel.accept())
         self.assert_cut(cutout, [mark(50, 0)])
+        self.assertIn("; 3/0/0/", cutout.PathRuns)
 
     def test_a_tilted_path_with_rounded_coordinates(self):
         """Of four decimals, as an imported one: right as made and once the path changes, cutouts and holes."""
@@ -917,6 +923,10 @@ class TestRefused(BentCutoutCase):
         self.doc.recompute()
         self.assertEqual(cutout.getStatusString(), "Valid")
         self.assertAlmostEqual(cutout.Shape.Volume, piece.Shape.Volume, 3)
+        # Placed on no side yet: put on one, with something drawn, it is there.
+        self.outline(cutout.Sketch, mark(50, 0))
+        cutout.baseObject = (piece, [self.face_at(piece, (50, 0, 20))])
+        self.assert_cut(self.pattern(cutout), [mark(50, 0)])
 
     def test_a_sketch_that_is_not_parallel_to_the_face(self):
         piece = self.bent(STEPS)
