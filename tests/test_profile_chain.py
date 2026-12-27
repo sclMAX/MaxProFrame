@@ -480,6 +480,13 @@ class TestRefusedSections(ChainCase):
         with self.subTest(path="beside"):
             self.assertTrue(self.make(self.sketch(beside)).Shape.isValid())
 
+    def test_a_run_from_the_center_of_another_bend_is_not_an_overlap(self):
+        """R3-001: the first straight starts on the axis of the last arc, 180 mm from its section."""
+        curves = (line(0, 0, 300, 0), arc(300, 100, 100, -90, 90), line(300, 200, 0, 200), arc(0, 0, 200, 90, 180))
+        profile = self.make(self.sketch(curves))
+        self.assertEqual(profile.getStatusString(), "Valid")
+        self.assert_one_solid(profile, 600 + 200 * math.pi)
+
     def legs(self, gap):
         """Two straight legs whose sections 40 wide are ``gap`` mm apart, closed in from a wider half turn."""
         slant = math.degrees(math.acos(1 - (160 - gap) / 240))

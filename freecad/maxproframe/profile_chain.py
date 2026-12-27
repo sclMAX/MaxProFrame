@@ -687,6 +687,7 @@ class _Lane:
             else:
                 toward, more = math.hypot(*pace), math.hypot(*change)
             # The change grows at most by this per mm until the distance from the arc axis of the other run halves.
+            radius = max(radius, OVERLAP_DEPTH)  # On that axis only the room tells how far to go on.
             growth = 2 * bend * bend + 6 * bend / radius + 12 / (radius * radius)
             slow = toward + math.sqrt(toward * toward + 1.2 * room * more)
             stride = min(
