@@ -14,6 +14,7 @@ from freecad.maxproframe._utils import (
     resolve_object,
 )
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
+from freecad.maxproframe.error_messages import failures as _failures
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
     QT_TRANSLATE_NOOP,
@@ -166,11 +167,6 @@ def marker_group(points, color, size=9):
     for child in (base_color, coordinates, marker_set):
         group.addChild(child)
     return group
-
-
-def _failures(objects):
-    """One line per object that failed to recompute, with FreeCAD's reason; "" when all are valid."""
-    return "\n".join(f"{obj.Label}: {obj.getStatusString()}" for obj in objects if not obj.isValid())
 
 
 def miters_to_edit(edited):

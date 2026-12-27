@@ -17,6 +17,7 @@ from freecad.maxproframe._utils import is_circular_arc, is_profile_path
 from freecad.maxproframe.alignment_widget import AlignmentWidget
 from freecad.maxproframe.custom_profile_cards import custom_section_cache_key, render_custom_section_thumbnail
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
+from freecad.maxproframe.error_messages import show_failures
 from freecad.maxproframe.expression_fields import length_field
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
@@ -718,6 +719,14 @@ class BaseProfileTaskPanel(ABC):
             self.information_labels[name] = label
             self.information_values[name] = value
         self.information_content.hide()
+        # Under the offsets that correct them, outside what can be collapsed: showing it moves none of those controls.
+        self.label_errors = QtWidgets.QLabel(first)
+        self.label_errors.setObjectName("label_errors")
+        self.label_errors.setTextFormat(QtCore.Qt.PlainText)
+        self.label_errors.setWordWrap(True)
+        self.label_errors.hide()
+        self.label_errors.setStyleSheet("color: #c06000;")
+        settings_layout.insertWidget(0, self.label_errors)
         # UI files use the generic Dialog context; product copy uses frameforge.
         for form in self.form + [self._legacy_form]:
             form.setWindowTitle(translate("MaxProFrame", form.windowTitle()))
@@ -883,6 +892,14 @@ class BaseProfileTaskPanel(ABC):
         if hasattr(self, "btn_pre_extend") and hasattr(self.form_proxy, "cb_pre_extend"):
             self.btn_pre_extend.setChecked(self.form_proxy.cb_pre_extend.isChecked())
         self._refresh_alignment()
+        self._show_failures()
+
+    def _panel_profiles(self):
+        """The profiles whose errors the panel shows."""
+        return [self.profile]
+
+    def _show_failures(self):
+        show_failures(self.label_errors, self._panel_profiles())
 
     def _input_slot(self, intent):
         return self.on_input_changed
@@ -1062,6 +1079,7 @@ class BaseProfileTaskPanel(ABC):
         if not getattr(self, "_initializing", False) and not self._rendering_thumbnail:
             self._refresh_alignment()
             self.proceed()
+            self._show_failures()
 
     def _update_family_controls(self, canonical_family):
         is_c = canonical_family == "C"
@@ -1981,6 +1999,16 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 del self._edge_properties[key]
                 self._edge_sections.pop(key, None)
 
+    def _panel_profiles(self):
+        return [preview for preview in self._objects.values() if self._attached(preview)]
+
+    def slotRecomputedDocument(self, doc):
+        # The panel observes the documents while it is open: a preview may be corrected, or undone, outside it.
+        if not self._preview_closed:
+            self._show_failures()
+
+    slotUndoDocument = slotRecomputedDocument
+
     def _refresh_edge_editor(self):
         self._prune_dead_previews()
         self._restore_preview_highlight()
@@ -1994,6 +2022,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 self.edge_list_widget.update_edge_badge(key, props["rotation"], props["mirror_h"], props["mirror_v"])
         if self._preview_closed or not hasattr(self, "edge_list_widget"):
             return
+        self._show_failures()
         for key in self.edge_list_widget.get_selected_edges():
             preview = self._objects.get(key)
             if preview is None:
@@ -2210,6 +2239,13 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
 
         self.update_selection()
         self.proceed()
+        App.addDocumentObserver(self)
+
+    def _stop_observing(self):
+        try:
+            App.removeDocumentObserver(self)
+        except Exception:
+            pass
 
     def reject(self):
         self._reject_called = True
@@ -2441,6 +2477,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
 
     def clean(self):
         self._preview_closed = True
+        self._stop_observing()
         self._release_layout_item_wrappers()
         self._restore_preview_highlight()
         if hasattr(Gui, "Selection"):
@@ -2459,6 +2496,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         if self._preview_closed or self._reject_called:
             return
         self._preview_closed = True
+        self._stop_observing()
         self._pending_removals.clear()
         self._preview_highlights = {}
         if hasattr(Gui, "Selection"):
