@@ -436,19 +436,27 @@ class TestItFollows(MiterCase):
         bent = self.bent(FLAT)
         first, second = self.posts(bent)
         lower = self.miter(bent, first)
-        shown = [(cut_ends(lower), bent_shape(lower).readings[0].cuts)]
+
+        def cuts(piece):
+            """Those the lists read, to the decimals every platform agrees on."""
+            ends = bent_shape(piece).readings[0].cuts
+            return [
+                [(round(c.real, 9) + 0.0, round(c.imag, 9) + 0.0, round(past, 9)) for c, past in end] for end in ends
+            ]
+
+        shown = [(cut_ends(lower), cuts(lower))]
         whole = self.miter(lower, second).Shape.Volume
         self.doc.openTransaction("cut")
         lower.MiterExtend, lower.MiterGap = False, 6
         self.doc.recompute()
         self.doc.commitTransaction()
-        shown.append((cut_ends(lower), bent_shape(lower).readings[0].cuts))
-        self.assertNotEqual(*(cuts for _, cuts in shown))
+        shown.append((cut_ends(lower), cuts(lower)))
+        self.assertNotEqual(shown[0][1], shown[1][1])
         for step, expected in ((self.doc.undo, shown[0]), (self.doc.redo, shown[1]), (self.doc.undo, shown[0])):
             step()
-            self.assertEqual((cut_ends(lower), bent_shape(lower).readings[0].cuts), expected)
+            self.assertEqual((cut_ends(lower), cuts(lower)), expected)
         copy = self.doc.copyObject(lower)
-        self.assertEqual(bent_shape(copy).readings[0].cuts, shown[0][1])
+        self.assertEqual(cuts(copy), shown[0][1])
         self.assertAlmostEqual(self.miter(copy, second).Shape.Volume, whole, places=3)
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
@@ -458,7 +466,7 @@ class TestItFollows(MiterCase):
         self.doc = App.openDocument(os.path.join(folder, "kept.FCStd"))
         self.addCleanup(lambda opened: opened in App.listDocuments() and App.closeDocument(opened), self.doc.Name)
         lower, second = map(self.doc.getObject, names)
-        self.assertEqual((cut_ends(lower), bent_shape(lower).readings[0].cuts), shown[0])
+        self.assertEqual((cut_ends(lower), cuts(lower)), shown[0])
         upper = make_end_miter_profile(lower, [second])
         upper.recompute()
         self.assertAlmostEqual(upper.Shape.Volume, whole, places=3)

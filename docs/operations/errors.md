@@ -108,6 +108,10 @@ document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` call
 | `Cutout / Hole: the face is square to the profile axis, the pattern has no direction.` | `extruded_cutout.py:path_direction` | Pattern on an end face. | Panel warning when copies are asked for. | yes |
 | `No face selected. Please select a face.`, `Both a valid sketch and an object with a shape must be selected.` | `create_extruded_cutout_tool.py` (direct creation from a selection) | Wrong preselection. | Uncaught by the command. | yes |
 | `Drill Hole: no face to drill.`, `… the face is square to the profile axis.`, `… <face> of <body> is not planar.` | `drill_hole.py` | Missing, end or curved face. | Object in error. | yes |
+| `The face <face> of <piece> is curved: …`, `The face <face> of <piece> goes across the bent piece, …` | `drill_hole.py:bent_face_problem` | A curved face or an end of a bent piece; also a side that became curved. | Panel message, nothing is made (`ValueError` in a script). Object in error when its side changed. | yes, pick a flat side |
+| `Drill Hole: a hole is past the end of its straight or bend: …` | `drill_hole.py:DrillHole.bent_centers` | Offset or pattern longer than the run on a bent piece. | Object in error; panel message. | yes |
+| `Drill Hole: the straight or bend the hole was on is gone. …` | `drill_hole.py:_run_gone` | The path of the bent piece lost the run of the hole. | Object in error; panel message. | yes, pick the face again |
+| `Drill Hole: <piece> is in error.` | `drill_hole.py:bent_path` | The bent piece, or a cut under the hole, is in error. | Object in error; panel message. | yes, once the piece is right |
 | `Drill Hole: no hole to drill. …`, `Drill Hole: the pattern makes <n> holes, at most 1000.` | `drill_hole.py:pattern_positions` | Empty or too large pattern (`MAX_HOLES`). | Object in error; panel message. | yes |
 | Reference warning (`fp.ReferenceWarning`), for example "The reference vertex changed: check the hole." | `drill_hole.py:DrillHole` | Reference corner gone after a section change (CHANGELOG v1.15.1). | Report view warning and the `ReferenceWarning` property. | yes |
 

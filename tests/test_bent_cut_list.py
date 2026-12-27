@@ -77,10 +77,6 @@ class BentListCase(ChainCase):
     def setUp(self):
         super().setUp()
         use_language(self, "English", "en_US")
-        # The lists tell holes on bent pieces apart; Drill Hole refuses to make them until T7.
-        refusal = mock.patch("freecad.maxproframe.drill_hole.refuse_bent")
-        refusal.start()
-        self.addCleanup(refusal.stop)
 
     def route(self, steps, place=App.Placement()):
         """A wire from the origin along X, bent first to the left, moved by ``place``."""

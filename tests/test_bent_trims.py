@@ -1,6 +1,7 @@
 """Extend / Cut at the straight ends of a bent piece: the one of a straight profile there (curved profiles T6a, S8, S4)."""
 
 import itertools
+import math
 import os
 import shutil
 import tempfile
@@ -23,6 +24,7 @@ from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_
 from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.describe import describe
+from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.populate_ids import bent_shape
 from freecad.maxproframe.profile import Profile
 
@@ -518,6 +520,56 @@ class TestItFollows(TrimCase):
         self.assertEqual(cut_ends(lower)[:2], (lower.CuttingAngleA, lower.CuttingAngleB))
         self.assertIn("20.0", cut_ends(lower)[0] + angles[0])
         self.assertIn(f"{lower.Label}: what it is trimmed to is gone", bent_shape(lower).reason)
+
+
+class TestHoleOverATrim(TrimCase):
+    """A drill hole on the flat side of a trimmed end (T7 over T6a)."""
+
+    def drilled(self, out, along=25):
+        """(trim, hole) of a piece whose straight end at the origin, along X, is cut ``out`` mm ahead of it (< 0: into it),
+        the hole ``along`` mm from the corner of the cut."""
+        bent = self.bent([100, (100, 90, 0), 200], SHARP)
+        at = min((0, 1), key=lambda index: self.tips(bent)[index][0].Length)
+        trim = self.trim(bent, self.wall_at(bent, at, out))
+        top = next(
+            index for index, face in enumerate(trim.Shape.Faces, 1)
+            if isinstance(face.Surface, Part.Plane) and face.normalAt(0, 0).isEqual(Z, 1e-6)
+            and face.distToShape(Part.Vertex(60, 0, 20))[0] < 1e-6
+        )  # fmt: skip
+        corner = next(
+            index for index, vertex in enumerate(trim.Shape.Vertexes, 1)
+            if vertex.Point.isEqual(App.Vector(-out, -20, 20), 1e-5)
+        )  # fmt: skip
+        hole = make_drill_hole((trim, f"Face{top}"), f"Vertex{corner}")
+        hole.Diameter = 8
+        for name, value in (("OffsetAlong", along), ("OffsetAcross", 20)):
+            setattr(hole, name, value)
+        self.doc.recompute()
+        self.assertEqual(hole.getStatusString(), "Valid")
+        return trim, hole
+
+    def plug(self, trim, hole):
+        (plug,) = trim.Shape.cut(hole.Shape).Solids
+        self.assertAlmostEqual(plug.Volume, math.pi * 16 * 3, places=2)
+        return plug.CenterOfMass
+
+    def test_it_stays_by_the_cut_and_in_the_lists(self):
+        trim, hole = self.drilled(-30)
+        first = self.plug(trim, hole)
+        self.assertAlmostEqual(abs(first.x - 30), 25, places=4)
+        self.assertAlmostEqual(abs(first.y + 20), 20, places=4)
+        self.assertEqual(hole.Length, trim.Length)
+        self.assertEqual(cut_ends(hole), cut_ends(trim))
+        same, other = self.drilled(-30)[1], self.drilled(-30, 35)[1]
+        numbers = self.number(trim, hole, same, other)
+        self.assertEqual(numbers[1], numbers[2])
+        self.assertEqual(len(set(numbers)), 3)
+        wall = trim.TrimmingBoundary[0][0]
+        wall.Placement.Base += App.Vector(10, 0, 0)
+        self.doc.recompute()
+        self.assertEqual((trim.getStatusString(), hole.getStatusString()), ("Valid", "Valid"))
+        self.assertAlmostEqual(self.plug(trim, hole).x - first.x, 10, places=4)
+        self.assertEqual(hole.Length, trim.Length)
 
 
 if __name__ == "__main__":
