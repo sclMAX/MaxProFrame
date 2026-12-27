@@ -74,7 +74,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=2d86e93 [x]
   - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=2eecc86 [x]
   - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=f768e1c [x]
-  - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46). commit=
+  - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46), in branch feat/bent-cutouts.
+    commit=b51149d and the commits after it [x]
   - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
@@ -413,3 +414,13 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.5 (2026-12-27, the user's OK to merge the work on bent pieces, given to the Orquestador: "ok pare mergear todo"):
   PR #246 goes in with T7a to T7c, its docs and its CHANGELOG entry, once green; T7d follows in a branch and PR of its
   own. main merged twice (a9457c8 with #241, ee1a69b): 173 tests of miters and holes on stable and weekly on the first.
+- L-T7.6 (T7a to T7c merged as 288ed39, PR #246). T7d: a cutout is cut straight in from the flat side its sketch is parallel
+  to; its pattern goes along the run the sketch is in, by the length on the neutral axis, and turns with a bend; forward is
+  toward end A, as on a straight profile. A copy with its middle past the end of the run is an error, as a hole is. The
+  sketch the tool makes is attached by TangentPlane to the face and its corner toward end A: FlatFace goes by end A of the
+  piece and leaves a face of another run. Found on weekly: the repeated faces of a chain got random names at every
+  recompute, so a sketch or cutout lost its face once the path changed; profile._by_order drops them, agreed with Curvas,
+  and a file saved with those names keeps every cut in its place. 442 tests on stable and weekly, 32 of cutouts after the
+  last edit. L44/L46: when the side becomes curved the sketch is in error and the cutout stays Touched until it is
+  recomputed, then in error. Left: a sketch drawn while the profile was straight may end up off the piece once it is a
+  chain, and cuts nothing, Valid.

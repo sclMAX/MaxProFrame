@@ -82,7 +82,7 @@ erDiagram
   base changes, FreeCAD may rename the face `?FaceN`. A drill hole strips the prefix and finds the face again from
   its plane (`drill_hole.py:MISSING_ELEMENT_PREFIX`, `_resolve_face`). A cutout fails with
   `Cutout / Hole: <body> no longer has the face <face>.` (`extruded_cutout.py:cut_face`).
-- **SKETCH**: in the guided flow it is `<Name>_Sketch`, attached `MapMode = "FlatFace"`, and the outline edges of the
+- **SKETCH**: in the guided flow it is `<Name>_Sketch`, attached `MapMode = "FlatFace"` (`"TangentPlane"`, on the face and a corner of it, on a bent piece), and the outline edges of the
   face are added with `addExternal`, so they are construction geometry and never form a cut wire
   (`make_cutout_sketch`, `face_outline`). Only closed wires cut (`ExtrudedCutout.execute`: `wire.isClosed()`).
 - **REFERENCE_SNAPSHOT**: the vertex and face normal, stored local to the profile, so they move with it. See

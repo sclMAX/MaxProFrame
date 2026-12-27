@@ -391,6 +391,12 @@ The **Pattern** group (Spanish *Patrón*) repeats the sketch in one row along th
 
 To change the cut type, the depth or the pattern, double-click the cutout: the same panel opens with the stored values, and **Cancel** restores them. To change the holes, press **Edit sketch** in that panel: the cut type and depth shown are kept (one Undo step), the sketch opens, and closing it opens the panel again. **Cancel** there restores the cut type and depth only; the drawing stays as you left it, and **Undo** takes it back. Right-click the cutout in the tree and choose **Edit sketch** to open the sketch alone.
 
+**On a bent piece**, over one arc or over lines and arcs, cutouts go on the flat faces: the sides of its straight runs and the flat sides of its bends. Curved faces and the ends are refused, and the panel says why.
+- The sketch is cut straight in from the face, where you drew it, and must be parallel to it.
+- The pattern goes along the straight run or the bend the sketch is in, its pitch measured on the axis through the section's centroid, and each cutout turns with the bend. One with its middle past the end of that run or bend is an error: the pattern does not go on into the next one.
+- **Through All** cuts the walls of its own run or bend, not another leg of the piece behind it. **Distance** does not have that limit.
+- When the path changes, the sketch the command makes stays on its face. A sketch of your own, or one made while the profile was still straight, goes where its attachment takes it: check it after bending the profile, as a sketch that is left off the piece cuts nothing.
+
 ### With your own sketch
 
 You can still cut with a sketch you made yourself: attach a sketch to a face of the profile (Sketch tool, Attach to "Plane Face") and draw the shapes.
