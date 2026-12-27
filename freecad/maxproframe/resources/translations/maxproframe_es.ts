@@ -122,7 +122,7 @@
     <message><source>Split into separate pieces at sharp corners: %s</source><translation>Se separó en piezas distintas en las esquinas vivas: %s</translation></message>
     <message><source>Split into separate pieces where more than one edge continues the path: %s</source><translation>Se separó en piezas distintas donde más de una arista continúa la trayectoria: %s</translation></message>
     <message><source>Separate pieces where edges nearly meet or are nearly tangent: %s</source><translation>Piezas separadas donde las aristas casi se tocan o son casi tangentes: %s</translation></message>
-    <message><source>{} is one bent piece over several path edges: this tool does not work on it yet.</source><translation>{} es una sola pieza curvada sobre varias aristas de la trayectoria: esta herramienta todavía no funciona con ella.</translation></message>
+    <message><source>{} is a bent piece: this tool does not follow its bends yet.</source><translation>{} es una pieza curvada: esta herramienta todavía no sigue sus curvas.</translation></message>
     <message><source>Pending changes</source><translation>Cambios pendientes</translation></message>
     <message><source>Preview updated</source><translation>Previsualización actualizada</translation></message>
     <message><source>Apply: update preview. OK: confirm. Cancel: discard.</source><translation>Aplicar: actualizar la previsualización. OK: confirmar. Cancelar: descartar.</translation></message>

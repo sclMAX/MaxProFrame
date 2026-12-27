@@ -7,9 +7,9 @@ import FreeCADGui as Gui
 import Part
 from PySide import QtCore, QtGui
 
-from freecad.maxproframe._utils import hide, is_foldedbar
+from freecad.maxproframe._utils import hide, is_circular_arc, is_foldedbar
 from freecad.maxproframe.create_end_miter_tool import _alive, _base_profile, _failures
-from freecad.maxproframe.create_extend_cut_tool import _selected_items, show_panel, trimmed_body_problem
+from freecad.maxproframe.create_extend_cut_tool import _selected_items, piece_problem, show_panel
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
 from freecad.maxproframe.expression_fields import (
     bind,
@@ -41,7 +41,7 @@ from freecad.maxproframe.ff_tools import (
 )
 from freecad.maxproframe.folded_bar import release_piece, segment_at
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
-from freecad.maxproframe.profile_chain import chain_problem, refuse_chain
+from freecad.maxproframe.profile_chain import bent_problem, chain_problem, path_edge, refuse_bent, refuse_chain
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.ui_forms import load_form
 
@@ -84,6 +84,17 @@ def tube_face(
     return pick.tip, pick.face
 
 
+def _refuse_bend(obj, face):
+    """ValueError when a cutout cannot be made on the ``face`` ("Face3" or ["Face3"]) of ``obj``: one bent piece over
+    several path edges, or a curved face of a bent one, which has no one direction to cut in."""
+    refuse_chain(obj)
+    if bent_problem(obj) is None:
+        return
+    element = obj.getSubObject(face if isinstance(face, str) else face[0])
+    if isinstance(element, Part.Face) and not isinstance(element.Surface, Part.Plane):
+        refuse_bent(obj)
+
+
 def make_extruded_cutout(
     sketch: "App.DocumentObject | None",
     selected_face: "tuple | list",
@@ -99,12 +110,12 @@ def make_extruded_cutout(
     cuts that tube and the bar folds it at the next recompute of the document, with or without the GUI. The
     sketch joins the folder or Part/Body holding the object of the face, then the cutout does, before either links to
     anything; it is hidden, with or without the GUI (``_utils.hide``). A face already resolved by ``tube_face`` is kept
-    as it is, without ``point``. ValueError, before anything is made, for a point on a bend of a bar and for one bent
-    piece over several path edges. No transaction, no recompute.
+    as it is, without ``point``. ValueError, before anything is made, for a point on a bend of a bar, for one bent
+    piece over several path edges and for a curved face of a bent piece. No transaction, no recompute.
     """
     selected_face = tube_face(*selected_face, point)
     selected_object = selected_face[0]
-    refuse_chain(selected_object)
+    _refuse_bend(*selected_face)
     if sketch is not None:
         # A Part receiving the sketch later would drag in what the cutout links to, up to the profiles of other
         # Parts a trim is cut against.
@@ -142,10 +153,11 @@ def make_cutout_sketch(
     The outline is external geometry, so construction: it builds no wire of the cut. A face of a Folded Bar stands
     for the face of the tube under the global ``point`` (``tube_face``), and the cutout made with the sketch goes on
     that tube, which the bar folds at the next recompute. ValueError, before anything is made,
-    for a point on a bend and for one bent piece over several path edges. No transaction, no recompute.
+    for a point on a bend, for one bent piece over several path edges and for a curved face of a bent piece. No
+    transaction, no recompute.
     """
     obj, face = tube_face(obj, face, point)
-    refuse_chain(obj)
+    _refuse_bend(obj, face)
     sketch = obj.Document.addObject("Sketcher::SketchObject", f"{obj.Name}_Sketch")
     sketch.Label = f"{obj.Label}_Sketch"
     # Sketcher rejects external geometry from outside the sketch's own container.
@@ -159,7 +171,7 @@ def make_cutout_sketch(
 
 def face_problem(obj, sub):
     """Why the element ``sub`` of ``obj`` cannot be the face to cut, or None when it can."""
-    problem = trimmed_body_problem(None, obj) or chain_problem(obj)
+    problem = piece_problem(None, obj) or chain_problem(obj)
     if problem is not None:
         return problem
     if not sub:
@@ -173,7 +185,13 @@ def face_problem(obj, sub):
     if profile is not None:
         # Profiles are extruded along their local Z: a wall face lies along it.
         axis = profile.Placement.Rotation.multVec(App.Vector(0, 0, 1))
-        if abs(face.normalAt(0, 0).dot(axis)) > END_FACE_TOLERANCE:
+        edge = path_edge(profile)
+        if is_circular_arc(edge):
+            # Bent along an arc, a flat face lies along it when it looks along the axis of the bend.
+            end = face.normalAt(0, 0).cross(edge.Curve.Axis).Length > END_FACE_TOLERANCE
+        else:
+            end = abs(face.normalAt(0, 0).dot(axis)) > END_FACE_TOLERANCE
+        if end:
             return translate("MaxProFrame", "{}: {} is an end face (wall thickness)").format(obj.Label, sub)
     return None
 
@@ -306,7 +324,7 @@ class CutoutTaskPanel:
     def _add_item(self, obj, subs):
         """Take the first usable face of ``obj`` among ``subs`` unless one is taken; return the problems."""
         if not is_foldedbar(obj):
-            problem = trimmed_body_problem(None, obj)
+            problem = piece_problem(None, obj)
             if problem is not None:
                 return [problem]
         messages = []

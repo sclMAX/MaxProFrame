@@ -264,8 +264,8 @@
         <translation>Отдельные детали там, где рёбра почти соединяются или почти касательны: %s</translation>
     </message>
     <message>
-        <source>{} is one bent piece over several path edges: this tool does not work on it yet.</source>
-        <translation>{} — одна гнутая деталь на нескольких рёбрах пути: этот инструмент пока с ней не работает.</translation>
+        <source>{} is a bent piece: this tool does not follow its bends yet.</source>
+        <translation>{} — гнутая деталь: этот инструмент пока не следует её изгибам.</translation>
     </message>
     <message>
         <source>Pending changes</source>

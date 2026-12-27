@@ -28,7 +28,7 @@ from freecad.maxproframe.miter_geometry import (
     miter_plane,
     real_stretch,
 )
-from freecad.maxproframe.profile_chain import refuse_chain
+from freecad.maxproframe.profile_chain import refuse_bent, refuse_chain
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -435,7 +435,7 @@ class TrimmedProfile:
         if len(fp.TrimmingBoundary) == 0:
             return
         for piece in (fp.TrimmedBody, *(target for target, _ in fp.TrimmingBoundary)):
-            refuse_chain(piece, MiterError)
+            refuse_bent(piece, MiterError)
         _TRIM_MOVES[(fp.Document.Name, fp.Name)] = _target_moves(fp)
 
         # One method per joint type: a new joint adds a method instead of growing a chain of cases.
@@ -835,7 +835,7 @@ class TrimmedProfile:
     def getTarget(self, link):
         while True:
             if hasattr(link, "Target"):
-                refuse_chain(link, MiterError)
+                refuse_bent(link, MiterError)
                 return link.Target
             elif hasattr(link, "TrimmedProfileType"):
                 link = link.TrimmedBody

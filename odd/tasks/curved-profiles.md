@@ -60,7 +60,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   route=worker; commit=f4fc802 (review approved, CI green) + bb4250c + (L30
   commit; verify pending)
 - T4b [S7, S8, S9] before the merge of PR #236: a profile on ONE arc is refused by the tools that follow a straight axis,
-  as a chain is (L41). route=worker; commit=
+  as a chain is (L41). route=worker; commit=see git log "T4b" (review and CI pending)
 - T5 [S7] (own PR) shared base bent_axis (end, locate, carry), then bevels and End Miter at the straight ends of a bent
   piece; end cuts in Length, cut angles, describe and the identity of the lists. route=tbd; commit=
 - T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
@@ -315,3 +315,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   ("No (recomendado: no agregar codigo)"), so nothing is read from that form. Its note on a test that skipped invalid
   trims: every trim is now asserted Valid before and after. Its lineage, that of the whole T3e and the old one of T3b
   abandoned with the user's authorization. Follow-up: overlap() needs at least one bend; its only caller asks for one before.
+- L44 (T4b): on one arc End Miter gave a wrong length (444.1), Extend / Cut and Notch followed the chord, a hole asked
+  100 mm along landed 16 mm off the axis and the copies of a cutout pattern fell off the bar, all of them Valid. Refused
+  now by one rule (bent_problem / refuse_bent in profile_chain), also through a Link and when a straight profile is bent
+  later. Kept and tested: a single cutout on a flat face, Count and pitch, Between faces along the axis of the bend, and
+  every tool on the straight pieces of a welded path. The list tests make their holes with the refusal patched out until
+  T7. RED 36 failures on the tree before; GREEN 195 + 322 tests. Left: a cutout whose sketch sits on a side that becomes
+  curved keeps its old shape, Touched, while its sketch is in error.

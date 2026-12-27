@@ -178,9 +178,13 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   when the section reaches the axis of a bend, the path crosses or overlaps itself, the path is broken or gone or a
   closed one is opened, `MapPathParameter` is changed, or `AttachmentOffset` moves the piece along its path. Legs that
   only touch are valid. The two ends of a loop with one sharp corner may overlap at that corner.
-- End Miter, Notch, Extend / Cut, Drill Hole, Cutout, Tabs Interlock, Folded Bar and Profile Pattern between faces refuse a bent piece
-  over several edges for now, as a body or as a target: "... is one bent piece over several path edges: this tool does
-  not work on it yet."
+- End Miter, Notch, Extend / Cut, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now,
+  over one arc or several edges, as a body or as a target, itself or a Link to it: "... is a bent piece: this tool does
+  not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile
+  is bent. A Cutout without a pattern works on the flat faces of a profile on one arc, straight in from its sketch; it
+  refuses its curved faces, a sketch out of line with the face, and a piece over several edges. Folded Bar takes
+  straight profiles only. Profile Pattern between faces refuses a piece over several edges, and moves one on an arc only
+  along the axis of its bend. The straight pieces made with `one_piece=False` take every tool.
 
 ```python
 from freecad.maxproframe.profile_factory import find_profiles, make_profile
@@ -425,7 +429,7 @@ A piece (a Profile, or a trim, cutout or hole made from one) adds:
 | `ends` | `{"A": [...], "B": [...]}`: the treatments of each end, from the profile up: `bevel` (`angle_y`, `angle_x`), `miter` (`boundary`, `angle` from a square cut, `gap`, `extend`), `extend_cut` (`boundary`, `angle`, `gap`), `notch` (`boundary`, `gap`), each with `by`, the object making it. |
 | `unresolved_treatments` | Treatments whose end cannot be read, each with a `reason`. Empty on a well-formed frame. |
 | `cutouts`, `holes` | `{by, type, face, sketch, cut_type}` and `{by, face, vertex, diameter, count, cut_type}`. |
-| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; one bent piece over several path edges has no one axis: its `axes`, `start`, `end` and `path` are None and its `ends` empty). |
+| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; a bent piece has no one straight axis: its `axes`, `start`, `end` and `path` are None and its `ends` empty). |
 
 **End A** is the end the cut list and the `BevelACut` properties call A: the lower position along the piece's axis
 (`axes.z` runs from A to B). It is not necessarily the first vertex of the path edge: `path.points` tells which path

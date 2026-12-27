@@ -26,7 +26,7 @@ from freecad.maxproframe.folded_bar import release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar
 from freecad.maxproframe.miter_geometry import Member, real_stretch
 from freecad.maxproframe.miter_joints import find_joints
-from freecad.maxproframe.profile_chain import chain_problem, refuse_chain
+from freecad.maxproframe.profile_chain import bent_problem, refuse_bent
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import TrimmedProfile, ViewProviderTrimmedProfile, ensure_observer
@@ -197,7 +197,7 @@ def _boundary(item, doc):
     whole = not isinstance(item, (tuple, list))
     obj, subs = (item, ()) if whole else item
     obj = resolve_object(obj, doc)
-    refuse_chain(obj)
+    refuse_bent(obj)
     if whole:
         return obj
     for sub in [subs] if isinstance(subs, str) else subs:
@@ -222,7 +222,8 @@ def make_end_miter_profile(
     or its Name, or (object or its Name, sub-element: "" for the whole object, "Face3", a list of them, or a path
     such as "Box.Face3" into a Part or link). ``extend``: the miter extends the body up to the joint. ``gap`` (mm):
     the clearance left at the joint. ValueError, before anything is made, for a Name in no object, a body that is no
-    profile or a sub-element that is not one (the message names the valid ones). No transaction, no recompute.
+    profile, a bent piece or a sub-element that is not one (the message names the valid ones). No transaction, no
+    recompute.
     """
     if trimmed_body is not None:
         # Imported here, not at the top: create_extend_cut_tool imports this module at its top, so importing it there
@@ -378,7 +379,7 @@ class EndMiterTaskPanel:
         usable, measured, errors = [], [], []
         ensure_observer()  # No trim may be there yet to release the sections the members keep.
         for obj in self.members:
-            problem = chain_problem(obj)
+            problem = bent_problem(obj)
             if problem is not None:
                 errors.append(problem)
                 continue

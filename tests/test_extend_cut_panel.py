@@ -279,8 +279,8 @@ class TestExtendCutPanel(PanelFixture):
         self.assertEqual(panel.profiles, [])
         self.assertEqual(self.message(panel), f"{body.Label} runs parallel to the target: it cannot reach it")
 
-    def test_a_curved_profile_is_never_refused_as_parallel(self):
-        # A bent profile has no single axis: the recompute judges its target.
+    def test_a_curved_profile_is_refused_as_bent_not_as_parallel(self):
+        # A bent profile has no single axis: refused until T6, never as parallel to the target.
         target = self.target()
         top = self.face_towards(target, App.Vector(0, 0, 1))
         sketch = self.doc.addObject("Sketcher::SketchObject", "Arc")
@@ -289,8 +289,8 @@ class TestExtendCutPanel(PanelFixture):
         bent = self.make_profile(sketch, "Edge1", **CENTER)
         panel = self.run_command((target, top))
         self.click(bent, "")
-        self.assertEqual(panel.profiles, [bent])
-        self.assertEqual(self.message(panel), "")
+        self.assertEqual(panel.profiles, [])
+        self.assertEqual(self.message(panel), f"{bent.Label} is a bent piece: this tool does not follow its bends yet.")
 
     def test_a_click_on_a_curved_face_is_refused(self):
         tube, lateral = self.tube()

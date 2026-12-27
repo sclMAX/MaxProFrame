@@ -20,7 +20,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.cut_ends import _in_profile_frame
 from freecad.maxproframe.drill_hole import _pattern, pattern_count
-from freecad.maxproframe.profile_chain import is_chain
+from freecad.maxproframe.profile_chain import is_bent
 from freecad.maxproframe.trimmed_profile import _container_placement, _path_frame, face_normal, is_flat_face
 
 FRAME = "global"
@@ -39,8 +39,8 @@ SIDES = {(0, 1): "right", (0, -1): "left", (1, 1): "top", (1, -1): "bottom"}
 WALLED_FAMILIES = ("Square Hollow", "Rectangular Hollow", "Square", "Flat Sections")
 # The hollow ones: a face a cut makes inside one of their walls (Thickness thick) belongs to that wall.
 HOLLOW_FAMILIES = ("Square Hollow", "Rectangular Hollow")
-# Why the ends, sides and walls of one bent piece are not told.
-CHAIN_REASON = "one bent piece over several path edges: it has no one straight axis"
+# Why the ends, sides and walls of a bent piece are not told.
+BENT_REASON = "a bent piece: it has no one straight axis"
 # What _face_role tells of a face.
 FACE_FIELDS = ("role", "end", "side", "layer", "wall")
 X, Y, Z = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)
@@ -86,7 +86,7 @@ def describe(
       "count", "cut_type"}, from the profile up to this piece.
 
     Fields that cannot be read (no profile under the piece, no shape yet) are None, with a "reason". So are "axes",
-    "start", "end" and "path" of one bent piece over several path edges, which has no one axis; its "ends" are empty.
+    "start", "end" and "path" of a bent piece, which has no one straight axis; its "ends" are empty.
 
     "subelement" holds "sub" (as given), "type" ("Face", "Edge" or "Vertex"), "center" (point; the point of a vertex)
     and, for an element of a piece, "nearest_end" ("A" or "B") and "owner" (the piece, a reference). A face adds
@@ -103,7 +103,7 @@ def describe(
       face (both walls of a slot through the top wall: "top"); None for an end face and on round, open or custom
       sections.
 
-    On one bent piece over several path edges all of these and "nearest_end" are None, with a "reason".
+    On a bent piece all of these and "nearest_end" are None, with a "reason".
 
     An edge or a vertex adds "faces" (each face it bounds, with its "sub" in the form of the given one, a path
     included, and the fields above), "end" (the end of the end faces among them, None unless one), "sides" and
@@ -219,8 +219,8 @@ def _piece(obj):
     if obj.Shape.isNull():
         data["reason"] = "no shape yet: recompute the document"
         return data
-    if is_chain(profile):
-        data.update(reason=CHAIN_REASON, bound_box=_bound_box(obj, exact=True))
+    if is_bent(profile):
+        data.update(reason=BENT_REASON, bound_box=_bound_box(obj, exact=True))
         return data
     to_global = _container_placement(profile).multiply(profile.Placement)
     box = _in_profile_frame(profile, obj, obj.Shape).BoundBox
@@ -235,9 +235,9 @@ def _piece(obj):
 
 def _path(profile, to_local):
     """(path entry of ``profile``, whether the first point of its edge is at end A), (None, None) without a path or
-    with one of several edges."""
+    with a bent one."""
     target = getattr(profile, "Target", None)
-    if is_chain(profile) or not target or target[0] is None or not target[1] or not target[1][0]:
+    if is_bent(profile) or not target or target[0] is None or not target[1] or not target[1][0]:
         return None, None
     source, sub = target[0], target[1][0]
     edge = source.getSubObject(sub)
@@ -270,7 +270,7 @@ def trim_angles_by_end(trim):
     """(cut angles at end A, cut angles at end B) of ``trim`` and the trims under it, profile first.
 
     The ends are those of "ends": a trim cut is where its treatment is. An angle is in degrees to one decimal,
-    "P" for a Notch (no single angle). A cut whose end cannot be read counts at end B.
+    "P" for a Notch (no single angle), "?" when it cannot be read. A cut whose end cannot be read counts at end B.
     """
     profile = get_profile_from_trimmedbody(trim)
     first_is_a = None
@@ -285,7 +285,8 @@ def trim_angles_by_end(trim):
         # A Notch or an Extend / Cut cuts against its first boundary only.
         for entry, at_start, _ in treatments if kind == "miter" else treatments[:1]:
             at_a = at_start is not None and first_is_a is not None and at_start == first_is_a
-            ends[0 if at_a else 1].append("P" if kind == "notch" else round(entry["angle"], 1))
+            angle = round(entry["angle"], 1) if "angle" in entry else "?"
+            ends[0 if at_a else 1].append("P" if kind == "notch" else angle)
     return ends
 
 
@@ -357,14 +358,14 @@ def _subelement(obj, sub):
     profile = get_profile_from_trimmedbody(owner) if _is_piece(owner) else None
     if profile is None or not is_profile(profile):
         return data
-    if is_chain(profile):
+    if is_bent(profile):
         # Ends, sides and walls are told along one straight axis.
         fields = (
             dict.fromkeys(FACE_FIELDS)
             if data["type"] == "Face"
             else {"faces": [], "end": None, "sides": [], "walls": []}
         )
-        return {**data, "owner": _ref(owner), "nearest_end": None, **fields, "reason": CHAIN_REASON}
+        return {**data, "owner": _ref(owner), "nearest_end": None, **fields, "reason": BENT_REASON}
     shape = _in_profile_frame(profile, owner, owner.Shape)
     box = shape.optimalBoundingBox(False)
     frame = _section_frame(profile, box)

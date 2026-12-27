@@ -742,14 +742,55 @@ def is_chain(profile):
     return len(target[1]) > 1 if target and any(target[1]) else hasattr(profile, "BendRadii")
 
 
-def chain_problem(piece):
-    """Why a tool that follows one path edge cannot take ``piece``, made from a profile over a chain; None when it can."""
-    profile = get_profile_from_trimmedbody(piece)
-    if not is_chain(profile):
+def path_edge(profile):
+    """The edge ``profile`` is attached to, or None: the path or the edge is gone."""
+    target = getattr(profile, "Target", None)
+    try:
+        edge = target[0].getSubObject(target[1][0])
+    except Exception:
         return None
-    return translate(
-        "MaxProFrame", "{} is one bent piece over several path edges: this tool does not work on it yet."
-    ).format(profile.Label)
+    return edge if isinstance(edge, Part.Edge) else None
+
+
+def is_bent(profile):
+    """Whether ``profile`` is a Profile over an arc or a chain, also after its path is deleted; not a straight edge of a
+    welded path (BendEdge)."""
+    if is_chain(profile):
+        return True
+    if profile is None or not is_profile(profile):
+        return False
+    edge = path_edge(profile)
+    # The edge first: the bend of a profile just moved to another one is that of its last recompute.
+    return is_circular_arc(edge) if edge is not None else hasattr(profile, "BendRadius")
+
+
+def _problem(piece, refused):
+    """The refusal of ``piece`` (a Link stands for what it links) when its profile is ``refused``, else None."""
+    if piece is None:
+        return None
+    profile = get_profile_from_trimmedbody(piece.getLinkedObject(True))
+    if not refused(profile):
+        return None
+    return translate("MaxProFrame", "{} is a bent piece: this tool does not follow its bends yet.").format(
+        profile.Label
+    )
+
+
+def bent_problem(piece):
+    """Why a tool that follows one straight axis cannot take ``piece``, made from a bent profile; None when it can."""
+    return _problem(piece, is_bent)
+
+
+def refuse_bent(piece, error=ValueError):
+    """Raise ``error`` with bent_problem when ``piece`` is made from a bent profile."""
+    problem = bent_problem(piece)
+    if problem is not None:
+        raise error(problem)
+
+
+def chain_problem(piece):
+    """As bent_problem, for a tool that takes a profile over one arc but not over several path edges."""
+    return _problem(piece, is_chain)
 
 
 def refuse_chain(piece, error=ValueError):

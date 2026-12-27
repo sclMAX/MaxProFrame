@@ -30,8 +30,8 @@ from freecad.maxproframe.profile_chain import Piece, group_edges
 
 Z = App.Vector(0, 0, 1)
 HALF_PI = math.pi / 2
-REFUSED = "is one bent piece over several path edges: this tool does not work on it yet."
-REASON = "one bent piece over several path edges: it has no one straight axis"
+REFUSED = "is a bent piece: this tool does not follow its bends yet."
+REASON = "a bent piece: it has no one straight axis"
 ANGLE = {"family": "Unequal Leg Angles", "dims": {"width": 30.0, "height": 40.0, "thickness": 4.0}}
 TUBE = {"family": "Square Hollow", "size": "40x3.0"}
 

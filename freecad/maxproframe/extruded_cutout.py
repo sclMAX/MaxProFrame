@@ -15,6 +15,7 @@ from freecad.maxproframe._utils import (
     hide,
     is_extrudedcutout,
     is_foldedbar,
+    is_profile,
     length_along_normal,
     readable_trimmed_cutting_angles,
     restore_custom_profile_link,
@@ -23,7 +24,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
-from freecad.maxproframe.profile_chain import refuse_chain
+from freecad.maxproframe.profile_chain import bent_problem, refuse_bent, refuse_chain
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -134,7 +135,7 @@ def pattern_extents(fp):
     """((min, max) of the cut regions of the sketch, (min, max) of the face) of the cutout ``fp``, along the path.
 
     None when there is nothing to measure: no closed region, a face or a profile no longer found.
-    Raise FrameForgeException on a face square to the profile axis: the pattern has no direction.
+    Raise FrameForgeException on a face square to the profile axis or on a bent piece: the pattern has no direction.
     """
     if fp.Sketch is None or not fp.baseObject:
         return None
@@ -171,12 +172,29 @@ def cut_face(fp):
 def profile_path_direction(fp, normal):
     """path_direction on the face of normal ``normal`` of the cutout ``fp``.
 
-    FrameForgeException for a profile over several path edges: no one direction is along it.
+    FrameForgeException for a bent profile: no one direction is along it.
     """
     profile = get_profile_from_extrudedcutout(fp)
-    refuse_chain(profile, FrameForgeException)
+    refuse_bent(profile, FrameForgeException)
     # Profiles are extruded along their local Z.
     return path_direction(normal, profile.Placement.Rotation.multVec(App.Vector(0, 0, 1)))
+
+
+def _refuse_off_bend(fp, face):
+    """FrameForgeException when the cutout ``fp`` of the ``face`` of a bent piece is not one straight in from it.
+
+    A curved face has no one direction to cut in, nor has a sketch out of line with its face: one left where it was as
+    the piece was bent. Without a closed wire nothing is cut, on any face. A piece under it that is refused itself keeps
+    the shape it had before.
+    """
+    base = fp.baseObject[0]
+    if bent_problem(base) is None:
+        return
+    flat, normal = isinstance(face.Surface, Part.Plane), face.normalAt(0, 0)
+    wires = [wire for wire in fp.Sketch.Shape.Wires if wire.isClosed()] if fp.Sketch is not None else []
+    straight_in = all(flat and Part.Face(wire).normalAt(0, 0).cross(normal).Length < TOLERANCE for wire in wires)
+    if not straight_in or not (is_profile(base) or base.isValid()):
+        refuse_bent(base, FrameForgeException)
 
 
 def _wall_samples(face):
@@ -438,6 +456,7 @@ class ExtrudedCutout:
         if fp.baseObject:
             refuse_chain(fp.baseObject[0], FrameForgeException)
             _, face = cut_face(fp)
+            _refuse_off_bend(fp, face)
             if len(offsets) > 1:
                 direction = profile_path_direction(fp, face.normalAt(0, 0))
         try:

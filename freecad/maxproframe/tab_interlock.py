@@ -78,7 +78,7 @@ from freecad.maxproframe.interlock import (
 )
 from freecad.maxproframe.interlock_geometry import TABS, InterlockError, TabSettings
 from freecad.maxproframe.profile import section_shift
-from freecad.maxproframe.profile_chain import refuse_chain
+from freecad.maxproframe.profile_chain import refuse_bent
 from freecad.maxproframe.profile_pattern import container_placement, newest_piece
 from freecad.maxproframe.tab_geometry import TJoint, _Layout, check, make_tabs
 from freecad.maxproframe.trimmed_profile import face_normal, in_frame_of
@@ -122,6 +122,12 @@ def _same_tube(label):
             "Both faces are on {}: click a wall of the crossbar and the face of the rail it butts against.",
         ).format(label)
     )
+
+
+def refuse_bent_tubes(*tubes):
+    """Raise InterlockError for the first of ``tubes`` that is bent: a joint is laid out along their straight axes."""
+    for tube in tubes:
+        refuse_bent(tube, InterlockError)
 
 
 def _alive(obj):
@@ -237,9 +243,6 @@ def _joint(names, crossbar, crossbar_face, rail, rail_face, bar_end=True):
     crossbar_profile, rail_profile = base_profile(crossbar), base_profile(rail)
     if crossbar_profile is None or rail_profile is None:
         raise _no_faces(names)
-    # The crossbar runs along the axis of its placement, and both pieces are cutouts, which a chain does not take.
-    for profile in (crossbar_profile, rail_profile):
-        refuse_chain(profile, InterlockError)
     t_c, t_r = _thickness(crossbar_profile, names), _thickness(rail_profile, names)
     rail_face = in_frame_of(crossbar, rail, rail_face)
     rail_normal = face_normal(rail_face)
@@ -318,8 +321,9 @@ def tab_faces(obj):
 def interlock_joint(obj):
     """The ``TJoint`` of the Tabs Interlock ``obj``, in the coordinates of the container of its crossbar piece.
 
-    Raises InterlockError when a face it was made on is gone, and as ``_joint``.
+    Raises InterlockError when a tube is bent or a face it was made on is gone, and as ``_joint``.
     """
+    refuse_bent_tubes(obj.PieceA, obj.PieceB)
     (crossbar, crossbar_face), (rail, rail_face) = tab_faces(obj)
     return _joint(_names(crossbar, rail), crossbar, crossbar_face, rail, rail_face)
 
@@ -693,14 +697,15 @@ _Located = namedtuple(
 def _located(crossbar_piece, crossbar_sub, rail_piece, rail_sub, crossbar_point=None, rail_point=None):
     """The two faces of a Tabs Interlock (``make_tab_interlock``), found on the newest piece of each tube.
 
-    Raises InterlockError for a click on a bend of a bar, a face that is no flat face of a tube, both faces on one
-    tube."""
+    Raises InterlockError for a click on a bend of a bar, a bent tube, a face that is no flat face of a tube, both
+    faces on one tube."""
     crossbar_piece, crossbar_sub = _on_bar(crossbar_piece, crossbar_sub, crossbar_point)
     rail_piece, rail_sub = _on_bar(rail_piece, rail_sub, rail_point)
     names = _names(crossbar_piece, rail_piece)
     crossbar_profile, rail_profile = base_profile(crossbar_piece), base_profile(rail_piece)
     if crossbar_profile is None or rail_profile is None:
         raise _no_faces(names)
+    refuse_bent_tubes(crossbar_profile, rail_profile)
     if crossbar_profile.Name == rail_profile.Name:
         raise _same_tube(crossbar_profile.Label)
     crossbar, rail = newest_piece(crossbar_piece), newest_piece(rail_piece)
@@ -800,9 +805,9 @@ def make_tab_interlock(
     InterlockError, before anything is made, for a sub-element that is no flat face of a tube (an edge: the refusal the
     Interlock panel shows), a click on a bend of a bar, two faces of one tube, when the faces make no T joint the tabs
     fit (``tab_geometry.check``), when the crossbar is a tube of a Folded Bar and the joint is not at a free end of the
-    bar, when a tube is one bent piece over several path edges, or when the two faces already have tabs. Run it in the caller's transaction and recompute the document
-    afterwards: a bar folds the new pieces then. ``tab_order`` tells which of two faces clicked is the crossbar's. No
-    transaction.
+    bar, when a tube is a bent piece, or when the two faces already have tabs. Run it in the caller's transaction and
+    recompute the document afterwards: a bar folds the new pieces then. ``tab_order`` tells which of two faces clicked
+    is the crossbar's. No transaction.
     """
     _unknown_settings(settings)
     crossbar_piece = resolve_object(crossbar_piece, doc)

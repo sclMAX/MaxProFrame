@@ -77,6 +77,7 @@ from freecad.maxproframe.tab_interlock import (
     _on_bar,
     face_snapshot,
     found_face,
+    refuse_bent_tubes,
 )
 from freecad.maxproframe.trimmed_profile import _container_placement, face_normal, in_frame_of
 
@@ -413,7 +414,9 @@ def interlock_faces(obj):
 
 def interlock_fingers(obj):
     """(piece of tube A, ``MiterFingerShapes``) of the miter-corner Interlock ``obj``, the shapes in the coordinates of
-    the container of that piece. Raises InterlockError as ``interlock_faces`` and ``miter_finger_geometry`` do."""
+    the container of that piece. Raises InterlockError for a bent tube, and as ``interlock_faces`` and
+    ``miter_finger_geometry`` do."""
+    refuse_bent_tubes(obj.PieceA, obj.PieceB)
     (first, first_face), (second, second_face) = interlock_faces(obj)
     corner = _corner(_names(first, second), first, first_face, second, second_face)
     return first, make_fingers(interlock_settings(obj), corner)
@@ -500,14 +503,15 @@ def _located(first, second):
     """The two faces ``first`` and ``second`` (``MiterFace``), found on the newest piece of each tube; a face clicked
     on a Folded Bar stands for the face of the tube under its point (``tab_interlock._on_bar``).
 
-    Raises InterlockError for a click on a bend of a bar, a face that is no flat face of a tube, both faces on one
-    tube.
+    Raises InterlockError for a click on a bend of a bar, a bent tube, a face that is no flat face of a tube, both
+    faces on one tube.
     """
     clicked = [_on_bar(face.piece, face.sub, face.point) for face in (first, second)]
     names = _names(clicked[0][0], clicked[1][0])
     profiles = base_profile(clicked[0][0]), base_profile(clicked[1][0])
     if None in profiles:
         raise _not_a_corner(names)
+    refuse_bent_tubes(*profiles)
     if profiles[0].Name == profiles[1].Name:
         raise _same_tube(profiles[0].Label)
     pieces, subs, faces, snapshots = [], [], [], []
@@ -606,9 +610,9 @@ def make_miter_fingers(
     The faces are found on the newest piece of each tube, which the new pieces go on. ``settings`` are by property name
     (``Count=3``, ``Clearance=0.2``: ``interlock.FINGER_PROPERTIES``); another name raises ValueError. Raises
     InterlockError, before anything is made, for a sub-element that is no flat face of a tube (an edge: the refusal the
-    Interlock panel shows), a click on a bend of a Folded Bar, two faces of one tube, a tube of a bar not at a free end
-    of it, a corner that already has fingers, a tube without its End Miter against the other (S6), End Miters with
-    different gaps, faces that are not the inner walls of the corner or fingers that do not fit it
+    Interlock panel shows), a click on a bend of a Folded Bar, two faces of one tube, a bent tube, a tube of a bar not
+    at a free end of it, a corner that already has fingers, a tube without its End Miter against the other (S6), End
+    Miters with different gaps, faces that are not the inner walls of the corner or fingers that do not fit it
     (``miter_finger_geometry.check``). Run it in the caller's transaction and recompute the document afterwards: a bar
     folds the new pieces then. No transaction.
     """
