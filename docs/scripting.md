@@ -194,7 +194,10 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   ends, or when the other end can end on the plane too (both legs of a U against one target: one trim over the other,
   `"End"` and `"Start"`). `Length` is the longest side of the bar before it is bent. A trim over another cut of the same
   end leaves what both leave; one that goes past the end of the path extends the end whole, without its bevel, its
-  negative offset and the trims that stop outside the path, but does not give back what a trim under it cut into the piece.
+  negative offset and the trims that stop outside the path. What a trim under it cut into the piece is not given back:
+  an Extend / Cut, or an End Miter that extends, stopped by it before its target is in error, "<profile>: the cut at end
+  A does not reach its target: <trim>, made before it, left that end shorter: change or delete it", and keeps its last
+  shape. An End Miter over a square cut goes on from where that cut left the end, as on a straight piece.
 - Extend / Cut and Notch take any bent piece as the target, over one arc too, itself, what is made from it or a Link to
   it. A target face is a flat one: the side of a straight run or of a bend, or an end. The trim remembers it by its run
   and its place there, not by its name: it follows the path, the section, the offsets and the placement, and is in error
@@ -203,7 +206,9 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   a flat face. A Notch cuts as into the straight or bent run it meets, its gap all around the section along the path; of
   a body that goes from one leg to another, what is between them stays. A gap that reaches the axis of a bend, or closes
   the space between two legs, is an error.
-- Notch as the body, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several
+- `make_drill_hole` takes a bent piece, over one arc or several edges, on its flat faces: the sides of a straight run
+  and the flat sides of a bend (see [Holes and cutouts](#holes-and-cutouts)).
+- Notch as the body, the pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several
   edges, itself or a Link to it: "... is a bent piece: this tool does
   not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile
   is bent. A Cutout without a pattern works on the flat faces of a profile on one arc, straight in from its sketch; it
@@ -260,6 +265,9 @@ create_extruded_cutout_tool.make_extruded_cutout(sketch, selected_face, *, point
 
 - `make_drill_hole` places a hole on a planar face, `(object, "Face3")`, from `vertex`, a vertex of the same object
   on the plane of that face. Set its `Diameter`, `OffsetAlong` and `OffsetAcross` (mm) afterwards.
+  On a bent piece the face is a side of a straight run or a flat side of a bend, and the vertex one in that run; the
+  offsets and the pattern along a bend are measured on the axis through the section's centroid. A curved face or an end
+  raises `ValueError`, and a hole past the end of its run is in error at the recompute.
 - `make_cutout_sketch` makes a sketch on `face` of `obj`, holding the face outline as construction geometry. Draw the
   closed wires to cut in it, then `make_extruded_cutout(sketch, (obj, "Face3"))` cuts them.
 - On a Folded Bar, a face of the bar stands for the face of the tube under the global `point=`, and the bar folds

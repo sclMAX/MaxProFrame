@@ -10,6 +10,7 @@ the user must decide or could lose.
 
 import FreeCAD as App
 import Part
+from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.ff_tools import translate
 
@@ -42,6 +43,14 @@ def show_failures(label, objects):
     label.setVisible(bool(lines))
 
 
+def color_errors(label):
+    """Give ``label`` the orange of the errors, light or dark as the theme needs. The palette of a style sheet keeps the
+    background of the system, so the ink of the theme tells which."""
+    label.ensurePolished()
+    dark_theme = label.palette().color(label.foregroundRole()).lightness() > 127
+    label.setStyleSheet(f"color: {'#ffcc90' if dark_theme else '#a85000'};")
+
+
 def tell(text, label=None):
     """Tell ``text`` in ``label``, of the panel the user is looking at, or by a notification of FreeCAD when there is
     none. The Report view always gets it, once."""
@@ -52,6 +61,26 @@ def tell(text, label=None):
     App.Console.PrintMessage(f"{text}\n")
     label.setText(text)
     label.show()
+    _bring_into_sight(label)
+
+
+def _bring_into_sight(label):
+    """Scroll the panel to ``label``, or make its dialog tall enough: Qt does neither when a text appears."""
+    area = label.parentWidget()
+    while area is not None and not isinstance(area, QtWidgets.QScrollArea):
+        area = area.parentWidget()
+    if area is None:
+        window = label.window()
+        layout = window.layout()
+        if layout is not None:
+            window.resize(window.width(), max(window.height(), layout.totalHeightForWidth(window.width())))
+        return
+    # Once the panel is laid out with the text; a child of the label, which may be gone by then.
+    timer = QtCore.QTimer(label)
+    timer.setSingleShot(True)
+    timer.timeout.connect(lambda: area.ensureWidgetVisible(label))
+    timer.timeout.connect(timer.deleteLater)
+    timer.start(0)
 
 
 def _millimeters(value):

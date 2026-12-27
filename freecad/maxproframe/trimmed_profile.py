@@ -478,6 +478,31 @@ class BentMember(Member):
             (slope, past) for slope, past in cuts if _reach_across(self.section, slope) - past > MOVED_TOLERANCE - end
         ]
 
+    def reaches(self, at, cut, cuts):
+        """Whether the end ``at`` ends on the plane of ``cut`` (slope, past) over ``cuts``, those of go_on, at least in
+        part. A cut that takes all of the straight run is not told here (Profile._beveled_ends)."""
+        if not cuts:
+            return True
+        (slope, past), way = cut, 1 if at else -1
+        bar = self.end_bar(at, {at: ([*cuts, cut], True)})
+        point, outward = App.Vector(0, 0, way * past), App.Vector(-slope.real, -slope.imag, way).normalize()
+        return not bar.Solids or any(_on_plane(face, point, outward) for face in bar.Faces)
+
+    def check_reach(self, at, cut, cuts, body):
+        """MiterError when a trim of ``body`` stops ``cut`` before its plane (reaches), naming that trim: without it and
+        those over it, the cut reaches."""
+        if self.reaches(at, cut, cuts):
+            return
+        while not self.reaches(at, cut, self.go_on(at, cut, bent_miters(body.TrimmedBody).get(at, ([],))[0])[1]):
+            body = body.TrimmedBody
+        raise MiterError(
+            translate(
+                "MaxProFrame",
+                "{}: the cut at end {} does not reach its target: {}, made before it, left that end shorter: change or "
+                "delete it",
+            ).format(self.profile.Label, "AB"[at], body.Label)
+        )
+
 
 def bent_miters(piece):
     """The cuts of the End Miters and the Extend / Cuts ``piece`` is made of over a bent profile, as Profile.mitered
@@ -513,7 +538,7 @@ def work_out_bent_miters(piece):
     """The bent_miters of the End Miter or Extend / Cut ``piece``, from those of its body and of its boundaries.
 
     An Extend / Cut that goes past the end of the path leaves out the bevel there, as an End Miter that extends does;
-    one that only cuts keeps it.
+    one that only cuts keeps it. MiterError when a trim under it stops it before its plane (check_reach).
     """
     body, trim = piece.TrimmedBody, piece.TrimmedProfileType == "Extend Cut"
     found = bent_miters(body)
@@ -530,6 +555,7 @@ def work_out_bent_miters(piece):
             plane.extension(tool)  # Too far is an error, as for a straight piece.
             under, extended = found.get(at, ([], False))
             longer, under = member.go_on(at, cut, under)
+            member.check_reach(at, cut, under, body)
             found[at] = under, extended or longer or not trim
     for at, cut in cuts:
         under, extended = found.get(at, ([], False))

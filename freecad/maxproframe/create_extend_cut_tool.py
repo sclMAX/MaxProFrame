@@ -1,6 +1,7 @@
 import os
 from collections import namedtuple
 from functools import partial
+from types import SimpleNamespace
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -644,7 +645,10 @@ class ExtendCutTaskPanel:
         messages = []
         for profile in profiles:
             trim = self.edited if self.edited is not None else self._shown(profile)
-            if not is_trimmedbody(trim):
+            if trim == profile and is_chain(_base_profile(profile)):
+                # Auto may take an end that cannot be cut, which leaves no preview: the other one can still be chosen.
+                trim = self._unmade_trim(profile)
+            elif not is_trimmedbody(trim):
                 messages.append(self._error or self.texts()["missing_target"])
                 continue
             try:
@@ -671,6 +675,17 @@ class ExtendCutTaskPanel:
         # A button press is one deliberate change: the preview follows it at once.
         self._preview_timer.stop()
         self._update_preview()
+
+    def _unmade_trim(self, profile):
+        """What kept_end reads of the trim of ``profile`` against the target, without making it."""
+        return SimpleNamespace(
+            Proxy=TrimmedProfile.__new__(TrimmedProfile),
+            Document=profile.Document,
+            Name="",
+            TrimmedBody=profile,
+            TrimmedProfileType=self.joint,
+            TrimmingBoundary=(),
+        )
 
     def _on_change_target_toggled(self, checked):
         """Change target armed: the next click picks the target instead of adding a profile."""

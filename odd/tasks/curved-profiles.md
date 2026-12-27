@@ -74,6 +74,12 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T6c [S8, S4] a bent piece as the body of Notch, at its straight ends; after T6a's fixes. route=worker; commit=
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
   neutral axis; the curved inner and outer faces later. route=tbd; commit=
+  T7 is done by its own session, for the Orquestador, on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
+  - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=2d86e93 [x]
+  - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=2eecc86 [x]
+  - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=f768e1c [x]
+  - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46). commit=
+  - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
@@ -398,3 +404,41 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   target too. Both legs of a U are cut to one beam without Flip (R3-001 of the review of T6a). 13 new tests, RED on the code
   before; GREEN on stable and weekly, with 1006 tests of its neighbours. Seen on straight pieces too, not touched: a Notch
   that does not reach its target loses its placement; its gap may be short on a pipe when larger than the wall.
+- L58 (T6a, gentle-ai-verify on f39ad81; native review approved): 182 random trims right, 1632 planes always the nearest end,
+  357 pairs of IDs without an error, 409 straight trims as before. Blocking, fixed: B1, an extension over an end already
+  cut inside its path stayed short of its target and Valid; it is now an error that names the cut that stops it (parent's
+  decision: never short without a word, never undoing the lower cut). Fixed too: "Null shape" with a second cut past an
+  extension, Flip side when the end taken cannot be cut, three old tests that expected the refusal. Left: a loop extended
+  past its corner crosses itself and is Valid (as OffsetA does); a cut stopped by a bevel of a piece whose path is outside
+  its section is not told.
+- L-T7.0 (2026-12-27, Orquestador and Curvas; L52 on this branch before the merge of #241): Curvas closes T5b and does
+  T6; Orquestador does T7 and writes locate and carry,
+  which T6 uses. Shared CI shards stay with Curvas. Readings of the parent for T7, not words of the user: a hole stays
+  round in the bent piece (S6, nominal); positions, centering and patterns are measured on the picked face, within its
+  run or bend, and a pattern does not go on past its end.
+- L-T7.1 (T7a; the entries of T7 have their own numbers as main went on): bent_axis(profile) measures the piece
+  as it is made, OffsetA and OffsetB included, from end A on its neutral axis. locate goes by the nearest section, so the
+  legs of a U are told apart; where the ends of a loop meet, a face square to a leg there is an end. A trimmed piece may
+  have one flat face over several runs (removeSplitter): the picked point tells the run. 13 tests on stable and weekly,
+  RED before (nothing to import); positions by hand, every vertex there and back in 5 tilts and 4 sections.
+- L-T7.2 (T7b): the run of the face is laid out as a straight bar (Stretch.lay) and Drill Hole works there as on one;
+  straight profiles keep their own path. The hole remembers its run by its order from end A (ReferenceRun). Readings of
+  the parent, not words of the user: a hole with its center past the end of its run is an error; Through All goes
+  through its own run only. Found on the way: length_along_normal refuses a mitered bent piece and gives a beveled one
+  its length without the bevel, so what cuts a bent piece takes the Length it has (extruded_cutout.cut_length). GREEN
+  on stable and weekly: 354 tests of the worker, 288 of the parent. Left: a face cut in two by a slot counts as two, so a
+  pattern across it is refused; Distance is not limited to the run; runs added or taken away before the hole may put it on
+  another of the same kind. Docs (T7e): offsets go from the vertex picked, at a mitered end too, not from end A.
+- L-T7.3 (native review of T7a and T7b, 828085c..76d0cc5, reliability lens; review-9123a99e29c730f6): approved, with three
+  notes. R3-reference-run-index-drift: the limit of L-T7.2, runs added or taken away before the hole; a warning when the
+  runs are not those of the pick is possible, open. R3-bend-pattern-middle-unproved: does not apply, cut_tools reads the
+  middle only for Through All, which a bent piece turns into a Distance. R3-straight-reference-on-bent-hole: reference
+  and centers have no caller but execute, which sends bent pieces to bent_centers.
+- L-T7.4 (T7c, and the user's leave to push a draft PR, #246): the circles of a bent piece are those of the run of the
+  face, laid out along the neutral axis; a pick clears the reference only on a piece that is or was bent. Straight pieces
+  as before, Cancel with undo off included. 182 tests on stable and weekly after the last edit. The Orquestador lets T7
+  add its own texts to the .ts files, one commit per batch (31bd807): CI refuses a text without a Spanish message. Left:
+  one flat face over a bend and both its legs would hide the bend from the panel; none is made today, look again with T6.
+- L-T7.5 (2026-12-27, the user's OK to merge the work on bent pieces, given to the Orquestador: "ok pare mergear todo"):
+  PR #246 goes in with T7a to T7c, its docs and its CHANGELOG entry, once green; T7d follows in a branch and PR of its
+  own. main merged twice (a9457c8 with #241, ee1a69b): 173 tests of miters and holes on stable and weekly on the first.

@@ -1,8 +1,8 @@
 """Tools that follow one straight axis on a profile bent over one arc (curved profiles T4b: S7, S8, S9).
 
-They refuse it as they refuse a bent piece over several edges, until T5, T6 and T7 bring them back. What is right on an
-arc as it is stays: a cutout straight into a flat face, a pattern by count and pitch, and every tool on the straight
-pieces of a welded path.
+They refuse it as they refuse a bent piece over several edges, until T5, T6 and T7 bring them back. Drill Hole and its
+panel take its flat sides (test_bent_holes.py, test_bent_holes_panel.py). What is right on an arc as it is stays: a
+cutout straight into a flat face, a pattern by count and pitch, and every tool on the straight pieces of a welded path.
 """
 
 import math
@@ -129,7 +129,7 @@ class TestNothingIsMade(BentToolCase):
             with self.subTest(name):
                 self.assert_refused(call)
 
-    def test_holes_and_interlocks(self):
+    def test_cutouts_and_interlocks(self):
         top, rail = self.top(self.bent), self.bar(330, -200, 330, 200, section=RAIL)
         curved = next(
             f"Face{index}"
@@ -139,7 +139,6 @@ class TestNothingIsMade(BentToolCase):
         tabs, side = tab_interlock.make_tab_interlock, self.face(rail, -X, -300)
         fingers = miter_finger_interlock.make_miter_fingers
         calls = {
-            "drill hole": lambda: drill_hole.make_drill_hole((self.bent, top), self.vertex(self.bent, top)),
             "tabs crossbar": lambda: tabs(self.bent, top, rail, side),
             "tabs rail": lambda: tabs(self.post, self.top(self.post), self.bent, top),
             "tabs rail, curved face": lambda: tabs(self.post, self.top(self.post), self.bent, curved),
@@ -176,7 +175,8 @@ class TestNothingIsMade(BentToolCase):
         self.assertEqual((usable, joints, errors), (miter.members[1:], [], [self.message]))
         drill = create_drill_hole_tool.DrillHoleTaskPanel()
         self.addCleanup(drill.reject)
-        self.assertEqual(drill._pick(self.bent, top), (False, [self.message]))
+        self.assertEqual(drill._pick(self.bent, top), (True, []))
+        self.assertEqual(drill.face, (self.bent, top))
         interlock = create_interlock_tool.InterlockTaskPanel()
         self.addCleanup(interlock.reject)
         for piece in (self.bent, self.post):
@@ -199,14 +199,17 @@ class TestStraightThatIsBentLater(BentToolCase):
             "extend target": create_extend_cut_tool.make_extend_cut_profile(cross, (bar, self.face(bar, X, 320))),
             "notch body": create_notch_tool.make_notch_profile(bar, cross),
             "notch target": create_notch_tool.make_notch_profile(cross, bar),
-            "hole": drill_hole.make_drill_hole((bar, top), self.vertex(bar, top)),
         }
+        # Drill Hole follows the arc: at a corner of the top, and across it to its middle.
+        hole = drill_hole.make_drill_hole((bar, top), self.vertex(bar, top))
+        hole.OffsetAlong, hole.CenterAcross = 60, True
         self.doc.recompute()
-        for obj in pieces.values():
+        for obj in (*pieces.values(), hole):
             self.assert_valid(obj)
         over = self.cutout(pieces["extend body"], self.top(pieces["extend body"]), self.square(300, 300))
         self.assert_valid(over)
-        volumes = {name: obj.Shape.Volume for name, obj in pieces.items()}
+        pieces_and_hole = {**pieces, "hole": hole}
+        volumes = {name: obj.Shape.Volume for name, obj in pieces_and_hole.items()}
         straight = bar.Target[0]
         self.bend(bar, self.curve)
         self.doc.recompute()
@@ -223,13 +226,19 @@ class TestStraightThatIsBentLater(BentToolCase):
                 continue
             with self.subTest(name):
                 self.assert_in_error(obj)
+        self.assert_valid(hole)
+        (plug,) = bar.Shape.cut(hole.Shape).Solids
+        self.assertAlmostEqual(plug.Volume, 75 * math.pi, places=3)
+        self.assertAlmostEqual(math.hypot(plug.CenterOfMass.x, plug.CenterOfMass.y), RADIUS, places=4)
+        along = math.atan2(plug.CenterOfMass.y, plug.CenterOfMass.x) * RADIUS
+        self.assertAlmostEqual(min(along, RADIUS * math.pi / 2 - along), 60, places=4)
         with self.subTest("a cutout over a trim in error, recomputed on its own"):
             recompute_frame_objects(doc=self.doc)
             self.assert_in_error(over)
         bar.Target = (straight, ["Edge1"])
         bar.AttachmentSupport = [(straight, "Edge1")]
         self.doc.recompute()
-        for name, obj in (*pieces.items(), ("cutout", over)):
+        for name, obj in (*pieces_and_hole.items(), ("cutout", over)):
             with self.subTest(name, straight="again"):
                 self.assert_valid(obj)
                 if name in volumes:

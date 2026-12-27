@@ -1,6 +1,7 @@
 """Extend / Cut at the straight ends of a bent piece: the one of a straight profile there (curved profiles T6a, S8, S4)."""
 
 import itertools
+import math
 import os
 import shutil
 import tempfile
@@ -23,6 +24,7 @@ from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_
 from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.describe import describe
+from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.populate_ids import bent_shape
 from freecad.maxproframe.profile import Profile
 
@@ -280,6 +282,43 @@ class TestRefused(TrimCase):
         self.assertEqual(trim.getStatusString(), "Valid")
         self.assertAlmostEqual(trim.Shape.Volume, before[0], places=3)
 
+    STOPPED = (
+        "{}: the cut at end A does not reach its target: {}, made before it, left that end shorter: change or delete it"
+    )
+
+    def test_a_cut_under_it_stops_it(self):
+        """Never Valid and short of its target, wherever that is past the cut; the error names the trim of that end."""
+        bent = self.bent(FLAT)
+        for out, turn, target in ((-20, 0, 80), (-20, 0, -2), (-5, 30, 80)):
+            with self.subTest(out=out, turn=turn, target=target):
+                lower = self.trim(bent, self.wall_at(bent, 0, out, turn))
+                other = self.trim(lower, self.wall_at(bent, 1, -10))
+                trim = make_extend_cut_profile(other, (self.wall_at(bent, 0, target), "Face1"))
+                self.assert_fails(trim, self.STOPPED.format(bent.Label, lower.Label))
+
+    def test_a_cut_stopped_later_keeps_its_state_and_recovers(self):
+        bent = self.bent(FLAT)
+        lower = self.trim(bent, self.wall_at(bent, 0, 10))
+        trim = self.trim(lower, self.wall_at(bent, 0, 80))
+        kept = trim.Length.Value, trim.Shape.Volume
+        self.assertAlmostEqual(kept[0], bent.Length.Value + 80, places=4)
+        lower.TrimGap = 30
+        self.assert_fails(trim, self.STOPPED.format(bent.Label, lower.Label))
+        self.assertEqual((trim.Length.Value, trim.Shape.Volume), kept)
+        lower.TrimGap = 0
+        self.doc.recompute()
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.assertAlmostEqual(trim.Shape.Volume, kept[1], places=4)
+
+    def test_an_end_miter_over_an_oblique_cut(self):
+        """The same error when it extends; without extending it cuts nothing, as on a straight piece."""
+        bent = self.bent(FLAT)
+        end, ahead = self.tips(bent)[0]
+        lower = self.trim(bent, self.wall_at(bent, 0, -5, 30))
+        post = self.bar(end + ahead * 80, end + ahead * 80 + Z * 300)
+        self.assert_fails(make_end_miter_profile(lower, [post]), self.STOPPED.format(bent.Label, lower.Label))
+        self.same(self.miter(lower, post, extend=False).Shape, lower.Shape)
+
     def test_an_end_in_a_bend_and_a_closed_path(self):
         chain = self.bent([(100, 90, 0), 200])
         at = 0 if chain.Target[1][0] == "Edge1" else 1
@@ -334,10 +373,9 @@ class TestStacked(TrimCase):
                 walls = [self.wall_at(bent, 0, *place) for place in (first, second)]
                 whole, end = (self.trim(self.trim(piece, walls[0]), walls[1]) for piece in (bent, welded[0]))
                 self.assert_end_of_straight(whole, end, welded[1:])
-        # What was cut into the piece is not given back: on a straight piece a loose chip would be left past it.
-        walls = self.wall_at(bent, 0, -40), self.wall_at(bent, 0, 20)
-        lower = self.trim(bent, walls[0])
-        self.same(self.trim(lower, walls[1]).Shape, lower.Shape)
+        # Against the same plane the end is already there.
+        lower = self.trim(bent, self.wall_at(bent, 0, -40, 20))
+        self.same(self.trim(lower, self.wall_at(bent, 0, -40, 20)).Shape, lower.Shape)
         ends = [self.wall_at(bent, at, out, 20) for at, out in ((0, -40), (1, 30))]
         for order in (ends, ends[::-1]):
             whole = self.trim(self.trim(bent, order[0]), order[1])
@@ -510,6 +548,56 @@ class TestItFollows(TrimCase):
         self.assertEqual(cut_ends(lower)[:2], (lower.CuttingAngleA, lower.CuttingAngleB))
         self.assertEqual(cut_ends(lower)[:2], ("@ 20.0", "0.0"))
         self.assertIn(f"{lower.Label}: what it is trimmed to is gone", bent_shape(lower).reason)
+
+
+class TestHoleOverATrim(TrimCase):
+    """A drill hole on the flat side of a trimmed end (T7 over T6a)."""
+
+    def drilled(self, out, along=25):
+        """(trim, hole) of a piece whose straight end at the origin, along X, is cut ``out`` mm ahead of it (< 0: into it),
+        the hole ``along`` mm from the corner of the cut."""
+        bent = self.bent([100, (100, 90, 0), 200], SHARP)
+        at = min((0, 1), key=lambda index: self.tips(bent)[index][0].Length)
+        trim = self.trim(bent, self.wall_at(bent, at, out))
+        top = next(
+            index for index, face in enumerate(trim.Shape.Faces, 1)
+            if isinstance(face.Surface, Part.Plane) and face.normalAt(0, 0).isEqual(Z, 1e-6)
+            and face.distToShape(Part.Vertex(60, 0, 20))[0] < 1e-6
+        )  # fmt: skip
+        corner = next(
+            index for index, vertex in enumerate(trim.Shape.Vertexes, 1)
+            if vertex.Point.isEqual(App.Vector(-out, -20, 20), 1e-5)
+        )  # fmt: skip
+        hole = make_drill_hole((trim, f"Face{top}"), f"Vertex{corner}")
+        hole.Diameter = 8
+        for name, value in (("OffsetAlong", along), ("OffsetAcross", 20)):
+            setattr(hole, name, value)
+        self.doc.recompute()
+        self.assertEqual(hole.getStatusString(), "Valid")
+        return trim, hole
+
+    def plug(self, trim, hole):
+        (plug,) = trim.Shape.cut(hole.Shape).Solids
+        self.assertAlmostEqual(plug.Volume, math.pi * 16 * 3, places=2)
+        return plug.CenterOfMass
+
+    def test_it_stays_by_the_cut_and_in_the_lists(self):
+        trim, hole = self.drilled(-30)
+        first = self.plug(trim, hole)
+        self.assertAlmostEqual(abs(first.x - 30), 25, places=4)
+        self.assertAlmostEqual(abs(first.y + 20), 20, places=4)
+        self.assertEqual(hole.Length, trim.Length)
+        self.assertEqual(cut_ends(hole), cut_ends(trim))
+        same, other = self.drilled(-30)[1], self.drilled(-30, 35)[1]
+        numbers = self.number(trim, hole, same, other)
+        self.assertEqual(numbers[1], numbers[2])
+        self.assertEqual(len(set(numbers)), 3)
+        wall = trim.TrimmingBoundary[0][0]
+        wall.Placement.Base += App.Vector(10, 0, 0)
+        self.doc.recompute()
+        self.assertEqual((trim.getStatusString(), hole.getStatusString()), ("Valid", "Valid"))
+        self.assertAlmostEqual(self.plug(trim, hole).x - first.x, 10, places=4)
+        self.assertEqual(hole.Length, trim.Length)
 
 
 if __name__ == "__main__":

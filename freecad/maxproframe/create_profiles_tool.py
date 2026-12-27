@@ -17,7 +17,7 @@ from freecad.maxproframe._utils import is_circular_arc, is_profile_path
 from freecad.maxproframe.alignment_widget import AlignmentWidget
 from freecad.maxproframe.custom_profile_cards import custom_section_cache_key, render_custom_section_thumbnail
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
-from freecad.maxproframe.error_messages import show_failures, tell
+from freecad.maxproframe.error_messages import color_errors, show_failures, tell
 from freecad.maxproframe.expression_fields import length_field
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
@@ -725,7 +725,7 @@ class BaseProfileTaskPanel(ABC):
         self.label_errors.setTextFormat(QtCore.Qt.PlainText)
         self.label_errors.setWordWrap(True)
         self.label_errors.hide()
-        self.label_errors.setStyleSheet("color: #c06000;")
+        color_errors(self.label_errors)
         settings_layout.insertWidget(0, self.label_errors)
         # UI files use the generic Dialog context; product copy uses frameforge.
         for form in self.form + [self._legacy_form]:

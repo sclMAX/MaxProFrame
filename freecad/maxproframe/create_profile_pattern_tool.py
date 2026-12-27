@@ -17,6 +17,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.create_end_miter_tool import GAP_DELAY_MS, _alive_document, _failures
 from freecad.maxproframe.create_extend_cut_tool import _in_document, _selected_items, _trim_chain
+from freecad.maxproframe.error_messages import color_errors
 from freecad.maxproframe.expression_fields import (
     bind,
     count_field,
@@ -236,7 +237,7 @@ class ProfilePatternTaskPanel:
         fields.addRow(translate("MaxProFrame", "Mode"), form.combo_mode)
         form.mode_label = QtGui.QLabel()
         form.mode_label.setWordWrap(True)
-        form.mode_label.setStyleSheet("color: #c06000;")
+        color_errors(form.mode_label)
         fields.addRow(form.mode_label)
         form.label_count = QtGui.QLabel()
         form.spin_count = count_field(1, MAX_COUNT, obj.Count if obj is not None else 1)

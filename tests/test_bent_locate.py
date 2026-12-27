@@ -157,6 +157,44 @@ class LocateFaceTests(BentLocateCase):
             self.assertEqual(found.kind, kind)
             self.assertAlmostEqual(found.distance, distance, 6)
 
+    def test_a_face_is_laid_out_run_by_run(self):
+        """Every run of a face over all of a trimmed frame, also where its two halves meet and no vertex is left."""
+        for shape in ("as it is", "trimmed"):
+            axis = bent_axis(piece := self.make(self.sketch(FRAME)))
+            faces = (piece.Shape if shape == "as it is" else piece.Shape.removeSplitter()).Faces
+            tops = [face for face in faces if face.BoundBox.ZMin > 20 - 1e-6]
+            self.assertEqual(len(tops), 9 if shape == "as it is" else 1)
+            for index, stretch in enumerate(axis.stretches):
+                with self.subTest(shape, run=index):
+                    (top,) = (face for face in tops if stretch in axis.runs_of(face))
+                    laid = axis.lay_face(stretch, top)
+                    along = [vertex.Point.z for vertex in laid.Vertexes]
+                    self.assertAlmostEqual(min(along), 0, 5)
+                    self.assertAlmostEqual(max(along), stretch.length, 5)
+                    self.assertAlmostEqual(laid.CenterOfMass.z, stretch.length / 2, 5)
+                    for vertex in laid.Vertexes:
+                        self.assertLess(top.distToShape(Part.Vertex(stretch.place(vertex.Point)))[0], 1e-5)
+
+    def test_a_point_is_held_by_the_runs_it_is_in(self):
+        """Both where they meet, that of the end past it, and never the other leg of a U or one in line with it."""
+        u = bent_axis(self.bent([200, (30, 180, 0), 200]))  # End A in (0, 60).
+        # A loop left open 100 mm from (0, 0), its end A, to (-100, 0).
+        turn = (30, 90, 0)
+        gap = bent_axis(self.bent([100, turn, 100, turn, 300, turn, 100, turn, 100]))
+        for axis, point, runs in (
+            (u, (50, 10, 20), [2]),
+            (u, (200, -10, 20), [1, 2]),
+            (u, (-15, -10, 20), [2]),
+            (u, (-15, 70, 20), [0]),
+            (u, (50, 30, 20), []),
+            (gap, (-10, 10, 20), [0]),
+            (gap, (-100, 10, 20), [8]),
+            (gap, (-60, 10, 20), [8]),
+        ):
+            with self.subTest(point=point):
+                held = [i for i, stretch in enumerate(axis.stretches) if axis.holds(stretch, App.Vector(*point))]
+                self.assertEqual(held, runs)
+
     def test_a_beveled_end_is_an_end(self):
         piece = self.bent(STEPS)
         piece.BevelACutY = 30
