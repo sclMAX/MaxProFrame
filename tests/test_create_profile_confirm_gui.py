@@ -662,7 +662,8 @@ class TestCreateProfileConfirmGui(unittest.TestCase):
         with open(manifest_path, "r", encoding="utf-8") as f:
             manifest_data = json.load(f)
         rel_asset_path = manifest_data["Custom Profile"]["sizes"]["CP-HOLE1"]["asset_path"]
-        abs_asset_path = os.path.join(self.folder_lib_path, rel_asset_path)
+        # The manifest always stores "/"; the message shows the path of the system.
+        abs_asset_path = os.path.join(self.folder_lib_path, *rel_asset_path.split("/"))
         self.assertTrue(os.path.isfile(abs_asset_path), "Asset file must exist prior to deletion.")
         os.remove(abs_asset_path)
         self.assertFalse(os.path.isfile(abs_asset_path), "Asset file must be removed.")

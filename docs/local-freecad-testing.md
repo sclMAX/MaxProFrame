@@ -40,6 +40,68 @@ Preferences are stored in `config/user.cfg` and `config/system.cfg`; process out
 
 Locally prepared `.desktop` shortcuts under `.freecad-test/` use absolute paths. Recreate them if you move the checkout. Depending on the file manager, mark each shortcut as trusted / allow launching before double-clicking it. They are not installed into the system application menu.
 
+## Look at the panels without using the screen
+
+The native test suite runs without a window: it does not see a text below the visible part of a panel, a squeezed field
+or a color that cannot be read. To look at them while someone else uses the computer, run FreeCAD on a virtual screen of
+KWin (Linux with KDE Plasma 6 and Xwayland). Nothing opens on the desktop, and the pointer and the focus stay where they
+are.
+
+A macro drives FreeCAD, takes the pictures and closes it. Save this as `.freecad-test/look.FCMacro`:
+
+```python
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets
+
+
+def pump(ms):
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(ms, loop.quit)
+    loop.exec_()
+
+
+def look():
+    try:
+        window = Gui.getMainWindow()
+        window.showMaximized()
+        window.activateWindow()  # FreeCAD shows its notifications only on an active window.
+        Gui.activateWorkbench("MaxProFrame")
+        App.newDocument("Look")
+        Gui.runCommand("MaxProFrame_CreateProfiles")
+        pump(1500)  # The panel is laid out in several steps.
+        for box in window.findChildren(QtWidgets.QDialogButtonBox):
+            button = box.button(QtWidgets.QDialogButtonBox.Ok)
+            if button is not None and button.isVisible():
+                button.click()
+        pump(500)
+        window.grab().save("/tmp/look.png")
+        Gui.Control.closeDialog()
+    finally:
+        App.closeDocument("Look")
+        window.close()
+
+
+QtCore.QTimer.singleShot(3000, look)  # Once FreeCAD has started.
+```
+
+Run it from the repository root. `timeout` ends FreeCAD if the macro leaves a dialog open:
+
+```bash
+timeout 240 dbus-run-session -- kwin_wayland --virtual --width 1600 --height 1000 --no-lockscreen --xwayland \
+  --socket look-$$ --exit-with-session "env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb \
+  python3 $PWD/tools/freecad-test.py 1.1.4 $PWD/.freecad-test/look.FCMacro"
+```
+
+- `dbus-run-session` gives it a D-Bus session of its own, apart from the one of the desktop.
+- `window.grab()` leaves out the other windows. Grab dialogs and notifications by themselves: they are in
+  `QtWidgets.QApplication.topLevelWidgets()`.
+- Look at both themes: before starting, copy `usr/share/Gui/PreferencePacks/FreeCAD Dark/FreeCAD Dark.cfg` (or
+  `FreeCAD Light`) of the extracted AppImage **of the same version** to `.freecad-test/<version>/config/user.cfg`. It
+  replaces the preferences of that test profile. The language is the text `Language` of `BaseApp/Preferences/General`.
+- In 1.1.4 the 3D view comes out with noise in `grab()`; take it with `saveImage()` of the view, or use the weekly.
+- The clicks of a macro are not those of a mouse: this does not check hover, dragging or the focus of the keyboard.
+
 ## Compare behavior
 
 Use separate copies of the same starting document. In each version, activate MaxProFrame, create profiles, apply miters and trims, generate a BOM, then save, close and reopen. Never overwrite the original document with the weekly: backwards-compatible saving is not guaranteed.

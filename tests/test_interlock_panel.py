@@ -9,6 +9,7 @@ click edits an Interlock in the same panel, without picking; the settings last u
 Deleting a bar deletes its Interlocks, as its corners, and undo brings them back.
 """
 
+import os
 from unittest.mock import patch
 
 import FreeCAD as App
@@ -179,7 +180,7 @@ class InterlockCommandTest(InterlockPanelFixture):
         self.assertEqual(tools.index("MaxProFrame_Interlock"), tools.index("MaxProFrame_Notch") + 1)
         self.assertNotIn("MaxProFrame_Interlock", MaxProFrame.toolbox_folded)
         info = Gui.Command.get("MaxProFrame_Interlock").getInfo()
-        self.assertEqual("Interlock.svg", info["pixmap"].rsplit("/", 1)[-1])
+        self.assertEqual("Interlock.svg", os.path.basename(info["pixmap"]))
         self.assertTrue(info["pixmap"].startswith(ICONPATH))
         self.assertEqual("Interlock", info["menuText"])
         self.assertIn("inner wall", info["toolTip"])
