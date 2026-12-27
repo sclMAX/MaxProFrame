@@ -57,8 +57,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
-  route=worker; commit=f4fc802 (review approved, CI green) + bb4250c + (L30
-  commit; verify pending)
+  route=worker; commit=f4fc802, bb4250c, ea173cb, 051b406, ffd33c5, b5d26c9, b1702a7 (reviews
+  approved)
 - T4b [S7, S8, S9] before the merge of PR #236: a profile on ONE arc is refused by the tools that follow a straight axis,
   as a chain is (L41). route=worker; commit=c977121 (review approved, CI green)
 - T5 [S7] (own PR) shared base bent_axis (end, locate, carry), then bevels and End Miter at the straight ends of a bent
