@@ -85,10 +85,13 @@ def bent_path(piece, error=ValueError):
 def _not_a_side(piece, face_name, curved):
     """Why no hole goes on the face ``face_name`` of the bent ``piece``, a curved one or one across it."""
     if curved:
-        text = translate("MaxProFrame", "{} of {} is curved: on a bent piece, holes go on the flat sides only.")
+        text = translate(
+            "MaxProFrame", "The face {} of {} is curved: on a bent piece, holes go on the flat sides only."
+        )
     else:
         text = translate(
-            "MaxProFrame", "{} of {} goes across the bent piece, as its ends do: holes go on the flat sides only."
+            "MaxProFrame",
+            "The face {} of {} goes across the bent piece, as its ends do: holes go on the flat sides only.",
         )
     return text.format(face_name, piece.Label)
 
