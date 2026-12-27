@@ -1710,7 +1710,8 @@ class Profile:
         for index, (end, _) in beveled.items():
             tip = bar(0, 0, index).transformed(end.frame.toMatrix())
             for at, other in enumerate(solids):
-                if at in own[index] or loop and at == (0 if index else len(runs) - 1):
+                corner = own.get(1 - index, (0 if index else len(runs) - 1,))  # Where the two ends of a loop meet.
+                if at in own[index] or loop and at in corner:
                     continue
                 if not tip.Solids or not tip.BoundBox.intersect(other.BoundBox):
                     continue

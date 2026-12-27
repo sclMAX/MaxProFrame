@@ -192,6 +192,24 @@ class TestTheCutStaysAtItsEnd(BevelCase):
     def test_the_two_ends_of_a_loop_may_overlap_at_its_corner(self):
         self.assert_ends_of_straights(self.sketch(TEARDROP), TUBE, MITER)
 
+    def test_a_loop_whose_ends_are_drawn_as_several_edges(self):
+        """Its tips go into each other at the corner, as they may with one edge per end."""
+        split = []
+        for edge in TEARDROP:
+            if isinstance(edge, Part.LineSegment):
+                middle = (edge.StartPoint + edge.EndPoint) * 0.5
+                split += [Part.LineSegment(edge.StartPoint, middle), Part.LineSegment(middle, edge.EndPoint)]
+            else:
+                split.append(edge)
+        volumes = []
+        for curves in (TEARDROP, split):
+            (piece,) = self.pieces(self.sketch(curves), True)
+            piece.BevelACutY = piece.BevelBCutY = 45.0
+            self.doc.recompute()
+            self.assertEqual(piece.getStatusString(), "Valid")
+            volumes.append(piece.Shape.Volume)
+        self.assertAlmostEqual(*volumes, places=3)
+
 
 class TestStraightTooShort(BevelCase):
     """Rule 4 (L42)."""
