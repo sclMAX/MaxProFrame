@@ -22,6 +22,8 @@ PLACED_TOLERANCE = math.sin(JOIN_KINK)
 NEAR_TOLERANCE = 1e-6
 # Distance (mm) from a run within which a point is in it.
 HOLD_TOLERANCE = 1e-3
+# The most it may be on a path with rounded coordinates: less than a wall, so no other face or corner is taken for one.
+MAX_SLACK = 0.1
 
 
 @dataclass(frozen=True)
@@ -143,7 +145,7 @@ class BentAxis:
         # and so is a beveled end, which goes straight along the section.
         ahead, across = App.Vector(0, 0, 1), section.BoundBox.DiagonalLength
         kinks = [(run.frame.Rotation.multVec(ahead).cross(run.run.ahead).Length, run.length) for run in stretches]
-        self.slack = HOLD_TOLERANCE + 2 * max(kink * (across + length) for kink, length in kinks)
+        self.slack = min(HOLD_TOLERANCE + 2 * max(kink * (across + length) for kink, length in kinks), MAX_SLACK)
 
     def carry(self, distance):
         """The frame of the profile ``distance`` mm from end A on the neutral axis: its origin on the path, its Z ahead,

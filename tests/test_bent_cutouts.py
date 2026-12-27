@@ -770,15 +770,16 @@ class TestFollows(BentCutoutCase):
         and holes."""
         flat, space = [100, (100, 90, 0), 200, (80, 90, 180), 150], [140, (100, 70, 37), 180, (90, 50, -65), 130]
         third = App.Rotation(App.Vector(1, 0.2, 0.1), 130)
-        for steps, section, turn, decimals, changes in (
-            (flat, SHARP, TILTS["skew"], 4, ({1: (130, 70, 0)}, {2: 240, 3: (90, 90, 180)})),
-            (flat, ANGLE, third, 4, ({1: (100, 115, 0)},)),
-            (space, ANGLE, App.Rotation(), 3, ({1: (130, 70, 37)}, {0: 128, 2: 168})),
-            (flat, SHARP, third, 3, ({1: (100, 115, 0)}, {0: 88, 2: 188, 4: 138})),
+        for steps, section, wall, turn, decimals, changes in (
+            (flat, SHARP, 3, TILTS["skew"], 4, ({1: (130, 70, 0)}, {2: 240, 3: (90, 90, 180)})),
+            (flat, ANGLE, 4, third, 4, ({1: (100, 115, 0)},)),
+            (space, ANGLE, 4, App.Rotation(), 3, ({1: (130, 70, 37)}, {0: 128, 2: 168})),
+            (flat, SHARP, 3, third, 3, ({1: (100, 115, 0)}, {0: 88, 2: 188, 4: 138})),
         ):
             piece = self.make(self.path(self.rounded(steps, turn, decimals)), section)
             cutouts, holes = self.on_each_side(piece, 7), self.some_holes(piece)
-            volumes = [piece.Shape.cut(hole.Shape).Volume for hole in holes]
+            self.assertGreater(len(holes), 1)
+            volumes = [9 * math.pi * wall] * len(holes)
             for change, bevel in (({}, -20), *((change, 0) for change in changes), ({}, 0)):
                 with self.subTest(section=section["family"], decimals=decimals, change=change, bevel=bevel):
                     drawn = self.rounded([change.get(i, step) for i, step in enumerate(steps)], turn, decimals)
