@@ -116,8 +116,9 @@ To resolve both issues without patching vendor AppImages:
 2. The wrapper reproduces the official AppRun environment bootstrap (`PREFIX`, `PYTHONHOME`, `PATH_TO_FREECAD_LIBDIR`, font and SSL certificate paths) while preserving `QT_QPA_PLATFORM=offscreen`.
 3. Execution invokes the native binary with `--user-cfg` and the macro path, omitting any `-platform` command-line argument.
 4. Execution occurs inside isolated temporary directories for `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `TMPDIR`, and `FREECAD_USER_HOME` (which suppresses the version migration prompt).
-5. Target validation (`--target stable` or `--target weekly`):
+5. Target validation (`--target`, a name in `ci/targets.json`):
    - Default is `--target stable`, requiring FreeCAD 1.1.4 and Python 3.11.
+   - `--target 26.3` requires FreeCAD 26.3.0 and Python 3.13.
    - When `--target weekly` is selected, the macro strictly verifies FreeCAD 27.1.0 (`FreeCAD.Version()[:3] == ('27', '1', '0')`) and embedded Python 3.13. Packaging labels (e.g. `weekly-2026.12.23`) are distinguished from the runtime's internal Version tuple (`27.1.0`).
    - Any runtime or Python version mismatch terminates execution immediately with exit code 1 and writes no `summary.json`.
 6. Process-group timeouts are enforced (exit code 124 on timeout), and `ci/run-tests.FCMacro` emits structured diagnostic checkpoints (`macro-entry`, `validated-version`, `discovery-start`, `completed-summary`) to `startup.log`.
@@ -271,7 +272,7 @@ When a shard crashes, the gdb rerun of the single crashing test runs that test a
 | Ready pull request (opened, reopened or a push to it) | stable, 26.3 and weekly |
 | Push to `main`, `workflow_dispatch` | all: stable, 26.3, weekly and windows |
 
-GitHub runs at most 20 jobs at once for this account. A ready pull request has 21 jobs: 15 shards, `targets`, `format`, `policy` and three gates. At most 17 of them run at the same time, because the shards wait for `targets` and the gates for the shards.
+GitHub runs at most 20 jobs at once for this account. A ready pull request has 21 jobs: 15 shards, `targets`, `format`, `policy` and three gates. At most 17 of them run at the same time, because the shards wait for `targets` and the gates for the shards. A push to `main` and a manual dispatch ask for 22 at the same time (20 shards, `format` and `policy`), so a few wait for a free runner.
 
 Marking a draft as ready starts a new run, which repeats stable and cancels the draft's run if it is still going. Re-running a draft's old run keeps its draft state, so it does not add the other targets. To run every target on a draft's branch, dispatch the workflow on that branch.
 
