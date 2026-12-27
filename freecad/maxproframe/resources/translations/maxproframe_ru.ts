@@ -2076,6 +2076,14 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Вырез / Отверстие: эскиз ничего не вырезает из {}: проверьте, где он находится.</translation>
     </message>
     <message>
+        <source>Cutout / Hole: its face on {} is another one now. Double-click the cutout, check where it is and press OK.</source>
+        <translation>Вырез / Отверстие: его грань на {} теперь другая. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the pattern goes along one straight or bend, and the sketch has shapes in more than one: use a cutout for each.</source>
+        <translation>Вырез / Отверстие: узор идёт вдоль одного прямого участка или изгиба, а в эскизе есть фигуры на нескольких: сделайте отдельный вырез для каждого.</translation>
+    </message>
+    <message>
         <source>Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again.</source>
         <translation>Отверстие: у траектории {} теперь другие прямые участки и изгибы. Выберите грань и вершину отверстия заново.</translation>
     </message>
