@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # The first three are GitHub's defaults; ready_for_review adds the targets a draft leaves out.
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
   push:
@@ -96,6 +98,8 @@ jobs:
       # ci/targets.json is the single source of truth for the pinned runtimes (see docs/ci.md).
       - name: Build the target matrix
         id: matrix
+        env:
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
@@ -106,6 +110,9 @@ jobs:
           # Targets with "pull_request": false (Windows) run only on push to main and workflow_dispatch.
           if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
               targets = {name: data for name, data in targets.items() if data["pull_request"]}
+              # A draft runs only the blocking target; ready_for_review runs the rest.
+              if os.environ.get("PR_DRAFT") == "true":
+                  targets = {name: data for name, data in targets.items() if data["blocking"]}
           runners = {"linux": "ubuntu-24.04", "windows": "windows-latest"}
           keys = ("label", "url", "sha256", "timeout", "blocking")
           # One job per target shard; the gate matrix has one `Native FreeCAD (<target>)` job per target.
@@ -157,12 +164,7 @@ jobs:
         run: |
           python ci/changed_files.py > "${{ runner.temp }}/changes.json"
 
-      # Linux-only steps: host policy tests, apt packages (with gdb), the AppImage and its runner.
-      - name: Run host CI policy regression tests
-        if: runner.os == 'Linux'
-        run: |
-          python3 -m unittest discover -s ci/tests -p 'test_*.py' -v
-
+      # Linux-only steps: apt packages (with gdb), the AppImage and its runner.
       - name: Install minimal headless dependencies
         if: steps.planner.outputs.run_tests == 'true' && runner.os == 'Linux'
         run: |
@@ -274,11 +276,32 @@ jobs:
             ${{ runner.temp }}/test-reports/durations.jsonl
           retention-days: 7
 
+  # Not a required check by itself: the blocking `Native FreeCAD (stable)` gate fails unless this job passed.
+  policy:
+    name: CI policy tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.11'
+
+      - name: Run host CI policy regression tests
+        run: |
+          python3 -m unittest discover -s ci/tests -p 'test_*.py' -v
+
   native:
     name: Native FreeCAD (${{ matrix.target }})
-    needs: [targets, test]
+    needs: [targets, test, policy]
     # Branch protection requires these names. A skipped required check counts as passed,
-    # so the gate always runs and fails itself when a blocking target's shard failed.
+    # so the gate always runs and fails itself when a blocking target's shard or the policy tests did not pass.
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -288,17 +311,18 @@ jobs:
 
     steps:
       # Non-blocking shards run with continue-on-error, so only blocking shards can make needs.test.result fail.
-      - name: Check shard results
+      - name: Check shard and policy results
         env:
           TARGET: ${{ matrix.target }}
           BLOCKING: ${{ matrix.blocking }}
           SHARDS_RESULT: ${{ needs.test.result }}
+          POLICY_RESULT: ${{ needs.policy.result }}
         run: |
           if [[ "$BLOCKING" != "true" ]]; then
             echo "::notice::Native FreeCAD ($TARGET) is informative: its shard jobs show its result and never fail the workflow (shard jobs result: '$SHARDS_RESULT')."
-          elif [[ "$SHARDS_RESULT" == "success" ]]; then
-            echo "Native FreeCAD ($TARGET): every blocking shard job passed (result '$SHARDS_RESULT')."
+          elif [[ "$SHARDS_RESULT" == "success" && "$POLICY_RESULT" == "success" ]]; then
+            echo "Native FreeCAD ($TARGET): every blocking shard job and the CI policy tests passed (result '$SHARDS_RESULT')."
           else
-            echo "::error::Native FreeCAD ($TARGET) is blocking and its shard jobs ended with '$SHARDS_RESULT'."
+            echo "::error::Native FreeCAD ($TARGET) is blocking: its shard jobs ended with '$SHARDS_RESULT' and the CI policy tests with '$POLICY_RESULT'."
             exit 1
           fi
