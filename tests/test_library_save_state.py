@@ -3,12 +3,13 @@
 import copy
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import test_library_usability as fixtures
 from modal_helpers import answer_modal
 from PySide import QtWidgets
 
+from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.library_manager import LibraryManager
 from freecad.maxproframe.library_manager_dialog import ProfileLibraryManagerDialog
 
@@ -63,9 +64,14 @@ class TestLibrarySaveState(unittest.TestCase):
         self.assertTrue(self.dialog.is_dirty)
         self.assertTrue(self.dialog.btn_save.isEnabled())
         with patch.object(self.manager, "save_folder_library", side_effect=OSError("write failed")):
-            with patch.object(QtWidgets.QMessageBox, "warning") as warning:
+            windows = Mock()
+            with patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows):
                 self.dialog.btn_save.click()
-                warning.assert_called_once()
+        windows.assert_not_called()
+        self.assertEqual(
+            self.dialog.lbl_status.text(), translate("MaxProFrame", "Error saving library: %s") % "write failed"
+        )
+        self.assertTrue(self.dialog.lbl_status.property("is_error"))
         self.assertTrue(self.dialog.is_dirty)
         self.assertTrue(self.dialog.btn_save.isEnabled())
         self.assertEqual(self.manager.get_library("Catalog"), before)

@@ -3,8 +3,12 @@
 While a panel is open it shows the errors of its pieces until they are corrected. With none open nothing is needed:
 FreeCAD itself notifies the pieces a recompute leaves in error, all in one box, each with its status string, and writes
 them to the Report view (odd/tasks/error-messages.md).
+
+What stops an action without leaving a piece in error is told with tell(). Neither opens a window: that is only for what
+the user must decide or could lose.
 """
 
+import FreeCAD as App
 import Part
 
 from freecad.maxproframe.ff_tools import translate
@@ -36,6 +40,18 @@ def show_failures(label, objects):
         lines[MAX_SHOWN:] = [translate("MaxProFrame", "{} more in error").format(more)]
     label.setText("\n".join(lines))
     label.setVisible(bool(lines))
+
+
+def tell(text, label=None):
+    """Tell ``text`` in ``label``, of the panel the user is looking at, or by a notification of FreeCAD when there is
+    none. The Report view always gets it, once."""
+    if label is None:
+        # Both: FreeCAD notifies the errors of the Report view.
+        App.Console.PrintError(f"{text}\n")
+        return
+    App.Console.PrintMessage(f"{text}\n")
+    label.setText(text)
+    label.show()
 
 
 def _millimeters(value):

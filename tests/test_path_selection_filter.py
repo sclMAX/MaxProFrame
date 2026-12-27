@@ -160,9 +160,9 @@ class TestPathSelectionFilter(unittest.TestCase):
         panel = self.panel()
         with patch.object(create_profiles_tool.QtGui, "QMessageBox") as box:
             self.assertFalse(panel.accept(defer=False))
-        box.assert_called_once()
-        self.assertEqual(box.call_args.args[2], "Select Edges or set Length to create a profile")
-        box.return_value.exec_.assert_called_once_with()
+        box.assert_not_called()
+        self.assertEqual(panel.label_errors.text(), "Select Edges or set Length to create a profile")
+        self.assertTrue(panel.label_errors.isVisibleTo(panel.form[0]))
         self.assertEqual(list(self.doc.Objects), before)
         self.assertEqual(self.notice(panel), "Ignored Assembly: select a sketch, wire or specific edges.")
 
