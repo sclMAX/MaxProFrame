@@ -72,7 +72,7 @@ class TurnedCase(earlier.WeldedCase):
 
 class TestTurnedPastVertical(TurnedCase):
     def test_a_bar_cut_to_a_face_of_a_welded_straight_stays_out_of_it(self):
-        """W2: the straight keeps its side of the sketch, and the bar the face it ends on; or the trim is refused."""
+        """W2: the straight keeps its side of the sketch, and the bar the face it ends on."""
         for section in (chains.TUBE, earlier.RECT, chains.ANGLE):
             for first, second in self.TURNS:
                 sketch, along_x, along_y, bars = self.frame(first, section)
@@ -81,14 +81,15 @@ class TestTurnedPastVertical(TurnedCase):
                     for bar, piece, way in ((bars[0], along_x, -Y), (bars[1], along_y, X))
                 ]
                 self.doc.recompute()
+                self.assertEqual([trim.getStatusString() for trim, _ in trims], ["Valid"] * 2)
                 lengths = [trim.Length.Value for trim, _ in trims]
                 self.turn(sketch, second)
                 for (trim, piece), length, along in zip(trims, lengths, "XY"):
                     with self.subTest(section=section["family"], to=second.toEuler(), along=along):
                         self.assertTrue(piece.isValid())
-                        if trim.isValid():
-                            self.assertAlmostEqual(trim.Length.Value, length, places=3)
-                            self.assertLess(trim.Shape.common(piece.Shape).Volume, 1)
+                        self.assertEqual(trim.getStatusString(), "Valid")
+                        self.assertAlmostEqual(trim.Length.Value, length, places=3)
+                        self.assertLess(trim.Shape.common(piece.Shape).Volume, 1)
 
     def test_miters_and_holes_of_a_welded_straight_keep_their_place(self):
         """S3: seen in the sketch, the pieces made from a welded straight are as they were."""
