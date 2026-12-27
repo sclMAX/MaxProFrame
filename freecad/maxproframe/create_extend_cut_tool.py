@@ -247,8 +247,12 @@ def _edited_end(trim, target, keep_end):
         if start in used:
             continue
         try:
-            trim.Proxy._cut_member(body).check_end(not start)
-            if trim.Proxy.kept_end(trim, boundary, START if start else END)[0] == start:
+            member = trim.Proxy._cut_member(body)
+            member.check_end(not start)
+            far_start, origin, normal, _ = trim.Proxy._extend_cut_side(trim, member, boundary, start)
+            _, inward, centroid = member.end(not start)
+            into = (origin - centroid).dot(normal) / normal.dot(inward)
+            if far_start == start and into < member.ends[1 if start else 0].straight:
                 auto = trim.Proxy.kept_end(trim, boundary, AUTO)[0] == start
                 return False, AUTO if auto else START if start else END
         except Exception:  # That end cannot be cut there.

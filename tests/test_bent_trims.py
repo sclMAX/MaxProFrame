@@ -284,6 +284,15 @@ class TestEditedToAnotherTarget(TrimCase):
         self.assertEqual(self.edit(over, (walls[1], ("Face1",))), message)
         self.assertEqual((over.TrimmingBoundary, self.cuts(over)), ([(walls[0], ("Face1",))], [1, 1]))
 
+    def test_an_end_whose_line_meets_it_past_its_straight_run(self):
+        """In a bend of 60 degrees the plane crosses the lines of both ends."""
+        keep_auto_preview(self, False)
+        bent = self.bent([200, (90, 60, 0), 200])
+        for at in (0, 1):
+            trim = self.trim(bent, self.wall_at(bent, at, 30))
+            self.assertEqual(self.edit(trim, (self.wall_at(bent, 1 - at, 30), ("Face1",))), "")
+            self.assertEqual((trim.getStatusString(), self.cuts(trim)), ("Valid", [at, 1 - at]))
+
     def test_it_never_moves_to_an_end_cut_against_another_target(self):
         keep_auto_preview(self, False)
         bent = self.bent(FLAT)
