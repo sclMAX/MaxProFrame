@@ -324,6 +324,25 @@ def measured_piece(cutout):
     return get_trimmedprofile_from_extrudedcutout(cutout) or get_profile_from_extrudedcutout(cutout)
 
 
+def cut_length(cutout):
+    """The Length of ``cutout``: that of the piece it cuts (measured_piece), as taped. A bent piece has its own, which
+    counts the bevels and miters of its ends: it has no one axis to measure it along again."""
+    piece = measured_piece(cutout)
+    return length_along_normal(piece) if bent_problem(piece) is None else piece.Length.Value
+
+
+def restore_cut_length(cutout):
+    """restore_length of ``cutout`` as it opens. One of a bent piece keeps its Length: none is older than the tape
+    length."""
+
+    def straight_piece(cutout):
+        piece = measured_piece(cutout)
+        refuse_bent(piece)
+        return piece
+
+    restore_length(cutout, straight_piece)
+
+
 class ExtrudedCutout:
     def __init__(self, obj, sketch, selected_face):
         """Initialize the parametric Sheet Metal Cut object and add
@@ -434,7 +453,7 @@ class ExtrudedCutout:
             obj.CutType = list(CUT_TYPES)
             obj.CutType = current
         self.add_pattern_properties(obj)
-        restore_length(obj, measured_piece)
+        restore_cut_length(obj)
         restore_custom_profile_link(obj)
         restore_view(obj)
 
@@ -532,7 +551,7 @@ class ExtrudedCutout:
         obj.ApproxWeight = prof.ApproxWeight
         obj.Price = prof.Price
 
-        obj.Length = length_along_normal(measured_piece(obj))
+        obj.Length = cut_length(obj)
 
         obj.CuttingAngleA, obj.CuttingAngleB = readable_trimmed_cutting_angles(prof, trim_prof)
 

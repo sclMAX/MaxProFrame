@@ -18,15 +18,20 @@ from freecad.maxproframe.create_extend_cut_tool import (
     _in_document,
     _selected_items,
     _trim_chain,
+    piece_problem,
     show_panel,
-    trimmed_body_problem,
 )
 from freecad.maxproframe.create_extruded_cutout_tool import CUT_TYPE_LABELS, MAX_DEPTH, MIN_DEPTH, face_problem
 from freecad.maxproframe.drill_hole import (
     DEFAULT_CUT_TYPE,
     DEFAULT_DIAMETER,
     DEFAULT_PITCH,
+    LAID_AXIS,
     REFERENCE_TOLERANCE,
+    bent_face_origin,
+    bent_face_problem,
+    bent_face_vertices,
+    bent_path,
     face_axes,
     make_drill_hole,
     offset_origin,
@@ -46,6 +51,7 @@ from freecad.maxproframe.expression_fields import (
 from freecad.maxproframe.extruded_cutout import CUT_TYPES, wall_thickness
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, add_command, get_param_group, translate
 from freecad.maxproframe.folded_bar import bar_tips, release_piece, segment_at, straight_part_message
+from freecad.maxproframe.profile_chain import is_bent
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
 
@@ -200,6 +206,64 @@ def _face_center(obj, face):
     return offset_origin(face_shape, vertex, along, across, True, True)
 
 
+def _bent_face(obj, face):
+    """(its path, {vertex name: run} of the vertices a hole on ``face`` is placed from) of a bent ``obj``; None when it
+    is straight. No vertices when no hole goes there."""
+    try:
+        path = bent_path(obj)
+        return None if path is None else (path, bent_face_vertices(path, obj, face))
+    except Exception:
+        return None, {}
+
+
+def _run_middles(obj, face, path, run, corners):
+    """As _face_middles, of the edges of ``face`` in the ``run`` of ``path`` that are straight with it laid out: also the
+    arcs along a bend, their middle at its middle angle. The ends are those in ``corners``."""
+    first, middles = run.start - run.origin, []
+    for edge in _element(obj, face).Edges:
+        ends = tuple(name for name in (_base_element(obj, vertex) for vertex in edge.Vertexes) if name in corners)
+        if len(edge.Vertexes) != 2 or not ends:
+            continue
+        laid = [run.lay(vertex.Point) for vertex in edge.Vertexes]
+        for end, vertex in zip(laid, edge.Vertexes):
+            if not path.holds(run, vertex.Point):  # The edge goes on in the next run, in line with this one.
+                end.z = min(max(end.z, first), first + run.length)
+        middle, direction = run.place((laid[0] + laid[1]) * 0.5), laid[1] - laid[0]
+        name = _edge_name(obj, edge)
+        if (
+            name is None
+            or direction.Length <= REFERENCE_TOLERANCE
+            or edge.distToShape(Part.Vertex(middle))[0] > REFERENCE_TOLERANCE
+        ):
+            continue
+        parallel = direction.cross(LAID_AXIS).Length <= TOLERANCE**0.5 * direction.Length
+        middles.append((name, middle, "along" if parallel else "across", ends))
+    return middles
+
+
+def _piece_problem(obj):
+    """Why no hole goes on ``obj``, straight or bent, or None when one does."""
+    problem = piece_problem(None, obj)
+    if problem is None:
+        try:
+            bent_path(obj)
+        except ValueError as refusal:
+            problem = str(refusal)
+    return problem
+
+
+def _face_problem(obj, sub):
+    """Why no hole goes on the element ``sub`` of ``obj``, a piece _piece_problem takes, or None when one does."""
+    path = bent_path(obj)
+    if path is None:
+        return face_problem(obj, sub)
+    if not sub:
+        return translate("MaxProFrame", "{}: pick one of its faces").format(obj.Label)
+    if not isinstance(_element(obj, sub), Part.Face):
+        return translate("MaxProFrame", "{}: {} is not a face").format(obj.Label, sub)
+    return bent_face_problem(path, obj, sub)
+
+
 def _spin_changed(spin, stored):
     """Whether ``spin`` shows another value than ``stored``, as far as its decimals tell.
 
@@ -260,8 +324,22 @@ PATTERN_ROWS = (
     ("across_forward", "AcrossForward"),
 )
 PATTERN_PROPERTIES = tuple(f"{prop}{kind}" for _, prop in PATTERN_ROWS for kind in ("Count", "Pitch"))
+# Properties of the snapshot a drill hole keeps of its reference.
+REFERENCE_PROPERTIES = (
+    "ReferenceName",
+    "ReferencePoint",
+    "ReferenceNormal",
+    "ReferenceAnchor",
+    "ReferenceSide",
+    "ReferenceRun",
+)
 # Properties of a drill hole its panel fields bind to, for expressions.
 EXPRESSION_PROPERTIES = ("OffsetAlong", "OffsetAcross", "Diameter", *PATTERN_PROPERTIES, "ExtrusionLength")
+
+
+def _snapshot(obj):
+    """{property: value} of the snapshot the drill hole ``obj`` keeps of its reference."""
+    return {name: getattr(obj, name) for name in REFERENCE_PROPERTIES if hasattr(obj, name)}
 
 
 def _button_id(button):
@@ -278,7 +356,8 @@ class DrillHoleTaskPanel:
     across the offset across from the middle of the face width; the center measures both from the middle
     of the face. A click on a planar face of a profile, a trimmed profile or a cutout picks the face and
     its marker nearest to the click; a click on one of its vertices picks that corner. Every other pick
-    is explained. The point the offsets are measured from is the one filled marker. What FreeCAD selects
+    is explained. On a bent piece the middles and the center are those of the straight or the bend of the face, along on
+    the neutral axis. The point the offsets are measured from is the one filled marker. What FreeCAD selects
     under a clicked marker is no pick.
     A click on the drill hole being previewed or edited (it hides its base) stands for the face or
     vertex of its base under the click. A click on a straight wall of a Folded Bar stands for the face
@@ -345,6 +424,8 @@ class DrillHoleTaskPanel:
         self._error = ""
         # What the shown drill hole was last recomputed for (see _wanted).
         self._previewed = ()
+        # Picks on a bent piece, and how many of them the drill hole had when it last took its reference (_picked).
+        self._picks = self._taken = 0
         # A recompute pumps Qt events: an update, a pick, OK or Cancel asked for meanwhile runs once it ends.
         self._gate = RecomputeGate(self._active)
         # Expressions of the dropped preview, given to the next one.
@@ -363,6 +444,7 @@ class DrillHoleTaskPanel:
             # The values Cancel puts back, also when undo is disabled.
             self._edit_before = self._values(edited)
             self._edit_expressions = expressions_of(edited, EXPRESSION_PROPERTIES)
+            self._edit_reference = _snapshot(edited)
         self.form = keep_alive_until_destroyed(self._build_form())
         # FreeCAD may close the dialog without OK or Cancel: the form is then deleted.
         self.form.destroyed.connect(self._form_gone)
@@ -699,6 +781,7 @@ class DrillHoleTaskPanel:
             cut_type,
             round(form.spin_depth.value(), 9) if cut_type == "Distance" else None,
             *self._pattern_wanted(),
+            self._picks,
         )
 
     def _apply_to(self, obj):
@@ -709,6 +792,10 @@ class DrillHoleTaskPanel:
             obj.baseObject = (base, [face])
         if obj.ReferenceVertex != self.vertex:
             obj.ReferenceVertex = self.vertex
+        if self._taken != self._picks:
+            # No reference taken yet: the recompute takes it from the face and the vertex.
+            obj.ReferenceName = ""
+            self._taken = self._picks
         for prop, value in (("CenterAlong", self.center_along), ("CenterAcross", self.center_across)):
             if getattr(obj, prop) != value:
                 setattr(obj, prop, value)
@@ -772,7 +859,7 @@ class DrillHoleTaskPanel:
         messages = []
         vertices = []
         for obj, subs in self._unfold_bars(selection, messages):
-            problem = trimmed_body_problem(None, obj)
+            problem = _piece_problem(obj)
             if problem is not None:
                 messages.append(problem)
                 continue
@@ -780,7 +867,7 @@ class DrillHoleTaskPanel:
                 if isinstance(_element(obj, sub), Part.Vertex):
                     vertices.append((obj, sub))
                     continue
-                problem = face_problem(obj, sub)
+                problem = _face_problem(obj, sub)
                 if problem is not None:
                     messages.append(problem)
                 elif self.face is None:
@@ -862,7 +949,7 @@ class DrillHoleTaskPanel:
         A face clicked at the global ``point`` also takes its marker nearest to the click: a corner, the
         middle of an edge or the center. A face taken without a point keeps the vertex when it is on it.
         """
-        problem = trimmed_body_problem(None, obj)
+        problem = _piece_problem(obj)
         if problem is not None:
             return False, [problem]
         if isinstance(_element(obj, sub), Part.Vertex):
@@ -872,9 +959,9 @@ class DrillHoleTaskPanel:
             changed = self.vertex != sub or self._centered()
             self.vertex = sub
             self._measure_from_corner()
-            return changed, []
+            return self._picked() or changed, []
         # The shown drill hole, or one built on it, cannot be its own base.
-        problem = face_problem(obj, sub) or trimmed_body_problem(self.obj, obj)
+        problem = _face_problem(obj, sub) or piece_problem(self.obj, obj)
         if problem is not None:
             return False, [problem]
         before = self._reference()
@@ -886,10 +973,21 @@ class DrillHoleTaskPanel:
             self.face = (obj, sub)
             self._set_depth()
         if point is not None:
-            marker = min(self._markers(), key=lambda marker: marker[1].distanceToPoint(point), default=None)
+            marker = min(
+                self._markers(every_run=True), key=lambda marker: marker[1].distanceToPoint(point), default=None
+            )
             if marker is not None:
                 self._take(marker)
-        return self._reference() != before, []
+        return self._picked() or self._reference() != before, []
+
+    def _picked(self):
+        """Whether the pick just made is on a bent piece, or for a hole that was on one: the hole then takes its
+        reference again, also from the same face and vertex, as the straight or bend it was on may be gone."""
+        hole = self.obj if self.obj is not None and _in_document(self.obj) else None
+        if not (hasattr(hole, "ReferenceRun") or is_bent(get_profile_from_trimmedbody(self.face[0]))):
+            return False
+        self._picks += 1
+        return True
 
     def _reference(self):
         return (self.face, self.vertex, self.center_along, self.center_across)
@@ -948,7 +1046,7 @@ class DrillHoleTaskPanel:
             # The middle of the edge of that kind the reference corner is an end of.
             kind = "along" if self.center_along else "across"
             edge = next(
-                (name for name, _, other, ends in _face_middles(*self.face) if other == kind and self.vertex in ends),
+                (name for name, _, other, ends in self._markers() if other == kind and self.vertex in ends),
                 None,
             )
             if edge is not None:
@@ -966,28 +1064,52 @@ class DrillHoleTaskPanel:
         """
         return self._origin_point
 
-    def _markers(self):
+    def _markers(self, every_run=False):
         """(name, global point, kind, ends) of the markers of the picked face.
 
         The corners (kind "corner", no ends) come first, then the middles of the straight edges (kind
         "along" or "across", the names of the two ends of the edge), then the center of the face (named
         after the face, kind "center", the names of its corners).
+
+        On a bent piece they are those of the straight or bend of the face the reference corner is in, the first one
+        without a corner; with ``every_run``, of each one the face goes along (a trim makes one face of several).
         """
         if self._closed or self.face is None or not _in_document(self.face[0]):
             return []
-        obj = self.face[0]
+        obj, face = self.face
+        corners = _face_corners(obj, face)
+        bent = _bent_face(obj, face)
+        if bent is None:
+            return self._placed_markers(corners, _face_middles(obj, face), _face_center(obj, face))
+        path, runs = bent
+        groups = {}
+        for name in corners:
+            if name in runs:
+                groups.setdefault(runs[name].start, []).append(name)
+        groups = list(groups.values())
+        if not every_run:
+            groups = [names for names in groups if self.vertex in names] or groups[:1]
+        markers = []
+        for names in groups:
+            run, corner = runs[names[0]], _element(obj, names[0]).Point
+            center = bent_face_origin(path, run, _element(obj, face), corner, True, True)
+            markers += self._placed_markers(names, _run_middles(obj, face, path, run, names), center)
+        return markers
+
+    def _placed_markers(self, corners, middles, center):
+        """The markers of _markers for these ``corners``, ``middles`` and ``center`` of the picked face."""
+        obj, face = self.face
         placement = _container_placement(obj)
         markers = []
-        for name in _face_corners(*self.face):
+        for name in corners:
             vertex = _element(obj, name)
             if isinstance(vertex, Part.Vertex):
                 markers.append((name, placement.multVec(vertex.Point), "corner", ()))
-        for name, middle, kind, ends in _face_middles(*self.face):
+        corners = tuple(name for name, *_ in markers)
+        for name, middle, kind, ends in middles:
             markers.append((name, placement.multVec(middle), kind, ends))
-        corners = tuple(name for name, _, kind, _ in markers if kind == "corner")
-        center = _face_center(*self.face)
         if corners and center is not None:
-            markers.append((self.face[1], placement.multVec(center), "center", corners))
+            markers.append((face, placement.multVec(center), "center", corners))
         return markers
 
     def reference_markers(self):
@@ -1012,6 +1134,13 @@ class DrillHoleTaskPanel:
         vertex = _element(obj, self.vertex) if self.vertex is not None else None
         if not isinstance(face_shape, Part.Face) or not isinstance(vertex, Part.Vertex):
             return None
+        bent = _bent_face(obj, face)
+        if bent is not None:
+            path, runs = bent
+            if self.vertex not in runs:
+                return None
+            centers = self.center_along, self.center_across
+            return bent_face_origin(path, runs[self.vertex], face_shape, vertex.Point, *centers)
         axis = _profile_axis(obj)
         if not self._centered() or axis is None:
             return vertex.Point
@@ -1049,7 +1178,7 @@ class DrillHoleTaskPanel:
             return False
         before = self._reference()
         self._take(marker)
-        changed = self._reference() != before
+        changed = self._picked() or self._reference() != before
         self._show([])
         if changed:
             # Never recompute during the 3D view's event dispatch.
@@ -1371,6 +1500,12 @@ class DrillHoleTaskPanel:
         restore_expressions(self.edited, self._edit_expressions)
         if self._values(self.edited) != self._edit_before:
             self._restore(self.edited, self._edit_before)
+        # Only a pick on a bent piece made it take another reference from the same names (_picked).
+        for name, value in _snapshot(self.edited).items() if self._taken else ():
+            if name not in self._edit_reference:
+                self.edited.removeProperty(name)
+            elif value != self._edit_reference[name]:
+                setattr(self.edited, name, self._edit_reference[name])
         with self._gate.hold():
             self.doc.recompute()
 
@@ -1546,6 +1681,7 @@ class DrillHoleTaskPanel:
                 self.edited is not None
                 and self._values(self.edited) == self._edit_before
                 and expressions_of(self.edited, EXPRESSION_PROPERTIES) == self._edit_expressions
+                and (not self._taken or _snapshot(self.edited) == self._edit_reference)
             ):
                 # Nothing changed in the end: no Undo step.
                 self._restore_edit()
