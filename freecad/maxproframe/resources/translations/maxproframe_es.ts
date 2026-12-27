@@ -711,10 +711,6 @@ Material: %s (%s g/cm³)</translation>
         <translation>Peso calculado: %s kg/m (%s)</translation>
     </message>
     <message>
-        <source>Could not calculate weight: %s</source>
-        <translation>No se pudo calcular el peso: %s</translation>
-    </message>
-    <message>
         <source>Error calculating weight: %s</source>
         <translation>Error al calcular peso: %s</translation>
     </message>
@@ -729,10 +725,6 @@ Material: %s (%s g/cm³)</translation>
     <message>
         <source>Duplicate size codes found: %s. Each size must have a unique code.</source>
         <translation>Códigos de medida duplicados encontrados: %s. Cada medida debe tener un código único.</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation>Error</translation>
     </message>
     <message>
         <source>Warning</source>
@@ -761,10 +753,6 @@ Material: %s (%s g/cm³)</translation>
     <message>
         <source>Folder libraries require an empty folder on disk. Existing legacy data is not automatically moved.</source>
         <translation>Las bibliotecas en carpeta requieren una carpeta vacía en disco. Los datos existentes no se trasladan automáticamente.</translation>
-    </message>
-    <message>
-        <source>Failed to load libraries: %s</source>
-        <translation>No se pudieron cargar las bibliotecas: %s</translation>
     </message>
     <message>
         <source>Error loading libraries: %s</source>
@@ -885,10 +873,6 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message>
         <source>Selected row does not have a linked section geometry asset.</source>
         <translation>La fila seleccionada no tiene un archivo de geometría de sección vinculado.</translation>
-    </message>
-    <message>
-        <source>Security Warning</source>
-        <translation>Advertencia de seguridad</translation>
     </message>
     <message>
         <source>Invalid asset path: %s</source>
@@ -1594,11 +1578,6 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Click a section bounding-box anchor to align profile (or use arrow keys).</source><translation>Hacé clic en un anclaje del rectángulo envolvente de la sección para alinear el perfil (o usá las flechas).</translation></message>
     <message><source>End of the face along the profile the reference vertex was on: 1, -1 or 0</source><translation>Extremo de la cara, a lo largo del perfil, en el que estaba el vértice de referencia: 1, -1 o 0</translation></message>
     <message><source>Failed to create profile</source><translation>No se pudo crear el perfil</translation></message>
-    <message><source>Not Accepting CreateProfile
-Select Edges or set Length
-</source><translation>Crear perfil no aceptado
-Seleccione aristas o defina la longitud
-</translation></message>
     <message><source>Offset</source><translation>Desplazamiento</translation></message>
     <message><source>Opening CreateBOM
 </source><translation>Abriendo Crear lista de materiales
@@ -1607,9 +1586,6 @@ Seleccione aristas o defina la longitud
 </source><translation>Crear lista de materiales cancelado
 </translation></message>
     <message><source>Section alignment</source><translation>Alineación de la sección</translation></message>
-    <message><source>Select Edges or set Length to create a profile
-</source><translation>Seleccione aristas o defina la longitud para crear un perfil
-</translation></message>
     <message><source>Where the anchor put the section when the reference was taken, local to the profile</source><translation>Dónde ubicaba el anclaje a la sección al tomar la referencia, local al perfil</translation></message>
     <message><source>{}: no trimming face cuts the profile, it is left uncut.
 </source><translation>{}: ninguna cara de recorte corta el perfil, queda sin cortar.

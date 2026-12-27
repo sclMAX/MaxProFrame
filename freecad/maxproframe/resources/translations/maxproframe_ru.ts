@@ -990,10 +990,6 @@ Material: %s (%s g/cm³)</source>
         <translation>Расчетный вес: %s кг/м (%s)</translation>
     </message>
     <message>
-        <source>Could not calculate weight: %s</source>
-        <translation>Не удалось рассчитать вес: %s</translation>
-    </message>
-    <message>
         <source>Error calculating weight: %s</source>
         <translation>Ошибка при расчёте веса: %s</translation>
     </message>
@@ -1008,10 +1004,6 @@ Material: %s (%s g/cm³)</source>
     <message>
         <source>Duplicate size codes found: %s. Each size must have a unique code.</source>
         <translation>Обнаружены повторяющиеся коды размеров: %s. Каждый размер должен иметь уникальный код.</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation>Ошибка</translation>
     </message>
     <message>
         <source>Warning</source>
@@ -1040,10 +1032,6 @@ Material: %s (%s g/cm³)</source>
     <message>
         <source>Folder libraries require an empty folder on disk. Existing legacy data is not automatically moved.</source>
         <translation>Для библиотек папок требуется пустая папка на диске. Имеющиеся устаревшие данные не переносятся автоматически.</translation>
-    </message>
-    <message>
-        <source>Failed to load libraries: %s</source>
-        <translation>Не удалось загрузить библиотеки: %s</translation>
     </message>
     <message>
         <source>Error loading libraries: %s</source>
@@ -1164,10 +1152,6 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>Selected row does not have a linked section geometry asset.</source>
         <translation>Для выбранной строки не задан связанный геометрический объект сечения.</translation>
-    </message>
-    <message>
-        <source>Security Warning</source>
-        <translation>Предупреждение о безопасности</translation>
     </message>
     <message>
         <source>Invalid asset path: %s</source>
@@ -3406,14 +3390,6 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Не удалось создать профиль</translation>
     </message>
     <message>
-        <source>Not Accepting CreateProfile
-Select Edges or set Length
-</source>
-        <translation>Создание профиля не принято
-Выберите ребра или задайте длину
-</translation>
-    </message>
-    <message>
         <source>Offset</source>
         <translation>Смещение</translation>
     </message>
@@ -3432,12 +3408,6 @@ Select Edges or set Length
     <message>
         <source>Section alignment</source>
         <translation>Выравнивание сечения</translation>
-    </message>
-    <message>
-        <source>Select Edges or set Length to create a profile
-</source>
-        <translation>Выберите ребра или задайте длину для создания профиля
-</translation>
     </message>
     <message>
         <source>Where the anchor put the section when the reference was taken, local to the profile</source>
