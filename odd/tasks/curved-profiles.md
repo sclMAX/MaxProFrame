@@ -386,3 +386,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   on stable and weekly: 354 tests of the worker, 288 of the parent. Left: a face cut in two by a slot counts as two, so a
   pattern across it is refused; Distance is not limited to the run; runs added or taken away before the hole may put it on
   another of the same kind. Docs (T7e): offsets go from the vertex picked, at a mitered end too, not from end A.
+- L-T7.3 (native review of T7a and T7b, 828085c..76d0cc5, reliability lens; review-9123a99e29c730f6): approved, with three
+  notes. R3-reference-run-index-drift: the limit of L-T7.2, runs added or taken away before the hole; a warning when the
+  runs are not those of the pick is possible, open. R3-bend-pattern-middle-unproved: does not apply, cut_tools reads the
+  middle only for Through All, which a bent piece turns into a Distance. R3-straight-reference-on-bent-hole: reference
+  and centers have no caller but execute, which sends bent pieces to bent_centers.
