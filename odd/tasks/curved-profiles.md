@@ -464,3 +464,13 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   the way of the sketch are kept with the side of the face. A hole that would drill nothing of a bent piece is an error.
   Holes of main on weekly, asked by the Orquestador: with a bevel set or taken away they slid up to 110 mm along their
   leg, Valid; fixed apart by profile._by_order in PR #257 (74dbce6).
+- L-T7.10 (2026-12-27): FreeCAD 26.3.0, the one the user runs, had the fault of L-T7.9 on 639fab8 (3 of 10 holes Valid 13 to
+  67 mm away and 3 in error at each change of a bevel) and has none on 74dbce6; 46 tests of holes pass there. Notes of the
+  native review of #257: R3-001, faces by their order with edges added or taken away, is what PathRuns of this branch
+  answers; R3-002, the test of the bevels tells now which way each hole goes.
+- L-T7.11 (user decision, through the Orquestador: "Que dé error"): a hole that cuts nothing of a straight piece is an error
+  that says what to check, also in saved documents once recomputed. Its own PR after T7d, high risk, item 3: told hole by
+  hole, also of a pattern, naming the one; a document of v1.17.4 whose holes cut must not go into error. To reproduce, on
+  1.1.4: a square tube 40x40x3 with sharp corners, 400 long, a hole of 10 mm from each corner of its long flat faces, in
+  and out (32), 60 along and 10 across; ProfileHeight 40 to 50 or to 30, or ProfileWidth 40 to 50: the 8 on the wall that
+  moves away cut nothing (236 mm3 before), Valid, with only "The reference vertex changed: check the hole.".

@@ -460,9 +460,19 @@ class TestFollows(BentHoleCase):
                 for hole, corner, was in holes:
                     with self.subTest(bevel=name, degrees=degrees, corner=corner):
                         self.assertEqual((hole.getStatusString(), hole.ReferenceWarning), ("Valid", ""))
-                        moved = (self.plug(hole) - was).Length
+                        moved = self.plug(hole) - was
                         at_end = (corner[0] if end == 0 else corner[1]) == end
-                        self.assertAlmostEqual(moved, slope if degrees and at_end else 0, places=4)
+                        self.assertAlmostEqual(moved.Length, slope if degrees and at_end else 0, places=4)
+                        went = self.tip(piece, corner, end) - App.Vector(*corner, 20) if at_end else App.Vector()
+                        self.assertLess((moved - went).Length, 1e-4)
+
+    def tip(self, piece, corner, end):
+        """Where the corner of the top of ``piece`` at its ``end`` (300: that of the leg along Y, 0: along X) is now."""
+        x, y = corner
+        points = [vertex.Point for vertex in piece.Shape.Vertexes if abs(vertex.Z - 20) < 1e-3]
+        if end:
+            return max((point for point in points if abs(point.x - x) < 1e-3), key=lambda point: point.y)
+        return min((point for point in points if abs(point.y - y) < 1e-3), key=lambda point: point.x)
 
     def plug(self, hole):
         (plug,) = hole.baseObject[0].Shape.cut(hole.Shape).Solids

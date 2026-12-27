@@ -25,6 +25,7 @@ from freecad.maxproframe.create_extruded_cutout_tool import (
     make_cutout_sketch,
     make_extruded_cutout,
 )
+from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 
 SLANTED = "Cutout / Hole: the sketch is not parallel to the face {} of {}, as it must be on a bent piece."
@@ -315,6 +316,32 @@ class TestPlaces(BentCutoutCase):
         self.assert_in_error(leg, PAST)
         self.assert_cut(bend, [bend_mark(30), bend_mark(55)])
         self.assert_holes(tip, [(200, 190, 18.5)])
+
+    def test_the_lists_tell_the_oblique_cut_under_it(self):
+        """The angles, the mark of the ends and the ID are those of the trim, not of the profile (#258)."""
+        cutouts = []
+        for sign in (1, -1):
+            for tool in ("Extend Cut", "End Miter"):
+                bent = self.bent(STEPS)
+                end = App.Vector(200, 300, 0)
+                if tool == "Extend Cut":
+                    wall = self.doc.addObject("Part::Feature", "Wall")
+                    wall.Shape = Part.makePlane(300, 300, App.Vector(), App.Vector(sign, 1, 0))
+                    wall.Placement.Base = end - wall.Shape.CenterOfMass
+                    trim = make_extend_cut_profile(bent, (wall, "Face1"))
+                    self.doc.recompute()
+                else:
+                    trim = self.miter(bent, self.bar(end, end + X * sign * 300, SHARP))
+                self.assertEqual(trim.getStatusString(), "Valid")
+                sketch = self.make_attached(trim, (200, 200, 20), mark(200, 200, 90))
+                cutout = self.make_cutout(trim, (200, 200, 20), sketch)
+                self.assert_cut(cutout, [mark(200, 200, 90)])
+                self.assertEqual(cut_ends(cutout), cut_ends(trim))
+                self.assertEqual(cut_ends(cutout)[:2], ("45.0 <40", "0.0"), (tool, sign))
+                self.assertAlmostEqual(cutout.Length.Value, trim.Length.Value, 6)
+                cutouts.append(cutout)
+        ids = self.number(*cutouts)
+        self.assertEqual([[a == b for b in ids] for a in ids], [[i // 2 == j // 2 for j in range(4)] for i in range(4)])
 
     def test_save_and_reopen(self):
         piece = self.bent(STEPS)
