@@ -517,6 +517,25 @@ def cuts_nothing(shape, cut):
     return shape.Volume - cut.Volume <= NO_CUT * shape.Volume
 
 
+def idle_tools(shape, tools):
+    """Indexes of ``tools``, what cut_tools gives for one face each, that cut nothing of ``shape`` (cuts_nothing).
+
+    One boolean for all: it splits them where they overlap, so a tool has what it cuts also when another one cuts it.
+    """
+    there = [index for index, tool in enumerate(tools) if tool is not None]
+    solids = [solid for index in there for solid in tools[index].Solids] + shape.Solids
+    _, parts = solids[0].generalFuse(solids[1:])
+    own = {}
+    for part in parts[len(there) :]:
+        for piece in part:
+            own.setdefault(piece.hashCode(), []).append(piece)
+    cut = dict.fromkeys(range(len(tools)), 0.0)
+    for index, part in zip(there, parts):
+        shared = (piece for piece in part if any(piece.isSame(other) for other in own.get(piece.hashCode(), [])))
+        cut[index] = sum(piece.Volume for piece in shared)
+    return [index for index, volume in cut.items() if volume <= NO_CUT * shape.Volume]
+
+
 def _uncut_shape(shape):
     """A copy of ``shape`` with its placement moved into its geometry.
 

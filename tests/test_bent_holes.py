@@ -512,7 +512,7 @@ class TestRefused(BentHoleCase):
         self.assertEqual(sorted(listed), sorted(on_leg))
 
     def test_a_hole_past_the_end_of_its_run(self):
-        """Its very end is still in it. A straight bar takes it as before."""
+        """Its very end is still in it. A straight bar takes it while some of it is on the bar."""
         piece = self.bent(STEPS)
         leg = self.drill(piece, (50, 0, 20), (0, -20, 20), 100, 20)
         self.assert_holes(leg, [(100, 0, 18.5)])
@@ -530,8 +530,15 @@ class TestRefused(BentHoleCase):
             self.doc.recompute()
             self.assertEqual(hole.getStatusString(), "Valid")
         bar = self.straight(300)
-        past = self.drill(bar, (150, 0, 20), (0, -20, 20), 250, 20, AlongForwardCount=2, AlongForwardPitch=40)
-        self.assert_holes(past, [(250, 0, 18.5), (290, 0, 18.5)])
+        past = self.drill(bar, (150, 0, 20), (0, -20, 20), 250, 20, AlongForwardCount=1, AlongForwardPitch=50)
+        self.assertEqual(past.getStatusString(), "Valid")
+        self.assertAlmostEqual(bar.Shape.Volume - past.Shape.Volume, math.pi * 25 * 3 * 1.5, places=3)
+        past.AlongForwardPitch = 53
+        self.doc.recompute()
+        self.assertEqual(past.getStatusString(), "Valid")
+        past.AlongForwardPitch = 80
+        self.doc.recompute()
+        self.assert_in_error(past, "Drill Hole: 1 of the 2 holes drill nothing")
 
     def test_on_a_piece_in_error(self):
         """Its shape is the one it had before: the hole is not Valid on it, nor is a new one made."""

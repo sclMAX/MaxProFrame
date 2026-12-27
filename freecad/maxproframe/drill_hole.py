@@ -32,11 +32,11 @@ from freecad.maxproframe.extruded_cutout import (
     ExtrudedCutout,
     ViewProviderExtrudedCutout,
     _on_plane,
-    _uncut_shape,
     axis_positions,
     bent_depth,
     cut_tools,
     cuts_nothing,
+    idle_tools,
     keep_runs,
     restore_cut_length,
     runs_changed,
@@ -475,6 +475,26 @@ def _run_gone():
     )
 
 
+def _drills_nothing(fp, idle):
+    """The error of ``fp`` when its holes ``idle``, by their place in the pattern, take nothing off its piece."""
+    positions, label = pattern_positions(*_pattern(fp)), fp.baseObject[0].Label
+    if len(positions) == 1:
+        return FrameForgeException(
+            translate(
+                "MaxProFrame",
+                "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.",
+            ).format(label)
+        )
+    along, across = positions[idle[0]]
+    return FrameForgeException(
+        translate(
+            "MaxProFrame",
+            "Drill Hole: {} of the {} holes drill nothing of {}, the first one {} mm along and {} mm across from the "
+            "point: check the offsets and the pattern.",
+        ).format(len(idle), len(positions), label, f"{along:g}", f"{across:g}")
+    )
+
+
 def _builds_on(obj, base):
     """Whether ``obj`` is a cutout or a trim made from ``base``."""
     if is_extrudedcutout(obj):
@@ -783,16 +803,16 @@ class DrillHole(ExtrudedCutout):
         disks = [Part.Face(Part.Wire(Part.makeCircle(radius, center, normal))) for center in centers]
         shape = fp.baseObject[0].Shape
         middle = sum(centers, App.Vector()) * (1.0 / len(centers))
-        tools = cut_tools(shape, disks, -normal, cut_type, depth, middle)
+        tools = [cut_tools(shape, [disk], -normal, cut_type, depth, middle) for disk in disks]
+        solids = [solid for tool in tools if tool is not None for solid in tool.Solids]
         # Cut the way a cutout is, so both sit where their base is.
-        drilled = shape.cut(tools) if tools is not None else _uncut_shape(shape)
-        if path is not None and cuts_nothing(shape, drilled):
-            raise FrameForgeException(
-                translate(
-                    "MaxProFrame",
-                    "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.",
-                ).format(fp.baseObject[0].Label)
-            )
+        drilled = shape.cut(Part.Compound(solids)) if solids else shape
+        if cuts_nothing(shape, drilled):
+            idle = range(len(tools))
+        else:
+            idle = idle_tools(shape, tools) if len(tools) > 1 else []
+        if idle:
+            raise _drills_nothing(fp, idle)
         fp.Shape = drilled
         self._update_structure_data(fp)
 
