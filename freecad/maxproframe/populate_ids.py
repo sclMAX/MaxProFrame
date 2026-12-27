@@ -523,8 +523,9 @@ def bent_cuts(obj):
     is bent: its bevel, or what its trims leave."""
     profile = bent_profile(obj)
     cuts = [[(cut_slope(normal), 0.0)] for normal in cut_normals(profile)]
-    if is_trimmedbody(obj):
-        member = BentMember(obj)
+    trim = next(filter(is_trimmedbody, piece_stack(obj)), None)  # Also under drill holes.
+    if trim is not None:
+        member = BentMember(trim)
         for at in member.miters:
             cuts[at] = _end_planes(member.end_bar(at), 1 if at else -1)
     return cuts

@@ -571,6 +571,29 @@ class TestHoleOverATrim(TrimCase):
         self.assertAlmostEqual(self.plug(trim, hole).x - first.x, 10, places=4)
         self.assertEqual(hole.Length, trim.Length)
 
+    def test_the_lists_tell_the_oblique_cut_under_it(self):
+        """The angles and the ID are those of the trim, not of the profile; also with one hole over another one."""
+        holes = []
+        for sign in (1, -1):
+            for tool in ("Extend Cut", "End Miter"):
+                bent = self.bent(FLAT, SHARP)
+                end, ahead = self.tips(bent)[0]
+                side = ahead.cross(Z) * sign
+                if tool == "Extend Cut":
+                    trim = self.trim(bent, self.wall(end, ahead + side))
+                else:
+                    trim = self.miter(bent, self.bar(end, end + side * 300, SHARP))
+                first = self.hole(trim)
+                holes.append(self.hole(first))
+                for piece in (trim, first, holes[-1]):
+                    self.assertEqual(cut_ends(piece), ("45.0 <40", "0.0", "|_/"), (tool, sign, piece.Label))
+        ids = self.number(*holes)
+        self.assertEqual([[a == b for b in ids] for a in ids], [[i // 2 == j // 2 for j in range(4)] for i in range(4)])
+        bom, _ = self.lists(*holes)
+        self.assertEqual([row[2:] for row in self.rows(bom, 3, "BEFGH")], [["45.0 <40", "0.0", "|_/"]] * 2)
+        trim.TrimmingBoundary = []
+        self.assertEqual(cut_ends(holes[-1])[:2], (trim.CuttingAngleA, trim.CuttingAngleB))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -396,7 +396,9 @@ class SectionAssetGuardTest(unittest.TestCase):
         expected = f"Section asset 'evil.FCStd' cannot be read: {os.strerror(errno.ENOENT)}."
         self.assertEqual(self.unreadable(missing), expected)
         os.mkdir(missing)
-        self.assertIn(f"'evil.FCStd' cannot be read: {os.strerror(errno.EISDIR)}", self.unreadable(missing))
+        # Opening a directory: Windows denies the access, the others say what it is.
+        directory_error = errno.EACCES if os.name == "nt" else errno.EISDIR
+        self.assertIn(f"'evil.FCStd' cannot be read: {os.strerror(directory_error)}", self.unreadable(missing))
         path = self.asset([("Document.xml", document())], name="other.FCStd")
         # Permissions do not apply to root (CI): the open itself fails, as it would for another user.
         for number in (errno.EACCES, errno.EIO):

@@ -444,8 +444,8 @@ def _sides_at(wire, swept, faces):
 def _by_order(solid):
     """``solid`` with its faces and edges named by their order only, as those of a straight profile.
 
-    FreeCAD gives the repeated faces of a bent piece other names at every recompute: what is attached to one would lose it
-    once the path changes.
+    FreeCAD gives the repeated faces of a bent piece other names at every recompute: it lost what is attached to one once
+    the path changed, or linked it to another, and a hole was then measured from the wrong corner.
     """
     solid = solid.copy()
     solid.ElementMap = {}

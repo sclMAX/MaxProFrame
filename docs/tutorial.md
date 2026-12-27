@@ -48,7 +48,7 @@ You can change the size just below the family, the tool has a lot of predefined 
 
 (You can also select the sketch in the view before launching the create profile tool, it will create profiles for all edges in the profiles)
 
-If the sketch has arcs tangent to its lines (rounded corners, for example), the lines and arcs make **One bent piece**, a tube bent along them. Choose **One piece per edge** in **Curved path**, under the list of edges, to get the straight pieces and the bends apart, to weld them. The path is cut into separate pieces at sharp corners, and the panel says where.
+If the sketch has arcs tangent to its lines (rounded corners, for example), the lines and arcs make one tube bent along them: see [Bent pieces](#bent-pieces).
 
 1. And press OK in the Create Profile Task. Now, you have four profiles !
 
@@ -286,6 +286,52 @@ To pick another target while creating, press **Change target** next to the targe
 To change an Extend / Cut later, double-click it in the tree: click another face to change the target, change the Gap, or use **Flip side** to keep the other piece. The panel has the same **Update automatically** check box as when creating, on by default for Extend / Cut and remembered: checked, each change is applied to the trim once you pause (**Flip side** at once), with the discarded piece in red; unchecked, the panel shows **Pending changes** and **OK** applies them. The target and the edited trim are outlined in orange and blue. **OK** keeps the changes in one Undo step, or none when nothing changed in the end; if the result is invalid the trim is put back and the panel stays open with the reason and the changes pending. **Cancel**, or closing the panel without **OK**, puts the trim back unchanged, with no Undo step.
 
 In the BOM, the cutting angle of the moved end is the angle between the target plane and a square cut.
+
+## Bent pieces
+
+A profile on a sketch arc is bent along it, as a tube goes through a bending machine. Lines and arcs that meet without a corner can be one bent tube, straight ends included. Use it for rounded frames, handrails and chair legs. To bend a tube at a corner by cutting a V notch instead, see [Folded miters](#folded-miters).
+
+This example makes a U with two rounded corners and closes it with a straight tube.
+
+1. Draw the path in a sketch: a 400 mm line, an arc, a 500 mm line, another arc and a 400 mm line, with both arcs of radius 100 mm and 90°. Make each arc tangent to its lines; the **Fillet** tool of the Sketcher rounds a corner that way.
+
+2. Launch the Profile tool, choose Metal, Square Hollow, 40x3.0, and select the sketch. The five edges are one row of the list, *Edges 1-5*, and one preview.
+
+![The Create Profile panel with the five edges as one bent piece](images/bent-piece-panel.png)
+
+3. Choose in **Curved path**, under the list of edges, how it is made in the workshop:
+   - **One bent piece** (the default): one tube, cut straight and then bent. Here it is 1614.2 mm long: the three lines and the two bends of 157.1 mm.
+   - **One piece per edge**: three straight tubes and two bends, to weld them. The ends match at the joints, and the lengths add up to the same 1614.2 mm.
+
+![The same path as one bent piece, and as one piece per edge](images/readme/bent-piece.png)
+
+4. Press **OK**.
+
+5. Draw a 700 mm line between the two ends of the U in another sketch, and make a straight profile of the same size on it.
+
+6. Click on **Create Miter Ends**, click the bent piece and the straight one, and press **OK**. Both corners are mitered.
+
+![The U closed by a straight tube, with a miter at both corners](images/bent-piece-mitered.png)
+
+7. Run the [BOM Tool](#bom-tool) with the cut list. The bent piece has its length before bending, up to the tips of its miters, its cut angles, and its bends in the last column:
+
+| Length | CutAngle1 | CutAngle2 | Ends | Quantity | Bends |
+|--------|-----------|-----------|------|----------|-------|
+| 1654.2 | 45.0 <40 | 45.0 <40 | `\_/` | 1 | R100.0 90.0° / R100.0 90.0° |
+| 740.0 | 45.0 <40 | 45.0 <40 | `\_/` | 1 | |
+
+### What to know
+
+- **Length** is measured on the axis through the section's centroid. When the section is moved off the path with an anchor or an offset, the radius of the bends in the lists is that of this axis, not the one of the sketch.
+- **The lengths and angles are those of the finished piece.** Springback is not added, and the smallest radius your machine can bend is not checked.
+- **A sharp corner ends the piece**. The path is split there and the panel names the edges.
+- **Only arcs of a circle are followed**. Whole circles, ellipses and splines are left out, and the panel names them.
+- **Bevels and miters need a straight end** at least as long as the cut. At an end that finishes in a bend, draw a straight line after the arc.
+- **Holes**: [Drill Hole](#drill-hole) drills the flat faces of the straight runs and of the bends.
+- Other commands may not follow the bends: [Commands](commands.md) says which ones, and they tell you so when you click a bent piece. With **One piece per edge** the straight tubes are ordinary profiles, which every command takes.
+
+See About Bends in the [BOM Tool](#bom-tool) for how the lists tell bent pieces apart, and **Curved path** in [Commands](commands.md) for every message of the panel.
+
 
 ## Organizing Objects
 
