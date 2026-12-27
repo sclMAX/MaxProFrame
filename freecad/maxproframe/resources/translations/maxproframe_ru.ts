@@ -2080,6 +2080,10 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Вырез / Отверстие: теперь он на другой стороне {}. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
     </message>
     <message>
+        <source>Cutout / Hole: the section of {} was moved on its path. Double-click the cutout, check where it is and press OK.</source>
+        <translation>Вырез / Отверстие: сечение {} сдвинуто относительно траектории. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
+    </message>
+    <message>
         <source>Cutout / Hole: {} follows another path than the sketch of the cutout: attach the sketch again.</source>
         <translation>Вырез / Отверстие: {} следует другой траектории, чем эскиз выреза: прикрепите эскиз заново.</translation>
     </message>
