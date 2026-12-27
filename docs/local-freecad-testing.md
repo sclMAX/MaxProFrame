@@ -114,7 +114,7 @@ Run the full suite on both versions, as CI does, from extracted AppImages (see [
 
 ```bash
 python3 ci/run_tests.py --freecad-bin /path/to/1.1.4/squashfs-root/AppRun --reports /tmp/reports-stable --timeout 420
-python3 ci/run_tests.py --freecad-bin /path/to/weekly/squashfs-root/AppRun --reports /tmp/reports-weekly --timeout 480 --target weekly
+python3 ci/run_tests.py --freecad-bin /path/to/weekly/squashfs-root/AppRun --reports /tmp/reports-weekly --timeout 720 --target weekly
 ```
 
 Extract each AppImage in its own empty directory with `./FreeCAD_<...>.AppImage --appimage-extract`.
