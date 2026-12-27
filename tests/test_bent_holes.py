@@ -28,7 +28,7 @@ PAST = "Drill Hole: a hole is past the end of its straight or bend: check the of
 OTHER_RUNS = (
     "Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again."
 )
-NOTHING = "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again."
+NOTHING = "Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex."
 BROKEN = "{} is in error."
 
 

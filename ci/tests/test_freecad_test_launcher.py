@@ -11,11 +11,12 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[2] / "tools" / "freecad-test.py"
 TARGETS = Path(__file__).resolve().parents[2] / "ci" / "targets.json"
-WEEKLY_URL = json.loads(TARGETS.read_text())["weekly"]["url"]
+PINNED = json.loads(TARGETS.read_text())
 IMAGES = {
     "1.1.4": "FreeCAD_1.1.4-Linux-x86_64-py311.AppImage",
-    # The weekly pinned for CI, so a weekly bump moves the local one too.
-    "weekly": WEEKLY_URL.rsplit("/", 1)[1],
+    # The ones pinned for CI, so a bump moves the local one too.
+    "26.3": PINNED["26.3"]["url"].rsplit("/", 1)[1],
+    "weekly": PINNED["weekly"]["url"].rsplit("/", 1)[1],
 }
 
 

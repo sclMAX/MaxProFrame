@@ -258,6 +258,8 @@ create_extruded_cutout_tool.make_extruded_cutout(sketch, selected_face, *, point
   On a bent piece the face is a side of a straight run or a flat side of a bend, and the vertex one in that run; the
   offsets and the pattern along a bend are measured on the axis through the section's centroid. A curved face or an end
   raises `ValueError`, and a hole past the end of its run is in error at the recompute.
+  A hole that cuts nothing, or a pattern in which none cuts, is in error at the recompute; when only some cut nothing it
+  is valid and its `ReferenceWarning` says which.
 - `make_cutout_sketch` makes a sketch on `face` of `obj`, holding the face outline as construction geometry. Draw the
   closed wires to cut in it, then `make_extruded_cutout(sketch, (obj, "Face3"))` cuts them. On a bent piece the sketch
   is parallel to a flat side of a straight run or of a bend, and is cut straight in; its pattern goes along the run the

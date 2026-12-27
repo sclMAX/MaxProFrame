@@ -27,6 +27,8 @@ Order: Specs, Tasks, Log.
   route=inline; commit=see git log "E3"
 - E4 [S1] the texts are in sight on a real window. Branch fix/error-text-in-sight, own PR. route=inline; commit=see git log
   "E4"
+- E5 [S1] the text gets into sight also when the panel is still being laid out. Branch fix/error-scroll-settled, own PR.
+  route=inline; commit=see git log "E5"
 
 ## Log
 - L1 (user, 2026-12-27): "El mensaje de error sale solo en la consola? o los mostramos en otro lado tambien?" and "Si
@@ -87,3 +89,14 @@ Order: Specs, Tasks, Log.
   screenshots, RED 4 themes. Right as
   they were: the notification, the status line (also with a text of two lines) and the profile editor. Left as it is: the
   status line has no color of its own for errors, by its earlier design.
+- L18 (E5, reported by the Orquestador session: test_it_is_scrolled_into_sight failed once on Windows, run 52139808873, the
+  text ending at pixel 300 of 250). Not only the test: the scroll of E4 was done once, and FreeCAD lays the panel out in
+  several steps. With OK pressed as the panel opens the text stayed out of sight for good, on 1.1.4 and the weekly too.
+  Now each change of the height of the panel scrolls again, without waits, until the user scrolls or the text is hidden.
+  The test no longer guesses when the panel is ready. RED 2 failures on stable and 3 on the weekly of 3 tests; GREEN 23
+  tests three times on both, and 80 of the other modules that tell a text.
+- L19 (E5) The first run with Windows (52142604631) passed these tests there and had a SIGSEGV on stable, in the event filter
+  of help_viewer.py while a language change was delivered, after these tests in the same process. Not reproduced: 6 runs of
+  the same order and 4 of a stress test. The object that scrolls no longer deletes itself inside its own signal, the one
+  suspicious thing in the change; the cause is not proven. test_nothing_to_make... failed when it ran first in a FreeCAD,
+  also on main: it now measures the document once the panel has settled.

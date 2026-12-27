@@ -480,9 +480,29 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   a hole made on a piece of several edges with main between #246 and this branch asks to pick its face again once
   recomputed; no released version has them, no migration (Orquestador). R3-own-frenet-sketch-refused: a sketch of the
   user attached by FrenetTN to something else than the path is refused with a message; left.
+- L-T7.13 (third pass of gentle-ai-verify, on 65a52e6): the four findings of L-T7.9 are right on both versions (624 cutouts
+  and 483 holes in place, 0 wrong; straight pieces of v1.17.4 without a difference). Two more, fixed: the section moved on
+  its path (offsets, anchor, rotation, mirror) left the cutouts behind, Valid: in error now (section_moved), as a sketch
+  dimensioned to the outline of its face may be right as it is; a tilted path with coordinates of four decimals gave false
+  "not parallel" errors and holes that found no wall: what is placed is laid on the face itself, within the 0.05 degrees
+  the joints of a path may have. On the way: App.Rotation(a, b) of FreeCAD is not a number for some directions that are
+  the same but for the rounding (turn_to); profile_chain.overlap uses it too, told to Curvas. Accepted, in the tutorial: a
+  path changed in one step for another one with the same order of straights and bends moves holes and cutouts, Valid.
+- L-T7.15 (fourth pass of gentle-ai-verify, on 61efa48): the section moved is right on both versions, straight pieces have
+  no difference; on paths of 4 decimals 1 false error of 272 and of 3 decimals 17: the faces of the piece were still told
+  with 1e-6. They go now by what the joints of a path may have, and the distances by how far its runs are from square
+  (BentAxis.slack), 1e-3 mm on an exact path. App.Rotation(a, b) in main, measured by Curvas: never not a number with the
+  directions profile_chain.overlap, the trims and the miters give it (0 of 100000 to 160000): nothing to change there.
+- L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
+  544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
+  the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
 - L-T7.14 (user decision, through the Orquestador: "Válido, con aviso"; it replaces the part of L-T7.11 on patterns): when
   some holes of a pattern on a straight piece cut and others do not (past the end, off across, over a miter, a cut or
   another hole), the piece stays valid and a warning says which ones do not cut. When none cuts, or a single hole cuts
   nothing: error that says what to check. The warning goes the way of those Drill Hole has now ("check the hole") and in
   the panel while it is open; once per change, not at every recompute, and no pop-up. Holes half over an edge stay valid
   without a warning. On bent pieces a pattern past its straight or bend stays an error, as in T7d.
+- L-T7.17 (the PR of L-T7.11 and L-T7.14, branch fix/holes-that-cut-nothing): each hole of a pattern is told apart with one
+  boolean for all (extruded_cutout.idle_tools); the warning is a second line of ReferenceWarning. 2166 random holes against
+  a boolean each, 0 misjudged, and the 331 valid objects as before. 200 holes take 1 to 1.5 s more per recompute. With One
+  wall a hole that keeps less than about a tenth of its diameter on the piece drilled nothing before too: now it says so.

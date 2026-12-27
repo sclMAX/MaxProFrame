@@ -8,11 +8,12 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# The weekly is the one pinned for CI: bumping it there moves the local one too.
-WEEKLY_URL = json.loads((ROOT / "ci" / "targets.json").read_text(encoding="utf-8"))["weekly"]["url"]
+# 26.3 and the weekly are the ones pinned for CI: a bump there moves the local one too.
+PINNED = json.loads((ROOT / "ci" / "targets.json").read_text(encoding="utf-8"))
 IMAGES = {
     "1.1.4": "FreeCAD_1.1.4-Linux-x86_64-py311.AppImage",
-    "weekly": WEEKLY_URL.rsplit("/", 1)[1],
+    "26.3": PINNED["26.3"]["url"].rsplit("/", 1)[1],
+    "weekly": PINNED["weekly"]["url"].rsplit("/", 1)[1],
 }
 
 

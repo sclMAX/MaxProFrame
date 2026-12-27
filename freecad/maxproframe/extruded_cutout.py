@@ -21,7 +21,7 @@ from freecad.maxproframe._utils import (
     restore_length,
     sets_its_length,
 )
-from freecad.maxproframe.bent_axis import bent_face_problem, bent_path, bent_side
+from freecad.maxproframe.bent_axis import PLACED_TOLERANCE, bent_face_problem, bent_path, bent_side
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 from freecad.maxproframe.profile_chain import bent_problem, refuse_bent
@@ -132,10 +132,21 @@ def path_direction(normal, axis):
     return -along.normalize()
 
 
+def turn_to(direction, other):
+    """App.Rotation(direction, other), which FreeCAD gives as not a number, or far off, for some directions that are the
+    same or opposite but for the rounding."""
+    if direction.dot(other) < -0.999:
+        axes = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)
+        side = min(axes, key=lambda axis: abs(axis.dot(direction)))
+        return turn_to(-direction, other).multiply(App.Rotation(direction.cross(side), 180))
+    turn = App.Rotation(direction, other)
+    return turn if math.isfinite(turn.Angle) else App.Rotation()
+
+
 def along_extent(shape, direction):
     """(min, max) distance of ``shape`` along the unit ``direction``, from the origin."""
     # Turned about the origin so ``direction`` is X: the distances along it are the X of the exact box.
-    rotation = App.Rotation(direction, App.Vector(1, 0, 0))
+    rotation = turn_to(direction, App.Vector(1, 0, 0))
     turned = shape.copy()
     turned.rotate(App.Vector(), rotation.Axis, math.degrees(rotation.Angle))
     box = turned.optimalBoundingBox(False)
@@ -198,12 +209,13 @@ def profile_path_direction(fp, normal):
     return path_direction(normal, profile.Placement.Rotation.multVec(App.Vector(0, 0, 1)))
 
 
-def _on_plane(face, normal, point):
-    """Whether ``face`` is planar, faces along ``normal`` and its plane holds ``point``."""
+def _on_plane(face, normal, point, slack=0):
+    """Whether ``face`` is planar, faces along ``normal`` and its plane holds ``point``. ``slack``: that of a bent piece
+    (BentAxis.slack), whose path may have rounded coordinates."""
     return (
         isinstance(face.Surface, Part.Plane)
-        and face.normalAt(0, 0).getAngle(normal) < SAME_WAY
-        and abs((point - face.CenterOfMass).dot(normal)) <= REFERENCE_TOLERANCE
+        and face.normalAt(0, 0).getAngle(normal) < (PLACED_TOLERANCE if slack else SAME_WAY)
+        and abs((point - face.CenterOfMass).dot(normal)) <= REFERENCE_TOLERANCE + slack
     )
 
 
@@ -260,19 +272,39 @@ def side_changed(fp, path, face):
     """Whether the ``face`` of the cutout ``fp`` is another side of the piece bent along ``path`` than the one it was
     placed on, or its sketch is in another run of it: FreeCAD names the faces by their order, which a hole under it may
     change, and a sketch goes where its attachment takes it."""
-    before = getattr(fp, "PathRuns", "").partition(SIDE)[2].split()
+    before = "".join(getattr(fp, "PathRuns", "").split(SIDE)[2:]).split()
     now = _place_of(fp, path, face).split() if before and path is not None else []
     # A sketch that was empty has its place once something is drawn on it.
     return any(one != other for one, other in zip(before, now))
 
 
+def _section_of(fp):
+    """How the section of the piece of the cutout ``fp`` sits on its path, for a sketch that goes with the path; "-" for
+    one attached to something else, which may go with the section."""
+    if fp.Sketch is None or fp.Sketch.MapMode != ALONG_PATH:
+        return "-"
+    profile, values = get_profile_from_extrudedcutout(fp), []
+    for name in ("OffsetX", "OffsetY", "RotationAngle", "AnchorX", "AnchorY", "MirrorH", "MirrorV"):
+        value = getattr(profile, name, 0)
+        value = getattr(value, "Value", value)
+        values.append(value if isinstance(value, str) else f"{value:g}")
+    return "/".join(values)
+
+
+def section_moved(fp):
+    """Whether the section of the bent piece of the cutout ``fp`` was moved, turned or mirrored on its path since the
+    cutout was placed: its sketch goes with the path, not with the section."""
+    before = getattr(fp, "PathRuns", "").split(SIDE)
+    return len(before) == 3 and "-" not in (now := _section_of(fp), before[1]) and now != before[1]
+
+
 def keep_runs(fp, path, face=None):
-    """Write on ``fp`` the straights and bends of the ``path`` it is placed on now (runs_changed), and for a cutout the
-    side its ``face`` is and the run of its sketch (side_changed)."""
+    """Write on ``fp`` the straights and bends of the ``path`` it is placed on now (runs_changed), and for a cutout how the
+    section sits on it (section_moved), the side its ``face`` is and the run of its sketch (side_changed)."""
     if path is None and not hasattr(fp, "PathRuns"):
         return
     side = _place_of(fp, path, face) if path is not None and face is not None else ""
-    write_runs(fp, _path_runs(path) + (SIDE + side if side else ""))
+    write_runs(fp, SIDE.join([_path_runs(path), _section_of(fp), side]) if side else _path_runs(path))
 
 
 def write_runs(fp, runs):
@@ -291,9 +323,11 @@ def write_runs(fp, runs):
 
 
 def cutout_moved(fp):
-    """Whether the cutout ``fp`` may not be where it was placed on a bent piece (runs_changed, side_changed): it is in
-    error until it is placed again."""
+    """Whether the cutout ``fp`` may not be where it was placed on a bent piece (runs_changed, section_moved,
+    side_changed): it is in error until it is placed again."""
     path = bent_path(fp.baseObject[0])
+    if path is not None and section_moved(fp):
+        return True
     return runs_changed(fp, path, not fp.Shape.isNull()) or side_changed(fp, path, cut_face(fp)[1])
 
 
@@ -311,7 +345,10 @@ def _bent_regions(fp, path, face):
         return []
     piece, (face_name, *_) = fp.baseObject
     problem, normal = bent_face_problem(path, piece, face_name), face.normalAt(0, 0)
-    if problem is None and any(region.normalAt(0, 0).cross(normal).Length >= TOLERANCE for region in regions):
+    along_path = fp.Sketch.MapMode == ALONG_PATH
+    # A path with rounded coordinates carries its sketch a hair off the face.
+    slant = PLACED_TOLERANCE if along_path else TOLERANCE
+    if problem is None and any(region.normalAt(0, 0).cross(normal).Length >= slant for region in regions):
         problem = translate(
             "MaxProFrame",
             "Cutout / Hole: the sketch is not parallel to the face {} of {}, as it must be on a bent piece.",
@@ -319,19 +356,29 @@ def _bent_regions(fp, path, face):
     if problem is None and not fp.Sketch.isValid():
         # Attached to a side that is gone: its outline is the one it had before.
         problem = translate("MaxProFrame", "{} is in error.").format(fp.Sketch.Label)
-    if problem is None and fp.Sketch.MapMode == ALONG_PATH and not _on_path_of(fp):
+    if problem is None and along_path and not _on_path_of(fp):
         problem = translate(
             "MaxProFrame",
             "Cutout / Hole: {} follows another path than the sketch of the cutout: attach the sketch again.",
         ).format(piece.Label)
     if problem is not None:
         raise FrameForgeException(problem)
-    if fp.Sketch.MapMode == ALONG_PATH:
-        # The sketch goes with the path, not with the section: its face is where the size of the section puts it.
-        regions = [
-            region.translated(normal * (face.CenterOfMass - region.CenterOfMass).dot(normal)) for region in regions
-        ]
-    return regions
+    return _laid_on(face, regions) if along_path else regions
+
+
+def _laid_on(face, regions):
+    """``regions`` moved onto the plane of ``face``, which they are parallel to but for the rounding of the path: their
+    sketch goes with the path, and the face is where the size of the section puts it."""
+    normal, middle = face.normalAt(0, 0), _middle(regions)
+    out = regions[0].normalAt(0, 0)
+    turn = turn_to(out, normal if out.dot(normal) > 0 else -normal)
+    laid = []
+    for region in regions:
+        region = region.copy()
+        region.rotate(middle, turn.Axis, math.degrees(turn.Angle))
+        region.translate(normal * (face.CenterOfMass - middle).dot(normal))
+        laid.append(region)
+    return laid
 
 
 def _on_path_of(fp):
@@ -360,7 +407,7 @@ def _run_extent(shape, path, run, face):
     laid = []
     if run is not None:
         normal = face.normalAt(0, 0)
-        faces = [other for other in shape.Faces if _on_plane(other, normal, face.CenterOfMass)]
+        faces = [other for other in shape.Faces if _on_plane(other, normal, face.CenterOfMass, path.slack)]
         laid = [found for found in (path.lay_face(run, other) for other in faces) if found is not None]
     if not laid:
         raise FrameForgeException(
@@ -718,6 +765,14 @@ class ExtrudedCutout:
                         "MaxProFrame",
                         "Cutout / Hole: the path of {} has other straights and bends now. Double-click the cutout, check "
                         "where it is and press OK.",
+                    ).format(fp.baseObject[0].Label)
+                )
+            if path is not None and section_moved(fp):
+                raise FrameForgeException(
+                    translate(
+                        "MaxProFrame",
+                        "Cutout / Hole: the section of {} was moved on its path. Double-click the cutout, check where it is "
+                        "and press OK.",
                     ).format(fp.baseObject[0].Label)
                 )
             _, face = cut_face(fp)

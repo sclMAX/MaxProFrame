@@ -307,7 +307,8 @@ FreeCAD renames them. Code: `freecad/maxproframe/drill_hole.py:DrillHole`, `_res
 
 ### Reference warning
 
-`ReferenceWarning`, a read-only text that is set when the reference vertex is gone and the hole kept its place.
+`ReferenceWarning`, a read-only text that is set when the reference vertex is gone and the hole kept its place, or when
+some holes of a pattern cut nothing.
 Code: `freecad/maxproframe/drill_hole.py:DrillHole`. See
 [cutouts states](features/cutouts-and-holes/states.md#drill-hole-reference).
 
@@ -909,7 +910,7 @@ event loop). Code: `freecad/maxproframe/observers.py:Teardown`. See
 
 ### Blocking target
 
-A CI target with `"blocking": true` in `ci/targets.json` (today only `stable`). Its failures fail the workflow, while
+A CI target with `"blocking": true` in `ci/targets.json` (today `stable` and `26.3`). Its failures fail the workflow, while
 `weekly` and `windows` are informative. Source: `ci/targets.json`, `.github/workflows/ci.yml`. See
 [CI](ci.md#pinned-targets-citargetsjson).
 

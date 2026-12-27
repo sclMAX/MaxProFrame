@@ -443,6 +443,8 @@ To change the cut type, the depth or the pattern, double-click the cutout: the s
 - **Through All** cuts the walls of its own run or bend, not another leg of the piece behind it. **Distance** does not have that limit.
 - When the path changes its lengths, radii or angles, the sketch the command makes stays on its face, at the same distance from the end of the bend next to it; a bevel, a miter or a trim of the ends does not move it. A sketch of your own goes where its attachment takes it.
 - When lines or arcs are added to the path or taken away from it, also when a straight profile becomes a piece of several edges, the cutout is in error: double-click it, check where it is now, and press **OK** to leave it there.
+- So it is when the section is moved, turned or mirrored on its path (its offsets, anchor or rotation): the sketch goes with the path, not with the section. Move the sketch if you did not dimension it to the outline of the face.
+- A path changed in one step for another one with the same order of straights and bends cannot be told apart: check the holes and cutouts of the piece then.
 - So it is if FreeCAD gives its face to another side of the piece, as a bevel may do at an end drawn as several lines in a row, or if its sketch goes to another straight or bend.
 - A sketch that cuts nothing of the piece is an error too.
 
@@ -475,6 +477,13 @@ Select the face and the sketch (in either order) and click **Cutout / Hole**: th
 To change a drill hole, double-click it: the same panel opens with the stored values, and clicks change the face and the point. **OK** keeps the changes in one Undo step, or none when nothing changed; **Cancel** restores the stored values. When you move the hole to another profile, the profile it left is shown again, and a hole still labelled after its old profile is labelled after the new one.
 
 The hole remembers where its vertex was. When the profile changes and FreeCAD renumbers its vertices, the hole finds its vertex again and stays in place. When an end of the piece moves along the profile (a longer or shorter piece, an end offset, another **Extend / Cut**, or a frame resized from a spreadsheet), a hole measured from a corner of that end follows it and keeps its offsets: 22 mm from the end stays 22 mm. When the vertex is gone (for example the section changed size and no corner is left where it was), the hole keeps its place and its **Reference Warning** property, also shown in the panel, says "The reference vertex changed: check the hole." Double-click the hole and pick a point to place it again; the warning also clears when the vertex comes back.
+
+A hole that cuts nothing of the piece is told:
+- One hole alone, or a pattern in which none cuts, is in error: the message says to check the offsets, the face and the vertex, or the offsets and the pattern. Think of a hole typed past the end of the bar, one inside a larger hole, or one whose wall moved away as the section changed.
+- A pattern in which some holes cut and others do not (past the end of the bar, off its width, over a miter, a cut or another hole) stays valid, and a warning says how many cut nothing and where they are, along and across from the point: for example `Holes that drill nothing of Profile: 2 of 6. Along and across from the point: (180, 0), (240, 0) mm.` It is in the panel, in **Reference Warning** and once in the Report view, and it goes away when all of them cut.
+- A hole partly over an edge cuts what it covers, without a warning.
+
+A document of an earlier version opens as it was saved; its holes are checked when they are recomputed. No hole changes its place.
 
 **On a bent piece**, over one arc or over lines and arcs, holes go on the flat faces: the sides of its straight runs and the flat sides of its bends. Curved faces and the ends are refused, and the panel says why.
 - Each straight run and each bend is measured by itself: the nine circles are those of the run or bend you click.
