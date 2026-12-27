@@ -59,9 +59,14 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
   route=worker; commit=f4fc802 (review approved, CI green) + bb4250c + (L30
   commit; verify pending)
-- T5 [S7] bevels and End Miter at the ends of a bent profile. route=tbd; commit=
-- T6 [S8] trims, Extend Cut and Notch with bent profiles. route=tbd; commit=
-- T7 [S9] Drill Hole and Cutout along the curved part. route=tbd; commit=
+- T4b [S7, S8, S9] before the merge of PR #236: a profile on ONE arc is refused by the tools that follow a straight axis,
+  as a chain is (L41). route=worker; commit=
+- T5 [S7] (own PR) shared base bent_axis (end, locate, carry), then bevels and End Miter at the straight ends of a bent
+  piece; end cuts in Length, cut angles, describe and the identity of the lists. route=tbd; commit=
+- T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
+  route=tbd; commit=
+- T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
+  neutral axis; the curved inner and outer faces later. route=tbd; commit=
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
@@ -295,3 +300,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   its section turns, once). RED on ba03d8f; GREEN 207 curved and 338 trim, notch and miter tests. Left: 0.1 mm at a free
   end with sides flush within 0.001 mm; an attachment expression of the user warns at every recompute; a retargeted
   piece keeps MapReversed.
+- L41 (design map for T5 to T7, read-only): only chains are refused today: a profile on one arc passes End Miter, Extend /
+  Cut, Notch, Drill Hole and Tab Interlock, which take its chord or its tangent at end A as a straight axis. Shared base:
+  bent_axis.py, None for straight profiles; end A's frame carried through the runs gives that of end B; an end cut is
+  bounded to its end run; Length = developed length at the longest corner. Refused in the first version: a teardrop mitered
+  with itself, fingers, tabs and folding; for good: cutting to a curved face.
+- L42 (2026-12-26, user decisions): a bevel or miter on an end that finishes in a bend: "No por ahora: pedir un tramo recto
+  (recomendado)". Holes: "Caras planas: rectos y costados (recomendado)". Distance of a hole along a bend: "El eje neutro
+  (recomendado)". Delivery: "Mergear lo hecho y seguir en PRs aparte (recomendado)".
