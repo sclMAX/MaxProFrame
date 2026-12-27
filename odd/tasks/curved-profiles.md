@@ -480,3 +480,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   a hole made on a piece of several edges with main between #246 and this branch asks to pick its face again once
   recomputed; no released version has them, no migration (Orquestador). R3-own-frenet-sketch-refused: a sketch of the
   user attached by FrenetTN to something else than the path is refused with a message; left.
+- L-T7.13 (third pass of gentle-ai-verify, on 65a52e6): the four findings of L-T7.9 are right on both versions (624 cutouts
+  and 483 holes in place, 0 wrong; straight pieces of v1.17.4 without a difference). Two more, fixed: the section moved on
+  its path (offsets, anchor, rotation, mirror) left the cutouts behind, Valid: in error now (section_moved), as a sketch
+  dimensioned to the outline of its face may be right as it is; a tilted path with coordinates of four decimals gave false
+  "not parallel" errors and holes that found no wall: what is placed is laid on the face itself, within the 0.05 degrees
+  the joints of a path may have. On the way: App.Rotation(a, b) of FreeCAD is not a number for some directions that are
+  the same but for the rounding (turn_to); profile_chain.overlap uses it too, told to Curvas. Accepted, in the tutorial: a
+  path changed in one step for another one with the same order of straights and bends moves holes and cutouts, Valid.
