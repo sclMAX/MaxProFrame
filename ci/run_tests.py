@@ -58,10 +58,12 @@ def windows_profile_env(home, tmp):
 
 
 def launch_options(windows=WINDOWS):
-    """Popen options that let kill_process_tree reach everything the child starts."""
+    """Popen options that let kill_process_tree reach everything the child starts and read any output it writes:
+    FreeCAD can end in the middle of a character, and that is not a test failure."""
+    output = {"encoding": "utf-8", "errors": "replace"}
     if windows:
-        return {"creationflags": CREATE_NEW_PROCESS_GROUP, "encoding": "utf-8", "errors": "replace"}
-    return {"start_new_session": True}
+        return {"creationflags": CREATE_NEW_PROCESS_GROUP, **output}
+    return {"start_new_session": True, **output}
 
 
 def kill_process_tree(proc, windows=WINDOWS):

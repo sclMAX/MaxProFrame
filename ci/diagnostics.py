@@ -8,7 +8,7 @@ import sys
 import time
 from collections import deque
 
-# The runner timeout (ci/targets.json: 480, 540, 900 s) is not passed to the macro, so the snapshots
+# The runner timeout (ci/targets.json: 720, 720, 900 s) is not passed to the macro, so the snapshots
 # cover the longest one.
 SNAPSHOT_MS = 30000
 SNAPSHOT_CAP = 30  # 30 x 30 s = 900 s, the longest timeout.

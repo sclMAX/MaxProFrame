@@ -46,8 +46,11 @@ class TestWindowsProfile(unittest.TestCase):
 
 
 class TestLaunchOptions(unittest.TestCase):
-    def test_posix_children_get_their_own_session(self):
-        self.assertEqual(run_tests.launch_options(windows=False), {"start_new_session": True})
+    def test_posix_children_get_their_own_session_and_utf8_output(self):
+        self.assertEqual(
+            run_tests.launch_options(windows=False),
+            {"start_new_session": True, "encoding": "utf-8", "errors": "replace"},
+        )
 
     def test_windows_children_get_a_process_group_and_utf8_output(self):
         self.assertEqual(
