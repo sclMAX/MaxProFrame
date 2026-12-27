@@ -1802,6 +1802,26 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Продлить / Обрезать: ось профиля сначала встречает изогнутую грань {}: выберите одну из плоских граней этой детали.</translation>
     </message>
     <message>
+        <source>{}: its end does not finish on the target: check the target, the gap and the cuts made before this one</source>
+        <translation>{}: конец не доходит до цели: проверьте цель, зазор и резы, сделанные до этого</translation>
+    </message>
+    <message>
+        <source>{}: {} already cuts that end to this target: choose the other end with Flip side, another target, or delete this cut</source>
+        <translation>{}: {} уже режет этот конец по этой цели: выберите другой конец кнопкой «Обратная сторона», другую цель или удалите этот рез</translation>
+    </message>
+    <message>
+        <source>{}: this cut leaves it as it was: check its target, its gap and the end it cuts</source>
+        <translation>{}: этот рез ничего не меняет: проверьте цель, зазор и конец, который он режет</translation>
+    </message>
+    <message>
+        <source>Notch: {} crosses more than two legs of {}: notch one shorter profile for each space between two legs</source>
+        <translation>Вырез: {} пересекает больше двух участков {}: врежьте по одному более короткому профилю на каждый промежуток между двумя участками</translation>
+    </message>
+    <message>
+        <source>Notch: the piece of {} that stays is inside {}: take its ends out of it, or each one to a leg</source>
+        <translation>Вырез: остающаяся часть {} находится внутри {}: выведите её концы наружу или доведите каждый до своего участка</translation>
+    </message>
+    <message>
         <source>Notch: the gap of {} mm cannot be applied to {}. {}</source>
         <translation>Вырез: зазор в {} мм невозможно применить к {}. {}</translation>
     </message>

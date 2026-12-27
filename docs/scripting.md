@@ -192,9 +192,10 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   the nearest to the target plane measured along its own straight run; of two as near, the one nearest the target, then
   end A. `KeepEnd` is `"Start"` for end A and `"End"` for end B: it chooses while the plane crosses the lines of both
   ends, or when the other end can end on the plane too (both legs of a U against one target: one trim over the other,
-  `"End"` and `"Start"`). `make_extend_cut_profile` sets it then, to the end nearest the target, or to the other one
-  when a trim under it already cuts that one against the same target, and the trim keeps that end when the target moves:
-  it is in error when that end no longer meets it. With no end left to cut it raises `ValueError`, "... is already cut
+  `"End"` and `"Start"`). `make_extend_cut_profile` sets it, to the end nearest
+  the target, or to the other one when a trim under it already cuts that one against the same target, and the trim keeps
+  that end when the target moves. The end it keeps is never cut: when the other one cannot end on the target, as when it
+  no longer meets it or is turned along it, the trim is in error. With no end left to cut it raises `ValueError`, "... is already cut
   against this target". A body or a target changed or made since the last recompute, or a body with a trim in error, is
   not looked at: `KeepEnd` stays `"Auto"`, and the recompute chooses. `Length` is the longest side of the bar before it
   is bent. A trim over another cut of the same end leaves what both leave; one that goes past the end of the path
@@ -206,13 +207,17 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
 - Extend / Cut and Notch take any bent piece as the target, over one arc too, itself, what is made from it or a Link to
   it. A target face is a flat one: the side of a straight run or of a bend, or an end. The trim remembers it by its run
   and its place there, not by its name: it follows the path, the section, the offsets and the placement, and is in error
-  when its run is gone, as when the profile is put on other edges, or the face is curved ("... is not planar."). A bevel
+  when its run is gone, as when the profile is put on other edges or on another sketch, or the face is curved ("... is not planar."). A bevel
   added or removed at an end of the target together with a new section size may be that error too: pick the face again.
   A whole target gives the first face the axis meets from the end that stays, not one of the leg that end is in; a
   curved face of a bend before it is an error that asks for a flat face. A Notch cuts as into the straight or bent run
   it meets, its gap all around the section along the path; of a body that goes from one leg to another, what is between
-  them stays, and both ends are told as notched. A gap that reaches the axis of a bend, or closes the space between two
+  them stays, and both ends are told as notched; across more than two legs it is an error. A gap that reaches the axis of a bend, or closes the space between two
   legs, is an error.
+- With a bent piece as the body or the target, an Extend / Cut or a Notch that does not do what it is for is in error and
+  keeps its last shape: its end does not finish on the target, gap included; another Extend / Cut under it already cuts
+  that end to that target (a second trim of a straight bar to a whole bent target needs the other `KeepEnd`); it leaves
+  the piece as it was, also when its end is already on the target, unless a trim to another target left it there.
 - `make_drill_hole` takes a bent piece, over one arc or several edges, on its flat faces: the sides of a straight run
   and the flat sides of a bend (see [Holes and cutouts](#holes-and-cutouts)).
 - Notch as the body, the pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several
