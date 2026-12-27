@@ -2056,16 +2056,28 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Отверстие: нет поверхности, в которую можно было бы сверлить.</translation>
     </message>
     <message>
-        <source>The face {} of {} is curved: on a bent piece, holes go on the flat sides only.</source>
-        <translation>Грань {} детали {} криволинейная: на гнутой детали отверстия делаются только на плоских сторонах.</translation>
+        <source>The face {} of {} is curved: on a bent piece, holes and cutouts go on the flat sides only.</source>
+        <translation>Грань {} детали {} криволинейная: на гнутой детали отверстия и вырезы делаются только на плоских сторонах.</translation>
     </message>
     <message>
-        <source>The face {} of {} goes across the bent piece, as its ends do: holes go on the flat sides only.</source>
-        <translation>Грань {} детали {} проходит поперёк гнутой детали, как и её торцы: отверстия делаются только на плоских сторонах.</translation>
+        <source>The face {} of {} goes across the bent piece, as its ends do: holes and cutouts go on the flat sides only.</source>
+        <translation>Грань {} детали {} проходит поперёк гнутой детали, как и её торцы: отверстия и вырезы делаются только на плоских сторонах.</translation>
     </message>
     <message>
-        <source>Drill Hole: {} is in error.</source>
-        <translation>Отверстие: в {} есть ошибка.</translation>
+        <source>{} is in error.</source>
+        <translation>В {} есть ошибка.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the sketch is not parallel to the face {} of {}, as it must be on a bent piece.</source>
+        <translation>Вырез / Отверстие: эскиз не параллелен грани {} детали {}, как это нужно на гнутой детали.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the pattern has no direction: its face does not go along the straight or bend.</source>
+        <translation>Вырез / Отверстие: у узора нет направления: его грань не идёт вдоль прямого участка или изгиба.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: a cutout is past the end of its straight or bend: check the counts and pitches.</source>
+        <translation>Вырез / Отверстие: один из вырезов выходит за конец своего прямого участка или изгиба: проверьте количество и шаг.</translation>
     </message>
     <message>
         <source>Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.</source>
@@ -2197,11 +2209,11 @@ All files and sketches on disk will be kept intact.</source>
     </message>
     <message>
         <source>Cutout / Hole: the face is square to the profile axis, the pattern has no direction.</source>
-        <translation>Вырез / отверстие: плоскость расположена перпендикулярно оси профиля, рисунок не имеет направленности.</translation>
+        <translation>Вырез / Отверстие: плоскость расположена перпендикулярно оси профиля, рисунок не имеет направленности.</translation>
     </message>
     <message>
         <source>Cutout / Hole: {} no longer has the face {}.</source>
-        <translation>Вырез / отверстие: {} больше не содержит грань {}.</translation>
+        <translation>Вырез / Отверстие: {} больше не содержит грань {}.</translation>
     </message>
     <message>
         <source>Cutout / Hole: no face to cut.</source>
