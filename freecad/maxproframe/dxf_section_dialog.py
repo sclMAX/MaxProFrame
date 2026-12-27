@@ -3,6 +3,7 @@
 import FreeCAD as App
 from PySide import QtCore, QtWidgets
 
+from freecad.maxproframe.error_messages import color_errors
 from freecad.maxproframe.ff_tools import translate
 
 
@@ -90,7 +91,7 @@ class DXFSectionReview(QtWidgets.QDialog):
         self.label_errors.setTextFormat(QtCore.Qt.PlainText)
         self.label_errors.setWordWrap(True)
         self.label_errors.hide()
-        self.label_errors.setStyleSheet("color: #c06000;")
+        color_errors(self.label_errors)
         self.le_code.textChanged.connect(self.label_errors.hide)
         layout.addWidget(self.label_errors)
         buttons = QtWidgets.QHBoxLayout()
