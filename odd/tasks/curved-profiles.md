@@ -66,8 +66,11 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   approved), and the fixes of L49
 - T5b [S7] (same PR) End Miter with a bent piece as body and as boundary, at its straight ends. route=worker; commit=bf91e66, 6752fc1
   and the fixes of L52
-- T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
-  route=tbd; commit=
+- T6a [S8, S4] (branch feat/bent-trims, own PR) Extend / Cut with a bent piece as the body, at its straight ends: the plane
+  is one more cut of the end bar (as the miters of T5b); its Length, angles, Ends mark, IDs and describe. route=worker;
+  commit=
+- T6b [S8] (same PR) a bent piece as the target of Extend / Cut and Notch (flat faces of straight runs and the flat sides of
+  a bend), and as the body of Notch. route=worker; commit=
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
   neutral axis; the curved inner and outer faces later. route=tbd; commit=
   T7 is done by its own session, for the Orquestador, on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
@@ -382,6 +385,22 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   feat/bent-holes (its bent_axis, carry and locate, 2d86e93, are the shared base for T6), E2 in feat/error-popups. Every
   branch adds its own texts to the .ts files; the .qm files are built again on a rebase. T6 stays here: a trim of a bent
   piece must leave its own Length, which T7's cutouts read.
+- L54 (2026-12-27): the user approved merging PR #241 and then PR #243, each with a green CI. T6 starts from 75c3468 plus
+  2d86e93 (cherry-pick -x). Following L42 ("No por ahora: pedir un tramo recto"), a trim that would leave an end of a bent
+  piece in a bend is refused with both lengths, as bevels and miters are.
+- L55 (2026-12-27): PR #241 (a9457c8) and PR #243 (c425242) merged with a green CI. T6a (gentle-ai-worker): an Extend / Cut
+  of a bent body is one more plane of its end bar, by the path of the miters (BentMiters holds both). The end nearest the
+  plane along its own straight run moves; KeepEnd chooses while the plane crosses the lines of both ends, or when the other
+  end can end on it too (both legs of a U on one beam). A trim that goes past the path end leaves out the bevel there; one
+  that only cuts keeps it. A square cut that takes all of the straight run is refused. 22 new tests, RED on the code before
+  (the refusal); GREEN on stable and weekly, with 961 tests of its neighbours.
+- L58 (T6a, gentle-ai-verify on f39ad81; native review approved): 182 random trims right, 1632 planes always the nearest end,
+  357 pairs of IDs without an error, 409 straight trims as before. Blocking, fixed: B1, an extension over an end already
+  cut inside its path stayed short of its target and Valid; it is now an error that names the cut that stops it (parent's
+  decision: never short without a word, never undoing the lower cut). Fixed too: "Null shape" with a second cut past an
+  extension, Flip side when the end taken cannot be cut, three old tests that expected the refusal. Left: a loop extended
+  past its corner crosses itself and is Valid (as OffsetA does); a cut stopped by a bevel of a piece whose path is outside
+  its section is not told.
 - L-T7.0 (2026-12-27, Orquestador and Curvas; L52 on this branch before the merge of #241): Curvas closes T5b and does
   T6; Orquestador does T7 and writes locate and carry,
   which T6 uses. Shared CI shards stay with Curvas. Readings of the parent for T7, not words of the user: a hole stays

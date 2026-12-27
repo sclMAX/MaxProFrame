@@ -132,8 +132,8 @@ TOOLS = [
                 "one_piece": {
                     "type": "boolean",
                     "description": "Tangent straight edges and arcs as one bent tube, else one piece per edge to weld; "
-                    "left out: the factory default (currently true). End Miter, Notch and Extend / Cut refuse a bent "
-                    "piece over several edges for now.",
+                    "left out: the factory default (currently true). End Miter and Extend / Cut take a bent piece at "
+                    "its straight ends; Notch, and Extend / Cut to a bent target, refuse it for now.",
                 },
             },
         },

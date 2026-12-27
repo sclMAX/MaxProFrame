@@ -417,6 +417,8 @@ def _bar_maker(section, turns, size, corner, miters=None):
                 solid = solid.cut(_bevel_box(turns[end], end, at[end], size, corner))
             way = 1 if end else -1
             for slope, past in planes:
+                if not solid.Solids:  # All of it is cut off already: a null shape cannot be cut.
+                    return solid
                 kept = vec(slope.real, slope.imag, -way).normalize()
                 plane = MiterPlane(vec(0, 0, at[end] + way * past), kept, None, None)
                 solid = solid.cut(plane.removal_volume(whole))
@@ -1737,12 +1739,13 @@ class Profile:
             planes, extended = miters.get(index, ((), False))
             for slope, past in planes:
                 depth = _reach_across(section, slope) - past
-                if depth > end.straight + EDGE_EPSILON:
+                # A square cut as long as the straight run leaves the end in the bend.
+                if depth > end.straight + (EDGE_EPSILON if abs(slope) > SQUARE_CUT else -EDGE_EPSILON):
                     raise ValueError(
                         translate(
                             "MaxProFrame",
-                            "{}: the miter at end {} goes {} mm into the piece, which has {} mm of straight there: "
-                            "a miter is cut on a straight run only, make it longer",
+                            "{}: the cut at end {} goes {} mm into the piece, which has {} mm of straight there: "
+                            "an end is cut on a straight run only, make it longer",
                         ).format(obj.Label, name, f"{depth:g}", f"{end.straight:g}")
                     )
             tilt = 0 if extended else math.hypot(normal.x, normal.y)
