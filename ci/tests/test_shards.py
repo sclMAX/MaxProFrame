@@ -1,12 +1,16 @@
 """Native suite shards: `run_tests.py --shard INDEX/COUNT` and the macro partition (ci-windows S4)."""
 
+import contextlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
+from ci import run_tests
 from ci.tests import test_policy
 
 SHARD_ERROR = "--shard must be INDEX/COUNT with 1 <= INDEX <= COUNT, e.g. 1/2"
@@ -162,6 +166,121 @@ class TestShardPartition(unittest.TestCase):
         shuffled = self.run_macro("2/3", seed="12345")
         self.assertEqual(sorted(shuffled), sorted(plain))
         self.assertEqual(shuffled, self.run_macro("2/3", seed="12345"))
+
+
+class NamedTest(unittest.TestCase):
+    """A test with a chosen id; instances may share it, as those of a load_tests do."""
+
+    def __init__(self, name):
+        super().__init__()
+        self.name = name
+
+    def runTest(self):
+        pass
+
+    def id(self):
+        return self.name
+
+
+class TestShardBalance(unittest.TestCase):
+    """The shards get about the same measured time: ci/slow_tests.json holds the seconds of the slow tests."""
+
+    def setUp(self):
+        fixture = test_policy.TestRunTestsPolicy()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        self.path = fixture.work_dir / "slow_tests.json"
+        patcher = mock.patch.object(run_tests, "SLOW_TESTS_PATH", self.path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, tests, other=0.5):
+        self.path.write_text(json.dumps({"run": "1", "other_tests_seconds": other, "tests": tests}))
+
+    def deal(self, names, count):
+        """The shards of a nested suite of NAMES, as positions in it, and what was written to stderr."""
+        tests = [NamedTest(name) for name in names]
+        half = len(tests) // 2
+        suite = unittest.TestSuite([unittest.TestSuite(tests[:half]), unittest.TestSuite(tests[half:])])
+        position = {id(test): index for index, test in enumerate(tests)}
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            shards = [list(run_tests.sharded(suite, index, count)) for index in range(1, count + 1)]
+        return [[position[id(test)] for test in shard] for shard in shards], err.getvalue()
+
+    def assert_partition(self, shards, total):
+        self.assertEqual(sorted(position for shard in shards for position in shard), list(range(total)))
+        for shard in shards:
+            self.assertEqual(shard, sorted(shard), "A shard keeps the discovery order")
+
+    def test_slow_tests_are_spread_by_their_seconds(self):
+        # Every third test is slow, so taking every third test would put them all in one shard.
+        names = [f"test_m.C.test_{index:03}" for index in range(90)]
+        slow = {name: 5.0 + index for index, name in enumerate(names[::3][:12])}
+        self.write(slow)
+        shards, err = self.deal(names, 3)
+        self.assertEqual(err, "")
+        self.assert_partition(shards, 90)
+        seconds = [sum(slow.get(names[position], 0.5) for position in shard) for shard in shards]
+        self.assertLessEqual(max(seconds) - min(seconds), 0.5)
+
+    def test_heaviest_first_to_the_lightest_shard_and_ties_by_index(self):
+        self.write({"b": 4, "d": 9, "e": 4}, other=1)
+        # d goes to shard 1, b and e to shard 2 (8), then a (9), and with both at 9 c goes to shard 1 and f to 2.
+        self.assertEqual(self.deal("abcdef", 2), ([[2, 3], [0, 1, 4, 5]], ""))
+        self.assertEqual(self.deal("abcdef", 2), self.deal("abcdef", 2))
+
+    def test_unknown_names_are_ignored(self):
+        names = [f"test_{index}" for index in range(10)]
+        self.write({"test_3": 20})
+        expected = self.deal(names, 3)
+        self.write({"test_gone.C.test_x": 900, "test_3": 20})
+        self.assertEqual(self.deal(names, 3), expected)
+        self.assert_partition(expected[0], 10)
+
+    def test_tests_that_share_an_id_run_once_each(self):
+        self.write({"same": 7})
+        shards, err = self.deal(["same", "a", "same", "b", "same", "c", "c"], 2)
+        self.assertEqual(err, "")
+        self.assert_partition(shards, 7)
+
+    def test_a_file_that_cannot_be_used_counts_every_test_alike(self):
+        names = [f"test_{index}" for index in range(10)]
+        contents = (
+            None,
+            b"",
+            b"{",
+            b"\xff",
+            b"[]",
+            b"{}",
+            b'{"tests": {}}',
+            b'{"other_tests_seconds": 1, "tests": ["test_1"]}',
+            b'{"other_tests_seconds": 1, "tests": {"test_1": "slow"}}',
+            b'{"other_tests_seconds": null, "tests": {"test_1": 3}}',
+        )
+        for content in contents:
+            with self.subTest(content=content):
+                if content is not None:
+                    self.path.write_bytes(content)
+                shards, err = self.deal(names, 3)
+                self.assertEqual(shards, [[0, 3, 6, 9], [1, 4, 7], [2, 5, 8]])
+                self.assertEqual(err.count("run_tests: every test counts the same in the shards, cannot use"), 3)
+                self.assertIn(str(self.path), err)
+
+    def test_one_shard_is_the_suite_untouched(self):
+        self.write({"b": 9})
+        suite = unittest.TestSuite([unittest.TestSuite([NamedTest("a"), NamedTest("b")]), NamedTest("c")])
+        self.assertIs(run_tests.sharded(suite, 1, 1), suite)
+
+
+class TestSlowTestsFile(unittest.TestCase):
+    def test_the_committed_file_lists_only_the_slow_tests(self):
+        data = json.loads((test_policy.CI_DIR / "slow_tests.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(data), {"run", "other_tests_seconds", "tests"})
+        self.assertRegex(data["run"], r"^[0-9]+$")
+        self.assertGreater(data["other_tests_seconds"], 0)
+        self.assertTrue(0 < len(data["tests"]) < 100, "Tens of entries, only the slow tests")
+        self.assertGreater(min(data["tests"].values()), data["other_tests_seconds"])
 
 
 if __name__ == "__main__":
