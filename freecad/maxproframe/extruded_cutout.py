@@ -569,18 +569,18 @@ def idle_tools(shape, tools):
 
     One boolean for all: it splits them where they overlap, so a tool has what it cuts also when another one cuts it.
     """
-    there = [index for index, tool in enumerate(tools) if tool is not None]
-    solids = [solid for index in there for solid in tools[index].Solids] + shape.Solids
+    owners = [(index, solid) for index, tool in enumerate(tools) if tool is not None for solid in tool.Solids]
+    solids = [solid for _, solid in owners] + shape.Solids
     _, parts = solids[0].generalFuse(solids[1:])
     own = {}
-    for part in parts[len(there) :]:
+    for part in parts[len(owners) :]:
         for piece in part:
             own.setdefault(piece.hashCode(), []).append(piece)
-    cut = dict.fromkeys(range(len(tools)), 0.0)
-    for index, part in zip(there, parts):
+    cut = [0.0] * len(tools)
+    for (index, _), part in zip(owners, parts):
         shared = (piece for piece in part if any(piece.isSame(other) for other in own.get(piece.hashCode(), [])))
-        cut[index] = sum(piece.Volume for piece in shared)
-    return [index for index, volume in cut.items() if volume <= NO_CUT * shape.Volume]
+        cut[index] += sum(piece.Volume for piece in shared)
+    return [index for index, volume in enumerate(cut) if volume <= NO_CUT * shape.Volume]
 
 
 def _uncut_shape(shape):
