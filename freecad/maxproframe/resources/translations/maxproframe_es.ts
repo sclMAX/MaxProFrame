@@ -122,6 +122,9 @@
     <message><source>Split into separate pieces at sharp corners: %s</source><translation>Se separó en piezas distintas en las esquinas vivas: %s</translation></message>
     <message><source>Split into separate pieces where more than one edge continues the path: %s</source><translation>Se separó en piezas distintas donde más de una arista continúa la trayectoria: %s</translation></message>
     <message><source>Separate pieces where edges nearly meet or are nearly tangent: %s</source><translation>Piezas separadas donde las aristas casi se tocan o son casi tangentes: %s</translation></message>
+    <message><source>{}: its end {} finishes in a bend: a miter is cut on a straight run only, add one there</source><translation>{}: su extremo {} termina en una curva: el inglete se corta solo en un tramo recto, agregale uno ahí</translation></message>
+    <message><source>{}: its path is closed: its two ends meet at one joint, where no miter can be cut</source><translation>{}: su recorrido es cerrado: sus dos extremos se unen en una junta, donde no se puede cortar un inglete</translation></message>
+    <message><source>{}: the miter at end {} goes {} mm into the piece, which has {} mm of straight there: a miter is cut on a straight run only, make it longer</source><translation>{}: el inglete del extremo {} entra {} mm en la pieza, que ahí tiene {} mm rectos: el inglete se corta solo en un tramo recto, alargalo</translation></message>
     <message><source>{} is a bent piece: this tool does not follow its bends yet.</source><translation>{} es una pieza curvada: esta herramienta todavía no sigue sus curvas.</translation></message>
     <message><source>Pending changes</source><translation>Cambios pendientes</translation></message>
     <message><source>Preview updated</source><translation>Previsualización actualizada</translation></message>

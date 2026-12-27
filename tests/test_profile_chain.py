@@ -13,7 +13,6 @@ import Part
 import Sketcher
 
 from freecad.maxproframe import (
-    create_end_miter_tool,
     create_extend_cut_tool,
     create_extruded_cutout_tool,
     create_interlock_tool,
@@ -1190,9 +1189,6 @@ class TestToolsRefuseAChain(ChainCase):
         chain_face = self.face_across_x(chain, 0)
         sketch, top = self.sketch(()), self.top_face(chain)
         cuts = {
-            "miter body": lambda: create_end_miter_tool.make_end_miter_profile(chain, [post]),
-            "miter boundary": lambda: create_end_miter_tool.make_end_miter_profile(post, [chain]),
-            "miter boundary face": lambda: create_end_miter_tool.make_end_miter_profile(post, [(chain, "")]),
             "extend body": lambda: create_extend_cut_tool.make_extend_cut_profile(chain, (post, post_face)),
             "extend target": lambda: create_extend_cut_tool.make_extend_cut_profile(post, (chain, chain_face)),
             "notch body": lambda: create_notch_tool.make_notch_profile(chain, post),
@@ -1224,7 +1220,6 @@ class TestToolsRefuseAChain(ChainCase):
         trims = [
             create_notch_tool.make_notch_profile(straight, self.post),
             create_notch_tool.make_notch_profile(self.post, straight),
-            create_end_miter_tool.make_end_miter_profile(straight, [self.post]),
             create_extend_cut_tool.make_extend_cut_profile(straight, (self.post, self.face_across_x(self.post, 80))),
         ]
         top = self.top_face(straight)
@@ -1306,13 +1301,6 @@ class TestToolsRefuseAChain(ChainCase):
                 panel._pick(obj, sub, obj.Shape.getElement(sub).CenterOfMass)
             self.assertEqual((panel._refusal, panel.obj), (self.message, None))
         self.assertEqual([obj.Name for obj in self.doc.Objects], before)
-
-    def test_the_end_miter_panel_says_it(self):
-        panel = create_end_miter_tool.EndMiterTaskPanel()
-        self.addCleanup(panel.reject)
-        panel.members = [self.chain, self.post]
-        usable, joints, _, errors = panel.analysis()
-        self.assertEqual((usable, joints, errors), ([self.post], [], [self.message]))
 
     def test_describe_tells_the_piece_without_one_axis(self):
         data = describe(self.chain)

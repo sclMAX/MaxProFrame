@@ -353,3 +353,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   (bevel_turns now limits it); F1, a bevel that takes all of the straight of a round section was refused. Left: F2, a
   piece whose path crosses itself only until its bevel is cut is refused; F3, files of this branch from before T5a list
   an old bevel until recomputed; a beveled round piece is measured tip to tip, a straight one along its seam.
+- L50 (2026-12-27): PR #242 (errors in the Create Profile panel) merged with the user's OK (a5d62a0). T5b (worker, docs and
+  translations by the parent): a bent piece enters End Miter as a pair of straight bars, one per end (BentMember); its
+  solid is made again with those bars cut (Profile.mitered) and sewn to its bends; joints are found end by end, so a bar
+  that closes a U gives two. 20 new tests, RED on the code before; GREEN on stable and weekly, with 930 tests of miters,
+  trims, lists and chains. Decided: an extended end leaves out its bevel and its negative offset. Still refused: a loop
+  with itself, fingers, tabs, folding, a single arc, an end in a bend.

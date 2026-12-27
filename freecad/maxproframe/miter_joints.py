@@ -3,6 +3,7 @@
 Two members form a joint when the closest pair of their path ends meet: those ends lie
 within the sum of both section diagonals of each other, the crossing of both end axes
 reaches each end as a corner, and the members are not parallel in the same direction.
+Each end of a bent piece looks its own way, so two members may meet at both ends of one: each end with its closest.
 A member end claimed by two or more joints is a point where three or more members
 meet; those joints are skipped and the point is reported.
 """
@@ -13,6 +14,8 @@ from freecad.maxproframe.miter_geometry import EXTENSION_LIMIT, axes_crossing, m
 
 # Deepest crossing inside a member, in section diagonals, that still counts as a corner.
 CORNER_DEPTH = 1.0
+# Distance, in mm, within which two ends are as close to a third one.
+SAME_DISTANCE = 1e-3
 # Distance, in mm, below which two parallel axes count as collinear.
 COLLINEAR_TOLERANCE = 1e-6
 
@@ -36,15 +39,15 @@ class SkippedPoint:
 
 
 def find_joints(members):
-    """Joints and skipped points for ``members``, a sequence of (path edge, section diagonal).
+    """Joints and skipped points for ``members``, a sequence of (path edge, section diagonal); a bent piece has the pair
+    of the lines it starts and ends with.
 
     Returns ``(joints, skipped)`` where joints reference members by index.
     """
     candidates = []
     for first, second in itertools.combinations(range(len(members)), 2):
-        joint = _joint(first, members[first], second, members[second])
-        if joint is not None:
-            candidates.append(joint)
+        for (at_start, other_at_start), point in _corners(members[first], members[second]):
+            candidates.append(Joint(first, at_start, second, other_at_start, point))
 
     claims = {}
     for joint in candidates:
@@ -57,10 +60,37 @@ def find_joints(members):
     return joints, skipped
 
 
-def _joint(first, first_member, second, second_member):
-    edge, diagonal = first_member
-    other_edge, other_diagonal = second_member
-    at_start, other_at_start = meeting_ends(edge, other_edge)
+def meeting_pairs(member, other):
+    """[(member at start, other at start)] of the ends where ``member`` and ``other`` (as in find_joints) meet: their
+    closest ones, or, when one is bent, every pair that makes a joint."""
+    return [ends for ends, _ in _corners(member, other)] or [meeting_ends(member[0], other[0])]
+
+
+def _corners(member, other):
+    """[(ends, point)] of the joints of two members, ``ends`` as (member at start, other at start)."""
+    pairs = [meeting_ends(member[0], other[0])]
+    if isinstance(member[0], tuple) or isinstance(other[0], tuple):
+        pairs = list(itertools.product((True, False), repeat=2))
+    found = [(ends, _corner(member, other, *ends)) for ends in pairs]
+    found = [(ends, point) for ends, point in found if point is not None]
+
+    def gap(ends):
+        return (path_end(member[0], ends[0])[0] - path_end(other[0], ends[1])[0]).Length
+
+    # An end also within reach of the far end of the other piece meets the near one only.
+    return [
+        (ends, point)
+        for ends, point in found
+        if all(
+            gap(ends) <= gap(rival) + SAME_DISTANCE for rival, _ in found if ends[0] == rival[0] or ends[1] == rival[1]
+        )
+    ]
+
+
+def _corner(member, other, at_start, other_at_start):
+    """The point where those ends of two members meet at a corner, or None."""
+    edge, diagonal = member
+    other_edge, other_diagonal = other
     point, inward = path_end(edge, at_start)
     other_point, other_inward = path_end(other_edge, other_at_start)
 
@@ -79,7 +109,7 @@ def _joint(first, first_member, second, second_member):
         return None
     if not _reaches_corner(other_point, other_inward, other_diagonal, crossing):
         return None
-    return Joint(first, at_start, second, other_at_start, crossing)
+    return crossing
 
 
 def _reaches_corner(end, inward, diagonal, crossing):

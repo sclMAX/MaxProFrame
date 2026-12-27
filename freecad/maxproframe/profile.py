@@ -1,3 +1,4 @@
+import cmath
 import math
 
 import FreeCAD as App
@@ -30,6 +31,8 @@ from freecad.maxproframe.extrusions import (
     vslot20x60,
     vslot20x80,
 )
+from freecad.maxproframe.ff_tools import translate
+from freecad.maxproframe.miter_geometry import MiterPlane
 from freecad.maxproframe.profile_chain import JOIN_GAP, above, carried_up, chain_runs, edge_run, overlap
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
@@ -374,6 +377,51 @@ def cut_normals(obj):
             normal = App.Rotation(axis, degrees).multVec(normal)
         normals.append(normal)
     return normals
+
+
+def cut_slope(normal):
+    """Mm an end goes further per mm across its section (x + iy), cut with the outward ``normal``, in its frame."""
+    return complex(-normal.x, -normal.y) / abs(normal.z)
+
+
+def _reach_across(section, slope):
+    """How far (mm) a cut of ``slope`` (cut_slope) goes into the piece at the edge of ``section``, from its path."""
+    turned = section.copy()
+    turned.rotate(vec(), vec(0, 0, 1), -math.degrees(cmath.phase(-slope)))
+    return turned.optimalBoundingBox(False).XMax * abs(slope)
+
+
+def _bar_maker(section, turns, size, corner, miters=None):
+    """bar(low, high, *ends): ``section`` along a straight bar, Z ``low`` to ``high``, with the cuts of ``ends`` (0: A,
+    1: B): the bevels ``turns`` (as _bevel_box takes them, with ``size`` and ``corner``), and the ``miters``.
+
+    These are {end: ([(slope, past)], extended)}: planes past the end by ``past`` mm on the path and by ``slope``
+    (cut_slope) across the section. ``extended``: the bar goes on to them, and its bevel there is not cut.
+    """
+    miters, box = miters or {}, section.BoundBox
+    radius = math.hypot(max(abs(box.XMin), abs(box.XMax)), max(abs(box.YMin), abs(box.YMax)))
+
+    def bar(low, high, *ends):
+        at, more = (low, high), [0, 0]
+        for end in ends:
+            planes, extended = miters.get(end, ((), False))
+            far = [past + abs(slope) * radius for slope, past in planes] if extended else []
+            more[end] = size / 4 + max([0, *far])
+        solid = section.copy()
+        solid.translate(vec(0, 0, low - more[0]))
+        whole = solid = solid.extrude(vec(0, 0, high - low + sum(more)))
+        for end in ends:
+            planes, extended = miters.get(end, ((), False))
+            if not extended:
+                solid = solid.cut(_bevel_box(turns[end], end, at[end], size, corner))
+            way = 1 if end else -1
+            for slope, past in planes:
+                kept = vec(slope.real, slope.imag, -way).normalize()
+                plane = MiterPlane(vec(0, 0, at[end] + way * past), kept, None, None)
+                solid = solid.cut(plane.removal_volume(whole))
+        return solid
+
+    return bar
 
 
 def _bevel_box(turns, end, at, size, corner):
@@ -1483,12 +1531,6 @@ class Profile:
             p = p.copy()
             p.translate(vec(w - p.BoundBox.XMin, h - p.BoundBox.YMin, 0))
 
-        if _section_only:
-            # The 2D panel supplies a detached parameter snapshot. Return the same
-            # complete section used by extrusion (including bores), not wire1 or
-            # the legacy zero-length preview. Never attach or recompute a document.
-            return p.copy()
-
         mirror_h = getattr(obj, "MirrorH", False)
         mirror_v = getattr(obj, "MirrorV", False)
         center_pt = vec(W / 2 + w, H / 2 + h, 0)
@@ -1497,22 +1539,16 @@ class Profile:
         if mirror_v:
             p = p.mirror(center_pt, vec(0, 1, 0))
 
+        if _section_only:
+            # The 2D panel supplies a detached parameter snapshot, without mirrors. Return
+            # the same complete section used by extrusion (including bores), not wire1 or
+            # the legacy zero-length preview. Never attach or recompute a document.
+            return p.copy()
+
         turns, corner, hc = bevel_turns(obj), vec(w, h, 0), 10 * max(H, W)
         taped = None
         if bent:
-            section = p
-
-            def bar(low, high, *ends):
-                """The section along a straight bar, Z ``low`` to ``high``, with the bevels of ``ends`` (0: A, 1: B)."""
-                low, high = low - (hc / 4 if 0 in ends else 0), high + (hc / 4 if 1 in ends else 0)
-                solid = section.copy()
-                solid.translate(vec(0, 0, low))
-                solid = solid.extrude(vec(0, 0, high - low))
-                for end in ends:
-                    at = high - hc / 4 if end else low + hc / 4
-                    solid = solid.cut(_bevel_box(turns[end], end, at, hc, corner))
-                return solid
-
+            bar = _bar_maker(p, turns, hc, corner)
             obj.positionBySupport()
             try:
                 # The path in the profile's frame: the section sits at its end A.
@@ -1591,12 +1627,32 @@ class Profile:
         obj.positionBySupport()
         obj.recompute()
 
-    def _bent_shape(self, obj, section, runs, closed, bar):
+    def bent_parts(self, obj):
+        """(section, runs, closed) of the bent profile ``obj``, as ``execute`` sweeps them: in its frame, without its
+        offsets. Its last recompute left it valid."""
+        runs, closed = bent_path(obj)
+        local = obj.Placement.inverse()
+        return self.execute(obj, _section_only=True), [run.placed(local) for run in runs], closed
+
+    def end_bar(self, obj, section, miters):
+        """The bar(low, high, *ends) (_bar_maker) of the bent profile ``obj``, its ends cut by ``miters`` too."""
+        size = 10 * max(obj.ProfileWidth, obj.ProfileHeight)
+        return _bar_maker(section, bevel_turns(obj), size, section_shift(obj), miters)
+
+    def mitered(self, obj, miters):
+        """(solid, taped length) of the bent profile ``obj`` with its ends cut by ``miters`` (_bar_maker), the solid in
+        the coordinates of its container. ValueError as _bent_shape. Sets nothing."""
+        section, runs, closed = self.bent_parts(obj)
+        solid, _, _, taped = self._bent_shape(obj, section, runs, closed, self.end_bar(obj, section, miters), miters)
+        solid.transformShape(obj.Placement.toMatrix(), True)
+        return solid, taped
+
+    def _bent_shape(self, obj, section, runs, closed, bar, miters=None):
         """(solid, developed length, bends, taped length) of ``section`` swept along ``runs`` (bent_path, in the frame
         of the profile), the first one longer by OffsetA and the last one by OffsetB. The bends are (radius, angle in
         degrees), from end A to end B; consecutive arcs of one bend (Run.goes_on) are one. The taped length is that of
         the longest side of the straight bar with its bevels, None without them; ``bar`` (execute) makes that bar, or an
-        end of it. Sets nothing.
+        end of it, and cuts the ``miters`` too (_bar_maker). Sets nothing.
 
         The offsets are lengths on the neutral axis: they add to the cut length as on a straight profile (L12).
         ValueError naming ``obj`` when they leave nothing of an end or a bend of more than a full turn, or make the
@@ -1653,7 +1709,7 @@ class Profile:
             developed += length
         end = runs[last].point(runs[last].start, runs[last].size)
         loop = (end - runs[0].start).Length <= JOIN_GAP
-        beveled = self._beveled_ends(obj, flat, bent_ends(swept, frame), closed, bar)
+        beveled = self._beveled_ends(obj, flat, bent_ends(swept, frame), closed, bar, miters or {})
         crossed = overlap(swept, first, loop) or self._tip_overlap(first, swept, beveled, loop, bar)
         if crossed is not None:
             at = " and ".join(names[index % len(names)] for index in crossed)
@@ -1671,25 +1727,35 @@ class Profile:
             raise ValueError(f"{obj.Label}: no valid solid of its section can be made along its path")
         return solid, developed, [(radius, math.degrees(angle)) for radius, angle in bends], taped
 
-    def _beveled_ends(self, obj, section, ends, closed, bar):
-        """{end: (BentEnd, solid)} of the ``ends`` (0: A, 1: B) of a bent piece that have a bevel: ``solid`` is all of
-        the straight run there, with its bevel, as that of a straight profile (``bar``), in the frame of the end.
+    def _beveled_ends(self, obj, section, ends, closed, bar, miters):
+        """{end: (BentEnd, solid)} of the ``ends`` (0: A, 1: B) of a bent piece that have a bevel or one of the ``miters``
+        (_bar_maker): ``solid`` is all of the straight run there, with its cuts, as that of a straight profile (``bar``),
+        in the frame of the end.
 
-        ValueError naming ``obj`` when the piece is ``closed``, and when the bevel does not fit in the straight run.
+        ValueError naming ``obj`` when the piece is ``closed``, and when a cut does not fit in the straight run.
         """
         beveled = {}
         for index, (name, end, normal) in enumerate(zip("AB", ends, cut_normals(obj))):
-            tilt = math.hypot(normal.x, normal.y)
-            if tilt < SQUARE_CUT:
+            planes, extended = miters.get(index, ((), False))
+            for slope, past in planes:
+                depth = _reach_across(section, slope) - past
+                if depth > end.straight + EDGE_EPSILON:
+                    raise ValueError(
+                        translate(
+                            "MaxProFrame",
+                            "{}: the miter at end {} goes {} mm into the piece, which has {} mm of straight there: "
+                            "a miter is cut on a straight run only, make it longer",
+                        ).format(obj.Label, name, f"{depth:g}", f"{end.straight:g}")
+                    )
+            tilt = 0 if extended else math.hypot(normal.x, normal.y)
+            if tilt < SQUARE_CUT and not planes:
                 continue
             if closed:
                 raise ValueError(
                     f"{obj.Label}: its path is closed: its two ends meet at one joint, where a bevel at end {name} "
                     "cannot be cut"
                 )
-            turned = section.copy()
-            turned.rotate(vec(), vec(0, 0, 1), -math.degrees(math.atan2(normal.y, normal.x)))
-            depth = max(turned.optimalBoundingBox(False).XMax, 0) * tilt / abs(normal.z)
+            depth = max(_reach_across(section, cut_slope(normal)), 0) if tilt else 0
             if not end.edges or depth > end.straight + EDGE_EPSILON:
                 raise ValueError(
                     f"{obj.Label}: the bevel at end {name} goes {depth:g} mm into the piece, which has "

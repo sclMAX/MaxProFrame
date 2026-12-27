@@ -10,9 +10,8 @@ import math
 import FreeCAD as App
 import Part
 
-from freecad.maxproframe._utils import is_profile, sets_its_length
-from freecad.maxproframe.populate_ids import bent_profile, profile_source
-from freecad.maxproframe.profile import cut_normals
+from freecad.maxproframe._utils import is_profile, is_trimmedbody, sets_its_length
+from freecad.maxproframe.populate_ids import bent_cuts, bent_profile, profile_source
 from freecad.maxproframe.trimmed_profile import face_normal, in_frame_of
 
 ROUND_FAMILIES = ("Round Bar", "Pipe")
@@ -117,14 +116,17 @@ def cut_ends(obj):
     profile (not made from a profile, no solid, no section), keeps its CuttingAngleA/B and gets no Ends symbol. A
     crossbar with tabs (``is_tab_piece``) has the ends of the piece under its tabs: they are cut with its end, which is
     then not one flat cut; so has a tube with the fingers of an End Miter corner (``is_finger_piece``): the ends of its
-    End Miter. A bent piece has those of the straight bar it is bent from, cut with its bevels before it is bent: its
-    section is carried along the bends, so both cuts are read in one frame. In error, it keeps its CuttingAngleA/B.
+    End Miter. A bent piece has those of the straight bar it is bent from, cut with its bevels and miters before it is
+    bent: its section is carried along the bends, so both cuts are read in one frame. In error, it keeps its CuttingAngleA/B.
     """
     bent = bent_profile(obj)
     if bent is not None:
-        if not bent.isValid():  # Its bevels may be those that were refused.
-            return bent.CuttingAngleA, bent.CuttingAngleB, ""
-        return _texts(bent, cut_normals(bent), bent.ProfileWidth, bent.ProfileHeight)
+        piece = obj if is_trimmedbody(obj) else bent
+        cuts = bent_cuts(obj) if bent.isValid() and obj.isValid() else ()  # Else its cuts may be those refused.
+        if [len(planes) for planes in cuts] != [1, 1]:
+            return piece.CuttingAngleA, piece.CuttingAngleB, ""
+        normals = [App.Vector(-slope.real, -slope.imag, way).normalize() for ((slope, _),), way in zip(cuts, (-1, 1))]
+        return _texts(bent, normals, bent.ProfileWidth, bent.ProfileHeight)
     if sets_its_length(obj) and obj.baseObject:
         return cut_ends(obj.baseObject[0])
     fallback = (obj.CuttingAngleA, obj.CuttingAngleB, "")

@@ -23,9 +23,9 @@ from freecad.maxproframe._utils import (
     resolve_object,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
-from freecad.maxproframe.profile import bent_path, cut_normals, section_shift
+from freecad.maxproframe.profile import bent_path, cut_normals, cut_slope, section_shift
 from freecad.maxproframe.section_outline import build_section_face
-from freecad.maxproframe.trimmed_profile import in_frame_of
+from freecad.maxproframe.trimmed_profile import BentMember, face_normal, in_frame_of
 from freecad.maxproframe.version import __version__ as ff_version
 
 # The optional count populate_ids appends to an ID: "12 x3".
@@ -313,14 +313,16 @@ def same_measures(a, b):
 
 
 def bent_profile(obj):
-    """The bent profile the piece ``obj`` is, or is made from by cutouts and drill holes only; else None.
+    """The bent profile the piece ``obj`` is, or is made from by cutouts, drill holes and End Miters only; else None.
 
-    A trim of a bent profile is not told as bent yet: its length is not the developed one (curved profiles T6).
+    Another trim of a bent profile is not told as bent yet (curved profiles T6).
     """
-    if not (is_profile(obj) or is_extrudedcutout(obj)):
+    if not (is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj)):
         return None
     *cuts, profile = piece_stack(obj)
-    if not is_profile(profile) or any(is_trimmedbody(piece) for piece in cuts):
+    if not is_profile(profile) or any(
+        is_trimmedbody(piece) and piece.TrimmedProfileType != "End Miter" for piece in cuts
+    ):
         return None
     return profile if BEND_NAMES.intersection(profile.PropertiesList) else None
 
@@ -446,9 +448,10 @@ class Reading:
     ``lengths`` (mm, on the neutral axis): the straight before, between and after the bends, the radii, the developed
     length of each bend and that of the piece; ``angles`` (degrees) of the bends; ``twists``: degrees the piece turns
     about its path from the plane of each bend to that of the next one (0: a U, 180: an S); ``section``: the outline as
-    it sits in the first bend, X to its center and Y along its axis; ``cuts``: mm the near end goes further, and the far
-    one, per mm across the section, as it sits there (x + iy; 0 for a square cut); ``axes``: to the center of that bend,
-    along its axis and ahead, where it starts, in the coordinates of the container of the piece.
+    it sits in the first bend, X to its center and Y along its axis; ``cuts``: the planes of the
+    near end and those of the far one, each as the mm it goes further per mm across the section, as it sits there
+    (x + iy; 0 for a square cut), and the mm it is past the first one on the neutral axis; ``axes``: to the center of
+    that bend, along its axis and ahead, where it starts, in the coordinates of the container of the piece.
     """
 
     lengths: list
@@ -508,12 +511,38 @@ def bent_shape(obj):
         return PieceInError(reason or f"{profile.Label}: the path of this bent piece is another one", tuple(entries))
     if reason is None:
         try:
-            section = _section_of(profile)
-        except (ValueError, Part.OCCError) as error:
+            section, cuts = _section_of(profile), bent_cuts(obj)
+        except (ValueError, RuntimeError, Part.OCCError) as error:
             reason = str(error)
     if reason is not None:
         return PieceInError(reason, tuple(bends))
-    return _read_bends(profile, runs, bends, *section)
+    return _read_bends(profile, runs, bends, cuts, *section)
+
+
+def bent_cuts(obj):
+    """[(slope, past)] (profile._bar_maker) of the planes that cut each end, A and B, of the bent piece ``obj`` before it
+    is bent: its bevel, or what its End Miters leave."""
+    profile = bent_profile(obj)
+    cuts = [[(cut_slope(normal), 0.0)] for normal in cut_normals(profile)]
+    if is_trimmedbody(obj):
+        member = BentMember(obj)
+        for at in member.miters:
+            cuts[at] = _end_planes(member.end_bar(at), 1 if at else -1)
+    return cuts
+
+
+def _end_planes(bar, way):
+    """The planes, as bent_cuts, of the end of ``bar`` (BentMember.end_bar) that looks to ``way`` along Z."""
+    planes = []
+    for face in bar.Faces:
+        normal = face_normal(face) if isinstance(face.Surface, Part.Plane) else App.Vector()
+        if normal.z * way <= SHAPE_TOLERANCE:
+            continue
+        slope, center = cut_slope(normal), face.CenterOfMass
+        past = center.z * way - (slope.conjugate() * complex(center.x, center.y)).real
+        if all(abs(slope - other) + abs(past - far) > SHAPE_TOLERANCE for other, far in planes):
+            planes.append((slope, past))
+    return planes
 
 
 def _error_of(obj):
@@ -615,8 +644,9 @@ def _section_of(profile):
     return _section_data(build_section_face(dict(parameters), _custom_shape(profile)).Faces[0])
 
 
-def _read_bends(obj, runs, bends, outline, area, middle, center):
-    """The BentShape of the bent profile ``obj`` along ``runs`` (``bent_path``), with one of ``bends`` per bend."""
+def _read_bends(obj, runs, bends, cuts, outline, area, middle, center):
+    """The BentShape of the bent profile ``obj`` along ``runs`` (``bent_path``), with one of ``bends`` per bend and the
+    ``cuts`` (``bent_cuts``) of its ends."""
     local, last = obj.Placement.inverse(), len(runs) - 1
     straights, inwards, axes, carried = [0.0], [], [], App.Rotation()
     for index, (run, again) in enumerate(zip(runs, _goes_on(runs))):
@@ -641,12 +671,14 @@ def _read_bends(obj, runs, bends, outline, area, middle, center):
         point = -point.conjugate() if getattr(obj, "MirrorH", False) else point
         return point.conjugate() if getattr(obj, "MirrorV", False) else point
 
-    cuts = [complex(-normal.x, -normal.y) / abs(normal.z) for normal in cut_normals(obj)]
     # The cuts are about the path: the bar goes from one to the other on its neutral axis, wherever the path is.
     shift = section_shift(obj)
     center = complex(shift.x, shift.y) + middle + mirrored(center - middle)
-    for end, cut in zip((0, -1), cuts):
-        straights[end] += (cut.conjugate() * center).real
+    ends = []
+    for end, planes in zip((0, -1), cuts):
+        far = [past + (slope.conjugate() * center).real for slope, past in planes]
+        straights[end] += min(far)
+        ends.append([(slope, past - min(far)) for (slope, _), past in zip(planes, far)])
 
     def reading(way, inward, axes):
         turn = cmath.rect(1, -math.radians(inward))
@@ -660,7 +692,8 @@ def _read_bends(obj, runs, bends, outline, area, middle, center):
         twists = [after - before for before, after in zip(inwards, inwards[1:])][::way]
         lengths = [*straights[::way], *radii, *developed, sum(straights) + sum(developed)]
         section = _placed(outline, lambda point: across(mirrored(point)))
-        return Reading(lengths, list(angles), twists, section, tuple(map(across, cuts[::way])), axes)
+        cuts = tuple([(across(slope), past) for slope, past in planes] for planes in ends[::way])
+        return Reading(lengths, list(angles), twists, section, cuts, axes)
 
     return BentShape(bends, area, (reading(1, inwards[0], axes[0][0]), reading(-1, inwards[-1], axes[-1][1])))
 
@@ -685,6 +718,12 @@ def bend_matches(a, b):
     def near(ours, theirs):
         return all(abs(x - y) < BEND_TOLERANCE for x, y in zip(ours, theirs))
 
+    def same_planes(ours, theirs):
+        return len(ours) == len(theirs) and all(
+            any(abs(cut - other) * reach < BEND_TOLERANCE and abs(past - far) < BEND_TOLERANCE for other, far in theirs)
+            for cut, past in ours
+        )
+
     ours = a.readings[0]
     reach = max(abs(point) for curve in ours.section for point in curve.points)
     return [
@@ -693,7 +732,7 @@ def bend_matches(a, b):
         if near(ours.lengths, theirs.lengths)
         and near(ours.angles, theirs.angles)
         and all(abs(_turn(x - y)) < BEND_TOLERANCE for x, y in zip(ours.twists, theirs.twists))
-        and near([cut * reach for cut in ours.cuts], [cut * reach for cut in theirs.cuts])
+        and all(map(same_planes, ours.cuts, theirs.cuts))
         and same_outline(ours.section, theirs.section)
     ]
 
@@ -782,7 +821,7 @@ def group_identical_profiles(profiles):
         measures = shape_measures(obj) if bends is None else None
         if bends is not None:
             key = (profile_family(obj), obj.Material, obj.SizeName)
-            if isinstance(bends, BentShape) and not is_profile(obj):
+            if isinstance(bends, BentShape) and is_extrudedcutout(obj):
                 cuts = cut_moments(obj, bends)
         elif measures is None and is_foldedbar(obj):
             # A Folded Bar has no cutting angles: its developed length tells it apart.
