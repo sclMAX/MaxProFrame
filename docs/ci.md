@@ -231,7 +231,21 @@ To bump the weekly pin by hand, edit **only** `ci/targets.json` (the `weekly` en
 
 The native suite of each target is split into `shards` parallel jobs (`ci/targets.json`: stable 6, weekly 5, windows 3; stable and weekly had 2 until the folded-bar-tools tests outgrew them, issue #148, and stable had 4 until PR #229), each with its own `timeout` (stable 480 s, weekly 540 s since the folded-miter tests; 420 s and 480 s before). Each job sets up its own runtime (about one minute: apt packages, cached AppImage, extraction) and runs one shard, so wall time drops while the total of minutes grows slightly. Measured before sharding, the whole stable job took 3m34s and weekly 4m31s. The suite then grew past what two shards run within their timeout (issue #148): with four shards each job runs about a quarter of the tests after the same setup (stable shards 4m12s to 5m27s, weekly 4m45s to 5m24s, setup included, in PR #150). The stable suite kept growing: its four shard jobs took 5m23s to 6m49s in PR #219 and 7m33s to 8m16s in PR #228, setup included, and in PR #229 stable shard 1/4 hit the 480 s timeout with no failing test, so stable went to five shards. In PR #241 the tests of bent pieces took stable shard 3/5 and weekly shard 1/4 past their timeouts, again with no failing test, so stable went to six shards and weekly to five.
 
-`python3 ci/run_tests.py --shard INDEX/COUNT` runs shard INDEX of COUNT: every COUNT-th test of the discovery order, starting at test INDEX (1-based). Each discovered test runs in exactly one shard, and the COUNT shards together run the whole suite (or the `--test` selection). The partition does not depend on the machine or on `--shuffle-seed`, which only reorders the tests inside the shard. `--shard 1/1` is the unsharded run. Values other than `INDEX/COUNT` with `1 <= INDEX <= COUNT` (for example `0/2`, `3/2`, `a/b`, `1/0`) are rejected before launching FreeCAD, with exit 2. A shard with no tests fails like any run that executes zero tests.
+`python3 ci/run_tests.py --shard INDEX/COUNT` runs shard INDEX (1-based) of COUNT. The tests are dealt by their measured seconds, heaviest first, each to the shard with the least time so far (ties: discovery order, lowest shard), and run in discovery order inside the shard. Each discovered test runs in exactly one shard, and the COUNT shards together run the whole suite (or the `--test` selection). The partition does not depend on the machine or on `--shuffle-seed`, which only reorders the tests inside the shard. `--shard 1/1` is the unsharded run. Values other than `INDEX/COUNT` with `1 <= INDEX <= COUNT` (for example `0/2`, `3/2`, `a/b`, `1/0`) are rejected before launching FreeCAD, with exit 2. A shard with no tests fails like any run that executes zero tests.
+
+`ci/slow_tests.json` holds those seconds: `tests` lists only the tests of 4 s or more (the slower of stable and weekly), `other_tests_seconds` is the mean of the rest and counts for every test not listed, new ones included, and `run` is the GitHub run they come from. The file only balances the shards: a name that no longer exists is ignored, and without a usable file every test counts the same (a line in stderr says so). The tests of a class can go to different shards, each of which then runs its `setUpClass`.
+
+Refresh the file when the shard times drift apart or a new test takes many seconds. Take a run whose stable and weekly shards all finished, download its durations into a new directory and rebuild the file with `jq`:
+
+```bash
+run=52106906891 dir=$(mktemp -d)
+gh run download "$run" -p 'test-durations-stable-*' -p 'test-durations-weekly-*' -D "$dir"
+jq -s --arg run "$run" '[.[].tests[]] | group_by(.id) | map({key: .[0].id, value: (map(.seconds) | max)}) | {
+  run: $run,
+  other_tests_seconds: (map(.value | select(. < 4)) | add / length * 100 | round / 100),
+  tests: (map(select(.value >= 4) | .value |= (. * 10 | round / 10)) | sort_by(-.value) | from_entries)
+}' "$dir"/*/durations.json > ci/slow_tests.json
+```
 
 Run one shard locally exactly like CI does:
 

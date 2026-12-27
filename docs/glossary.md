@@ -933,8 +933,8 @@ Source: `tools/build_release_branch.py:RELEASE_FILES`, `RELEASE_DIRS`. See
 
 ### Shard
 
-One of the parallel jobs that a target's native suite is split into. Shard INDEX/COUNT runs every COUNT-th test from
-INDEX. Source: `ci/run_tests.py:sharded`, `ci/targets.json` `shards`. See [CI](ci.md#parallel-shards).
+One of the parallel jobs that a target's native suite is split into. Shard INDEX/COUNT runs its part of the
+tests, dealt by measured time. Source: `ci/run_tests.py:sharded`, `ci/targets.json` `shards`, `ci/slow_tests.json`. See [CI](ci.md#parallel-shards).
 
 ## FreeCAD host terms
 

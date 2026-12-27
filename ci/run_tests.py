@@ -32,6 +32,8 @@ CREATE_NEW_PROCESS_GROUP = 0x00000200
 
 
 TARGETS_PATH = pathlib.Path(__file__).resolve().parent / "targets.json"
+# Measured seconds of the slow tests, which balance the shards; docs/ci.md ("Parallel shards") says how to refresh it.
+SLOW_TESTS_PATH = pathlib.Path(__file__).resolve().parent / "slow_tests.json"
 
 
 def target_names():
@@ -155,13 +157,38 @@ def shuffled(suite, seed):
     return unittest.TestSuite(tests)
 
 
+def test_seconds():
+    """The seconds of each slow test by id and those any other test counts, from ci/slow_tests.json. The file only
+    balances the shards: one that cannot be used makes every test count the same."""
+    try:
+        with open(SLOW_TESTS_PATH, encoding="utf-8") as handle:
+            data = json.load(handle)
+        return {name: float(seconds) for name, seconds in data["tests"].items()}, float(data["other_tests_seconds"])
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        sys.stderr.write(
+            f"run_tests: every test counts the same in the shards, cannot use {SLOW_TESTS_PATH}: "
+            f"{type(exc).__name__}: {exc}\n"
+        )
+        return {}, 1.0
+
+
 def sharded(suite, index, count):
-    """Every COUNT-th test of the discovery order from INDEX (1-based): the shards run each test exactly once."""
+    """Shard INDEX (1-based) of COUNT with about the same measured seconds each: the tests go, heaviest first, to the
+    lightest shard, ties by position. The shards run each test exactly once, in the discovery order."""
     import unittest
 
     if count == 1:
         return suite
-    return unittest.TestSuite(list(flatten_suite(suite))[index - 1 :: count])
+    tests = list(flatten_suite(suite))
+    slow, other = test_seconds()
+    seconds = [slow.get(test.id(), other) for test in tests]
+    loads, chosen = [0.0] * count, []
+    for position in sorted(range(len(tests)), key=lambda position: -seconds[position]):
+        lightest = loads.index(min(loads))
+        loads[lightest] += seconds[position]
+        if lightest == index - 1:
+            chosen.append(position)
+    return unittest.TestSuite([tests[position] for position in sorted(chosen)])
 
 
 def selected_suite(tests_dir, selector, shuffle_seed=None, shard=None):
@@ -281,8 +308,8 @@ def main() -> None:
     parser.add_argument(
         "--shard",
         metavar="INDEX/COUNT",
-        help="Run only shard INDEX of COUNT (e.g. 1/2): every COUNT-th selected test from INDEX in discovery order, "
-        "so each test runs in exactly one shard (default: all selected tests)",
+        help="Run only shard INDEX of COUNT (e.g. 1/2) of the selected tests, dealt so that the shards take about "
+        "the same time (ci/slow_tests.json); each test runs in exactly one shard (default: all selected tests)",
     )
     args = parser.parse_args()
     if args.test is not None and not all(map(valid_test_selector, args.test)):
