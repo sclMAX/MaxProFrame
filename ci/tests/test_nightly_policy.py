@@ -364,6 +364,15 @@ class TestNightlyWorkflowPolicy(unittest.TestCase):
 
 
 class TestNightlyDocs(unittest.TestCase):
+    def test_docs_state_the_repetitions_the_workflow_accepts(self):
+        limit = int(re.search(r"REPETITIONS > (\d+) \)\)", NIGHTLY_PATH.read_text(encoding="utf-8")).group(1))
+        text = (test_policy.REPO_ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
+        self.assertIn(f"`repetitions` (1-{limit}, default 3)", text)
+        examples = [int(value) for value in re.findall(r"-f repetitions=(\d+)", text)]
+        self.assertTrue(examples)
+        for value in examples:
+            self.assertLessEqual(value, limit)
+
     def test_docs_explain_run_replay_and_dispatch(self):
         text = (test_policy.REPO_ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
         self.assertIn("## Nightly flakiness run", text)
