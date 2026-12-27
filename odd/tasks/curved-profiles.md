@@ -461,3 +461,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   notch of a pipe differed by 0.14 % when turned). 22 new tests, RED on the code before; GREEN on stable and weekly, with
   918 tests of its neighbours. Left: a hole on a notched pipe is still compared within 0.1 %; still refused: an arc alone,
   a loop into itself, a closed path, an end in a bend, a Link.
+- L62 (T6c, second verifier on 5302be9): two faults fixed. A notch into a bent target whose next leg goes on over the piece
+  failed with a Python error, a name the merge with T6b had left behind. An extension over a notch on a beveled end filled
+  the notch where the bevel had been: the notch now keeps what the target takes there too. Stacks that differed from the
+  straight piece were worked out: the bent one is right (444 mm2 x 230 mm = 102120 mm3 for an extended beveled end; the
+  straight piece keeps part of the bevel and gives 100337.7, as in the release) or in error where the straight piece comes
+  apart in two solids. Left: IDs of notches that differ by less than 0.5 % in volume; a target that also crosses the bend
+  beside the notch (documented); a second Notch by script on Auto repeats the same end; after undo of KeepEnd describe
+  names the end of the last recompute until the next one.

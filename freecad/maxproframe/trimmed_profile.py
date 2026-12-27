@@ -35,7 +35,7 @@ from freecad.maxproframe.miter_geometry import (
     real_stretch,
 )
 from freecad.maxproframe.miter_joints import meeting_pairs
-from freecad.maxproframe.profile import EndCuts, _reach_across, cut_normals, cut_too_deep
+from freecad.maxproframe.profile import EndCuts, _reach_across, bevel_turns, cut_normals, cut_too_deep
 from freecad.maxproframe.profile_chain import (
     JOIN_GAP,
     Run,
@@ -603,13 +603,16 @@ class BentMember(Member):
                 hollow = any(near < straight - TOLERANCE for _, near in depths)
             else:
                 centroid = self.section.CenterOfMass + App.Vector(0, 0, joint)
-                hollow = bent.run_around(frame.multVec(centroid)) is not None
+                hollow = bool(bent.leg_of(frame.multVec(centroid)))
             deeper = [depth for depth, _ in depths if depth > straight - TOLERANCE]
             if short or deeper and hollow:
                 depth = round(min(deeper, default=straight), 6)
                 raise MiterError(cut_too_deep(self.profile, "AB"[at], depth, straight))
         # As one, like those of a straight piece: cut one after the other they may leave nothing.
         taken, *others = [piece for piece in pieces if piece is not kept] or [Part.Shape()]
+        if taken.Solids and bevel_turns(self.profile)[at] and not self.miters.get(at, EndCuts()).extended:
+            # Where the bevel is too: an extension leaves the bevel out, and must not fill this cut.
+            others += cutter.common(self.outline(at, *sorted((-way * straight, 0)))).Solids
         return taken.fuse(others).Solids if others else taken.Solids
 
 
