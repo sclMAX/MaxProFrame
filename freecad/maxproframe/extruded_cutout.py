@@ -37,6 +37,8 @@ REFERENCE_TOLERANCE = 0.001
 SAME_WAY = 1e-9**0.5
 # How far (mm) from a round outline the points it is measured on along a bend may leave it.
 OUTLINE_DEFLECTION = 1e-3
+# Part of the volume of a piece below which a cut takes nothing off it: rounding.
+NO_CUT = 1e-9
 # Sample points per side of a sketch region where One wall measures the wall.
 WALL_SAMPLES = 5
 # Pitch of a new pattern side, cutouts a pattern side adds and cutouts a cutout makes at most.
@@ -208,6 +210,49 @@ def bent_depth(path, normal, point):
     through = along_extent(path.section, -normal)[1] + point.dot(normal)
     # From past the far side there is nothing to cut.
     return max(through, 0) + REFERENCE_TOLERANCE
+
+
+def runs_changed(fp, path, placed):
+    """Whether the piece the cutout or drill hole ``fp`` is on has other straights and bends than when it was ``placed``
+    there: the names of its faces and the order of its runs may stand for others now. ``path``: that of the piece now
+    (bent_path), None on a straight one. A straight bar bent over one arc, or back, is still that one run.
+    """
+    now = _path_runs(path)
+    # Nothing is written on a cutout of a straight piece: placed without it, it was on one.
+    before = getattr(fp, "PathRuns", _path_runs(None) if placed else "") or now
+    return now != before and (" " in now or " " in before)
+
+
+def _path_runs(path):
+    """The straights and bends of ``path`` from end A: "straight bend straight"."""
+    return " ".join("bend" if run.run.bent else "straight" for run in path.stretches) if path else "straight"
+
+
+def keep_runs(fp, path):
+    """Write on ``fp`` the straights and bends of the ``path`` it is placed on now (runs_changed)."""
+    if path is None and not hasattr(fp, "PathRuns"):
+        return
+    write_runs(fp, _path_runs(path))
+
+
+def write_runs(fp, runs):
+    if not hasattr(fp, "PathRuns"):
+        fp.addProperty(
+            "App::PropertyString",
+            "PathRuns",
+            "ExtrudedCutout",
+            translate(
+                "MaxProFrame", "Straights and bends of the bent piece when this was placed on it, from its end A"
+            ),
+        )
+        fp.setEditorMode("PathRuns", ["ReadOnly", "Hidden"])
+    if fp.PathRuns != runs:
+        fp.PathRuns = runs
+
+
+def cutout_runs_changed(fp):
+    """runs_changed of the cutout ``fp``, placed by its first recompute."""
+    return runs_changed(fp, bent_path(fp.baseObject[0]), not fp.Shape.isNull())
 
 
 def _bent_regions(fp, path, face):
@@ -577,11 +622,21 @@ class ExtrudedCutout:
         direction = bent = None
         if fp.baseObject:
             path = bent_path(fp.baseObject[0], FrameForgeException)
+            if runs_changed(fp, path, not fp.Shape.isNull()):
+                raise FrameForgeException(
+                    translate(
+                        "MaxProFrame",
+                        "Cutout / Hole: the path of {} has other straights and bends now. Double-click the cutout, check "
+                        "where it is and press OK.",
+                    ).format(fp.baseObject[0].Label)
+                )
             _, face = cut_face(fp)
             if path is not None:
                 bent = _bent_cut(fp, path, face, offsets)
             elif len(offsets) > 1:
                 direction = profile_path_direction(fp, face.normalAt(0, 0))
+            keep_runs(fp, path)
+        cuts_nothing = False
         try:
             # Ensure the Sketch and baseObject properties are valid.
             if fp.Sketch is None or fp.baseObject is None:
@@ -625,21 +680,30 @@ class ExtrudedCutout:
                 depth,
                 center,
             )
-            if extruded_shape is None:
+            if extruded_shape is None and bent is None:
                 fp.Shape = _uncut_shape(selected_object.Shape)
                 self._update_structure_data(fp)
                 return
 
+            whole = selected_object.Shape
             # Soustraction (Cut)
-            cut_shape = selected_object.Shape.cut(extruded_shape)
+            cut_shape = whole.cut(extruded_shape) if extruded_shape is not None else whole
+            cuts_nothing = bent is not None and whole.Volume - cut_shape.Volume <= NO_CUT * whole.Volume
+            if not cuts_nothing:
+                # Assigne la forme au FeaturePython
+                fp.Shape = cut_shape
 
-            # Assigne la forme au FeaturePython
-            fp.Shape = cut_shape
-
-            self._update_structure_data(fp)
+                self._update_structure_data(fp)
 
         except FrameForgeException as e:
             App.Console.PrintError(f"Error: {e}\n")
+        if cuts_nothing:
+            # Left off the piece as it was bent, or drawn there: never an uncut piece that looks right.
+            raise FrameForgeException(
+                translate("MaxProFrame", "Cutout / Hole: the sketch cuts nothing of {}: check where it is.").format(
+                    fp.baseObject[0].Label
+                )
+            )
 
     def _update_structure_data(self, obj):
         prof = get_profile_from_extrudedcutout(obj)

@@ -36,7 +36,9 @@ from freecad.maxproframe.extruded_cutout import (
     axis_positions,
     bent_depth,
     cut_tools,
+    keep_runs,
     restore_cut_length,
+    runs_changed,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, place_in_container_of, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
@@ -454,6 +456,15 @@ def _hole_centers(fp, vertex, normal, axis, center, face):
     return [point + along * a + across * b for a, b in pattern_positions(*_pattern(fp))]
 
 
+def _other_runs(piece):
+    return FrameForgeException(
+        translate(
+            "MaxProFrame",
+            "Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again.",
+        ).format(piece.Label)
+    )
+
+
 def _run_gone():
     return FrameForgeException(
         translate(
@@ -638,9 +649,10 @@ class DrillHole(ExtrudedCutout):
             self._take(fp, name, *local, section_shift(profile), _side(vertex, face, _profile_axis(profile)))
             if hasattr(fp, "ReferenceRun"):  # The piece was bent.
                 fp.ReferenceRun = 0
+            keep_runs(fp, None)
             return vertex, normal, face.CenterOfMass, face
-        if getattr(fp, "ReferenceRun", 0):
-            raise _run_gone()
+        if runs_changed(fp, None, True):
+            raise _other_runs(selected_object)
         point, normal, face, shape = self._snapshot(fp, profile)
         vertex = _resolve_vertex(shape, fp.ReferenceVertex, point)
         if vertex is None and face is not None:
@@ -690,11 +702,11 @@ class DrillHole(ExtrudedCutout):
             laid = path.lay_face(run, face)
             self._take(fp, name, vertex, normal, anchor, _side(vertex, laid, LAID_AXIS))
             _set_reference_run(fp, path.stretches.index(run))
+            keep_runs(fp, path)
             return run, vertex, normal, laid, laid
-        index = getattr(fp, "ReferenceRun", 0)
-        if index >= len(path.stretches):
-            raise _run_gone()
-        run = path.stretches[index]
+        if runs_changed(fp, path, True):
+            raise _other_runs(piece)
+        run = path.stretches[getattr(fp, "ReferenceRun", 0)]
         point, normal = fp.ReferencePoint + anchor - fp.ReferenceAnchor, App.Vector(fp.ReferenceNormal)
         outward = run.frame.Rotation.multVec(normal)
         across = abs(normal.dot(LAID_AXIS)) > ALONG_TOLERANCE

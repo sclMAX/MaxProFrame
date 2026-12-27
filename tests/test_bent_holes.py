@@ -25,7 +25,9 @@ WARNING = "The reference vertex changed: check the hole."
 CURVED = "The face {} of {} is curved: on a bent piece, holes and cutouts go on the flat sides only."
 ACROSS = "The face {} of {} goes across the bent piece, as its ends do: holes and cutouts go on the flat sides only."
 PAST = "Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern."
-GONE = "Drill Hole: the straight or bend the hole was on is gone. Pick its face and its vertex again."
+OTHER_RUNS = (
+    "Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again."
+)
 BROKEN = "{} is in error."
 
 
@@ -374,28 +376,28 @@ class TestFollows(BentHoleCase):
         self.assert_holes(side, [(60, -18.5, 0)], Y)
 
     def test_a_straight_bar_that_becomes_a_chain(self):
-        """It is on the first run from end A, as long as the bar was or not."""
+        """Nothing tells which of its runs the hole goes on: never on one of them and Valid."""
         bar = self.straight(400)
-        end = self.drill(bar, (200, 0, 20), (400, -20, 20), 60, 8)
-        start = self.drill(bar, (200, 0, 20), (0, -20, 20), 60, 8)
-        far = self.drill(bar, (200, 0, 20), (400, -20, 20), 260, 8)
+        hole = self.drill(bar, (200, 0, 20), (400, -20, 20), 60, 8)
         self.move(bar, STEPS)
         self.assertEqual(bar.getStatusString(), "Valid")
-        self.assert_holes(end, [(212, 240, 18.5)])
-        self.assert_holes(start, [(212, 160, 18.5)])
-        self.assert_in_error(far, PAST)
+        self.assert_in_error(hole, OTHER_RUNS.format(bar.Label))
         self.move(bar, [400])
-        self.assert_holes(far, [(140, -12, 18.5)])
+        self.assert_holes(hole, [(340, -12, 18.5)])
 
-    def test_a_run_that_is_gone(self):
-        """A place in the third run says nothing on a straight bar: never somewhere else and Valid."""
+    def test_other_runs(self):
+        """With edges added or taken away, before its run or after it, the order of the runs says nothing: never
+        somewhere else and Valid."""
         piece = self.bent(STEPS)
         leg = self.drill(piece, (50, 0, 20), (0, -20, 20), 30, 20)
         first = self.drill(piece, (200, 200, 20), (180, 300, 20), 40, 20)
-        for steps in ([400], [(300, 90, 0)]):
-            self.move(piece, steps)
-            self.assert_in_error(leg, GONE)
-            self.assertNotIn("Invalid", first.State)
+        more = [*STEPS, (100, 90, 0), 200]
+        for steps in ([400], [(300, 90, 0)], more, [*more, (100, 90, 0), 200], STEPS[:2], STEPS[1:]):
+            with self.subTest(steps=steps):
+                self.move(piece, steps)
+                self.assertEqual(piece.getStatusString(), "Valid")
+                for hole in (leg, first):
+                    self.assert_in_error(hole, OTHER_RUNS.format(piece.Label))
         self.move(piece, STEPS)
         self.assert_holes(leg, [(30, 0, 18.5)])
         self.assert_holes(first, [(200, 260, 18.5)])

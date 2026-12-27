@@ -27,6 +27,11 @@ from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 
 SLANTED = "Cutout / Hole: the sketch is not parallel to the face {} of {}, as it must be on a bent piece."
 OFF_RUN = "Cutout / Hole: the pattern has no direction: its face does not go along the straight or bend."
+OTHER_RUNS = (
+    "Cutout / Hole: the path of {} has other straights and bends now. Double-click the cutout, check where it is and press "
+    "OK."
+)
+NOTHING = "Cutout / Hole: the sketch cuts nothing of {}: check where it is."
 PAST = "Cutout / Hole: a cutout is past the end of its straight or bend: check the counts and pitches."
 # An outline that tells which way it is turned: (along, across) from its place.
 MARK = ((-6, -4), (6, -4), (6, 0), (-6, 8))
@@ -338,7 +343,7 @@ class TestDepth(BentCutoutCase):
             self.assert_cut(cutout, both, way)
             sketch.Placement.Base.y -= 100 * way.y  # Past its leg: nothing of it is ahead.
             self.doc.recompute()
-            self.assertAlmostEqual(cutout.Shape.Volume, u.Shape.Volume, 3)
+            self.assert_in_error(cutout, NOTHING.format(u.Label))
 
     def test_through_the_bend_with_a_leg_behind(self):
         """A quarter turn, 200 along Y, back over it at z = 80 or under it at z = -80, and past the bend."""
@@ -428,16 +433,57 @@ class TestFollows(BentCutoutCase):
                     self.assert_cut(cutouts["bend"], [bend, [turn.multVec(point) for point in bend]])
 
     def test_a_straight_bar_that_is_bent_and_back(self):
-        """Its pattern goes round the arc, then along the first straight of the chain."""
+        """Its pattern goes round the arc; over several edges it waits for a check."""
         bar = self.straight(400)
         cutout = self.make_cutout(bar, (200, 0, 20), self.drawn(mark(50, 0)))
         self.assert_cut(self.pattern(cutout, forward=(1, 30)), [mark(50, 0), mark(80, 0)])
         self.move(bar, [(300, 90, 0)])
         turn = App.Placement(App.Vector(), App.Rotation(Z, math.degrees(30 / 300)), App.Vector(0, 300, 0))
         self.assert_cut(cutout, [mark(50, 0), [turn.multVec(point) for point in mark(50, 0)]])
-        for steps in (STEPS, [400]):
-            self.move(bar, steps)
-            self.assert_cut(cutout, [mark(50, 0), mark(80, 0)])
+        self.move(bar, STEPS)
+        self.assert_in_error(cutout, OTHER_RUNS.format(bar.Label))
+        self.move(bar, [400])
+        self.assert_cut(cutout, [mark(50, 0), mark(80, 0)])
+
+    def test_other_runs(self):
+        """With edges added or taken away, before its run or after it, the names of the faces may stand for others: never
+        on another one and Valid. It is right again with the path it was placed on."""
+        piece = self.bent(STEPS)
+        cutouts = {}
+        for on, outline in (((50, 0, 20), mark(50, 0)), ((200, 200, 20), mark(200, 200, 90))):
+            cutouts[self.make_cutout(piece, on, self.make_attached(piece, on, outline))] = outline
+        drawn = self.make_cutout(piece, (50, 0, 20), self.drawn(mark(30, 0)))
+        cutouts[drawn] = mark(30, 0)
+        more = [*STEPS, (100, 90, 0), 200]
+        for steps in ([400], [(300, 90, 0)], more, [*more, (100, 90, 0), 200], STEPS[:2], STEPS[1:]):
+            with self.subTest(steps=steps):
+                self.move(piece, steps)
+                self.assertEqual(piece.getStatusString(), "Valid")
+                recompute_frame_objects(doc=self.doc)  # Also those FreeCAD leaves, with their sketch in error.
+                for cutout in cutouts:
+                    self.assertIn("Invalid", cutout.State)
+                self.assertIn(OTHER_RUNS.format(piece.Label), drawn.getStatusString())
+        self.move(piece, STEPS)
+        for cutout, outline in cutouts.items():
+            self.assert_cut(cutout, [outline])
+
+    def test_a_sketch_off_the_piece(self):
+        """A straight bar takes it, uncut, as before."""
+        for piece, message in ((self.bent(STEPS), NOTHING), (self.straight(400), None)):
+            sketch = self.drawn(mark(50, 0))
+            cutout = self.make_cutout(piece, (50, 0, 20), sketch)
+            for cut_type in ("One wall", "Distance", "Through All"):
+                cutout.CutType = cut_type
+                sketch.Placement.Base.y = 200
+                self.doc.recompute()
+                if message:
+                    self.assert_in_error(cutout, message.format(piece.Label))
+                else:
+                    self.assertEqual(cutout.getStatusString(), "Valid")
+                sketch.Placement.Base.y = -4
+                self.doc.recompute()
+                self.assertEqual(cutout.getStatusString(), "Valid")
+        self.assertFalse(hasattr(cutout, "PathRuns"))
 
     def test_the_side_it_is_on_becomes_curved(self):
         """FreeCAD leaves the cutout Touched, on its old shape, while its attached sketch is in error; recomputed on
@@ -653,6 +699,36 @@ class TestPanel(PatternPanelFixture, BentCutoutCase):
         self.assertTrue(panel.accept())
         self.assertEqual(self.doc.UndoCount, 1)
         self.assert_cut(cutout, [bend_mark(30), bend_mark(30 + 35 / TURN)])
+
+    def test_the_panel_places_it_again(self):
+        """With other straights and bends in the path: opened, it shows the cutout where it is now, and OK leaves it
+        there; Cancel leaves it in error, as it was, with undo or without it."""
+        for undo_mode in (1, 0):
+            for bent_before in (True, False):
+                with self.subTest(undo_mode=undo_mode, bent_before=bent_before):
+                    piece = self.bent(STEPS) if bent_before else self.straight(400)
+                    cutout = self.make_cutout(piece, (50, 0, 20), self.drawn(mark(50, 0)))
+                    self.move(piece, [*STEPS, (100, 90, 0), 200])
+                    message = OTHER_RUNS.format(piece.Label)
+                    self.assert_in_error(cutout, message)
+                    before = getattr(cutout, "PathRuns", None)
+                    # The names of the faces may have changed: the top of the leg it is over.
+                    self.doc.UndoMode = undo_mode
+                    self.addCleanup(setattr, self.doc, "UndoMode", 1)
+                    panel = self.edit_cutout(cutout)
+                    self.assertNotIn(message, self.warning(panel))
+                    self.assertTrue(panel.reject())
+                    self.assertEqual(getattr(cutout, "PathRuns", None), before)
+                    self.assert_in_error(cutout, message)
+                    self.doc.UndoMode = 1
+                    cutout.baseObject = (piece, [self.face_at(piece, (50, 0, 20))])
+                    self.doc.recompute()
+                    self.assert_in_error(cutout, message)
+                    panel = self.edit_cutout(cutout)
+                    self.assertEqual(self.warning(panel), "")
+                    self.assertTrue(panel.accept())
+                    self.assert_cut(cutout, [mark(50, 0)])
+                    self.assertEqual(cutout.PathRuns, "straight bend straight bend straight")
 
     def test_refused_faces(self):
         """Clicked and preselected: why, and nothing is made; with a sketch too, no Undo step is left open."""

@@ -27,8 +27,10 @@ from freecad.maxproframe.extruded_cutout import (
     ExtrudedCutout,
     ViewProviderExtrudedCutout,
     axis_positions,
+    cutout_runs_changed,
     pattern_extents,
     wall_thickness,
+    write_runs,
 )
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
@@ -475,6 +477,19 @@ class CreateExtrudedCutoutTaskPanel:
         self._deferred = None
         self.form = self._build_form()
         self.doc.openTransaction("Edit Cutout")
+        # The piece has other straights and bends than when the cutout was placed: it is shown where it is now, and OK
+        # leaves it there.
+        self._initial_runs = getattr(obj, "PathRuns", None)
+        self._placed_again = self._runs_changed()
+        if self._placed_again:
+            write_runs(obj, "")
+            self._apply()
+
+    def _runs_changed(self):
+        try:
+            return cutout_runs_changed(self.obj)
+        except Exception:  # noqa: BLE001 - a piece gone or in error: the cutout says so.
+            return False
 
     def _build_form(self):
         form = QtGui.QWidget()
@@ -755,6 +770,11 @@ class CreateExtrudedCutoutTaskPanel:
             if abs(self.obj.ExtrusionLength.Value - depth) > 1e-9:
                 self.obj.ExtrusionLength = depth
             self._set_pattern(self._initial_pattern)
+            if self._placed_again and self._initial_runs is not None:
+                write_runs(self.obj, self._initial_runs)
+            elif self._placed_again and hasattr(self.obj, "PathRuns"):
+                self.obj.removeProperty("PathRuns")
+                self.obj.touch()  # Taking a property away asks for no recompute.
             self._leave_edit()
         self.doc.recompute()
         return True

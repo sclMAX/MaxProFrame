@@ -319,6 +319,7 @@ REFERENCE_PROPERTIES = (
     "ReferenceAnchor",
     "ReferenceSide",
     "ReferenceRun",
+    "PathRuns",
 )
 # Properties of a drill hole its panel fields bind to, for expressions.
 EXPRESSION_PROPERTIES = ("OffsetAlong", "OffsetAcross", "Diameter", *PATTERN_PROPERTIES, "ExtrusionLength")
