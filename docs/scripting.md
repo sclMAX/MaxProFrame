@@ -187,10 +187,21 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   and at the other ones only when they are as close, or within half the diagonal of the smaller section. It refuses an
   end in a bend or on a shorter run, a closed path, a loop with itself, a profile over one arc, a Link to a bent piece
   and one with holes or cutouts.
+- Extend / Cut takes the same pieces as the body, cut or extended at one of those ends up to a straight target, and
+  refuses the same ends and pieces; a cut that takes off all of the straight run is refused too. The end that moves is
+  the nearest to the target plane measured along its own straight run; of two as near, the one nearest the target, then
+  end A. `KeepEnd` is `"Start"` for end A and `"End"` for end B: it chooses while the plane crosses the lines of both
+  ends, or when the other end can end on the plane too (both legs of a U against one target: one trim over the other,
+  `"End"` and `"Start"`). `Length` is the longest side of the bar before it is bent. A trim over another cut of the same
+  end leaves what both leave; one that goes past the end of the path extends the end whole, without its bevel, its
+  negative offset and the trims that stop outside the path. What a trim under it cut into the piece is not given back:
+  an Extend / Cut, or an End Miter that extends, stopped by it before its target is in error, "<profile>: the cut at end
+  A does not reach its target: <trim>, made before it, left that end shorter: change or delete it", and keeps its last
+  shape. An End Miter over a square cut goes on from where that cut left the end, as on a straight piece.
 - `make_drill_hole` takes a bent piece, over one arc or several edges, on its flat faces: the sides of a straight run
   and the flat sides of a bend (see [Holes and cutouts](#holes-and-cutouts)).
-- Notch, Extend / Cut, the pattern of a Cutout and the Interlocks refuse a bent piece for now,
-  over one arc or several edges, as a body or as a target, itself or a Link to it: "... is a bent piece: this tool does
+- Notch, the pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several edges,
+  as a body or as a target, and Extend / Cut refuses it as the target, itself or a Link to it: "... is a bent piece: this tool does
   not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile
   is bent. A Cutout without a pattern works on the flat faces of a profile on one arc, straight in from its sketch; it
   refuses its curved faces, a sketch out of line with the face, and a piece over several edges. Folded Bar takes
@@ -446,7 +457,7 @@ A piece (a Profile, or a trim, cutout or hole made from one) adds:
 | `ends` | `{"A": [...], "B": [...]}`: the treatments of each end, from the profile up: `bevel` (`angle_y`, `angle_x`), `miter` (`boundary`, `angle` from a square cut, `gap`, `extend`), `extend_cut` (`boundary`, `angle`, `gap`), `notch` (`boundary`, `gap`), each with `by`, the object making it. |
 | `unresolved_treatments` | Treatments whose end cannot be read, each with a `reason`. Empty on a well-formed frame. |
 | `cutouts`, `holes` | `{by, type, face, sketch, cut_type}` and `{by, face, vertex, diameter, count, cut_type}`. |
-| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; a bent piece has no one straight axis: its `axes`, `start`, `end` and `path` are None, and its `ends` hold its bevels and miters). |
+| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; a bent piece has no one straight axis: its `axes`, `start`, `end` and `path` are None, and its `ends` hold its bevels, miters and Extend / Cuts). |
 
 **End A** is the end the cut list and the `BevelACut` properties call A: the lower position along the piece's axis
 (`axes.z` runs from A to B). It is not necessarily the first vertex of the path edge: `path.points` tells which path

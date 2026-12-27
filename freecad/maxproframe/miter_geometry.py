@@ -52,6 +52,10 @@ class Member:
         centroid = section.CenterOfMass if section.Faces else section.BoundBox.Center
         return point, inward, centroid
 
+    def far_point(self, at_start):
+        """Section centroid at the far end of the straight run that ends at that end."""
+        return self.end(not at_start)[2]
+
     def section_at(self, at_start):
         """The section moved to one end of the path."""
         _, _, placement = self._end_frame(at_start)
@@ -72,7 +76,7 @@ class MiterPlane:
     """Plane at ``origin`` with unit ``normal`` pointing into the kept member.
 
     ``at_start``: whether it cuts the start of the member path; ``boundary``: the index of the boundary that gives it.
-    Both are None for a plane of another tool.
+    None for a plane of another tool.
     """
 
     def __init__(self, origin, normal, inward, section, at_start=None, boundary=None):
