@@ -69,6 +69,12 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   route=tbd; commit=
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
   neutral axis; the curved inner and outer faces later. route=tbd; commit=
+  T7 is done by the Orquestador session on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
+  - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=
+  - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=
+  - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=
+  - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46). commit=
+  - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
@@ -363,3 +369,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   against is deleted a bent piece keeps its cut, but the lists read it as square (0.0 for 32.5), and a miter over it undid
   the lower cut; it is now a piece in error with its last angles. Approved. CI on 7c390fb: stable shard 3/5 and weekly 1/4
   ran out of time with no failing test (455 and 514 s of tests); stable goes to 6 shards and weekly to 5.
+- L52 (2026-12-27, Orquestador and Curvas): Curvas closes T5b and does T6; Orquestador does T7 and writes locate and carry,
+  which T6 uses. Shared CI shards stay with Curvas. Readings of the parent for T7, not words of the user: a hole stays
+  round in the bent piece (S6, nominal); positions, centering and patterns are measured on the picked face, within its
+  run or bend, and a pattern does not go on past its end.
