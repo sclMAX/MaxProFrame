@@ -390,19 +390,16 @@ class TestCreateProfileApply(unittest.TestCase):
 
                         with patch.object(QtGui.QMessageBox, "exec_", capture_warning):
                             self.assertFalse(getattr(panel, action)())
+                        self.assertEqual(warnings, [])
                         self.assertEqual(
-                            warnings,
-                            [
-                                (
-                                    "Crear perfil" if spanish else "Create Profile",
-                                    (
-                                        "Seleccione aristas o defina la longitud para crear un perfil"
-                                        if spanish
-                                        else "Select Edges or set Length to create a profile"
-                                    ),
-                                )
-                            ],
+                            panel.label_errors.text(),
+                            (
+                                "Seleccione aristas o defina la longitud para crear un perfil"
+                                if spanish
+                                else "Select Edges or set Length to create a profile"
+                            ),
                         )
+                        self.assertTrue(panel.label_errors.isVisibleTo(panel.form[0]))
                         self.assertEqual([obj.Name for obj in doc.Objects], baseline_names)
             finally:
                 if spanish:

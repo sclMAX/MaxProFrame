@@ -67,6 +67,8 @@ _TARGET_FACES = {}
 # (document name, trim name) -> whether the piece a Notch kept at its last recompute reaches the axis start, so
 # reading its end (cut angles, describe) needs no second crossing test.
 _NOTCH_KEPT_START = {}
+# Hidden property of an End Miter of a bent piece: what its last recompute worked out (keep_bent_miters).
+BENT_MITERS = "BentMiters"
 
 
 def _container_placement(obj):
@@ -365,12 +367,36 @@ class BentMember(Member):
 
 def bent_miters(piece):
     """The miters of the End Miters ``piece`` is made of over a bent profile, as Profile.mitered takes them:
-    {end (0: A, 1: B): ([(slope, past)], extended)}. MiterError when what one was mitered against is gone: it keeps its
-    cut, which nothing tells any more."""
+    {end (0: A, 1: B): ([(slope, past)], extended)}.
+
+    Those of its last recompute, as a straight piece has its solid: worked out again, each piece would work out those of
+    its boundaries, and theirs. MiterError when it was never recomputed.
+    """
     if not is_trimmedbody(piece):
         return {}
-    if not piece.TrimmingBoundary:
-        raise MiterError(f"{piece.Label}: what it is trimmed to is gone")
+    if BENT_MITERS not in piece.PropertiesList:
+        raise MiterError(f"{piece.Label}: its miter is not worked out yet, recompute it")
+    found = {}
+    for end, extended, x, y, past in zip(*[iter(getattr(piece, BENT_MITERS))] * 5):
+        found.setdefault(int(end), ([], bool(extended)))[0].append((complex(x, y), past))
+    return found
+
+
+def keep_bent_miters(piece, miters):
+    """Keep ``miters`` (work_out_bent_miters) in ``piece``, saved, undone and copied with its solid: five numbers per
+    plane, in the frame of its end."""
+    if BENT_MITERS not in piece.PropertiesList:
+        piece.addProperty("App::PropertyFloatList", BENT_MITERS, "TrimmedProfile", "", 0, True, True)
+    kept = [
+        (end, extended, slope.real, slope.imag, past)
+        for end, (planes, extended) in miters.items()
+        for slope, past in planes
+    ]
+    setattr(piece, BENT_MITERS, [float(value) for plane in kept for value in plane])
+
+
+def work_out_bent_miters(piece):
+    """The bent_miters of the End Miter ``piece``, from those of its body and of its boundaries."""
     member = BentMember(piece.TrimmedBody)
     found = dict(member.miters)
     for plane in piece.Proxy.miter_planes(piece, member):
@@ -545,7 +571,9 @@ class TrimmedProfile:
         profile = get_profile_from_trimmedbody(fp.TrimmedBody)
         if miter and is_bent(profile):
             # Made again with its ends cut as those of straight bars: no other leg of the piece is touched.
-            fp.Shape, length = profile.Proxy.mitered(profile, bent_miters(fp))
+            miters = work_out_bent_miters(fp)
+            fp.Shape, length = profile.Proxy.mitered(profile, miters)
+            keep_bent_miters(fp, miters)
             self._update_structure_data(fp, length)
             return
 

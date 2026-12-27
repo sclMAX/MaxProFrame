@@ -2,6 +2,7 @@
 
 import math
 import unittest
+from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -10,8 +11,10 @@ import Sketcher  # Registers the native sketch type.
 from miter_helpers import use_language
 from PySide import QtCore, QtWidgets
 
+from freecad.maxproframe import create_profiles_tool
 from freecad.maxproframe.create_profiles_tool import CreateProfileTaskPanel
 from freecad.maxproframe.edit_profile_tool import EditProfileTaskPanel
+from freecad.maxproframe.error_messages import tell
 from freecad.maxproframe.ff_tools import get_param_group
 from freecad.maxproframe.profile_factory import make_profile
 
@@ -24,6 +27,25 @@ TOUCHED = (
     "{}: the section reaches the axis of the bend at {}: the radius is {} mm and the section reaches just as far "
     "toward the center. Make the radius larger or move the section away from the center."
 )
+NOTHING = "Select Edges or set Length to create a profile"
+
+
+def notified():
+    """The messages FreeCAD's notification area lists, once its event loop has run."""
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(100, loop.quit)
+    loop.exec_()
+    menu = Gui.getMainWindow().findChild(QtWidgets.QPushButton, "notificationArea").menu()
+    menu.aboutToShow.emit()
+    (tree,) = menu.findChildren(QtWidgets.QTreeWidget)
+    items = [tree.topLevelItem(index) for index in range(tree.topLevelItemCount())]
+    return [item.text(column) for item in items for column in range(4)]
+
+
+def reported(text):
+    """How many times the Report view has ``text``."""
+    views = Gui.getMainWindow().findChildren(QtWidgets.QTextEdit)
+    return sum(view.toPlainText().count(text) for view in views)
 
 
 class ErrorCase(unittest.TestCase):
@@ -180,6 +202,112 @@ class TestCreateProfilePanel(ErrorCase):
         self.assertEqual(self.shown(panel), [REACHED.format(profile.Label, "Edge1", 100, 120)])
 
 
+class TestCreateProfileOk(ErrorCase):
+    """What stops OK in the panel as FreeCAD opens it, without a window (S4)."""
+
+    def setUp(self):
+        super().setUp()
+        box = patch.object(create_profiles_tool.QtGui.QMessageBox, "exec_")
+        self.window = box.start()
+        self.addCleanup(box.stop)
+        self.sketch = self.arcs(1)
+        self.before = self.state()
+
+    def state(self):
+        return [obj.Name for obj in self.doc.Objects], self.doc.UndoCount
+
+    def open(self):
+        """The panel in the task view, and its OK button."""
+        panel = CreateProfileTaskPanel()
+        Gui.Selection.addObserver(panel)
+        self.addCleanup(Gui.Selection.removeObserver, panel)
+        Gui.Control.showDialog(panel)
+        self.addCleanup(Gui.Control.closeDialog)
+        boxes = Gui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox)
+        (button,) = filter(None, (box.button(QtWidgets.QDialogButtonBox.Ok) for box in boxes))
+        return panel, button
+
+    def shown(self, panel):
+        label = panel.label_errors
+        return label.text() if label.isVisibleTo(panel.form[0]) else None
+
+    def test_nothing_to_make_is_told_in_the_panel_until_there_is_something(self):
+        def set_length(panel):
+            panel.form_proxy.sb_length.setValue(100)
+
+        def select_edge(panel):
+            Gui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge1")
+
+        for action, correct in (("ok", set_length), ("ok", select_edge), ("apply", set_length), ("apply", select_edge)):
+            with self.subTest(action=action, correct=correct.__name__):
+                panel, button = self.open()
+                self.assertIsNone(self.shown(panel))
+                opened = self.state()
+                reports = reported(NOTHING)
+                if action == "ok":
+                    button.click()
+                else:
+                    self.assertFalse(panel.apply())
+
+                self.window.assert_not_called()
+                self.assertTrue(Gui.Control.activeDialog())
+                self.assertEqual(self.shown(panel), NOTHING)
+                self.assertFalse(any(NOTHING in message for message in notified()))
+                self.assertEqual(reported(NOTHING), reports + 1)
+                self.assertEqual(self.state(), opened)
+                self.sketch.touch()
+                self.doc.recompute()
+                self.assertEqual(self.shown(panel), NOTHING)
+                panel.form_proxy.sb_offset_x.setValue(5)
+                self.assertEqual(self.shown(panel), NOTHING)
+
+                correct(panel)
+
+                self.assertEqual(len(panel._objects), 1)
+                self.assertIsNone(self.shown(panel))
+                self.assertEqual(reported(NOTHING), reports + 1)
+                panel.reject()
+                Gui.Control.closeDialog()
+                Gui.Selection.clearSelection()
+                self.assertEqual(self.state(), self.before)
+
+    def failing_ok(self, panel, button, reason, deferred):
+        """Click OK on a profile that fails with ``reason``; the notifications it adds."""
+        text = f"Failed to create profile: {reason}"
+        panel.form_proxy.sb_length.setValue(100)
+        self.assertEqual(len(panel._objects), 1)
+        with (
+            patch.object(panel, "_needs_first_custom_import", return_value=deferred),
+            patch.object(panel, "update_profile", side_effect=RuntimeError(reason)),
+        ):
+            button.click()
+            messages = notified()  # Its event loop runs the deferred OK.
+        self.window.assert_not_called()
+        self.assertEqual(reported(text), 1)
+        self.assertEqual(self.state(), self.before)
+        self.assertFalse(self.doc.HasPendingTransaction)
+        return sum(text in message for message in messages)
+
+    def test_a_failed_creation_is_told_in_the_panel_that_stays_open(self):
+        panel, button = self.open()
+        button.click()
+        self.assertEqual(self.shown(panel), NOTHING)
+
+        self.assertEqual(self.failing_ok(panel, button, "kept open", deferred=False), 0)
+
+        self.assertTrue(Gui.Control.activeDialog())
+        self.assertEqual(self.shown(panel), "Failed to create profile: kept open")
+        self.doc.recompute()
+        self.assertEqual(self.shown(panel), "Failed to create profile: kept open")
+
+    def test_a_failed_creation_is_notified_once_the_panel_is_closed(self):
+        panel, button = self.open()
+
+        self.assertEqual(self.failing_ok(panel, button, "already closed", deferred=True), 1)
+
+        self.assertFalse(Gui.Control.activeDialog())
+
+
 class TestAxisText(ErrorCase):
     def test_it_measures_the_section_where_it_is(self):
         """From the path line toward the center, both numbers; the section is 40 wide, its corners of radius 6."""
@@ -230,17 +358,6 @@ class TestAxisText(ErrorCase):
 
 
 class TestNotification(ErrorCase):
-    def notified(self):
-        """The messages FreeCAD's notification area lists, once its event loop has run."""
-        loop = QtCore.QEventLoop()
-        QtCore.QTimer.singleShot(100, loop.quit)
-        loop.exec_()
-        menu = Gui.getMainWindow().findChild(QtWidgets.QPushButton, "notificationArea").menu()
-        menu.aboutToShow.emit()
-        (tree,) = menu.findChildren(QtWidgets.QTreeWidget)
-        items = [tree.topLevelItem(index) for index in range(tree.topLevelItemCount())]
-        return [item.text(column) for item in items for column in range(4)]
-
     def test_freecad_notifies_each_profile_a_sketch_edit_breaks(self):
         """S3 stands on it: FreeCAD shows them in one box, so the add-on adds no notification of its own."""
         sketch = self.arcs(2)
@@ -250,8 +367,25 @@ class TestNotification(ErrorCase):
             sketch.setDatum(sketch.addConstraint(Sketcher.Constraint("Radius", index, 100)), 15)
         self.doc.recompute()
 
-        shown = self.notified()
+        shown = notified()
         for index, profile in enumerate(profiles, 1):
             text = REACHED.format(profile.Label, f"Edge{index}", 15, 20)
             self.assertEqual(profile.getStatusString(), text)
             self.assertEqual(sum(text in message for message in shown), 1, shown)
+
+    def test_without_a_panel_freecad_notifies_and_the_console_gets_it_once(self):
+        tell("Told without a panel")
+
+        self.assertEqual(sum("Told without a panel" in message for message in notified()), 1)
+        self.assertEqual(reported("Told without a panel"), 1)
+
+    def test_a_panel_shows_it_and_the_console_gets_it_once_without_a_notification(self):
+        label = QtWidgets.QLabel()
+        self.addCleanup(label.deleteLater)
+        label.hide()
+        tell("Told in a panel", label)
+
+        self.assertEqual(label.text(), "Told in a panel")
+        self.assertFalse(label.isHidden())
+        self.assertFalse(any("Told in a panel" in message for message in notified()))
+        self.assertEqual(reported("Told in a panel"), 1)
