@@ -86,7 +86,7 @@ def describe(
       "count", "cut_type"}, from the profile up to this piece.
 
     Fields that cannot be read (no profile under the piece, no shape yet) are None, with a "reason". So are "axes",
-    "start", "end" and "path" of a bent piece, which has no one straight axis; its "ends" are empty.
+    "start", "end" and "path" of a bent piece, which has no one straight axis; its "ends" have its bevels.
 
     "subelement" holds "sub" (as given), "type" ("Face", "Edge" or "Vertex"), "center" (point; the point of a vertex)
     and, for an element of a piece, "nearest_end" ("A" or "B") and "owner" (the piece, a reference). A face adds
@@ -221,6 +221,7 @@ def _piece(obj):
         return data
     if is_bent(profile):
         data.update(reason=BENT_REASON, bound_box=_bound_box(obj, exact=True))
+        _treatments(obj, True, data)
         return data
     to_global = _container_placement(profile).multiply(profile.Placement)
     box = _in_profile_frame(profile, obj, obj.Shape).BoundBox
@@ -273,8 +274,9 @@ def trim_angles_by_end(trim):
     "P" for a Notch (no single angle), "?" when it cannot be read. A cut whose end cannot be read counts at end B.
     """
     profile = get_profile_from_trimmedbody(trim)
-    first_is_a = None
-    if profile is not None and is_profile(profile):
+    # The start of a bent piece is its end A (trimmed_profile.BentMember).
+    first_is_a = True if is_bent(profile) else None
+    if not first_is_a and profile is not None and is_profile(profile):
         first_is_a = _path(profile, _container_placement(profile).multiply(profile.Placement).inverse())[1]
     ends = ([], [])
     for item in reversed(list(piece_stack(trim))):
@@ -301,15 +303,16 @@ def _trim_treatments(item):
     ]
     try:
         if kind == "miter":
-            source, subs = proxy.getTarget(item)
-            edge = source.getSubObject(subs[0])
-            tangent = edge.tangentAt(edge.FirstParameter)
-            # One plane per boundary; a count that differs is an error, not a shorter list.
-            planes = list(zip(entries, proxy.miter_planes(item), strict=True))
-            for entry, plane in planes:
-                entry.update(angle=_number(plane.cut_angle()), extend=bool(item.MiterExtend))
-            # The inward direction of a plane points into the member: along the edge at its first point.
-            return [(entry, plane.inward.dot(tangent) > 0, None) for entry, plane in planes]
+            # One plane per boundary, or two when it meets both ends of a bent piece.
+            extend = bool(item.MiterExtend)
+            return [
+                (
+                    {**entries[plane.boundary], "angle": _number(plane.cut_angle()), "extend": extend},
+                    plane.at_start,
+                    None,
+                )
+                for plane in proxy.miter_planes(item)
+            ]
         # The end a Notch or an Extend / Cut moves is the one it does not keep.
         far_start = proxy.kept_start(item)
         if kind == "extend_cut":

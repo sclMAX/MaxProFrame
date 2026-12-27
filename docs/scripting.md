@@ -158,7 +158,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   still need the Create Profiles panel.
 - Edges of one object joined tangent to each other, with at least one arc among them, make **one bent piece**: one
   Profile whose `Target` lists its edges from end A to end B, in the place of the first of them. `Length` is its
-  developed length, the straights included, and `BendRadii` (mm) and `BendAngles` (degrees) list its bends from end A
+  developed length, the straights included (with bevels, the longest side of the bar before it is bent; `ProfileLength`
+  stays the developed length), and `BendRadii` (mm) and `BendAngles` (degrees) list its bends from end A
   to end B, one value per bend: consecutive arcs of the same radius, sense and plane are one (a profile on a single arc has `BendRadius` and `BendAngle` instead). End A is the end of the path with the
   greatest x, then y, then z, whatever the order and the sense of the edges. `one_piece=False` makes one Profile per
   edge instead: the straights and the bends, to weld. A chain of straight edges always gives one Profile per edge.
@@ -176,10 +177,17 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   leaves the section off that plane.
 - The recompute of a bent profile fails, naming it and the cause, and leaves its shape, length and weight as they were,
   when the section reaches the axis of a bend, the path crosses or overlaps itself, the path is broken or gone or a
-  closed one is opened, `MapPathParameter` is changed, or `AttachmentOffset` moves the piece along its path. Legs that
+  closed one is opened, `MapPathParameter` is changed, or `AttachmentOffset` moves the piece along its path; also when a
+  bevel is set at an end that finishes in a bend, at one whose straight run (`OffsetA`/`OffsetB` included) is shorter
+  than the cut, or on a closed path. Other bevels are cut as on a straight profile along that run. Legs that
   only touch are valid. The two ends of a loop with one sharp corner may overlap at that corner. The text for a section
   that reaches the axis gives the radius and the reach of the section, and is in the language of FreeCAD.
-- End Miter, Notch, Extend / Cut, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now,
+- End Miter takes a piece bent over several edges, as the body and as a boundary, at its ends that finish in a straight
+  run at least as long as the cut; a boundary that meets both ends is given once. It is mitered at the closest ends,
+  and at the other ones only when they are as close, or within half the diagonal of the smaller section. It refuses an
+  end in a bend or on a shorter run, a closed path, a loop with itself, a profile over one arc, a Link to a bent piece
+  and one with holes or cutouts.
+- Notch, Extend / Cut, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now,
   over one arc or several edges, as a body or as a target, itself or a Link to it: "... is a bent piece: this tool does
   not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile
   is bent. A Cutout without a pattern works on the flat faces of a profile on one arc, straight in from its sketch; it
@@ -433,7 +441,7 @@ A piece (a Profile, or a trim, cutout or hole made from one) adds:
 | `ends` | `{"A": [...], "B": [...]}`: the treatments of each end, from the profile up: `bevel` (`angle_y`, `angle_x`), `miter` (`boundary`, `angle` from a square cut, `gap`, `extend`), `extend_cut` (`boundary`, `angle`, `gap`), `notch` (`boundary`, `gap`), each with `by`, the object making it. |
 | `unresolved_treatments` | Treatments whose end cannot be read, each with a `reason`. Empty on a well-formed frame. |
 | `cutouts`, `holes` | `{by, type, face, sketch, cut_type}` and `{by, face, vertex, diameter, count, cut_type}`. |
-| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; a bent piece has no one straight axis: its `axes`, `start`, `end` and `path` are None and its `ends` empty). |
+| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; a bent piece has no one straight axis: its `axes`, `start`, `end` and `path` are None, and its `ends` hold its bevels and miters). |
 
 **End A** is the end the cut list and the `BevelACut` properties call A: the lower position along the piece's axis
 (`axes.z` runs from A to B). It is not necessarily the first vertex of the path edge: `path.points` tells which path

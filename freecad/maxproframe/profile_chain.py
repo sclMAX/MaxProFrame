@@ -17,9 +17,11 @@ import Part
 from freecad.maxproframe._utils import (
     get_profile_from_trimmedbody,
     is_circular_arc,
+    is_extrudedcutout,
     is_profile,
     is_profile_path,
     is_straight_edge,
+    piece_stack,
 )
 from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.miter_geometry import path_end
@@ -330,6 +332,11 @@ class Run:
         else:
             thing.translate(self.ahead * amount)
         return thing
+
+    def carry_frame(self, frame, amount):
+        """The Placement ``frame`` moved ``amount`` along the run, as ``carry`` moves a shape."""
+        turn = App.Rotation(self.axis, math.degrees(amount)) if self.bent else App.Rotation()
+        return App.Placement(self.point(frame.Base, amount), turn.multiply(frame.Rotation))
 
     def point(self, point, amount):
         """``point`` moved ``amount`` along the run."""
@@ -786,6 +793,17 @@ def refuse_bent(piece, error=ValueError):
     problem = bent_problem(piece)
     if problem is not None:
         raise error(problem)
+
+
+def miter_problem(piece, body=None):
+    """Why End Miter cannot take ``piece``, as the body or as a boundary of ``body``; None when it can: a bent piece is
+    mitered at its straight ends, but not one over a single arc, a Link to one, one with holes or cutouts, or a loop with
+    itself."""
+    profile = get_profile_from_trimmedbody(piece)
+    itself = body is not None and get_profile_from_trimmedbody(body) == profile
+    if is_chain(profile) and not itself and not any(map(is_extrudedcutout, piece_stack(piece))):
+        return None
+    return bent_problem(piece)
 
 
 def chain_problem(piece):

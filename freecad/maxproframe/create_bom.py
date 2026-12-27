@@ -319,20 +319,21 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
 
 
 def bend_keys(profiles_data):
-    """{id(row): (length, number)} of the rows ``profiles_data``: equal for the pieces bent alike (``same_bends``).
+    """{id(row): (row, number)} of the rows ``profiles_data``: equal for the pieces bent alike (``same_bends``).
 
-    The length is that of the first of them; a straight piece has its own, and number -1.
+    The row is that of the first of them, whose length and cuts are those of all, also turned end for end; a straight
+    piece has its own, and number -1.
     """
     firsts, keys = [], {}
     for row in profiles_data:
         shape = row.get("bent_shape")
         if shape is None:
-            keys[id(row)] = (row["length"], -1)
+            keys[id(row)] = (row, -1)
             continue
         number = next((i for i, first in enumerate(firsts) if same_bends(first["bent_shape"], shape)), len(firsts))
         if number == len(firsts):
             firsts.append(row)
-        keys[id(row)] = (firsts[number]["length"], number)
+        keys[id(row)] = (firsts[number], number)
     return keys
 
 
@@ -341,13 +342,11 @@ def group_profiles(profiles_data):
     key_func = lambda x: (
         x["parent"],
         x["family"],
-        round(float(bends[id(x)][0]), 1),
+        round(float(bends[id(x)][0]["length"]), 1),
         x["material"],
         x["size_name"],
         # round(float(x["price"]), 1), # TODO: Workaround for Lenght problem
-        x["cut_angle_1"],
-        x["cut_angle_2"],
-        x["ends"],
+        *(bends[id(x)][0][name] for name in ("cut_angle_1", "cut_angle_2", "ends")),
         x["cutout"],
         bends[id(x)][1],
     )
@@ -526,6 +525,13 @@ def larger_angle_first(prof):
     return tuple(sorted((prof["cut_angle_1"], prof["cut_angle_2"]), key=key))
 
 
+def cuts_key(prof, bends):
+    """What tells ``prof`` from the pieces of its ID in the cut list, with ``bends`` the ``bend_keys`` of all: length,
+    bends, angles and ends."""
+    first, number = bends[id(prof)]
+    return first["length"], number, *larger_angle_first(first), first["ends"]
+
+
 def group_stock_parts(stock, bends):
     """(piece, quantity) of each set of identical pieces (ID, length, angles, ends, bends) of ``stock``.
 
@@ -536,7 +542,7 @@ def group_stock_parts(stock, bends):
     groups = {}
     for index, cut_part in enumerate(stock.parts):
         prof = cut_part.obj
-        key = (prof["ID"] or index, *bends[id(prof)], *larger_angle_first(prof), prof["ends"])
+        key = (prof["ID"] or index, *cuts_key(prof, bends))
         groups.setdefault(key, [prof, 0])[1] += 1
     return [tuple(group) for group in groups.values()]
 
@@ -550,7 +556,7 @@ def identical_bars(stocks):
     plans = {}
     for index, stock in enumerate(stocks):
         parts = group_stock_parts(stock, bends)
-        rows = [(prof["ID"], *bends[id(prof)], *larger_angle_first(prof), prof["ends"], qty) for prof, qty in parts]
+        rows = [(prof["ID"], *cuts_key(prof, bends), qty) for prof, qty in parts]
         plans.setdefault(tuple(sorted(rows)), ([], parts))[0].append(index)
     return list(plans.values())
 

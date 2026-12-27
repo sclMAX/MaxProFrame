@@ -57,12 +57,15 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
-  route=worker; commit=f4fc802 (review approved, CI green) + bb4250c + (L30
-  commit; verify pending)
+  route=worker; commit=f4fc802, bb4250c, ea173cb, 051b406, ffd33c5, b5d26c9, b1702a7 (reviews
+  approved)
 - T4b [S7, S8, S9] before the merge of PR #236: a profile on ONE arc is refused by the tools that follow a straight axis,
   as a chain is (L41). route=worker; commit=c977121 (review approved, CI green)
-- T5 [S7] (own PR) shared base bent_axis (end, locate, carry), then bevels and End Miter at the straight ends of a bent
-  piece; end cuts in Length, cut angles, describe and the identity of the lists. route=tbd; commit=
+- T5a [S7, S4] (branch feat/bent-end-cuts) shared base bent_axis; bevels cut at the straight ends of a bent piece; Length,
+  cut angles, Ends mark, describe and the identity of the lists. route=worker; commit=840af56, 5475eac (review
+  approved), and the fixes of L49
+- T5b [S7] (same PR) End Miter with a bent piece as body and as boundary, at its straight ends. route=worker; commit=bf91e66, 6752fc1
+  and the fixes of L52
 - T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
   route=tbd; commit=
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
@@ -336,3 +339,40 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   quarter, shared an ID; each cut is compared by itself now, which also tells three holes turned over apart. RED
   ['1', '1', '1'], GREEN 84 stable and 48 weekly; approved. T1 to T4b are ready to merge as PR #236 (L42); T5 to T7 follow
   in their own PRs.
+- L47 (2026-12-27): PR #236 merged to main (bacaad3) with the user's OK after a green CI on e466e6f. T5 goes on in
+  feat/bent-end-cuts, in two slices.
+- L48 (T5a, gentle-ai-worker): bent_axis.bent_ends gives each end as that of a straight bar along its last run; only that
+  run is cut, as a bar, and sewn to the bends: no boolean touches another leg. A bevel that does not fit in the straight
+  of its end, on a bend or on a closed piece is an error with both lengths. Length: longest side of the straight bar.
+  Lists: angles and Ends of that bar; pieces that are the same turned end for end share a row, with the angles of the
+  first. 22 of 25 new tests RED on the code before; GREEN on stable and weekly; 276 straight shapes and their lists as
+  before. For T6 and T7: _utils.length_along_normal gives a chain its length without bevels.
+- L49 (T5a, native review and gentle-ai-verify on 840af56). Review approved; R3-loop-split-end fixed (5475eac): the
+  beveled ends of a loop may meet at its corner also when drawn as several edges. Verifier: 211 random pieces with the
+  ends of straight profiles, 1800 pairs in the lists without an error, straight profiles and unbeveled pieces as before
+  (0 differences). Fixed: B1, a bevel driven past 60 degrees by an expression was listed at an angle that is not cut
+  (bevel_turns now limits it); F1, a bevel that takes all of the straight of a round section was refused. Left: F2, a
+  piece whose path crosses itself only until its bevel is cut is refused; F3, files of this branch from before T5a list
+  an old bevel until recomputed; a beveled round piece is measured tip to tip, a straight one along its seam.
+- L50 (2026-12-27): PR #242 (errors in the Create Profile panel) merged with the user's OK (a5d62a0). T5b (worker, docs and
+  translations by the parent): a bent piece enters End Miter as a pair of straight bars, one per end (BentMember); its
+  solid is made again with those bars cut (Profile.mitered) and sewn to its bends; joints are found end by end, so a bar
+  that closes a U gives two. 20 new tests, RED on the code before; GREEN on stable and weekly, with 930 tests of miters,
+  trims, lists and chains. Decided: an extended end leaves out its bevel and its negative offset. Still refused: a loop
+  with itself, fingers, tabs, folding, a single arc, an end in a bend.
+- L51 (T5b, native review, reliability lens): R3-deleted-boundary-lists fixed (6752fc1): once the piece it was mitered
+  against is deleted a bent piece keeps its cut, but the lists read it as square (0.0 for 32.5), and a miter over it undid
+  the lower cut; it is now a piece in error with its last angles. Approved. CI on 7c390fb: stable shard 3/5 and weekly 1/4
+  ran out of time with no failing test (455 and 514 s of tests); stable goes to 6 shards and weekly to 5.
+- L52 (T5b, gentle-ai-verify on 7c390fb): 135 random miters as those of the welded pieces (3e-9 in volume), 736 pairs in the
+  lists without an error, 36 straight documents as before. Two blocking findings, fixed: B1, the free end of a short post
+  near the other tip of a U was cut too (post 90 -> 183.8 instead of 98.3): a second joint of two pieces needs ends as close
+  as the first ones, or within half the diagonal of the smaller section; B2, each miter worked out again those of its
+  boundaries, and theirs: End Miter keeps its planes in the hidden property BentMiters. 20 pieces one by one: 54 s to 11 s
+  per recompute, 47 s to 7 s the lists. A miter over one whose boundary was deleted is Valid again, with the right solid;
+  the lists still name the lower one. Left: a post whose free end nearly touches the other leg still gets two joints; a bar
+  in line with a bent piece may get none in the panel when the path is rounded to 3 or 6 decimals.
+- L53 (2026-12-27): work shared with other sessions, coordinated by the session Orquestador at the user's request: T7 in
+  feat/bent-holes (its bent_axis, carry and locate, 2d86e93, are the shared base for T6), E2 in feat/error-popups. Every
+  branch adds its own texts to the .ts files; the .qm files are built again on a rebase. T6 stays here: a trim of a bent
+  piece must leave its own Length, which T7's cutouts read.

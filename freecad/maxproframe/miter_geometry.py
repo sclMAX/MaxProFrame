@@ -69,9 +69,14 @@ class Member:
 
 
 class MiterPlane:
-    """Plane at ``origin`` with unit ``normal`` pointing into the kept member."""
+    """Plane at ``origin`` with unit ``normal`` pointing into the kept member.
 
-    def __init__(self, origin, normal, inward, section):
+    ``at_start``: whether it cuts the start of the member path; ``boundary``: the index of the boundary that gives it.
+    Both are None for a plane of another tool.
+    """
+
+    def __init__(self, origin, normal, inward, section, at_start=None, boundary=None):
+        self.at_start, self.boundary = at_start, boundary
         self.origin = origin
         self.normal = normal
         self.inward = inward
@@ -83,7 +88,8 @@ class MiterPlane:
         return math.degrees(math.acos(cosine))
 
     def shifted(self, distance):
-        return MiterPlane(self.origin + self.normal * distance, self.normal, self.inward, self.section)
+        origin = self.origin + self.normal * distance
+        return MiterPlane(origin, self.normal, self.inward, self.section, self.at_start, self.boundary)
 
     def extension(self, tool="End Miter"):
         """Prism that prolongs the member end past the plane, or None when the end already passes it.
@@ -118,9 +124,9 @@ class MiterPlane:
         return face.extrude(-self.normal * size)
 
 
-def miter_plane(member, other):
-    """Plane that cuts ``member`` where it meets ``other``."""
-    at_start, other_at_start = meeting_ends(member.edge, other.edge)
+def miter_plane(member, other, ends=None, boundary=None):
+    """Plane that cuts ``member`` where it meets ``other``: at their closest ends, or at ``ends`` (as meeting_ends)."""
+    at_start, other_at_start = ends or meeting_ends(member.edge, other.edge)
     _, inward, centroid = member.end(at_start)
     _, other_inward, other_centroid = other.end(other_at_start)
 
@@ -129,7 +135,7 @@ def miter_plane(member, other):
         raise MiterError("End Miter: profiles overlap in the same direction.")
     normal.normalize()
     origin = axes_crossing(centroid, inward, other_centroid, other_inward)
-    return MiterPlane(origin, normal, inward, member.section_at(at_start))
+    return MiterPlane(origin, normal, inward, member.section_at(at_start), at_start, boundary)
 
 
 def real_stretch(edge, shape, base_shape):
@@ -169,7 +175,12 @@ def _reach(shape, start, direction):
 
 
 def path_end(edge, at_start):
-    """Path end point and the unit direction from it into the member."""
+    """Path end point and the unit direction from it into the member.
+
+    ``edge``: the path edge, or the lines a bent piece starts and ends with, as a pair.
+    """
+    if isinstance(edge, tuple):
+        edge = edge[0 if at_start else 1]
     param = edge.FirstParameter if at_start else edge.LastParameter
     tangent = edge.tangentAt(param).normalize()
     return edge.valueAt(param), (tangent if at_start else -tangent)
@@ -180,8 +191,7 @@ def meeting_ends(edge, other):
     pairs = []
     for at_start in (True, False):
         for other_at_start in (True, False):
-            a = edge.valueAt(edge.FirstParameter if at_start else edge.LastParameter)
-            b = other.valueAt(other.FirstParameter if other_at_start else other.LastParameter)
+            a, b = path_end(edge, at_start)[0], path_end(other, other_at_start)[0]
             pairs.append(((a - b).Length, at_start, other_at_start))
     _, at_start, other_at_start = min(pairs, key=lambda pair: pair[0])
     return at_start, other_at_start
