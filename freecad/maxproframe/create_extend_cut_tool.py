@@ -208,8 +208,7 @@ def make_extend_cut_profile(
 def _can_be_judged(body, target):
     """Whether which end of ``body`` goes to ``target`` can be told before a recompute: both were recomputed since the
     last change of what they are made from, and no trim of ``body`` is in error."""
-    profile = _base_profile(body)
-    sources = (profile, *profile.OutListRecursive, target, *target.OutListRecursive)
+    sources = (body, *body.OutListRecursive, target, *target.OutListRecursive)
     return all(link.isValid() for link in _trim_chain(body)) and not any("Touched" in obj.State for obj in sources)
 
 

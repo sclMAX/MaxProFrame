@@ -336,6 +336,17 @@ class TestTheEndCutIsKept(TrimCase):
         self.doc.recompute()
         self.assert_kept(trim)
 
+    def test_by_script_before_a_recompute(self):
+        """What changed under it since, the target of another trim too, leaves the end to the recompute."""
+        first = make_extend_cut_profile(self.hook, (self.beam, ()))
+        self.assertNotEqual(first.KeepEnd, "Auto")
+        self.doc.recompute()
+        other = self.bar(App.Vector(-500, -300, 0), App.Vector(500, -300, 0))
+        self.assertNotEqual(make_extend_cut_profile(first, (other, ())).KeepEnd, "Auto")
+        self.doc.recompute()
+        self.beam.Target[0].Shape = self.straight.translated(App.Vector(0, 40, 0))
+        self.assertEqual(make_extend_cut_profile(first, (other, ())).KeepEnd, "Auto")
+
     def test_by_the_panel(self):
         panel = ExtendCutTaskPanel([(self.beam, ("",)), (self.hook, ("",))])
         self.addCleanup(lambda: panel._closed or panel.reject())
