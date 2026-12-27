@@ -122,9 +122,11 @@ def cut_ends(obj):
     bent = bent_profile(obj)
     if bent is not None:
         piece = obj if is_trimmedbody(obj) else bent
+        gone = is_trimmedbody(obj) and not obj.TrimmingBoundary  # What it is mitered against: it is in error.
         try:
-            cuts = bent_cuts(obj) if bent.isValid() and obj.isValid() else ()  # Else its cuts may be those refused.
-        except (ValueError, RuntimeError, Part.OCCError):  # What it is mitered against is gone or in error.
+            # In error, its cuts may be those refused.
+            cuts = bent_cuts(obj) if bent.isValid() and obj.isValid() and not gone else ()
+        except (ValueError, RuntimeError, Part.OCCError):  # One of its miters was never recomputed.
             cuts = ()
         if [len(planes) for planes in cuts] != [1, 1]:
             return piece.CuttingAngleA, piece.CuttingAngleB, ""
