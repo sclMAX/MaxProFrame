@@ -45,7 +45,12 @@ class TestLibraryDXFImport(unittest.TestCase):
         Gui.updateLocale()
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        self.warning = self.stack.enter_context(patch.object(QtWidgets.QMessageBox, "warning"))
+        windows = Mock()
+        self.stack.enter_context(
+            patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows)
+        )
+        # Every reason is told in the status line or in the review.
+        self.addCleanup(windows.assert_not_called)
         self.stack.enter_context(
             patch.object(QtWidgets.QMessageBox, "question", return_value=QtWidgets.QMessageBox.Discard)
         )
@@ -182,7 +187,7 @@ class TestLibraryDXFImport(unittest.TestCase):
         with patch.object(ui, "inspect_dxf", side_effect=ValueError("Unknown DXF entity")):
             self.dialog.btn_import_dxf.click()
         self.assert_unchanged()
-        self.assertEqual(self.warning.call_args.args[2], "No se pudo importar el DXF: Unknown DXF entity")
+        self.assertEqual(self.dialog.lbl_status.text(), "No se pudo importar el DXF: Unknown DXF entity")
 
         def broken(path, doc, unit_override):
             doc.addObject("PartDesign::Feature", "Partial")
@@ -190,21 +195,22 @@ class TestLibraryDXFImport(unittest.TestCase):
 
         self.assertIsNone(self.start(importer=broken))
         self.assert_unchanged()
-        self.assertEqual(self.warning.call_args.args[2], "No se pudo importar el DXF: Native failure")
+        self.assertEqual(self.dialog.lbl_status.text(), "No se pudo importar el DXF: Native failure")
         review = self.start()
         review.le_code.setText("A")
         with patch.object(ui, "save_section_asset", side_effect=OSError("Asset failure")):
             review.btn_add.click()
         self.assertEqual(self.snapshot(), self.before)
         self.assertTrue(review.isVisible())
-        self.assertEqual(self.warning.call_args.args[2], "No se pudo agregar la sección: Asset failure")
+        self.assertTrue(review.label_errors.isVisible())
+        self.assertEqual(review.label_errors.text(), "No se pudo agregar la sección: Asset failure")
         review.reject()
         self.assert_unchanged()
 
     def test_viewport_failure_preserves_library_and_manager_visibility(self):
         self.gui_doc.activeView = Mock(side_effect=RuntimeError("Viewport failed"))
         self.assertIsNone(self.start())
-        self.assertEqual(self.warning.call_args.args[2], "No se pudo importar el DXF: Viewport failed")
+        self.assertEqual(self.dialog.lbl_status.text(), "No se pudo importar el DXF: Viewport failed")
         self.assert_unchanged()
         self.assertTrue(self.dialog.isVisible())
 
@@ -213,7 +219,8 @@ class TestLibraryDXFImport(unittest.TestCase):
         review.le_code.setText("WriteFail")
         with patch.object(ui.App, "newDocument", side_effect=OSError("Disk unavailable")):
             review.btn_add.click()
-        self.assertEqual(self.warning.call_args.args[2], "No se pudo agregar la sección: Disk unavailable")
+        self.assertTrue(review.label_errors.isVisible())
+        self.assertEqual(review.label_errors.text(), "No se pudo agregar la sección: Disk unavailable")
         self.assertEqual(self.snapshot(), self.before)
         self.assertIs(self.dialog._dxf_review, review)
         self.assertTrue(review.isVisible())
@@ -341,8 +348,9 @@ class TestLibraryDXFImport(unittest.TestCase):
         review.le_code.setText(" ")
         review.le_description.setText("Rejected description")
         review.btn_add.click()
+        self.assertTrue(review.label_errors.isVisible())
         self.assertEqual(
-            self.warning.call_args.args[2], "No se pudo agregar la sección: Introduzca un código de tamaño no vacío."
+            review.label_errors.text(), "No se pudo agregar la sección: Introduzca un código de tamaño no vacío."
         )
         self.assertEqual(self.snapshot(), self.before)
         self.assertIs(self.dialog._dxf_review, review)
@@ -355,8 +363,9 @@ class TestLibraryDXFImport(unittest.TestCase):
         review.btn_add.click()
         self.assertEqual(self.snapshot(), before)
         self.assertIs(self.dialog._dxf_review, review)
+        self.assertTrue(review.label_errors.isVisible())
         self.assertEqual(
-            self.warning.call_args.args[2],
+            review.label_errors.text(),
             "No se pudo agregar la sección: Códigos de medida duplicados encontrados: A. "
             "Cada medida debe tener un código único.",
         )
@@ -432,7 +441,7 @@ class TestLibraryDXFImport(unittest.TestCase):
         path = fixture.source(poly(RECT), units=6)
         self.picker.return_value = (str(path), "")
         review = self.start(importer=import_dxf_section)
-        self.assertIsNotNone(review, "Captured warnings: %s" % (self.warning.call_args_list,))
+        self.assertIsNotNone(review, self.dialog.lbl_status.text())
         self.assertTrue(review.sketch.FullyConstrained)
         self.assertAlmostEqual(review.sketch.Shape.BoundBox.XLength, 8)
         review.le_code.setText("Native")

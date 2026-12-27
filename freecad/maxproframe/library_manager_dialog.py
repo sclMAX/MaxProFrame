@@ -10,6 +10,7 @@ from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe.dxf_section_dialog import DXFSectionReview, DXFUnitsDialog
 from freecad.maxproframe.dxf_section_import import import_dxf_section, inspect_dxf
+from freecad.maxproframe.error_messages import tell
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
     PROFILEIMAGES_PATH,
@@ -702,6 +703,10 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         bottom_layout = QtWidgets.QHBoxLayout()
         self.lbl_status = QtWidgets.QLabel("")
         self.lbl_status.setStyleSheet("font-weight: bold;")
+        # Codes, paths and names of the user are told here: neither markup nor a reason to widen the window.
+        self.lbl_status.setTextFormat(QtCore.Qt.PlainText)
+        self.lbl_status.setWordWrap(True)
+        self.lbl_status.setMinimumWidth(1)
         bottom_layout.addWidget(self.lbl_status, 1)
 
         self.btn_save = QtWidgets.QPushButton(translate("MaxProFrame", "Save Changes"))
@@ -774,12 +779,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             libs = self.manager.list_libraries()
         except Exception as err:
-            QtWidgets.QMessageBox.critical(
-                self,
-                translate("MaxProFrame", "Error"),
-                translate("MaxProFrame", "Failed to load libraries: %s") % str(err),
-            )
-            self._set_status(translate("MaxProFrame", "Error loading libraries: %s") % str(err), is_error=True)
+            self._tell(translate("MaxProFrame", "Error loading libraries: %s") % str(err))
             return False
 
         renamed = {lib["name"]: self._renamed_library_notice(lib) for lib in libs if lib.get("library_name")}
@@ -874,7 +874,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             try:
                 self._commit_current_family_edits()
             except ValueError as e:
-                QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Warning"), str(e))
+                self._tell(str(e), is_warning=True)
 
         reply = QtWidgets.QMessageBox.question(
             self,
@@ -916,15 +916,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             new_data = self.manager.get_library(lib_meta["name"])
         except Exception as e:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Error"),
-                translate("MaxProFrame", "Error loading library '%s': %s") % (lib_meta["name"], str(e)),
-            )
-            self._set_status(
-                translate("MaxProFrame", "Error loading library '%s': %s") % (lib_meta["name"], str(e)),
-                is_error=True,
-            )
+            self._tell(translate("MaxProFrame", "Error loading library '%s': %s") % (lib_meta["name"], str(e)))
             if getattr(self, "_in_refresh", False):
                 self._refresh_load_error = e
             if previous:
@@ -998,6 +990,14 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         self.lbl_status.setProperty("is_warning", bool(is_warning))
         self.lbl_status.setText(text)
 
+    def _tell(self, text, is_warning=False):
+        """Tell what stopped an action where the user is looking: the profile editor covers the manager while it is up."""
+        if self._profile_editor is not None:
+            tell(text, self._profile_editor.label_errors)
+            return
+        self._set_status(text, is_error=not is_warning, is_warning=is_warning)
+        tell(text, self.lbl_status)
+
     def _get_family_display_name(self, family_key, family_data=None):
         if not family_key:
             return ""
@@ -1062,7 +1062,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             self._commit_current_family_edits()
         except ValueError as e:
-            QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Warning"), str(e))
+            self._tell(str(e), is_warning=True)
             if previous:
                 self.list_families.blockSignals(True)
                 self.list_families.setCurrentItem(previous)
@@ -1084,13 +1084,16 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             self._commit_current_family_edits()
         except ValueError as e:
-            QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Warning"), str(e))
+            self._tell(str(e), is_warning=True)
             if self.current_family:
                 self.list_families.blockSignals(True)
+                # Going back would commit again and tell it twice.
+                self.combo_family.blockSignals(True)
                 prev_idx = self.combo_family.findText(self.current_family)
                 if prev_idx >= 0:
                     self.combo_family.setCurrentIndex(prev_idx)
                     self.list_families.setCurrentRow(prev_idx)
+                self.combo_family.blockSignals(False)
                 self.list_families.blockSignals(False)
             return
 
@@ -1613,11 +1616,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 dlg.get_destination(), name, data=default_data, material=mat, density=dens
             )
         except (FileExistsError, ValueError, OSError) as err:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Error"),
-                translate("MaxProFrame", "Could not create library '%s': %s") % (name, str(err)),
-            )
+            self._tell(translate("MaxProFrame", "Could not create library '%s': %s") % (name, str(err)))
             return
 
         if not self.refresh_libraries(select_name=name):
@@ -1635,11 +1634,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             meta = self.manager.import_library_zip(archive)
         except Exception as err:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Error"),
-                translate("MaxProFrame", "Could not import library: %s") % str(err),
-            )
+            self._tell(translate("MaxProFrame", "Could not import library: %s") % str(err))
             return
         if self.refresh_libraries(select_name=meta["name"]):
             self._set_status(translate("MaxProFrame", "Library '%s' imported successfully.") % meta["name"])
@@ -1671,11 +1666,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             self.manager.export_library_zip(name, archive)
         except Exception as err:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Error"),
-                translate("MaxProFrame", "Could not export library '%s': %s") % (name, str(err)),
-            )
+            self._tell(translate("MaxProFrame", "Could not export library '%s': %s") % (name, str(err)))
             return
         self._set_status(translate("MaxProFrame", "Library '%s' exported successfully.") % name)
 
@@ -1692,11 +1683,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             meta = self.manager.register_folder_library(folder_path)
         except Exception as err:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Error"),
-                translate("MaxProFrame", "Could not register folder library: %s") % str(err),
-            )
+            self._tell(translate("MaxProFrame", "Could not register folder library: %s") % str(err))
             return
 
         reg_name = meta.get("name") if isinstance(meta, dict) else None
@@ -1743,11 +1730,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                     target_folder_path=dlg.get_destination(),
                 )
             except (FileExistsError, ValueError, OSError) as err:
-                QtWidgets.QMessageBox.warning(
-                    self,
-                    translate("MaxProFrame", "Error"),
-                    translate("MaxProFrame", "Could not duplicate library '%s': %s") % (source_name, str(err)),
-                )
+                self._tell(translate("MaxProFrame", "Could not duplicate library '%s': %s") % (source_name, str(err)))
                 return
 
             if not self.refresh_libraries(select_name=new_name):
@@ -1784,11 +1767,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             try:
                 self.manager.unregister_folder_library(folder_path or name)
             except Exception as e:
-                QtWidgets.QMessageBox.warning(
-                    self,
-                    translate("MaxProFrame", "Error"),
-                    translate("MaxProFrame", "Could not unregister folder library '%s': %s") % (name, str(e)),
-                )
+                self._tell(translate("MaxProFrame", "Could not unregister folder library '%s': %s") % (name, str(e)))
                 return
 
             self.is_dirty = False
@@ -1806,11 +1785,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 try:
                     self.manager.delete_user_library(name)
                 except Exception as e:
-                    QtWidgets.QMessageBox.warning(
-                        self,
-                        translate("MaxProFrame", "Error"),
-                        translate("MaxProFrame", "Could not delete library '%s': %s") % (name, str(e)),
-                    )
+                    self._tell(translate("MaxProFrame", "Could not delete library '%s': %s") % (name, str(e)))
                     return
 
                 self.is_dirty = False
@@ -1840,14 +1815,13 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 fillet_label = (
                     translate("MaxProFrame", "With Fillet") if with_fillet else translate("MaxProFrame", "No Fillet")
                 )
-                QtWidgets.QMessageBox.warning(
-                    self,
-                    translate("MaxProFrame", "Warning"),
+                self._tell(
                     translate(
                         "MaxProFrame",
                         "A family variant for '%s' (%s) already exists in this library.",
                     )
                     % (translate("MaxProFrame", canonical_family), fillet_label),
+                    is_warning=True,
                 )
                 return
 
@@ -1865,14 +1839,13 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             fillet_label = (
                 translate("MaxProFrame", "With Fillet") if with_fillet else translate("MaxProFrame", "No Fillet")
             )
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Warning"),
+            self._tell(
                 translate(
                     "MaxProFrame",
                     "A family variant for '%s' (%s) already exists in this library.",
                 )
                 % (translate("MaxProFrame", canonical_family), fillet_label),
+                is_warning=True,
             )
             return
 
@@ -1883,8 +1856,9 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             "fillet": with_fillet,
             "sizes": {},
         }
-        self._populate_families(select_family=new_family_key)
+        # First, or it would replace the reason why the current family cannot be left.
         self._mark_dirty()
+        self._populate_families(select_family=new_family_key)
 
     def _on_delete_family(self):
         if not self._has_list_selection(self.list_families):
@@ -2008,15 +1982,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
                     resolve_and_validate_asset_path(folder_path, ap)
                 except Exception as err:
-                    QtWidgets.QMessageBox.warning(
-                        self,
-                        translate("MaxProFrame", "Error"),
-                        translate("MaxProFrame", "Cannot delete size with invalid asset path: %s") % str(err),
-                    )
-                    self._set_status(
-                        translate("MaxProFrame", "Cannot delete size with invalid asset path: %s") % str(err),
-                        is_error=True,
-                    )
+                    self._tell(translate("MaxProFrame", "Cannot delete size with invalid asset path: %s") % str(err))
                     return
             self._staged_deleted_assets.add(ap)
 
@@ -2032,11 +1998,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         """Calculates theoretical linear weight for selected row or all rows."""
         row = self.table_sizes.currentRow()
         if row < 0:
-            QtWidgets.QMessageBox.information(
-                self,
-                translate("MaxProFrame", "Information"),
-                translate("MaxProFrame", "Select a row to calculate weight."),
-            )
+            self._tell(translate("MaxProFrame", "Select a row to calculate weight."), is_warning=True)
             return
 
         # Prompt for material density
@@ -2095,10 +2057,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             self._mark_dirty()
             self._set_status(translate("MaxProFrame", "Calculated weight: %s kg/m (%s)") % (calc_weight, mat_key))
         except Exception as e:
-            QtWidgets.QMessageBox.warning(
-                self, translate("MaxProFrame", "Error"), translate("MaxProFrame", "Could not calculate weight: %s") % e
-            )
-            self._set_status(translate("MaxProFrame", "Error calculating weight: %s") % e, is_error=True)
+            self._tell(translate("MaxProFrame", "Error calculating weight: %s") % e)
 
     def _on_save_library(self):
         if not self.current_lib_meta or not self.current_lib_meta["is_user"]:
@@ -2117,8 +2076,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             self._commit_current_family_edits()
         except ValueError as e:
-            QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Error"), str(e))
-            self.lbl_status.setText(str(e))
+            self._tell(str(e))
             return
 
         lib_name = self.current_lib_meta["name"]
@@ -2137,12 +2095,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                     try:
                         resolve_and_validate_asset_path(folder_path, ap)
                     except Exception as err:
-                        QtWidgets.QMessageBox.warning(
-                            self,
-                            translate("MaxProFrame", "Error"),
-                            translate("MaxProFrame", "Error saving library: %s") % str(err),
-                        )
-                        self._set_status(translate("MaxProFrame", "Error saving library: %s") % str(err), is_error=True)
+                        self._tell(translate("MaxProFrame", "Error saving library: %s") % str(err))
                         return
 
                 # Pre-validate all remaining asset paths before writing manifest
@@ -2158,15 +2111,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                                     try:
                                         resolve_and_validate_asset_path(folder_path, ap)
                                     except Exception as err:
-                                        QtWidgets.QMessageBox.warning(
-                                            self,
-                                            translate("MaxProFrame", "Error"),
-                                            translate("MaxProFrame", "Error saving library: %s") % str(err),
-                                        )
-                                        self._set_status(
-                                            translate("MaxProFrame", "Error saving library: %s") % str(err),
-                                            is_error=True,
-                                        )
+                                        self._tell(translate("MaxProFrame", "Error saving library: %s") % str(err))
                                         return
 
                 self.manager.save_folder_library(
@@ -2188,12 +2133,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             self.is_dirty = False
             self._set_status(translate("MaxProFrame", "Library '%s' saved successfully.") % lib_name)
         except Exception as e:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Error"),
-                translate("MaxProFrame", "Error saving library: %s") % str(e),
-            )
-            self._set_status(translate("MaxProFrame", "Error saving library: %s") % str(e), is_error=True)
+            self._tell(translate("MaxProFrame", "Error saving library: %s") % str(e))
 
     def _update_section_buttons(self):
         is_user = bool(self.current_lib_meta and self.current_lib_meta.get("is_user"))
@@ -2232,10 +2172,9 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if not self.current_lib_meta or not self.current_lib_meta.get("is_user"):
             return
         if not self.current_lib_meta.get("is_folder") or not self.current_lib_meta.get("folder_path"):
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Warning"),
+            self._tell(
                 translate("MaxProFrame", "Custom section capture is only available for folder libraries."),
+                is_warning=True,
             )
             return
 
@@ -2331,10 +2270,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             return
         # Resolve an existing sketch edit explicitly before starting another owned document.
         if self._active_edit_session is not None:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Warning"),
-                translate("MaxProFrame", "Finish the active section edit before importing DXF."),
+            self._tell(
+                translate("MaxProFrame", "Finish the active section edit before importing DXF."), is_warning=True
             )
             return
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
@@ -2377,11 +2314,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 App.closeDocument(doc.Name)
             if previous_doc in App.listDocuments():
                 App.setActiveDocument(previous_doc)
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Import DXF"),
-                translate("MaxProFrame", "Could not import DXF: %s") % str(err),
-            )
+            self._tell(translate("MaxProFrame", "Could not import DXF: %s") % str(err))
 
     def _add_dxf_section(self, code):
         review = self._dxf_review
@@ -2391,6 +2324,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if os.path.realpath(meta.get("folder_path", "")) != review.library_root:
             self._cancel_dxf_review()
             return
+        review.label_errors.hide()
         try:
             if not code:
                 raise ValueError(translate("MaxProFrame", "Enter a non-empty size code."))
@@ -2415,11 +2349,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             # No catalog/family/dirty changes until all validation and native serialization succeed.
             asset_meta = save_section_asset(meta["folder_path"], review.sketch, name=code)
         except Exception as err:
-            QtWidgets.QMessageBox.warning(
-                review,
-                translate("MaxProFrame", "Import DXF"),
-                translate("MaxProFrame", "Could not add section: %s") % str(err),
-            )
+            tell(translate("MaxProFrame", "Could not add section: %s") % str(err), review.label_errors)
             return
         self._staged_new_assets.add(asset_meta["asset_path"])
         self._activate_custom_section_family()
@@ -2460,11 +2390,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
         row = self.table_sizes.currentRow()
         if row < 0:
-            QtWidgets.QMessageBox.information(
-                self,
-                translate("MaxProFrame", "Information"),
-                translate("MaxProFrame", "Select a section row to edit."),
-            )
+            self._tell(translate("MaxProFrame", "Select a section row to edit."), is_warning=True)
             return
 
         size_item = self.table_sizes.item(row, 0)
@@ -2473,10 +2399,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
         size_props = size_item.data(QtCore.Qt.UserRole)
         if not isinstance(size_props, dict) or "asset_path" not in size_props:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Warning"),
-                translate("MaxProFrame", "Selected row does not have a linked section geometry asset."),
+            self._tell(
+                translate("MaxProFrame", "Selected row does not have a linked section geometry asset."), is_warning=True
             )
             return
 
@@ -2488,11 +2412,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             resolve_and_validate_asset_path(folder_path, asset_path)
         except Exception as err:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Security Warning"),
-                translate("MaxProFrame", "Invalid asset path: %s") % str(err),
-            )
+            self._tell(translate("MaxProFrame", "Invalid asset path: %s") % str(err))
             return
 
         # Close any previous active session and watcher
@@ -2516,11 +2436,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             session.open()
         except Exception as err:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Error"),
-                translate("MaxProFrame", "Failed to open section for editing: %s") % str(err),
-            )
+            self._tell(translate("MaxProFrame", "Failed to open section for editing: %s") % str(err))
             return
 
         # Attempt entering Sketcher and activating sketch edit mode in GUI only when dialog is visible
@@ -2560,11 +2476,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             except Exception as err:
                 session.close(discard_uncommitted=True)
                 self._detach_sketch_edit_watcher()
-                QtWidgets.QMessageBox.warning(
-                    self,
-                    translate("MaxProFrame", "Error"),
-                    translate("MaxProFrame", "Failed to open section for editing: %s") % str(err),
-                )
+                self._tell(translate("MaxProFrame", "Failed to open section for editing: %s") % str(err))
                 return
 
         self._active_edit_session = session
@@ -2619,10 +2531,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         self._detach_sketch_edit_watcher()
         self._is_hidden_for_sketch_edit = False
         if self._active_edit_session is None:
-            QtWidgets.QMessageBox.information(
-                self,
-                translate("MaxProFrame", "Information"),
-                translate("MaxProFrame", "No active section edit session. Click 'Edit Section' first."),
+            self._tell(
+                translate("MaxProFrame", "No active section edit session. Click 'Edit Section' first."), is_warning=True
             )
             return
 
@@ -2631,19 +2541,11 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         # Verify library context still matches
         current_folder = self.current_lib_meta.get("folder_path") if self.current_lib_meta else None
         if not current_folder or os.path.realpath(current_folder) != os.path.realpath(session.library_root):
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Warning"),
-                translate("MaxProFrame", "Active edit session belongs to a different library."),
-            )
+            self._tell(translate("MaxProFrame", "Active edit session belongs to a different library."), is_warning=True)
             return
 
         if self.current_family != session.family:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Warning"),
-                translate("MaxProFrame", "Active edit session belongs to a different family."),
-            )
+            self._tell(translate("MaxProFrame", "Active edit session belongs to a different family."), is_warning=True)
             return
 
         # Validate stable original row identity via persistent_index (Blocker E2)
@@ -2677,11 +2579,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         try:
             result = session.apply(density_g_cm3=density)
         except Exception as err:
-            QtWidgets.QMessageBox.warning(
-                self,
-                translate("MaxProFrame", "Error"),
-                translate("MaxProFrame", "Failed to apply section edit: %s") % str(err),
-            )
+            self._tell(translate("MaxProFrame", "Failed to apply section edit: %s") % str(err))
             return
 
         size_item = self.table_sizes.item(target_row, 0)

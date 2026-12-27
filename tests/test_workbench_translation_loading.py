@@ -1,4 +1,4 @@
-"""Tests for native FreeCAD workbench translation loading and Spanish warning dialogs."""
+"""Tests for native FreeCAD workbench translation loading and Spanish warnings."""
 
 import os
 import shutil
@@ -23,7 +23,7 @@ except ImportError:
 
 @unittest.skipUnless(HAS_FREECAD_GUI, "Native FreeCAD Qt GUI runtime required")
 class TestWorkbenchTranslationLoading(unittest.TestCase):
-    """Verifies that native FreeCAD translation discovery loads catalogs and translates dialogs."""
+    """Verifies that native FreeCAD translation discovery loads catalogs and translates panels."""
 
     @classmethod
     def setUpClass(cls):
@@ -126,23 +126,25 @@ class TestWorkbenchTranslationLoading(unittest.TestCase):
                 panel.form_proxy.sb_length.setValue(0.0)
 
                 # Warning on apply()
-                self.captured_dialogs.clear()
+                panel.label_errors.clear()
                 result_apply = panel.apply()
                 self.assertFalse(result_apply)
+                self.assertEqual(self.captured_dialogs, [])
                 self.assertEqual(
-                    self.captured_dialogs,
-                    [("Crear perfil", "Seleccione aristas o defina la longitud para crear un perfil")],
+                    panel.label_errors.text(), "Seleccione aristas o defina la longitud para crear un perfil"
                 )
+                self.assertTrue(panel.label_errors.isVisibleTo(panel.form[0]))
                 self.assertEqual([o.Name for o in doc.Objects], baseline_objects)
 
                 # Warning on accept()
-                self.captured_dialogs.clear()
+                panel.label_errors.clear()
                 result_accept = panel.accept()
                 self.assertFalse(result_accept)
+                self.assertEqual(self.captured_dialogs, [])
                 self.assertEqual(
-                    self.captured_dialogs,
-                    [("Crear perfil", "Seleccione aristas o defina la longitud para crear un perfil")],
+                    panel.label_errors.text(), "Seleccione aristas o defina la longitud para crear un perfil"
                 )
+                self.assertTrue(panel.label_errors.isVisibleTo(panel.form[0]))
                 self.assertEqual([o.Name for o in doc.Objects], baseline_objects)
 
     def test_the_maxproframe_menus_and_toolbars_are_named_in_english_in_spanish(self):
@@ -211,23 +213,21 @@ class TestWorkbenchTranslationLoading(unittest.TestCase):
         panel.form_proxy.sb_length.setValue(0.0)
 
         # Warning on apply()
-        self.captured_dialogs.clear()
+        panel.label_errors.clear()
         result_apply = panel.apply()
         self.assertFalse(result_apply)
-        self.assertEqual(
-            self.captured_dialogs,
-            [("Create Profile", "Select Edges or set Length to create a profile")],
-        )
+        self.assertEqual(self.captured_dialogs, [])
+        self.assertEqual(panel.label_errors.text(), "Select Edges or set Length to create a profile")
+        self.assertTrue(panel.label_errors.isVisibleTo(panel.form[0]))
         self.assertEqual([o.Name for o in doc.Objects], baseline_objects)
 
         # Warning on accept()
-        self.captured_dialogs.clear()
+        panel.label_errors.clear()
         result_accept = panel.accept()
         self.assertFalse(result_accept)
-        self.assertEqual(
-            self.captured_dialogs,
-            [("Create Profile", "Select Edges or set Length to create a profile")],
-        )
+        self.assertEqual(self.captured_dialogs, [])
+        self.assertEqual(panel.label_errors.text(), "Select Edges or set Length to create a profile")
+        self.assertTrue(panel.label_errors.isVisibleTo(panel.form[0]))
         self.assertEqual([o.Name for o in doc.Objects], baseline_objects)
 
 

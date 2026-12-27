@@ -4,7 +4,7 @@ import os
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 try:
     from PySide import QtCore, QtGui, QtWidgets
@@ -74,6 +74,13 @@ class TestFolderLibraryDialog(unittest.TestCase):
 
         with patch.object(QtWidgets.QMessageBox, "question", side_effect=discard_owned_changes):
             self.assertTrue(dialog.close())
+
+    def assert_told(self, dialog, template, *names):
+        """The status line has ``template`` as an error, ending in the reason the library manager gave."""
+        start = translate("MaxProFrame", template) % (*names, "")
+        self.assertTrue(dialog.lbl_status.text().startswith(start), dialog.lbl_status.text())
+        self.assertGreater(len(dialog.lbl_status.text()), len(start))
+        self.assertTrue(dialog.lbl_status.property("is_error"))
 
     def test_import_menu_action_wiring_and_cancel_preserve_state(self):
         # Deterministic QAction wiring only. Mouse popup behavior is manual
@@ -147,16 +154,21 @@ class TestFolderLibraryDialog(unittest.TestCase):
         with open(invalid, "wb") as stream:
             stream.write(b"not a ZIP")
         for path in ("", invalid):
+            windows = Mock()
             with (
                 self.subTest(path=path),
                 patch.object(QtWidgets.QFileDialog, "getOpenFileName", return_value=(path, "")),
-                patch.object(QtWidgets.QMessageBox, "warning") as warning,
+                patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows),
             ):
                 dialog._on_import_library()
             self.assertEqual(dialog.current_lib_data, initial)
             self.assertEqual(registry_bytes(), registry_before)
             self.assertEqual(os.listdir(self.user_dir), [])
-            self.assertEqual(warning.call_count, bool(path))
+            windows.assert_not_called()
+            if path:
+                self.assert_told(dialog, "Could not import library: %s")
+            else:
+                self.assertEqual(dialog.lbl_status.text(), "")
 
     def test_export_saved_custom_and_stock_guard(self):
         folder = os.path.join(self.test_root, "exportable")
@@ -171,12 +183,14 @@ class TestFolderLibraryDialog(unittest.TestCase):
         self.assertTrue(os.path.isfile(output))
         with open(output, "rb") as stream:
             before = stream.read()
+        windows = Mock()
         with (
             patch.object(QtWidgets.QFileDialog, "getSaveFileName", return_value=(output, "")),
-            patch.object(QtWidgets.QMessageBox, "warning") as warning,
+            patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows),
         ):
             dialog._on_export_library()
-        warning.assert_called_once()
+        windows.assert_not_called()
+        self.assert_told(dialog, "Could not export library '%s': %s", "Exportable")
         with open(output, "rb") as stream:
             self.assertEqual(stream.read(), before)
         dialog.refresh_libraries(select_name="StockSteel")
@@ -205,20 +219,18 @@ class TestFolderLibraryDialog(unittest.TestCase):
             }
 
         before = hashes()
+        windows = Mock()
         with (
             patch.object(QtWidgets.QMessageBox, "question", return_value=QtWidgets.QMessageBox.Save),
             patch.object(self.manager, "save_folder_library", side_effect=OSError("disk full")),
-            patch.object(QtWidgets.QMessageBox, "warning") as warning,
+            patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows),
             patch.object(QtWidgets.QFileDialog, "getSaveFileName") as picker,
             patch.object(self.manager, "export_library_zip") as export,
         ):
             dialog.btn_export_lib.click()
-        warning.assert_called_once()
-        warning.assert_called_once_with(
-            dialog,
-            translate("MaxProFrame", "Error"),
-            translate("MaxProFrame", "Error saving library: %s") % "disk full",
-        )
+        windows.assert_not_called()
+        self.assertEqual(dialog.lbl_status.text(), translate("MaxProFrame", "Error saving library: %s") % "disk full")
+        self.assertTrue(dialog.lbl_status.property("is_error"))
         picker.assert_not_called()
         export.assert_not_called()
         self.assertTrue(dialog.is_dirty)
