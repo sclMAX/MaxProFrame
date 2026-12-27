@@ -22,11 +22,11 @@ X, Y, Z = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)
 # of 40 x 40 x 3 goes along it: its top is at z = 20.
 STEPS = [100, (100, 90, 0), 200]
 WARNING = "The reference vertex changed: check the hole."
-CURVED = "The face {} of {} is curved: on a bent piece, holes go on the flat sides only."
-ACROSS = "The face {} of {} goes across the bent piece, as its ends do: holes go on the flat sides only."
+CURVED = "The face {} of {} is curved: on a bent piece, holes and cutouts go on the flat sides only."
+ACROSS = "The face {} of {} goes across the bent piece, as its ends do: holes and cutouts go on the flat sides only."
 PAST = "Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern."
 GONE = "Drill Hole: the straight or bend the hole was on is gone. Pick its face and its vertex again."
-BROKEN = "Drill Hole: {} is in error."
+BROKEN = "{} is in error."
 
 
 def on_bend(degrees, radius=100, z=18.5):

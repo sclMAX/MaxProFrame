@@ -18,30 +18,29 @@ from freecad.maxproframe._utils import (
     check_subelement,
     get_childrens_from_extrudedcutout,
     get_profile_from_extrudedcutout,
-    get_profile_from_trimmedbody,
     hide,
     is_extrudedcutout,
     is_foldedbar,
     is_profile,
     is_trimmedbody,
     name_and_label,
-    piece_stack,
     resolve_object,
 )
-from freecad.maxproframe.bent_axis import ALONG_TOLERANCE, CURVED, END, bent_axis
+from freecad.maxproframe.bent_axis import ALONG_TOLERANCE, bent_face_problem, bent_path, not_a_side
 from freecad.maxproframe.extruded_cutout import (
+    REFERENCE_TOLERANCE,
     ExtrudedCutout,
     ViewProviderExtrudedCutout,
+    _on_plane,
     _uncut_shape,
-    along_extent,
     axis_positions,
+    bent_depth,
     cut_tools,
     restore_cut_length,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, place_in_container_of, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 from freecad.maxproframe.profile import section_shift
-from freecad.maxproframe.profile_chain import is_bent
 from freecad.maxproframe.view_restore import restore_view
 
 # Depth of a new drill hole: the wall under the face.
@@ -55,51 +54,12 @@ MAX_HOLES = 1000
 PATTERN_SIDES = ("AlongBackward", "AlongForward", "AcrossBackward", "AcrossForward")
 # Below this a component of a direction is zero.
 TOLERANCE = 1e-9
-# Distance (mm) within which a vertex or a face plane is where the reference snapshot was taken.
-REFERENCE_TOLERANCE = 0.001
 # Prefix FreeCAD gives a linked element it cannot find any more after the linked shape changed.
 MISSING_ELEMENT_PREFIX = "?"
 # Axis of a run of a bent piece laid out as a straight bar (bent_axis.Stretch.lay).
 LAID_AXIS = App.Vector(0, 0, 1)
 # Distance (mm) a hole may be past the end of its run on a bent piece: rounding.
 END_TOLERANCE = 1e-6
-
-
-def bent_path(piece, error=ValueError):
-    """The BentAxis of the bent profile ``piece`` is made from; None when it is straight.
-
-    ``error`` when the piece, or one under it, is in error: its shape is the one it had before.
-    """
-    profile = get_profile_from_trimmedbody(piece)
-    if not is_bent(profile):
-        return None
-    broken = next((under for under in piece_stack(piece) if not under.isValid()), None)
-    if broken is not None:
-        raise error(translate("MaxProFrame", "Drill Hole: {} is in error.").format(broken.Label))
-    try:
-        return bent_axis(profile)
-    except ValueError as problem:
-        raise error(str(problem)) from problem
-
-
-def _not_a_side(piece, face_name, curved):
-    """Why no hole goes on the face ``face_name`` of the bent ``piece``, a curved one or one across it."""
-    if curved:
-        text = translate(
-            "MaxProFrame", "The face {} of {} is curved: on a bent piece, holes go on the flat sides only."
-        )
-    else:
-        text = translate(
-            "MaxProFrame",
-            "The face {} of {} goes across the bent piece, as its ends do: holes go on the flat sides only.",
-        )
-    return text.format(face_name, piece.Label)
-
-
-def bent_face_problem(path, piece, face_name):
-    """Why no hole goes on the face ``face_name`` of ``piece``, bent along ``path`` (bent_path); None on a flat side."""
-    kind = path.locate_face(piece.Shape.getElement(face_name)).kind
-    return _not_a_side(piece, face_name, kind == CURVED) if kind in (CURVED, END) else None
 
 
 def bent_face_vertices(path, piece, face_name):
@@ -467,15 +427,6 @@ def _resolve_vertex(shape, name, point):
     return None
 
 
-def _on_plane(face, normal, point):
-    """Whether ``face`` is planar, faces along ``normal`` and its plane holds ``point``."""
-    return (
-        isinstance(face.Surface, Part.Plane)
-        and face.normalAt(0, 0).getAngle(normal) < TOLERANCE**0.5
-        and abs((point - face.CenterOfMass).dot(normal)) <= REFERENCE_TOLERANCE
-    )
-
-
 def _resolve_face(shape, name, normal, point, usable=lambda face: True):
     """Face ``name`` of ``shape`` when it is on the reference plane, else the nearest face on it, else None.
 
@@ -748,7 +699,7 @@ class DrillHole(ExtrudedCutout):
         outward = run.frame.Rotation.multVec(normal)
         across = abs(normal.dot(LAID_AXIS)) > ALONG_TOLERANCE
         if across or (run.run.bent and run.run.axis.cross(outward).Length > ALONG_TOLERANCE):
-            raise FrameForgeException(_not_a_side(piece, face_name, not across))
+            raise FrameForgeException(not_a_side(piece, face_name, not across))
         place = run.place(point)
         face = _resolve_face(shape, face_name, outward, place, lambda found: path.lay_face(run, found) is not None)
         laid = path.lay_face(run, face) if face is not None else None
@@ -798,9 +749,8 @@ class DrillHole(ExtrudedCutout):
                     "Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.",
                 )
             )
-        # To the far side of the section and no farther: another leg of the piece may be right behind it.
-        through = along_extent(path.section, -normal)[1] + laid[0].dot(normal) + REFERENCE_TOLERANCE
-        return run.frame.Rotation.multVec(normal), [run.place(center) for center in laid], through
+        centers = [run.place(center) for center in laid]
+        return run.frame.Rotation.multVec(normal), centers, bent_depth(path, normal, laid[0])
 
     def execute(self, fp):
         """Drill the holes when the object is recomputed."""

@@ -7,7 +7,8 @@ import FreeCADGui as Gui
 import Part
 from PySide import QtCore, QtGui
 
-from freecad.maxproframe._utils import hide, is_circular_arc, is_foldedbar
+from freecad.maxproframe._utils import check_subelement, hide, is_foldedbar
+from freecad.maxproframe.bent_axis import bent_face_problem, bent_path
 from freecad.maxproframe.create_end_miter_tool import _alive, _base_profile, _failures
 from freecad.maxproframe.create_extend_cut_tool import _selected_items, piece_problem, show_panel
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
@@ -41,7 +42,7 @@ from freecad.maxproframe.ff_tools import (
 )
 from freecad.maxproframe.folded_bar import release_piece, segment_at
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
-from freecad.maxproframe.profile_chain import bent_problem, chain_problem, path_edge, refuse_bent, refuse_chain
+from freecad.maxproframe.profile_chain import is_bent
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.ui_forms import load_form
 
@@ -85,14 +86,14 @@ def tube_face(
 
 
 def _refuse_bend(obj, face):
-    """ValueError when a cutout cannot be made on the ``face`` ("Face3" or ["Face3"]) of ``obj``: one bent piece over
-    several path edges, or a curved face of a bent one, which has no one direction to cut in."""
-    refuse_chain(obj)
-    if bent_problem(obj) is None:
+    """ValueError when a cutout cannot be made on the ``face`` ("Face3" or ["Face3"]) of ``obj``, a bent piece: one that
+    is no flat side of it, or a piece in error."""
+    path = bent_path(obj)
+    if path is None:
         return
-    element = obj.getSubObject(face if isinstance(face, str) else face[0])
-    if isinstance(element, Part.Face) and not isinstance(element.Surface, Part.Plane):
-        refuse_bent(obj)
+    problem = bent_face_problem(path, obj, check_subelement(obj, face if isinstance(face, str) else face[0], "Face"))
+    if problem is not None:
+        raise ValueError(problem)
 
 
 def make_extruded_cutout(
@@ -110,8 +111,9 @@ def make_extruded_cutout(
     cuts that tube and the bar folds it at the next recompute of the document, with or without the GUI. The
     sketch joins the folder or Part/Body holding the object of the face, then the cutout does, before either links to
     anything; it is hidden, with or without the GUI (``_utils.hide``). A face already resolved by ``tube_face`` is kept
-    as it is, without ``point``. ValueError, before anything is made, for a point on a bend of a bar, for one bent
-    piece over several path edges and for a curved face of a bent piece. No transaction, no recompute.
+    as it is, without ``point``. A bent piece takes cutouts on the flat sides of its straight runs and of its bends, the
+    sketch parallel to the face. ValueError, before anything is made, for a point on a bend of a bar, and for a curved
+    face or an end of a bent piece, or one in error. No transaction, no recompute.
     """
     selected_face = tube_face(*selected_face, point)
     selected_object = selected_face[0]
@@ -145,6 +147,12 @@ def face_outline(obj, face):
     ]
 
 
+def _first_corner(path, obj, face):
+    """Name of the corner of the ``face`` of ``obj``, bent along ``path``, that is nearest to end A along it."""
+    corner = min(obj.Shape.getElement(face).Vertexes, key=lambda vertex: path.locate(vertex.Point).distance)
+    return next(f"Vertex{index}" for index, vertex in enumerate(obj.Shape.Vertexes, 1) if vertex.isSame(corner))
+
+
 def make_cutout_sketch(
     obj: "App.DocumentObject", face: str, *, point: "App.Vector | None" = None
 ) -> "App.DocumentObject":
@@ -153,8 +161,8 @@ def make_cutout_sketch(
     The outline is external geometry, so construction: it builds no wire of the cut. A face of a Folded Bar stands
     for the face of the tube under the global ``point`` (``tube_face``), and the cutout made with the sketch goes on
     that tube, which the bar folds at the next recompute. ValueError, before anything is made,
-    for a point on a bend, for one bent piece over several path edges and for a curved face of a bent piece. No
-    transaction, no recompute.
+    for a point on a bend of a bar, and for a curved face or an end of a bent piece, or one in error. No transaction, no
+    recompute.
     """
     obj, face = tube_face(obj, face, point)
     _refuse_bend(obj, face)
@@ -162,8 +170,15 @@ def make_cutout_sketch(
     sketch.Label = f"{obj.Label}_Sketch"
     # Sketcher rejects external geometry from outside the sketch's own container.
     place_in_container_of(sketch, obj)
-    sketch.AttachmentSupport = [(obj, face)]
-    sketch.MapMode = "FlatFace"
+    path = bent_path(obj)
+    if path is None:
+        sketch.AttachmentSupport = [(obj, face)]
+        sketch.MapMode = "FlatFace"
+    else:
+        # FlatFace goes by where the piece is attached, its end A: a sketch on another run would not go with its face.
+        # The corner of the face toward end A does, and turns with it.
+        sketch.AttachmentSupport = [(obj, face), (obj, _first_corner(path, obj, face))]
+        sketch.MapMode = "TangentPlane"
     for edge in face_outline(obj, face):
         sketch.addExternal(obj.Name, edge)
     return sketch
@@ -171,27 +186,27 @@ def make_cutout_sketch(
 
 def face_problem(obj, sub):
     """Why the element ``sub`` of ``obj`` cannot be the face to cut, or None when it can."""
-    problem = piece_problem(None, obj) or chain_problem(obj)
+    problem = piece_problem(None, obj)
     if problem is not None:
         return problem
+    try:
+        path = bent_path(obj)
+    except ValueError as refusal:
+        return str(refusal)
     if not sub:
         return translate("MaxProFrame", "{}: pick one of its faces").format(obj.Label)
     face = obj.getSubObject(sub)
     if not isinstance(face, Part.Face):
         return translate("MaxProFrame", "{}: {} is not a face").format(obj.Label, sub)
+    if path is not None:
+        return bent_face_problem(path, obj, sub)
     if not isinstance(face.Surface, Part.Plane):
         return translate("MaxProFrame", "{}: {} is not planar").format(obj.Label, sub)
     profile = _base_profile(obj)
     if profile is not None:
         # Profiles are extruded along their local Z: a wall face lies along it.
         axis = profile.Placement.Rotation.multVec(App.Vector(0, 0, 1))
-        edge = path_edge(profile)
-        if is_circular_arc(edge):
-            # Bent along an arc, a flat face lies along it when it looks along the axis of the bend.
-            end = face.normalAt(0, 0).cross(edge.Curve.Axis).Length > END_FACE_TOLERANCE
-        else:
-            end = abs(face.normalAt(0, 0).dot(axis)) > END_FACE_TOLERANCE
-        if end:
+        if abs(face.normalAt(0, 0).dot(axis)) > END_FACE_TOLERANCE:
             return translate("MaxProFrame", "{}: {} is an end face (wall thickness)").format(obj.Label, sub)
     return None
 
@@ -591,7 +606,11 @@ class CreateExtrudedCutoutTaskPanel:
 
     def _show_pattern(self, form):
         form.groupBox_pattern.setTitle(self._pattern_title(form))
-        warnings = self._pattern_warnings(form)
+        if is_bent(_base_profile(self.obj)) and not self.obj.isValid():
+            # The cutout keeps its last shape: why, also for what a straight piece takes.
+            warnings = [self.obj.getStatusString()]
+        else:
+            warnings = self._pattern_warnings(form)
         form.warning_label.setText("\n".join(warnings))
         form.warning_label.setHidden(not warnings)
 
@@ -822,8 +841,10 @@ class AddExtrudedCutoutCommandClass:
         points = face_selection.PickedPoints
         try:
             # A face of a Folded Bar stands for the face of the tube under the picked point. Resolved here, once, so
-            # a bend is refused before the transaction opens; make_extruded_cutout keeps the tube face it is given.
+            # a bend is refused before the transaction opens, as a face of a bent piece is; make_extruded_cutout keeps
+            # the tube face it is given.
             selected_face = list(tube_face(*selected_face, points[0] if points else None))
+            _refuse_bend(*selected_face)
         except ValueError as error:
             raise FrameForgeException(str(error)) from None
         selected_object = selected_face[0]

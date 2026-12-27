@@ -29,7 +29,6 @@ from freecad.maxproframe.drill_hole import (
     LAID_AXIS,
     REFERENCE_TOLERANCE,
     bent_face_origin,
-    bent_face_problem,
     bent_face_vertices,
     bent_path,
     face_axes,
@@ -250,18 +249,6 @@ def _piece_problem(obj):
         except ValueError as refusal:
             problem = str(refusal)
     return problem
-
-
-def _face_problem(obj, sub):
-    """Why no hole goes on the element ``sub`` of ``obj``, a piece _piece_problem takes, or None when one does."""
-    path = bent_path(obj)
-    if path is None:
-        return face_problem(obj, sub)
-    if not sub:
-        return translate("MaxProFrame", "{}: pick one of its faces").format(obj.Label)
-    if not isinstance(_element(obj, sub), Part.Face):
-        return translate("MaxProFrame", "{}: {} is not a face").format(obj.Label, sub)
-    return bent_face_problem(path, obj, sub)
 
 
 def _spin_changed(spin, stored):
@@ -867,7 +854,7 @@ class DrillHoleTaskPanel:
                 if isinstance(_element(obj, sub), Part.Vertex):
                     vertices.append((obj, sub))
                     continue
-                problem = _face_problem(obj, sub)
+                problem = face_problem(obj, sub)
                 if problem is not None:
                     messages.append(problem)
                 elif self.face is None:
@@ -961,7 +948,7 @@ class DrillHoleTaskPanel:
             self._measure_from_corner()
             return self._picked() or changed, []
         # The shown drill hole, or one built on it, cannot be its own base.
-        problem = _face_problem(obj, sub) or piece_problem(self.obj, obj)
+        problem = face_problem(obj, sub) or piece_problem(self.obj, obj)
         if problem is not None:
             return False, [problem]
         before = self._reference()

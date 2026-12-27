@@ -8,6 +8,8 @@ from dataclasses import dataclass
 import FreeCAD as App
 import Part
 
+from freecad.maxproframe._utils import get_profile_from_trimmedbody, piece_stack
+from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.profile_chain import Run, is_bent, parallel
 
 # What a face of a bent piece is (Located.kind): the flat side of a straight run, that of a bend (square to its axis),
@@ -84,6 +86,11 @@ class Stretch:
         angle = math.atan2(run.axis.cross(first).dot(now), first.dot(now) - first.dot(run.axis) * now.dot(run.axis))
         angle = (angle - run.size / 2 + math.pi) % (2 * math.pi) - math.pi + run.size / 2
         return self.start + angle * self.radius
+
+    def goes_along(self, normal):
+        """Whether a plane that looks along ``normal`` goes along the run: square to the axis of a bend."""
+        run = self.run
+        return (run.axis.cross(normal).Length if run.bent else abs(run.ahead.dot(normal))) < ALONG_TOLERANCE
 
     def lay(self, point):
         """``point`` with the run laid out as a straight bar along Z: its place in the section, in the frame of the
@@ -251,3 +258,42 @@ def bent_axis(profile):
         stretches.append(Stretch(run.extended(before, after, radius), first, start, length, radius, start + before))
         frame, start = run.carry_frame(frame, run.size), start + length
     return BentAxis(stretches, section, closed)
+
+
+def bent_path(piece, error=ValueError):
+    """The BentAxis of the bent profile ``piece`` is made from; None when it is straight.
+
+    ``error`` when the piece, or one under it, is in error: its shape is the one it had before.
+    """
+    profile = get_profile_from_trimmedbody(piece)
+    if not is_bent(profile):
+        return None
+    broken = next((under for under in piece_stack(piece) if not under.isValid()), None)
+    if broken is not None:
+        raise error(translate("MaxProFrame", "{} is in error.").format(broken.Label))
+    try:
+        return bent_axis(profile)
+    except ValueError as problem:
+        raise error(str(problem)) from problem
+
+
+def not_a_side(piece, face_name, curved):
+    """Why no hole or cutout goes on the face ``face_name`` of the bent ``piece``, a curved one or one across it."""
+    if curved:
+        text = translate(
+            "MaxProFrame",
+            "The face {} of {} is curved: on a bent piece, holes and cutouts go on the flat sides only.",
+        )
+    else:
+        text = translate(
+            "MaxProFrame",
+            "The face {} of {} goes across the bent piece, as its ends do: holes and cutouts go on the flat sides only.",
+        )
+    return text.format(face_name, piece.Label)
+
+
+def bent_face_problem(path, piece, face_name):
+    """Why no hole or cutout goes on the face ``face_name`` of ``piece``, bent along ``path`` (bent_path); None on a
+    flat side."""
+    kind = path.locate_face(piece.Shape.getElement(face_name)).kind
+    return not_a_side(piece, face_name, kind == CURVED) if kind in (CURVED, END) else None

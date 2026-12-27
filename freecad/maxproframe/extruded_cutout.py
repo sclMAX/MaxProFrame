@@ -15,16 +15,16 @@ from freecad.maxproframe._utils import (
     hide,
     is_extrudedcutout,
     is_foldedbar,
-    is_profile,
     length_along_normal,
     readable_trimmed_cutting_angles,
     restore_custom_profile_link,
     restore_length,
     sets_its_length,
 )
+from freecad.maxproframe.bent_axis import bent_face_problem, bent_path
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
-from freecad.maxproframe.profile_chain import bent_problem, refuse_bent, refuse_chain
+from freecad.maxproframe.profile_chain import bent_problem, refuse_bent
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -32,6 +32,11 @@ from freecad.maxproframe.view_restore import restore_view
 CUT_TYPES = ["Through All", "Distance", "One wall"]
 # Distance below which two points along the cut direction are the same.
 TOLERANCE = 1e-6
+# Distance (mm) within which a point or a face is on a plane, and angle (radians) within which two look the same way.
+REFERENCE_TOLERANCE = 0.001
+SAME_WAY = 1e-9**0.5
+# How far (mm) from a round outline the points it is measured on along a bend may leave it.
+OUTLINE_DEFLECTION = 1e-3
 # Sample points per side of a sketch region where One wall measures the wall.
 WALL_SAMPLES = 5
 # Pitch of a new pattern side, cutouts a pattern side adds and cutouts a cutout makes at most.
@@ -135,7 +140,9 @@ def pattern_extents(fp):
     """((min, max) of the cut regions of the sketch, (min, max) of the face) of the cutout ``fp``, along the path.
 
     None when there is nothing to measure: no closed region, a face or a profile no longer found.
-    Raise FrameForgeException on a face square to the profile axis or on a bent piece: the pattern has no direction.
+    On a bent piece both are measured on the neutral axis, in the run the sketch is in, and the face is all there is in
+    that run on its plane. Raise FrameForgeException when the pattern has no direction, on a face square to the profile
+    axis for one, and on a bent piece also when the cutout cannot be made.
     """
     if fp.Sketch is None or not fp.baseObject:
         return None
@@ -147,6 +154,15 @@ def pattern_extents(fp):
     except FrameForgeException:
         # A face name the body no longer has, after a change of its shape, or no face name at all.
         return None
+    path = bent_path(fp.baseObject[0], FrameForgeException)
+    if path is not None:
+        regions = _bent_regions(fp, path, face)
+        run = _run_under(path, face, _middle(regions))
+        low, high = _run_extent(fp.baseObject[0].Shape, path, run, face)
+        edges = [edge for region in regions for edge in region.Edges]
+        along = [run.lay(point).z for edge in edges for point in edge.discretize(Deflection=OUTLINE_DEFLECTION)]
+        # The end of the profile path is end A, where a run starts.
+        return (-max(along), -min(along)), (-high, -low)
     direction = profile_path_direction(fp, face.normalAt(0, 0))
     return along_extent(Part.Compound(wires), direction), along_extent(face, direction)
 
@@ -170,31 +186,118 @@ def cut_face(fp):
 
 
 def profile_path_direction(fp, normal):
-    """path_direction on the face of normal ``normal`` of the cutout ``fp``.
-
-    FrameForgeException for a bent profile: no one direction is along it.
-    """
+    """path_direction on the face of normal ``normal`` of the cutout ``fp`` of a straight piece."""
     profile = get_profile_from_extrudedcutout(fp)
-    refuse_bent(profile, FrameForgeException)
     # Profiles are extruded along their local Z.
     return path_direction(normal, profile.Placement.Rotation.multVec(App.Vector(0, 0, 1)))
 
 
-def _refuse_off_bend(fp, face):
-    """FrameForgeException when the cutout ``fp`` of the ``face`` of a bent piece is not one straight in from it.
+def _on_plane(face, normal, point):
+    """Whether ``face`` is planar, faces along ``normal`` and its plane holds ``point``."""
+    return (
+        isinstance(face.Surface, Part.Plane)
+        and face.normalAt(0, 0).getAngle(normal) < SAME_WAY
+        and abs((point - face.CenterOfMass).dot(normal)) <= REFERENCE_TOLERANCE
+    )
 
-    A curved face has no one direction to cut in, nor has a sketch out of line with its face: one left where it was as
-    the piece was bent. Without a closed wire nothing is cut, on any face. A piece under it that is refused itself keeps
-    the shape it had before.
+
+def bent_depth(path, normal, point):
+    """How deep a cut goes in from ``point``, against ``normal``, to go through all of the run of a piece bent along
+    ``path`` they are laid out with (bent_axis.Stretch.lay): to the far side of the section and no farther, as another
+    leg of the piece may be right behind it."""
+    through = along_extent(path.section, -normal)[1] + point.dot(normal)
+    # From past the far side there is nothing to cut.
+    return max(through, 0) + REFERENCE_TOLERANCE
+
+
+def _bent_regions(fp, path, face):
+    """The regions the cutout ``fp`` cuts straight in from the ``face`` of a piece bent along ``path``; [] without a
+    closed wire: nothing is cut then, on any face.
+
+    FrameForgeException for a face that is no flat side, for a sketch in error and for one out of line with the face:
+    left where it was as the piece was bent.
     """
-    base = fp.baseObject[0]
-    if bent_problem(base) is None:
-        return
-    flat, normal = isinstance(face.Surface, Part.Plane), face.normalAt(0, 0)
-    wires = [wire for wire in fp.Sketch.Shape.Wires if wire.isClosed()] if fp.Sketch is not None else []
-    straight_in = all(flat and Part.Face(wire).normalAt(0, 0).cross(normal).Length < TOLERANCE for wire in wires)
-    if not straight_in or not (is_profile(base) or base.isValid()):
-        refuse_bent(base, FrameForgeException)
+    if fp.Sketch is None:
+        return []
+    regions = [Part.Face(wire) for wire in fp.Sketch.Shape.Wires if wire.isClosed()]
+    if not regions:
+        return []
+    piece, (face_name, *_) = fp.baseObject
+    problem, normal = bent_face_problem(path, piece, face_name), face.normalAt(0, 0)
+    if problem is None and any(region.normalAt(0, 0).cross(normal).Length >= TOLERANCE for region in regions):
+        problem = translate(
+            "MaxProFrame",
+            "Cutout / Hole: the sketch is not parallel to the face {} of {}, as it must be on a bent piece.",
+        ).format(face_name, piece.Label)
+    if problem is None and not fp.Sketch.isValid():
+        # Attached to a side that is gone: its outline is the one it had before.
+        problem = translate("MaxProFrame", "{} is in error.").format(fp.Sketch.Label)
+    if problem is not None:
+        raise FrameForgeException(problem)
+    return regions
+
+
+def _middle(regions):
+    area = sum(region.Area for region in regions)
+    return sum((region.CenterOfMass * region.Area for region in regions), App.Vector()) * (1 / area)
+
+
+def _run_under(path, face, middle):
+    """The run (bent_axis.Stretch) of ``path`` a sketch with its ``middle`` over the plane of ``face`` is in: not always
+    one of the face, but at a joint the one of the face. None when the plane does not go along it."""
+    normal = face.normalAt(0, 0)
+    point = middle - normal * (middle - face.CenterOfMass).dot(normal)
+    runs = [run for run in (*path.runs_of(face), *path.stretches) if path.holds(run, point)]
+    return next((run for run in (*runs, path.locate(point).stretch) if run.goes_along(normal)), None)
+
+
+def _run_extent(shape, path, run, face):
+    """(low, high) of ``shape`` on the plane of ``face`` along the ``run`` it is laid out with: a free end of the piece
+    is where its corners are, beveled, mitered or trimmed. FrameForgeException when it has no face there."""
+    laid = []
+    if run is not None:
+        normal = face.normalAt(0, 0)
+        faces = [other for other in shape.Faces if _on_plane(other, normal, face.CenterOfMass)]
+        laid = [found for found in (path.lay_face(run, other) for other in faces) if found is not None]
+    if not laid:
+        raise FrameForgeException(
+            translate(
+                "MaxProFrame",
+                "Cutout / Hole: the pattern has no direction: its face does not go along the straight or bend.",
+            )
+        )
+    ends = [vertex.Point.z for found in laid for vertex in found.Vertexes]
+    return min(ends), max(ends)
+
+
+def _bent_cut(fp, path, face, offsets):
+    """(regions, how deep they go through all of their run) the cutout ``fp`` cuts in from the ``face`` of a piece bent
+    along ``path``: those of its sketch, carried along its run by each of ``offsets`` on the neutral axis. None without
+    a closed wire.
+
+    FrameForgeException for a copy with its middle past the end of the run; the sketch itself is where it was drawn.
+    """
+    regions = _bent_regions(fp, path, face)
+    if not regions:
+        return None
+    middle = _middle(regions)
+    run = _run_under(path, face, middle)
+    if len(offsets) > 1:
+        low, high = _run_extent(fp.baseObject[0].Shape, path, run, face)
+        # Forward is toward the end of the profile path: end A, where a run starts.
+        place = run.lay(middle).z
+        if not all(low - TOLERANCE <= place - offset <= high + TOLERANCE for offset in offsets if offset):
+            raise FrameForgeException(
+                translate(
+                    "MaxProFrame",
+                    "Cutout / Hole: a cutout is past the end of its straight or bend: check the counts and pitches.",
+                )
+            )
+        regions = [run.run.carry(region, -offset / run.radius) for offset in offsets for region in regions]
+    elif run is None:
+        run = path.locate_face(face).stretch
+    normal = run.frame.Rotation.inverted().multVec(face.normalAt(0, 0))
+    return regions, bent_depth(path, normal, run.lay(middle))
 
 
 def _wall_samples(face):
@@ -470,13 +573,14 @@ class ExtrudedCutout:
         # Out of the try below: too many cutouts fail the recompute, as a drill hole does.
         offsets = pattern_offsets(pattern_sides(fp))
         # Out of the try too: a face the body no longer has, and a pattern on a face square to the profile
-        # axis, an end face, which has no direction.
-        direction = None
+        # axis, an end face, which has no direction. And all that a bent piece refuses.
+        direction = bent = None
         if fp.baseObject:
-            refuse_chain(fp.baseObject[0], FrameForgeException)
+            path = bent_path(fp.baseObject[0], FrameForgeException)
             _, face = cut_face(fp)
-            _refuse_off_bend(fp, face)
-            if len(offsets) > 1:
+            if path is not None:
+                bent = _bent_cut(fp, path, face, offsets)
+            elif len(offsets) > 1:
                 direction = profile_path_direction(fp, face.normalAt(0, 0))
         try:
             # Ensure the Sketch and baseObject properties are valid.
@@ -507,13 +611,18 @@ class ExtrudedCutout:
             if direction is not None:
                 myFacesList = [face.translated(direction * offset) for offset in offsets for face in myFacesList]
                 center = Part.Compound(myFacesList).BoundBox.Center
+            cut_type, depth = fp.CutType, fp.ExtrusionLength.Value
+            if bent is not None:
+                myFacesList, through = bent
+                if cut_type == "Through All":
+                    cut_type, depth = "Distance", through
 
             extruded_shape = cut_tools(
                 selected_object.Shape,
                 myFacesList,
                 -normal_vector,
-                fp.CutType,
-                fp.ExtrusionLength.Value,
+                cut_type,
+                depth,
                 center,
             )
             if extruded_shape is None:
