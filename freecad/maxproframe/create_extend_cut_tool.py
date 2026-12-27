@@ -704,6 +704,14 @@ class ExtendCutTaskPanel:
         rows = sorted(self.form.profiles_list.row(item) for item in self.form.profiles_list.selectedItems())
         self._flip([self.profiles[row] for row in rows if row < len(self.profiles)])
 
+    def _auto_unclear(self, profile):
+        """Whether Auto is an error for ``profile`` that Flip side solves: its trim would go through the target."""
+        trim = _unmade_trim(profile, self.joint)
+        try:
+            return self.joint == "Extend Cut" and trim.Proxy.auto_goes_through(trim, self._boundary())
+        except Exception:
+            return False  # Another error, told by the preview.
+
     def _flip_item(self, item):
         row = self.form.profiles_list.row(item)
         if 0 <= row < len(self.profiles):
@@ -722,7 +730,7 @@ class ExtendCutTaskPanel:
         messages = []
         for profile in profiles:
             trim = self.edited if self.edited is not None else self._shown(profile)
-            if trim == profile and is_chain(_base_profile(profile)):
+            if trim == profile and (is_chain(_base_profile(profile)) or self._auto_unclear(profile)):
                 # Auto may take an end that cannot be cut, which leaves no preview: the other one can still be chosen.
                 trim = _unmade_trim(profile, self.joint)
             elif not is_trimmedbody(trim):
@@ -750,7 +758,7 @@ class ExtendCutTaskPanel:
                     messages.append(self._already_cut_message(profile))
                 else:
                     self._held = flipped
-            elif (not kept_start) == auto_start:
+            elif (not kept_start) == auto_start and not self._auto_unclear(profile):
                 self.keep_ends.pop(profile.Name, None)
             else:
                 self.keep_ends[profile.Name] = START if not kept_start else END

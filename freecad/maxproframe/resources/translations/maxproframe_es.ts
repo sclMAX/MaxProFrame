@@ -1181,6 +1181,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>{} cannot be cut at its folded corner with {}.</source><translation>{} no se puede cortar en su esquina plegada con {}.</translation></message>
     <message><source>Extend / Cut: the target face {} of {} is not planar.</source><translation>Extender / cortar: la cara destino {} de {} no es plana.</translation></message>
     <message><source>Extend / Cut: the target plane is parallel to the profile axis.</source><translation>Extender / cortar: el plano destino es paralelo al eje del perfil.</translation></message>
+    <message><source>{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side.</source><translation>{}: no está claro qué lado conservar: este corte lo dejaría atravesando {}. Elegí el lado con Invertir lado.</translation></message>
     <message><source>Extend / Cut: the profile axis crosses no face of {}.</source><translation>Extender / cortar: el eje del perfil no atraviesa ninguna cara de {}.</translation></message>
     <message><source>Notch: the gap of {} mm cannot be applied to {}. {}</source><translation>Encastrar: la separación de {} mm no se puede aplicar a {}. {}</translation></message>
     <message><source>{}: its CustomProfile link could not be turned into a global one.

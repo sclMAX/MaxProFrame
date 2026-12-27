@@ -232,7 +232,9 @@ create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
   the two neighbours. Its Name is `<body>_Mt`.
 - `make_notch_profile` fits the body around the whole `target` profile, `gap` mm all around.
 - `make_extend_cut_profile` extends or cuts the body up to `target`: `(object, "Face3")` for a face, or
-  `(object, ())` for the whole profile.
+  `(object, ())` for the whole profile. `KeepEnd` (`"Start"`, `"End"`) then keeps that side of a target that crosses
+  a straight body, up to the face that looks at it. With `"Auto"`, near the middle, a cut that would leave the body
+  going through the target is in error at the recompute and asks for the side.
 - `make_target_joint` makes any of the three, `joint` being `"Notch"`, `"End Miter"` or `"Extend Cut"`, with the
   `target` form of `make_extend_cut_profile`. The Notch and Extend / Cut Names are `<body>_Tr`.
 

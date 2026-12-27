@@ -94,6 +94,7 @@ document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` call
 | `<tool>: the profile section is not a closed face and cannot be extended.` | `miter_geometry.py` | Open section. | Object in error; panel shows it. | yes |
 | `<tool>: the joint is too far to extend the profile (<n> mm, limit <m> mm).` | `miter_geometry.py` | Extension longer than `EXTENSION_LIMIT` (10) section diagonals. | Object in error; panel shows it. | yes |
 | `End Miter: profiles overlap in the same direction.`, `End Miter: the profile does not cross its own path.` | `miter_geometry.py` | Degenerate joint. | Object in error. | yes |
+| `<profile>: the side to keep is not clear: this cut would leave it going through <target>. Choose the side with Flip side.` | `trimmed_profile.py:TrimmedProfile._extend_cut` | `KeepEnd` is Auto, the target is a whole profile near the middle, and the piece Auto keeps would go through it. | Object in error, with its last shape; panel message. | yes, Flip side (`KeepEnd` Start or End) |
 | `Extend / Cut: the target plane is parallel to the profile axis.` | `trimmed_profile.py` | Target face parallel to the profile. | Object in error; panel message. | yes |
 | `Notch: the gap of <g> mm cannot be applied to <target>.` | `trimmed_profile.py` | OCC offset of the target failed at every tolerance. | Object in error. | yes, change the gap |
 | `<label>: no trimming face cuts the profile, it is left uncut.` | `trimmed_profile.py` | Boundary does not reach the profile. | Report view warning; shape left uncut. | yes |

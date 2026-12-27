@@ -1,0 +1,38 @@
+# Extend / Cut that leaves a straight profile going through its target
+
+Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs, Tasks, Log.
+
+## Specs
+- S1 Auto (user): "Que dé error y pida elegir el lado". Only with the side on Auto, a whole target, the piece behind the
+  face it ends on and a real overlap with the target. No length changes by itself. The panel tells it while the cut is
+  set.
+- S2 Chosen side (user, option a): "Cortar en la cara correcta": with the side chosen by hand and a whole target, the piece
+  ends on the face that looks at it.
+- S3 In documents of v1.17.4 only the lengths of trims with a chosen side that go through their target today change;
+  everything else is the same (shapes, faces, links, lists), and what is made over a trim stays in its place.
+- S4 Not marked: a face the user picked, and a piece that enters the hollow of an open profile.
+- S5 Flip side works on a straight profile when Auto is in error. CHANGELOG: a project with the case changes, and how to
+  tell.
+
+## Tasks
+- T1 [S1-S5] route=inline; commit=see git log "extend-cut-through-target"
+
+## Log
+- L1 Found while checking bent trims: a bar from 0 to 400 against a whole 50 mm beam centred at 180 was valid from 0 to 205,
+  in v1.17.4 too. Cause: the face is seen from the end farthest from the target, and the end kept is then chosen again as
+  the farthest from that face; near the middle they differ.
+- L2 Sweep on 26.3, 700 random cuts (tube, UPN, angle, IPE, pipe, flat; turned, leaning, with a gap), 598 valid: 191 behind
+  the face, all of them through the target; 317 in front and clear; 90 in front with an overlap, the piece in the hollow of an
+  open profile (S4). In the 191, one of the two chosen sides went through too: hence S2.
+- L3 RED 14 failures in 11 tests on 1.1.4 and 26.3. 39 documents made with v1.17.4, 1053 trims with holes, cutouts and miters
+  over them, recomputed before and after, 5343 objects, same result on 1.1.4 and 26.3: none of the 639 trims that were clear
+  changed; 97 of Auto are in error with their shape kept; 97 with a chosen side end on the near face (31 of them still
+  touch a flange of an angle, as when that face is picked); the 220 others, in an open profile, are the same. Every hole is in
+  its place, and only the lists of documents with a trim that changes differ.
+- L4 (gentle-ai-verify, random cuts on 26.3 before and after): two blocking findings, fixed with their tests. A chosen side
+  changed though the piece did not touch the target (a bar through an opening, a body already notched): both rules now ask
+  for a real overlap (`_face_before`), besides going past the near face on the axis: a gap larger than a flange is S4. Flip side hid an error of something else, as a gap too large: it only goes on without
+  a preview when Auto is the error. Left as they were: a chosen side against an open target, or one with an opening on the
+  axis, may still touch it.
+- L5 Another defect, on main too, not touched: when the axis enters the target by a rounded edge of a tube, no flat face
+  is crossed there and the cut ends on the inner wall opposite, inside the target, with any KeepEnd.
