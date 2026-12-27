@@ -271,28 +271,6 @@ class TestEditedToAnotherTarget(TrimCase):
             if trim is both:
                 self.assertAlmostEqual(both.Length.Value, length + 60, places=4)
 
-    def test_an_end_that_cannot_reach_it(self):
-        """The other one is cut, unless another trim cuts it."""
-        keep_auto_preview(self, False)
-        bent = self.bent(FLAT)
-        walls = [self.wall_at(bent, at, 30) for at in (0, 1)]
-        trim = self.trim(bent, walls[0])
-        self.assertEqual(self.edit(trim, (walls[1], ("Face1",))), "")
-        self.assertEqual(self.cuts(trim), [0, 1])
-        over = self.trim(trim, walls[0])
-        message = f"{bent.Label} is already cut against this target"
-        self.assertEqual(self.edit(over, (walls[1], ("Face1",))), message)
-        self.assertEqual((over.TrimmingBoundary, self.cuts(over)), ([(walls[0], ("Face1",))], [1, 1]))
-
-    def test_an_end_whose_line_meets_it_past_its_straight_run(self):
-        """In a bend of 60 degrees the plane crosses the lines of both ends."""
-        keep_auto_preview(self, False)
-        bent = self.bent([200, (90, 60, 0), 200])
-        for at in (0, 1):
-            trim = self.trim(bent, self.wall_at(bent, at, 30))
-            self.assertEqual(self.edit(trim, (self.wall_at(bent, 1 - at, 30), ("Face1",))), "")
-            self.assertEqual((trim.getStatusString(), self.cuts(trim)), ("Valid", [at, 1 - at]))
-
     def test_it_never_moves_to_an_end_cut_against_another_target(self):
         keep_auto_preview(self, False)
         bent = self.bent(FLAT)
@@ -304,6 +282,142 @@ class TestEditedToAnotherTarget(TrimCase):
         self.assertFalse(panel.accept())
         self.assertIn("parallel to the profile axis", panel.form.message_label.text())
         self.assertEqual((over.TrimmingBoundary, self.cuts(over)), ([(walls[0], ("Face1",))], [1, 1]))
+
+    def try_edit(self, trim, target):
+        """The message of the panel, "" when its OK took the edit."""
+        panel = ExtendCutTaskPanel(edited=trim)
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        panel.set_target(*target)
+        message = panel.form.message_label.text()
+        if message:
+            panel.reject()
+        elif not panel.accept():
+            message = panel.form.message_label.text()
+            panel.reject()
+        return message
+
+    def assert_ends(self, trim, *references):
+        """``trim`` is Valid and one of the ``references``: (body, target, keep) of a trim made anew."""
+        self.assertEqual(trim.getStatusString(), "Valid")
+        found = []
+        for body, target, keep in references:
+            made = self.trim(body, target, keep=keep)
+            found.append((made.Length.Value, made.Shape.cut(trim.Shape).Volume + trim.Shape.cut(made.Shape).Volume))
+        right = [abs(length - trim.Length.Value) < 1e-3 and off < 1 for length, off in found]
+        self.assertTrue(any(right), (trim.Length.Value, self.cuts(trim), found))
+
+    def update_automatically(self, panel, on):
+        """Its check box, without the panel remembering it."""
+        blocked = panel.form.cb_auto_update.blockSignals(True)
+        panel.form.cb_auto_update.setChecked(on)
+        panel.form.cb_auto_update.blockSignals(blocked)
+
+    def test_two_trims_of_one_leg_never_reach_the_other_leg(self):  # B1
+        for at, keep in enumerate(("End", "Start")):
+            for edited in (0, 1):
+                with self.subTest(at=at, edited=edited):
+                    u = self.bent(U)
+                    walls = [(self.wall_at(u, at, out), ("Face1",)) for out in (30, 70)]
+                    lower = self.trim(u, walls[0], keep=keep)
+                    both = self.trim(lower, walls[1], keep=keep)
+                    self.try_edit((lower, both)[edited], walls[1 - edited])
+                    self.assert_ends(both, *((u, wall, keep) for wall in walls))
+
+    def test_back_to_its_target_in_one_panel(self):  # B2
+        for shown in (True, False):
+            with self.subTest(shown=shown):
+                bent = self.bent([200, (60, 90, 0), 160])
+                end, ahead = self.tips(bent)[0]
+                own = self.wall(end + ahead * 30, App.Rotation(Z, 25).multVec(ahead)), ("Face1",)
+                trim = self.trim(bent, own)
+                panel = ExtendCutTaskPanel(edited=trim)
+                self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+                self.update_automatically(panel, shown)
+                for target in ((self.wall_at(bent, 1, 30), ("Face1",)), own):
+                    panel.set_target(*target)
+                    panel._update_preview()
+                self.assertTrue(panel.accept(), panel._error)
+                self.assert_ends(trim, (bent, own, "End"))
+
+    def test_a_side_flipped_to_the_auto_one_wins(self):  # B3
+        for shown in (True, False):
+            with self.subTest(shown=shown):
+                u = self.bent(U)
+                (a, ahead), (b, _) = self.tips(u)
+                near, far = ((self.wall((a + b) * 0.5 + ahead * out, ahead), ("Face1",)) for out in (40, 90))
+                trim = self.trim(u, near, keep="Start")
+                panel = ExtendCutTaskPanel(edited=trim)
+                self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+                self.update_automatically(panel, shown)
+                panel._flip([u])
+                panel.set_target(*far)
+                self.assertTrue(panel.accept(), panel._error)
+                self.assert_ends(trim, (u, far, "End"))
+
+    def test_a_wall_at_the_other_end_takes_flip_side(self):
+        """The trim never goes there by itself: refused, or an error; Flip side cuts that end."""
+        for degrees, turn in ((100, 0), (90, 5), (90, 0), (60, 0)):
+            for at, keep in enumerate(("Start", "End")):
+                with self.subTest(degrees=degrees, turn=turn, at=at):
+                    bent = self.bent([200, (60, degrees, 0), 200])
+                    end, ahead = self.tips(bent)[1 - at]
+                    lean = App.Rotation(Z, turn if at else -turn).multVec(ahead)
+                    own, wall = self.wall_at(bent, at, 30), (self.wall(end + ahead * 30, lean), ("Face1",))
+                    trim = self.trim(bent, own)
+                    self.assertNotEqual(self.try_edit(trim, wall), "")
+                    self.assertEqual(trim.TrimmingBoundary, [(own, ("Face1",))])
+                    self.assertEqual(self.cuts(trim), [1 - at, at])
+                    panel = ExtendCutTaskPanel(edited=trim)
+                    self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+                    panel.set_target(*wall)
+                    panel._flip([bent])
+                    self.assertTrue(panel.accept(), panel._error)
+                    self.assert_ends(trim, (bent, wall, keep))
+
+    def test_flip_side_never_repeats_the_cut_of_another_trim(self):
+        u = self.bent(U)
+        (a, ahead), (b, _) = self.tips(u)
+        wall = self.wall((a + b) * 0.5 + ahead * 40, ahead)
+        first = self.trim(u, wall, keep="End")
+        both = self.trim(first, wall, keep="Start")
+        panel = ExtendCutTaskPanel(edited=both)
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        panel._flip([first])
+        self.assertEqual(panel.form.message_label.text(), f"{u.Label} is already cut against this target")
+        self.assertTrue(panel.accept(), panel._error)
+        self.assertEqual((both.KeepEnd, self.cuts(both)), ("Start", [1, 1]))
+
+    def test_an_end_with_an_end_miter_is_cut_by_another_trim(self):  # B5
+        for out, over in ((60, True), (-40, True), (-40, False)):
+            with self.subTest(out=out, over=over):
+                bent = self.bent([200, (60, 90, 0), 160])
+                end, _ = self.tips(bent)[1]
+                post = self.bar(end, end + Z * 300)
+                own, other = self.wall_at(bent, 0, 30), self.wall_at(bent, 1, out)
+                if over:
+                    trim = self.trim(bent, own)
+                    piece = self.miter(trim, post)
+                else:
+                    trim = piece = self.trim(self.miter(bent, post), own)
+                before = piece.Length.Value, piece.Shape.Volume
+                self.try_edit(trim, (other, ("Face1",)))
+                self.assertEqual(trim.TrimmingBoundary, [(own, ("Face1",))])
+                self.assertAlmostEqual(piece.Length.Value, before[0], places=4)
+                self.assertAlmostEqual(piece.Shape.Volume, before[1], places=2)
+
+    def test_in_error_it_keeps_the_end_it_cut(self):  # B6
+        u = self.bent(U)
+        (a, ahead), (b, _) = self.tips(u)
+        near, far = ((self.wall((a + b) * 0.5 + ahead * out, ahead), ("Face1",)) for out in (40, 80))
+        post = self.bar(b + ahead * 60 - Z * 100, b + ahead * 60 + Z * 100)
+        both = self.trim(self.trim(u, near, keep="End"), (post, ()))
+        self.assertEqual(self.cuts(both), [1, 1])
+        post.Target[0].Shape = Part.makeLine((X + Y) * 900 - Z * 100, (X + Y) * 900 + Z * 100)
+        self.doc.recompute()
+        self.assertFalse(both.isValid())
+        self.try_edit(both, far)
+        if both.isValid():
+            self.assert_ends(both, (both.TrimmedBody, far, "Start"))
 
 
 class TestTheEndCutIsKept(TrimCase):

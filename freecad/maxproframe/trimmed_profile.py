@@ -468,20 +468,23 @@ def work_out_bent_miters(piece):
     return found
 
 
-def keep_saved_end(fp):
-    """Set KeepEnd of the Extend / Cut ``fp`` of a bent piece, saved with Auto, to hold the end its last recompute cut,
-    read in what it kept (BentMiters), as a new one does; left as it is when that does not tell one end."""
-    if fp.TrimmedProfileType != "Extend Cut" or getattr(fp, "KeepEnd", None) != AUTO:
-        return
-    if not getattr(fp, BENT_MITERS, ()) or fp.TrimmedBody is None:
-        return
+def saved_end(fp):
+    """The KeepEnd of the end that the last recompute of the Extend / Cut ``fp`` of a bent piece cut, read in what it kept
+    (BentMiters); AUTO when that does not tell one end."""
+    if fp.TrimmedProfileType != "Extend Cut" or not getattr(fp, BENT_MITERS, ()) or fp.TrimmedBody is None:
+        return AUTO
     try:
         now, before = bent_miters(fp), bent_miters(fp.TrimmedBody)
     except MiterError:  # Its body was never recomputed.
-        return
+        return AUTO
     cut = [at for at in now if now[at] != before.get(at)]
-    if len(cut) == 1:
-        fp.KeepEnd = START if cut[0] else END
+    return (END, START)[cut[0]] if len(cut) == 1 else AUTO
+
+
+def keep_saved_end(fp):
+    """Make the Extend / Cut ``fp`` of a bent piece, saved on Auto, hold the end it cut (saved_end), as a new one does."""
+    if getattr(fp, "KeepEnd", None) == AUTO and saved_end(fp) != AUTO:
+        fp.KeepEnd = saved_end(fp)
 
 
 class TrimmedProfile:
