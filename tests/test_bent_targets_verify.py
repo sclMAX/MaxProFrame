@@ -228,6 +228,18 @@ class TestEachLegKeepsItsCut(TargetCase):
             self.assertTrue(edit.accept(), edit._error)
             self.assertEqual((both.getStatusString(), round(both.Length.Value, 4)), ("Valid", 280))
 
+    def test_an_end_already_on_its_target(self):
+        """A path drawn up to it: the trim cuts nothing yet, and follows the target later."""
+        bent = self.bent([200, (60, 90, 0), 200], SHARP)
+        end, ahead = self.tips(bent)[0]
+        wall = self.wall(end, ahead)
+        trim = self.trim(bent, wall)
+        self.assertAlmostEqual(trim.Length.Value, bent.Length.Value, places=4)
+        wall.Placement.Base += ahead * 25
+        self.doc.recompute()
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.assertAlmostEqual(trim.Length.Value, bent.Length.Value + 25, places=4)
+
     def test_a_notch_that_leaves_nothing_to_keep(self):
         """From inside a leg to short of the other one, and beside the piece."""
         bent = self.bent(WIDE, SHARP)

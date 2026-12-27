@@ -216,8 +216,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   legs, is an error.
 - With a bent piece as the body or the target, an Extend / Cut or a Notch that does not do what it is for is in error and
   keeps its last shape: its end does not finish on the target, gap included; another Extend / Cut under it already cuts
-  that end to that target (a second trim of a straight bar to a whole bent target needs the other `KeepEnd`); it leaves
-  the piece as it was, also when its end is already on the target, unless a trim to another target left it there.
+  that end to that target (a second trim of a straight bar to a whole bent target needs the other `KeepEnd`); a
+  Notch leaves the piece as it was.
 - `make_drill_hole` takes a bent piece, over one arc or several edges, on its flat faces: the sides of a straight run
   and the flat sides of a bend (see [Holes and cutouts](#holes-and-cutouts)).
 - Notch as the body, the pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several

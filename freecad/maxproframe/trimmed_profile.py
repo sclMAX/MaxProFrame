@@ -1026,8 +1026,7 @@ class TrimmedProfile:
         """MiterError when ``made``, the shape of the Extend / Cut ``fp`` of or to a bent piece, is not what it is for:
         an end on ``plane``, its gap included, that it takes there itself.
 
-        An end another trim already cut to that target, or a piece left as it was, is an error; but not a cut on the
-        plane where a trim to another target already left that end.
+        An end another trim already cut to that target is an error; but not one that was on the plane already.
         """
         body, target = fp.TrimmedBody, fp.TrimmingBoundary[0]
         name, bent_body = _profile_of(body).Label, is_bent(_profile_of(body))
@@ -1051,29 +1050,24 @@ class TrimmedProfile:
             )
             for face in on
         )
-        there = False
         for link in filter(is_trimmedbody, piece_stack(body)):
             if link.TrimmedProfileType != "Extend Cut" or not link.TrimmingBoundary:
                 continue
             other = link.TrimmingBoundary[0]
             again = get_profile_from_trimmedbody(other[0]) == get_profile_from_trimmedbody(target[0])
-            if not (same or again and tuple(other[1]) == tuple(target[1])):
+            if not again or not same and tuple(other[1]) != tuple(target[1]):
                 continue
             # The end KeepEnd keeps of a bent piece is the one it says: no need to look at the target again.
             kept = self._chosen_far_start(link) if bent_body else None
             if (self.kept_start(link) if kept is None else kept) == plane.at_start:
                 continue
-            if again:
-                raise MiterError(
-                    translate(
-                        "MaxProFrame",
-                        "{}: {} already cuts that end to this target: choose the other end with Flip side, another "
-                        "target, or delete this cut",
-                    ).format(name, link.Label)
-                )
-            there = True
-        if same and not there:
-            raise MiterError(self._does_nothing(name))
+            raise MiterError(
+                translate(
+                    "MaxProFrame",
+                    "{}: {} already cuts that end to this target: choose the other end with Flip side, another "
+                    "target, or delete this cut",
+                ).format(name, link.Label)
+            )
 
     @staticmethod
     def _does_nothing(name):
