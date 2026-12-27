@@ -75,12 +75,43 @@ def _bring_into_sight(label):
         if layout is not None:
             window.resize(window.width(), max(window.height(), layout.totalHeightForWidth(window.width())))
         return
-    # Once the panel is laid out with the text; a child of the label, which may be gone by then.
-    timer = QtCore.QTimer(label)
-    timer.setSingleShot(True)
-    timer.timeout.connect(lambda: area.ensureWidgetVisible(label))
-    timer.timeout.connect(timer.deleteLater)
-    timer.start(0)
+    scroller = label.findChild(_Scroller)
+    if scroller is None:
+        _Scroller(area, label)
+    else:
+        scroller.start()
+
+
+class _Scroller(QtCore.QTimer):
+    """Keeps ``label`` in sight in ``area`` while the panel is still laid out, in several steps and slower on some
+    systems: each change of its height scrolls again. It ends when the user scrolls or the text is hidden, and with the
+    label, its parent."""
+
+    def __init__(self, area, label):
+        super().__init__(label)
+        self.area, self.label = area, label
+        self.setSingleShot(True)
+        self.timeout.connect(self.scroll)
+        bar = area.verticalScrollBar()
+        bar.rangeChanged.connect(self.laid_out)
+        bar.actionTriggered.connect(self.end)
+        self.start()
+
+    def laid_out(self, *_range):
+        self.start()  # Not at once: the range changes before the text has its new place.
+
+    def scroll(self):
+        if self.label.isHidden():
+            self.end()
+        else:
+            self.area.ensureWidgetVisible(self.label)
+
+    def end(self, *_action):
+        self.stop()
+        self.area.verticalScrollBar().rangeChanged.disconnect(self.laid_out)
+        self.area.verticalScrollBar().actionTriggered.disconnect(self.end)
+        self.setParent(None)
+        self.deleteLater()
 
 
 def _millimeters(value):

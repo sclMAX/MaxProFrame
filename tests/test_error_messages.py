@@ -275,31 +275,65 @@ class TestCreateProfileOk(ErrorCase):
                 Gui.Selection.clearSelection()
                 self.assertEqual(self.state(), self.before)
 
-    def test_it_is_scrolled_into_sight(self):
-        """The panel is taller than most screens, and the text is below the part it opens with."""
+    def told_below_the_fold(self):
+        """The panel in a window shorter than it, its scroll area, after an OK with nothing to make."""
         window = Gui.getMainWindow()
         size, shown = window.size(), window.isVisible()
         self.addCleanup(lambda: (window.resize(size), window.setVisible(shown)))
         window.resize(1200, 700)
         window.show()
         panel, button = self.open()
-        label = panel.label_errors
-        area = label.parentWidget()
+        area = panel.label_errors.parentWidget()
         while not isinstance(area, QtWidgets.QScrollArea):
             area = area.parentWidget()
-        deadline = time.monotonic() + 10
-        height, before = 0, -1
-        while (not height or height != before) and time.monotonic() < deadline:
-            notified()  # Its event loop lays the panel out, in several steps.
-            height, before = area.verticalScrollBar().maximum(), height
-        self.assertGreater(height, 0)
-
         button.click()
+        self.wait_for(lambda: self.place(panel, area.widget())[0] > area.viewport().height())
+        return panel, area
+
+    def place(self, panel, widget):
+        """Where the text starts and ends in ``widget``, from its top."""
+        label = panel.label_errors
+        top = label.mapTo(widget, QtCore.QPoint(0, 0)).y()
+        return top, top + label.height()
+
+    def in_sight(self, panel, area):
+        top, bottom = self.place(panel, area.viewport())
+        return 0 <= top and bottom <= area.viewport().height()
+
+    def wait_for(self, condition):
+        """Run the event loop until ``condition``: FreeCAD lays the panel out in several steps, slower on some systems."""
+        deadline = time.monotonic() + 20
+        while not condition():
+            self.assertLess(time.monotonic(), deadline, "the panel did not get there")
+            notified()
+
+    def test_it_is_scrolled_into_sight(self):
+        """The panel is taller than most screens, and the text is below the part it opens with."""
+        panel, area = self.told_below_the_fold()
+        self.wait_for(lambda: self.in_sight(panel, area))
+
+    def test_it_stays_in_sight_while_the_panel_is_still_laid_out(self):
+        panel, area = self.told_below_the_fold()
+        self.wait_for(lambda: self.in_sight(panel, area))
+
+        for height in (400, 600):
+            before = self.place(panel, area.widget())[0]
+            panel.edge_list_widget.setFixedHeight(height)  # What is above it takes its size after the text is told.
+            self.wait_for(lambda before=before: self.place(panel, area.widget())[0] > before)
+            self.wait_for(lambda: self.in_sight(panel, area))
+
+    def test_the_user_can_scroll_away_from_it(self):
+        panel, area = self.told_below_the_fold()
+        self.wait_for(lambda: self.in_sight(panel, area))
+
+        bar = area.verticalScrollBar()
+        bar.triggerAction(QtWidgets.QAbstractSlider.SliderToMinimum)
+        before = self.place(panel, area.widget())[0]
+        panel.edge_list_widget.setFixedHeight(400)
+        self.wait_for(lambda: self.place(panel, area.widget())[0] > before)
         notified()
 
-        top = label.mapTo(area.viewport(), QtCore.QPoint(0, 0)).y()
-        self.assertGreaterEqual(top, 0)
-        self.assertLessEqual(top + label.height(), area.viewport().height())
+        self.assertEqual(bar.value(), bar.minimum())
 
     def failing_ok(self, panel, button, reason, deferred):
         """Click OK on a profile that fails with ``reason``; the notifications it adds."""
