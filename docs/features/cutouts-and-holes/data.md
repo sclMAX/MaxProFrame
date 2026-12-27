@@ -58,6 +58,7 @@ erDiagram
         string ReferenceName "FaceN/VertexM"
         vector ReferenceAnchor
         float ReferenceSide
+        int ReferenceRun
         string ReferenceWarning
     }
     BASE_PIECE {
@@ -133,6 +134,7 @@ the method with a no-op and adds its own set to the group `DrillHole` instead.
 | hole.ReferenceName | String, read-only hidden | `"<face>/<vertex>"` the snapshot was taken from | e.g. `Face3/Vertex5` | — | `reference` |
 | hole.ReferenceAnchor | Vector, read-only hidden | `profile.section_shift` when the snapshot was taken, so an anchor change moves the snapshot with the section | — | mm | `_add_reference_anchor`, `reference`, `onDocumentRestored` |
 | hole.ReferenceSide | Float, read-only hidden | End of the face the vertex was on, along the profile | `1`, `-1`, `0` (`_side`, within `REFERENCE_TOLERANCE` = 0.001 mm) | — | `_add_reference_side`, `reference`, `onDocumentRestored` |
+| hole.ReferenceRun | Integer, read-only hidden | Straight run or bend of a bent piece the reference is on, by its order from end A. `ReferencePoint` and `ReferenceNormal` are then those of that run laid out as a straight bar (`bent_axis.Stretch.lay`) | only on a hole made on a bent piece | — | `_set_reference_run`, `_bent_reference` |
 | hole.ReferenceWarning | String, read-only | Set when the vertex is gone and the hole kept its place | `""` or "The reference vertex changed: check the hole." | — | `DrillHole._warn` |
 | hole.Count / Pitch | legacy (1.5.0) | Holes from the point, `Pitch` apart | — | — | removed by `_migrate_count_pitch` on open |
 
