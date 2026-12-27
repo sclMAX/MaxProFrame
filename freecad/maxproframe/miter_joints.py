@@ -3,12 +3,15 @@
 Two members form a joint when the closest pair of their path ends meet: those ends lie
 within the sum of both section diagonals of each other, the crossing of both end axes
 reaches each end as a corner, and the members are not parallel in the same direction.
-Each end of a bent piece looks its own way, so two members may meet at both ends of one: each end with its closest.
+Each end of a bent piece looks its own way, so two members may meet at both ends of one: a second pair of ends makes a
+joint too only when they are as close as the closest pair, or no farther apart than half the diagonal of the smaller
+section.
 A member end claimed by two or more joints is a point where three or more members
 meet; those joints are skipped and the point is reported.
 """
 
 import itertools
+import math
 
 from freecad.maxproframe.miter_geometry import EXTENSION_LIMIT, axes_crossing, meeting_ends, parallel, path_end
 
@@ -62,7 +65,7 @@ def find_joints(members):
 
 def meeting_pairs(member, other):
     """[(member at start, other at start)] of the ends where ``member`` and ``other`` (as in find_joints) meet: their
-    closest ones, or, when one is bent, every pair that makes a joint."""
+    closest ones, and, when one is bent, the second pair that makes a joint too."""
     return [ends for ends, _ in _corners(member, other)] or [meeting_ends(member[0], other[0])]
 
 
@@ -71,11 +74,19 @@ def _corners(member, other):
     pairs = [meeting_ends(member[0], other[0])]
     if isinstance(member[0], tuple) or isinstance(other[0], tuple):
         pairs = list(itertools.product((True, False), repeat=2))
-    found = [(ends, _corner(member, other, *ends)) for ends in pairs]
-    found = [(ends, point) for ends, point in found if point is not None]
 
     def gap(ends):
         return (path_end(member[0], ends[0])[0] - path_end(other[0], ends[1])[0]).Length
+
+    # The free end of a short piece is within reach of the other end of a U it does not meet: a pair farther than the
+    # closest one meets only within half the diagonal of the smaller section.
+    closest, limit = min(map(gap, pairs)) + SAME_DISTANCE, min(member[1], other[1]) / 2
+    found = [(ends, _corner(member, other, *ends)) for ends in pairs]
+    found = [
+        (ends, point)
+        for ends, point in found
+        if point is not None and (gap(ends) <= closest or _apart(member, other, ends, point) <= limit)
+    ]
 
     # An end also within reach of the far end of the other piece meets the near one only.
     return [
@@ -85,6 +96,18 @@ def _corners(member, other):
             gap(ends) <= gap(rival) + SAME_DISTANCE for rival, _ in found if ends[0] == rival[0] or ends[1] == rival[1]
         )
     ]
+
+
+def _apart(member, other, ends, crossing):
+    """The distance between those ends of two members that meet at ``crossing``, each one that a miter there may have
+    taken past it, as far as its section needs at that angle, taken back to it."""
+    (point, inward), (other_point, other_inward) = path_end(member[0], ends[0]), path_end(other[0], ends[1])
+    slope = math.tan(inward.getAngle(other_inward) / 2)
+    points = []
+    for end, ahead, diagonal in ((point, inward, member[1]), (other_point, other_inward, other[1])):
+        past = (crossing - end).dot(ahead)
+        points.append(end + ahead * past if 0 < past * slope <= diagonal / 2 else end)
+    return (points[0] - points[1]).Length
 
 
 def _corner(member, other, at_start, other_at_start):

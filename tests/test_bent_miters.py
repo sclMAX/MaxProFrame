@@ -22,6 +22,7 @@ from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.describe import describe
 from freecad.maxproframe.piece_table import table_rows
+from freecad.maxproframe.populate_ids import bent_shape
 
 X, Y, Z = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)
 
@@ -146,6 +147,15 @@ class TestSameMiterAsAStraight(MiterCase):
             self.assertAlmostEqual(closed.Length.Value, (a - b).Length + 40, places=4)
             self.assertAlmostEqual(self.miter(u, bar).Length.Value, u.Length.Value + 40, places=4)
             self.assertEqual([e[0]["type"] for e in describe(closed)["ends"].values()], ["miter", "miter"])
+
+    def test_a_slanted_bar_that_closes_a_bent_piece_already_mitered(self):
+        """The miter took the end at its sharp corner far past the bar: they meet there all the same."""
+        u = self.bent([150, (60, 90, 0), 80, (60, 90, 0), 280])
+        (a, _), (b, _) = self.tips(u)
+        bar = self.bar(a, b)
+        shapes = [self.miter(piece, other).Shape for piece, other in ((u, bar), (bar, u))]
+        for piece, other, shape in ((u, bar, shapes[0]), (bar, u, shapes[1])):
+            self.same(self.miter(piece, self.miter(other, piece)).Shape, shape)
 
     def test_two_boundaries_at_one_end(self):
         path = self.route(FLAT)
@@ -413,8 +423,42 @@ class TestItFollows(MiterCase):
         self.assertEqual(len(set(self.number(plain, lower))), 2)
         for piece, volume in zip((lower, upper), volumes):
             self.assertAlmostEqual(piece.Shape.Volume, volume, places=3)
-        self.assertFalse(upper.isValid())
-        self.assertIn("what it is trimmed to is gone", upper.getStatusString())
+        self.assertEqual(upper.getStatusString(), "Valid")
+        self.assertNotIn("0.0", cut_ends(upper)[:2])
+        self.assertIn(f"{lower.Label}: what it is trimmed to is gone", bent_shape(upper).reason)
+
+    def test_a_miter_keeps_its_cut_without_a_recompute(self):
+        """Undone and redone, copied, and saved and opened: what is made over it, and the lists, still see it."""
+        self.doc.UndoMode = 1
+        bent = self.bent(FLAT)
+        first, second = self.posts(bent)
+        lower = self.miter(bent, first)
+        shown = [(cut_ends(lower), bent_shape(lower).readings[0].cuts)]
+        whole = self.miter(lower, second).Shape.Volume
+        self.doc.openTransaction("cut")
+        lower.MiterExtend, lower.MiterGap = False, 6
+        self.doc.recompute()
+        self.doc.commitTransaction()
+        shown.append((cut_ends(lower), bent_shape(lower).readings[0].cuts))
+        self.assertNotEqual(*(cuts for _, cuts in shown))
+        for step, expected in ((self.doc.undo, shown[0]), (self.doc.redo, shown[1]), (self.doc.undo, shown[0])):
+            step()
+            self.assertEqual((cut_ends(lower), bent_shape(lower).readings[0].cuts), expected)
+        copy = self.doc.copyObject(lower)
+        self.assertEqual(bent_shape(copy).readings[0].cuts, shown[0][1])
+        self.assertAlmostEqual(self.miter(copy, second).Shape.Volume, whole, places=3)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        names = lower.Name, second.Name
+        self.doc.saveAs(os.path.join(folder, "kept.FCStd"))
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(os.path.join(folder, "kept.FCStd"))
+        self.addCleanup(lambda opened: opened in App.listDocuments() and App.closeDocument(opened), self.doc.Name)
+        lower, second = map(self.doc.getObject, names)
+        self.assertEqual((cut_ends(lower), bent_shape(lower).readings[0].cuts), shown[0])
+        upper = make_end_miter_profile(lower, [second])
+        upper.recompute()
+        self.assertAlmostEqual(upper.Shape.Volume, whole, places=3)
 
 
 class TestPanel(MiterCase):

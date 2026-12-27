@@ -7,7 +7,7 @@ import os
 import shutil
 import unittest
 from contextlib import ExitStack
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -164,6 +164,7 @@ class Boundary(fixture.TestFolderLibraryDuplication):
                     name = change + outcome
                     dest = os.path.join(self.test_root, name)
                     os.mkdir(dest)
+                    windows = Mock()
                     with ExitStack() as stack:
                         stack.enter_context(
                             patch.object(
@@ -186,13 +187,25 @@ class Boundary(fixture.TestFolderLibraryDuplication):
                             patch.object(ui.NewLibraryDialog, "get_values", return_value=(name, "Steel", 7.85, False))
                         )
                         if outcome == "fail":
-                            stack.enter_context(patch.object(ui.QtWidgets.QMessageBox, "warning"))
+                            stack.enter_context(
+                                patch.multiple(
+                                    ui.QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows
+                                )
+                            )
                             stack.enter_context(
                                 patch.object(
                                     self.manager, "register_folder_library", side_effect=OSError("INJECTED_REGISTRY")
                                 )
                             )
                         d._on_duplicate_library()
+                    windows.assert_not_called()
+                    if outcome == "fail":
+                        self.assertEqual(
+                            d.lbl_status.text(),
+                            ui.translate("MaxProFrame", "Could not duplicate library '%s': %s")
+                            % ("SourceFolderLib", "INJECTED_REGISTRY"),
+                        )
+                        self.assertTrue(d.lbl_status.property("is_error"))
                     self.assertEqual(tree(self.source_folder), before[0])
                     if outcome == "success":
                         self.assertEqual(d.current_lib_meta["name"], name)

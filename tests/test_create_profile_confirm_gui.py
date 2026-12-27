@@ -678,15 +678,13 @@ class TestCreateProfileConfirmGui(unittest.TestCase):
         ok_button.click()
         self._pump_events(300)
 
-        # Assert error was visibly reported via modal QMessageBox
-        self.assertGreaterEqual(
-            len(self.recorded_modals),
-            1,
-            "An error dialog must be displayed when asset is missing on OK finalization.",
+        # The panel stays open and shows the error, without a window
+        self.assertEqual(self.recorded_modals, [])
+        self.assertTrue(Gui.Control.activeDialog())
+        self.assertTrue(panel.label_errors.isVisibleTo(panel.form[0]))
+        self.assertEqual(
+            panel.label_errors.text(), f"Failed to create profile: Asset file '{abs_asset_path}' does not exist."
         )
-        modal_title, modal_msg = self.recorded_modals[-1]
-        self.assertIn("Create Profile", modal_title)
-        self.assertIn("Failed to create profile", modal_msg)
 
         # Assert no new profile, source sketch, or auxiliary document
         current_obj_names = [o.Name for o in doc.Objects]

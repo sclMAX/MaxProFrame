@@ -2,7 +2,7 @@ import os
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 try:
     from PySide import QtCore, QtGui, QtWidgets
@@ -259,8 +259,16 @@ class TestFamilyVariantPicker(unittest.TestCase):
         self.assertNotIn("Square Hollow", dialog.current_lib_data)
         self.assertFalse(dialog.is_dirty)
 
-    def test_s3_add_family_duplicate_rejection_with_warning(self):
-        """S3: Reject duplicate canonical+fillet with explicit warning and no dirty/data changes."""
+    def assert_variant_exists(self, dialog, family, fillet):
+        template = "A family variant for '%s' (%s) already exists in this library."
+        self.assertEqual(
+            dialog.lbl_status.text(),
+            translate("MaxProFrame", template) % (translate("MaxProFrame", family), translate("MaxProFrame", fillet)),
+        )
+        self.assertTrue(dialog.lbl_status.property("is_warning"))
+
+    def test_s3_add_family_duplicate_rejection_in_the_status_line(self):
+        """S3: Reject duplicate canonical+fillet with an explicit status and no dirty/data changes."""
         from freecad.maxproframe.library_manager_dialog import (
             AddFamilyDialog,
             ProfileLibraryManagerDialog,
@@ -289,15 +297,17 @@ class TestFamilyVariantPicker(unittest.TestCase):
         self.addCleanup(self._close_manager_dialog, dialog)
         dialog.refresh_libraries(select_name="DupLib")
         initial_keys = set(dialog.current_lib_data.keys())
+        windows = Mock()
 
         # Attempt 1: Duplicate of plain Square Hollow
         with (
             patch.object(AddFamilyDialog, "exec_", return_value=QtWidgets.QDialog.Accepted),
             patch.object(AddFamilyDialog, "get_values", return_value=("Square Hollow", False)),
-            patch.object(QtWidgets.QMessageBox, "warning") as mock_warn,
+            patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows),
         ):
             dialog.btn_add_family.click()
-            mock_warn.assert_called_once()
+        windows.assert_not_called()
+        self.assert_variant_exists(dialog, "Square Hollow", "No Fillet")
 
         self.assertEqual(set(dialog.current_lib_data.keys()), initial_keys)
         self.assertFalse(dialog.is_dirty)
@@ -306,10 +316,11 @@ class TestFamilyVariantPicker(unittest.TestCase):
         with (
             patch.object(AddFamilyDialog, "exec_", return_value=QtWidgets.QDialog.Accepted),
             patch.object(AddFamilyDialog, "get_values", return_value=("Equal Leg Angles", True)),
-            patch.object(QtWidgets.QMessageBox, "warning") as mock_warn,
+            patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows),
         ):
             dialog.btn_add_family.click()
-            mock_warn.assert_called_once()
+        windows.assert_not_called()
+        self.assert_variant_exists(dialog, "Equal Leg Angles", "With Fillet")
 
         self.assertEqual(set(dialog.current_lib_data.keys()), initial_keys)
         self.assertFalse(dialog.is_dirty)
@@ -589,7 +600,7 @@ class TestFamilyVariantPicker(unittest.TestCase):
             self.assertEqual(dialog.current_lib_data[family]["fillet"], expected)
 
     def test_b1_occupied_legacy_destination_key_collision_rejected_without_overwriting(self):
-        """B1: Destination-key collision with legacy entry lacking canonical_family rejects with warning without overwriting sizes."""
+        """B1: Destination-key collision with legacy entry lacking canonical_family rejects with a status without overwriting sizes."""
         import copy
         import hashlib
 
@@ -634,15 +645,16 @@ class TestFamilyVariantPicker(unittest.TestCase):
         snapshot_data = copy.deepcopy(dialog.current_lib_data)
         snapshot_dirty = dialog.is_dirty
         snapshot_selected = dialog.combo_family.currentText()
+        windows = Mock()
 
         with (
             patch.object(AddFamilyDialog, "exec_", return_value=QtWidgets.QDialog.Accepted),
             patch.object(AddFamilyDialog, "get_values", return_value=("Square Hollow", True)),
-            patch.object(QtWidgets.QMessageBox, "warning") as mock_warn,
+            patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows),
         ):
             dialog.btn_add_family.click()
-
-            mock_warn.assert_called_once()
+        windows.assert_not_called()
+        self.assert_variant_exists(dialog, "Square Hollow", "With Fillet")
 
         # State, memory, dirty flag, file hash, and selection must remain unchanged
         self.assertEqual(dialog.current_lib_data, snapshot_data)

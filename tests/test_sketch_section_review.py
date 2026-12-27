@@ -6,9 +6,8 @@ from unittest.mock import patch
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
-from PySide import QtWidgets
-
 import test_library_dxf_import as dxf_tests
+from PySide import QtWidgets
 
 
 class TestSketchSectionReview(unittest.TestCase):
@@ -142,11 +141,20 @@ class TestSketchSectionReview(unittest.TestCase):
         review.btn_add.click()
         self.assertEqual(self.snapshot(), before)
         self.assertIs(self.dialog._dxf_review, review)
+        self.assertTrue(review.label_errors.isVisible())
+        self.assertEqual(
+            review.label_errors.text(),
+            "No se pudo agregar la sección: Códigos de medida duplicados encontrados: Existing. "
+            "Cada medida debe tener un código único.",
+        )
         review.le_code.setText("Invalid")
+        self.assertFalse(review.label_errors.isVisible())
         sketch.delGeometry(0)
         review.btn_add.click()
         self.assertEqual(self.snapshot(), before)
-        self.assertTrue(self.warning.called)
+        self.assertTrue(review.label_errors.isVisible())
+        self.assertTrue(review.label_errors.text().startswith("No se pudo agregar la sección: "))
+        self.assertNotIn("Existing", review.label_errors.text())
         review.reject()
 
     def test_library_switch_and_manager_close_detach_observer_keep_source(self):

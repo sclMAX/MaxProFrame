@@ -4,7 +4,7 @@ import os
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from freecad.maxproframe.library_manager import LibraryManager
 
@@ -474,10 +474,9 @@ class TestLibraryManagerDialog(unittest.TestCase):
         self.assertEqual(saved["FamilyA"]["norm"], "NormA_Modified")
 
     def test_family_switch_with_duplicate_code_validation_failure_preserves_edits(self):
-        from unittest.mock import patch
-
         from PySide import QtCore, QtWidgets
 
+        from freecad.maxproframe.ff_tools import translate
         from freecad.maxproframe.library_manager_dialog import ProfileLibraryManagerDialog
 
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["test"])
@@ -503,14 +502,20 @@ class TestLibraryManagerDialog(unittest.TestCase):
         dialog.table_sizes.item(0, 1).setText("999")
 
         # Attempt to switch to FamilyB: should fail validation and abort switch
-        with patch.object(QtWidgets.QMessageBox, "warning") as mock_warn:
+        windows = Mock()
+        with patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows):
             item_b = [
                 dialog.list_families.item(i)
                 for i in range(dialog.list_families.count())
                 if dialog.list_families.item(i).data(QtCore.Qt.UserRole) == "FamilyB"
             ][0]
             dialog.list_families.setCurrentItem(item_b)
-            mock_warn.assert_called_once()
+        windows.assert_not_called()
+        self.assertEqual(
+            dialog.lbl_status.text(),
+            translate("MaxProFrame", "Duplicate size codes found: %s. Each size must have a unique code.") % "A1",
+        )
+        self.assertTrue(dialog.lbl_status.property("is_warning"))
 
         # Selection must still be FamilyA and edits must remain in table
         self.assertEqual(dialog.combo_family.currentText(), "FamilyA")

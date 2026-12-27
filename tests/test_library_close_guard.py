@@ -4,10 +4,11 @@ import copy
 import os
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PySide import QtWidgets
 
+from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.library_manager import LibraryManager
 from freecad.maxproframe.library_manager_dialog import ProfileLibraryManagerDialog
 
@@ -107,12 +108,17 @@ class TestLibraryCloseGuard(unittest.TestCase):
 
     def test_failed_save_stays_open(self):
         self.dialog.table_sizes.item(0, 1).setText("33")
+        windows = Mock()
         with (
             patch.object(QtWidgets.QMessageBox, "question", return_value=QtWidgets.QMessageBox.Save),
-            patch.object(QtWidgets.QMessageBox, "warning"),
+            patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows),
             patch.object(self.manager, "save_folder_library", side_effect=ValueError("Save failed")),
         ):
             self.dialog.close()
+        windows.assert_not_called()
+        self.assertEqual(
+            self.dialog.lbl_status.text(), translate("MaxProFrame", "Error saving library: %s") % "Save failed"
+        )
         self.assertTrue(self.dialog.isVisible())
         self.assertTrue(self.dialog.is_dirty)
         self.assertFalse(self.dialog._is_closed)

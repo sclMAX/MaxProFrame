@@ -2,11 +2,13 @@
 
 import copy
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import test_library_usability as fixtures
 from modal_helpers import answer_modal
 from PySide import QtCore, QtGui, QtWidgets
+
+from freecad.maxproframe.ff_tools import translate
 
 
 class TestCustomPropertiesModal(unittest.TestCase):
@@ -82,26 +84,33 @@ class TestCustomPropertiesModal(unittest.TestCase):
 
         def invalid(modal):
             code, description, weight = self.fields(modal)
-            with patch.object(QtWidgets.QMessageBox, "warning") as warning:
-                for bad_code, bad_weight in (
-                    ("", "2"),
-                    (" AL200 ", "2"),
-                    ("NEW", "0"),
-                    ("NEW", "-1"),
-                    ("NEW", "nan"),
-                    ("NEW", "inf"),
-                    ("NEW", "bad"),
+            errors = modal.findChild(QtWidgets.QLabel, "label_errors")
+            duplicate = "Duplicate size codes found: %s. Each size must have a unique code."
+            bad = "Invalid weight '%s' for custom profile '%s'. Weight must be a positive finite number."
+            windows = Mock()
+            with patch.multiple(QtWidgets.QMessageBox, warning=windows, critical=windows, information=windows):
+                for bad_code, bad_weight, reason, values in (
+                    ("", "2", "Enter a non-empty size code.", ()),
+                    (" AL200 ", "2", duplicate, "AL200"),
+                    ("NEW", "0", bad, ("0", "NEW")),
+                    ("NEW", "-1", bad, ("-1", "NEW")),
+                    ("NEW", "nan", bad, ("nan", "NEW")),
+                    ("NEW", "inf", bad, ("inf", "NEW")),
+                    ("NEW", "bad", bad, ("bad", "NEW")),
                 ):
                     code.setText(bad_code)
                     description.setText("must not leak")
                     weight.setText(bad_weight)
+                    self.assertFalse(errors.isVisible())
                     self.save(modal)
                     self.assertTrue(modal.isVisible())
+                    self.assertTrue(errors.isVisible())
+                    self.assertEqual(errors.text(), translate("MaxProFrame", reason) % values)
                     self.assertEqual(item.text(), "PGC100")
                     self.assertEqual(item.data(QtCore.Qt.UserRole), metadata)
                     self.assertEqual(self.card.weight_edit.text(), "2.3")
                     self.assertFalse(self.dialog.is_dirty)
-                self.assertEqual(warning.call_count, 7)
+            windows.assert_not_called()
             modal.reject()
 
         self.open_modal(invalid)

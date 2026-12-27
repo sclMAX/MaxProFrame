@@ -163,6 +163,12 @@ class TestCustomProfileCards(unittest.TestCase):
 
     # --- Helper methods ---
 
+    def _assert_nothing_wrong(self, message):
+        """No window opened and the status line tells no failure: the save, or nothing if there was nothing to save."""
+        self.assertEqual(self.warnings_logged, [], message)
+        saved = translate("MaxProFrame", "Library '%s' saved successfully.") % "CustomFolderLib"
+        self.assertIn(self.dialog.lbl_status.text(), ("", saved), message)
+
     def _new_doc(self, name_prefix="TestDoc"):
         doc = App.newDocument(name_prefix)
         self.owned_docs.add(doc.Name)
@@ -485,7 +491,7 @@ class TestCustomProfileCards(unittest.TestCase):
         self.warnings_logged.clear()
         self.dialog._commit_current_family_edits()
         self.dialog.btn_save.click()
-        self.assertEqual(len(self.warnings_logged), 0, "Saving valid card edits must produce no warnings.")
+        self._assert_nothing_wrong("Saving valid card edits must produce no warnings.")
         self.assertFalse(self.dialog.is_dirty)
 
         # Verify via actual LibraryManager reload (not only raw JSON inspection)
@@ -518,7 +524,7 @@ class TestCustomProfileCards(unittest.TestCase):
         self.warnings_logged.clear()
         self.dialog._commit_current_family_edits()
         self.dialog.btn_save.click()
-        self.assertEqual(len(self.warnings_logged), 0, "Saving table edits via commit must produce no warnings.")
+        self._assert_nothing_wrong("Saving table edits via commit must produce no warnings.")
         self.assertFalse(self.dialog.is_dirty)
 
         reloaded_catalog2 = reloaded_mgr.get_library("CustomFolderLib")
@@ -578,7 +584,7 @@ class TestCustomProfileCards(unittest.TestCase):
         self.warnings_logged.clear()
         self.dialog._commit_current_family_edits()
         self.dialog.btn_save.click()
-        self.assertEqual(len(self.warnings_logged), 0, "Initial save of Guard fixtures must produce no warnings.")
+        self._assert_nothing_wrong("Initial save of Guard fixtures must produce no warnings.")
         self.assertFalse(self.dialog.is_dirty, "Dialog must not be dirty after successful initial save.")
 
         manifest_path = os.path.join(self.folder_lib_path, "library.json")
@@ -642,7 +648,7 @@ class TestCustomProfileCards(unittest.TestCase):
         weight_edit_b.setText("28.26")
         self.dialog._commit_current_family_edits()
         self.dialog.btn_save.click()
-        self.assertEqual(len(self.warnings_logged), 0, "Restoring valid values and saving must produce no warnings.")
+        self._assert_nothing_wrong("Restoring valid values and saving must produce no warnings.")
         self.assertFalse(self.dialog.is_dirty)
 
     # --- S3: Applying actual geometry datum edit recalculates manual weight ---
@@ -935,7 +941,7 @@ class TestCustomProfileCards(unittest.TestCase):
         self.warnings_logged.clear()
         self.dialog._commit_current_family_edits()
         self.dialog.btn_save.click()
-        self.assertEqual(len(self.warnings_logged), 0, "Saving standard family edits must produce no warnings.")
+        self._assert_nothing_wrong("Saving standard family edits must produce no warnings.")
         self.assertFalse(self.dialog.is_dirty)
 
         reloaded_mgr = LibraryManager(
@@ -971,7 +977,7 @@ class TestCustomProfileCards(unittest.TestCase):
         self.warnings_logged.clear()
         self.dialog._commit_current_family_edits()
         self.dialog.btn_save.click()
-        self.assertEqual(len(self.warnings_logged), 0, "Initial save of Custom Profile cards must produce no warnings.")
+        self._assert_nothing_wrong("Initial save of Custom Profile cards must produce no warnings.")
 
         cards_view = self._get_cards_view()
         self.assertIsNotNone(cards_view, "cards_view must exist to test selection routing.")
@@ -1014,7 +1020,7 @@ class TestCustomProfileCards(unittest.TestCase):
 
         self.warnings_logged.clear()
         self.dialog.btn_save.click()
-        self.assertEqual(len(self.warnings_logged), 0, "Saving deletion must produce no warnings.")
+        self._assert_nothing_wrong("Saving deletion must produce no warnings.")
 
         reloaded_catalog = reloaded_mgr.get_library("CustomFolderLib")
         sizes = reloaded_catalog["Custom Profile"]["sizes"]
