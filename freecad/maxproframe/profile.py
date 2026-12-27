@@ -16,6 +16,7 @@ from freecad.maxproframe._utils import (
     restore_length,
 )
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
+from freecad.maxproframe.error_messages import axis_reached
 from freecad.maxproframe.expression_fields import expression_of
 from freecad.maxproframe.extrusions import (
     tslot20x20,
@@ -1592,10 +1593,7 @@ class Profile:
         first, bends, swept, developed = section, [], [], 0
         for index, run in enumerate(runs):
             if not run.clears(section):
-                raise ValueError(
-                    f"{obj.Label}: the section reaches the axis of the bend at {names[index % len(names)]}: all of it "
-                    "must be on the outer side of that axis"
-                )
+                raise ValueError(axis_reached(obj.Label, names[index % len(names)], run, section))
             # Neutral axis (L4): the axis through the section centroid, at its distance from the arc axis.
             radius = run.radius_of(centroid)
             centroid = run.point(centroid, run.size)

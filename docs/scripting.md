@@ -177,7 +177,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
 - The recompute of a bent profile fails, naming it and the cause, and leaves its shape, length and weight as they were,
   when the section reaches the axis of a bend, the path crosses or overlaps itself, the path is broken or gone or a
   closed one is opened, `MapPathParameter` is changed, or `AttachmentOffset` moves the piece along its path. Legs that
-  only touch are valid. The two ends of a loop with one sharp corner may overlap at that corner.
+  only touch are valid. The two ends of a loop with one sharp corner may overlap at that corner. The text for a section
+  that reaches the axis gives the radius and the reach of the section, and is in the language of FreeCAD.
 - End Miter, Notch, Extend / Cut, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now,
   over one arc or several edges, as a body or as a target, itself or a Link to it: "... is a bent piece: this tool does
   not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile

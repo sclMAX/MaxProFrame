@@ -16,7 +16,7 @@ Order: Specs, Tasks, Log.
   tools move to it one by one, not all at once.
 
 ## Tasks
-- E1 [S1, S2, S3, S5] the module, the Create Profile panel, the measures, the notification. route=worker; commit=
+- E1 [S1, S2, S3, S5] the module, the Create Profile panel, the measures, the notification. route=worker; commit=see git log "E1"
 - E2 [S4, S5] pop-ups that only inform follow the same rule, tool by tool. route=tbd; commit=
 
 ## Log
@@ -27,3 +27,11 @@ Order: Specs, Tasks, Log.
   panel, pop-up only for decisions, console always; in two steps and a PR of its own.
 - L3 (parent): six panels (End Miter, Extend / Cut, Drill Hole, Cutout, Folded Bar, Pattern) already share
   create_end_miter_tool._failures; Create Profile has nothing.
+- L4 (E1, gentle-ai-worker; probe on 1.1.4 and the weekly): a failed recompute of a document already makes FreeCAD notify,
+  one box with a row per piece in error, and write it to the Report view, also with notifications off. So S3 needs no
+  notification of ours: it would repeat the row. What differs: FreeCAD tells again a piece that is recomputed and still
+  in error, and gives each piece its row instead of a summary.
+- L5 (parent): the error goes under Placement, next to the offsets that correct it, and in the orange of Pattern; the
+  worker had put it at the end of the panel, out of sight when the panel scrolls. GREEN 142 panel and curved tests.
+- L6 Follow-up, also on main: test_task_panel_usability.test_container_switch... fails with a null shape when all
+  test_create_profile* and test_task_panel* modules run in one FreeCAD; alone it passes, and the CI order does not show it.
