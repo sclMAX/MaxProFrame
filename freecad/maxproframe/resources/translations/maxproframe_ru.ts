@@ -2056,6 +2056,30 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Отверстие: нет поверхности, в которую можно было бы сверлить.</translation>
     </message>
     <message>
+        <source>The face {} of {} is curved: on a bent piece, holes go on the flat sides only.</source>
+        <translation>Грань {} детали {} криволинейная: на гнутой детали отверстия делаются только на плоских сторонах.</translation>
+    </message>
+    <message>
+        <source>The face {} of {} goes across the bent piece, as its ends do: holes go on the flat sides only.</source>
+        <translation>Грань {} детали {} проходит поперёк гнутой детали, как и её торцы: отверстия делаются только на плоских сторонах.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: {} is in error.</source>
+        <translation>Отверстие: в {} есть ошибка.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.</source>
+        <translation>Отверстие: одно из отверстий выходит за конец своего прямого участка или изгиба: проверьте смещения и массив.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: the straight or bend the hole was on is gone. Pick its face and its vertex again.</source>
+        <translation>Отверстие: прямого участка или изгиба, где было отверстие, больше нет. Выберите грань и вершину заново.</translation>
+    </message>
+    <message>
+        <source>Straight or bend of the bent piece the reference is on, from 0 at its end A</source>
+        <translation>Прямой участок или изгиб гнутой детали, на котором находится база, начиная с 0 у её конца A</translation>
+    </message>
+    <message>
         <source>The reference vertex changed: check the hole.</source>
         <translation>База изменилась; проверьте отверстие.</translation>
     </message>

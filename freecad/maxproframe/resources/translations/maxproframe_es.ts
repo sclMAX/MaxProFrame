@@ -1260,6 +1260,12 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Drill Hole: the face is square to the profile axis.</source><translation>Agujero: la cara es perpendicular al eje del perfil.</translation></message>
     <message><source>Drill Hole: {} of {} is not planar.</source><translation>Agujero: {} de {} no es plana.</translation></message>
     <message><source>Drill Hole: no face to drill.</source><translation>Agujero: no hay ninguna cara para agujerear.</translation></message>
+    <message><source>The face {} of {} is curved: on a bent piece, holes go on the flat sides only.</source><translation>La cara {} de {} es curva: en una pieza curvada los agujeros van solo en los costados planos.</translation></message>
+    <message><source>The face {} of {} goes across the bent piece, as its ends do: holes go on the flat sides only.</source><translation>La cara {} de {} cruza la pieza curvada, como sus extremos: los agujeros van solo en los costados planos.</translation></message>
+    <message><source>Drill Hole: {} is in error.</source><translation>Agujero: {} tiene un error.</translation></message>
+    <message><source>Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.</source><translation>Agujero: un agujero queda pasado el final de su tramo recto o de su curva: revisá las distancias y el patrón.</translation></message>
+    <message><source>Drill Hole: the straight or bend the hole was on is gone. Pick its face and its vertex again.</source><translation>Agujero: el tramo recto o la curva donde estaba el agujero ya no existe. Elegí de nuevo la cara y el vértice.</translation></message>
+    <message><source>Straight or bend of the bent piece the reference is on, from 0 at its end A</source><translation>Tramo recto o curva de la pieza curvada donde está la referencia, desde 0 en su extremo A</translation></message>
     <message><source>The reference vertex changed: check the hole.</source><translation>La referencia cambió, revisá el agujero.</translation></message>
     <message><source>Vertex of the face the hole is placed from</source><translation>Vértice de la cara a partir del cual se ubica el agujero</translation></message>
     <message><source>Distance from the picked point to the pattern origin (the hole at the point), along the profile</source><translation>Distancia del punto elegido al origen del patrón (el agujero del punto), a lo largo del perfil</translation></message>
