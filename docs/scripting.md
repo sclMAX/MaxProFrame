@@ -139,20 +139,52 @@ to the active document.
 find_profiles(family=None, query=None) -> list[dict]
 make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("Center", "Center"),
              offset_x=0.0, offset_y=0.0, rotation=0.0, mirror_h=False, mirror_v=False, make_fillet=None,
-             pre_extend=False, parent=None, doc=None, warnings=None) -> list
+             pre_extend=False, parent=None, doc=None, warnings=None, one_piece=True) -> list
 ```
 
 - `find_profiles` lists the catalog sizes, one dict per library, family and size: `material` (the library name),
   `family`, `canonical_family`, `size`, `fillet` and `dims` (`width`, `height`, `thickness`, `flange_thickness`,
   `radius1`, `radius2`, `lip_length` in mm, `weight` in kg/m). `family` is an exact catalog family; `query` keeps the
   sizes whose size or family name contains it, ignoring case.
-- `make_profile` makes one Profile per edge and returns them in input order. `edges` is a list of
+- `make_profile` makes one Profile per edge, or one bent piece per tangent chain with an arc (see below), and returns
+  them in input order. `edges` is a list of
   `(object, ["Edge1", ...])`; an empty list stands for every edge of a sketch, wire, `Part::Line` or parametric
-  line. Without `dims`, `family` and `size` are catalog names and `material` picks the library (by default the first
+  line. Every edge must be straight or an open circular arc, which gives a bent profile (`Length` is its developed
+  length on the axis through the section's centroid, `BendRadius` and `BendAngle` its bend); another curve (a whole
+  circle, an ellipse, a spline) raises `ValueError` naming it, also when it comes from an empty list. Without `dims`, `family` and `size` are catalog names and `material` picks the library (by default the first
   one holding them). With `dims`, the catalog is not read: `family` is a section family and `dims` holds the
   dimensions it needs. `alignment` is `(x, y)` with `"Left"`/`"Center"`/`"Right"` and `"Bottom"`/`"Center"`/`"Top"`
   (or 0, 1, 2). Each profile goes beside its path, or into `parent` (a Part or group). Custom sections from a library
   still need the Create Profiles panel.
+- Edges of one object joined tangent to each other, with at least one arc among them, make **one bent piece**: one
+  Profile whose `Target` lists its edges from end A to end B, in the place of the first of them. `Length` is its
+  developed length, the straights included, and `BendRadii` (mm) and `BendAngles` (degrees) list its bends from end A
+  to end B, one value per bend: consecutive arcs of the same radius, sense and plane are one (a profile on a single arc has `BendRadius` and `BendAngle` instead). End A is the end of the path with the
+  greatest x, then y, then z, whatever the order and the sense of the edges. `one_piece=False` makes one Profile per
+  edge instead: the straights and the bends, to weld. A chain of straight edges always gives one Profile per edge.
+- Edges join within 0.01 mm and 0.05 degrees, which takes a DXF of four decimals (one of three may leave
+  short or tight edges apart); the solid takes the rounding up. A bent piece ends at a sharp corner, at a point where more than one edge continues it tangent, and where edges
+  nearly meet (up to 1 mm apart) or are nearly tangent (up to 1 degree) past those limits; each such point goes to
+  `warnings`. A closed path is one piece with its joint in the middle of its longest straight edge, or between
+  two arcs without one; `pre_extend` does not extend it.
+- The section of a bent profile, on one arc or on several edges, lies on its bending plane (that of its first bend from
+  end A) whatever the tilt of the sketch and always on the same side of it: `offset_x` moves it in that plane and `offset_y` along the axis of the bend,
+  and `rotation` turns it from there. `BendRoll` tells how far that is from the upright section a straight profile has;
+  with `one_piece=False` each piece has the section the one bent piece has there, so the ends match at the joints and
+  the lengths add up to the same total; `BendEdge` lists the edges of that path. A piece not joined to a bend of it
+  is a profile on its own until it is joined again, and the Report view says so; retargeted to another path, for good. An expression of your own on `AttachmentOffset` is kept, with a warning when it
+  leaves the section off that plane.
+- The recompute of a bent profile fails, naming it and the cause, and leaves its shape, length and weight as they were,
+  when the section reaches the axis of a bend, the path crosses or overlaps itself, the path is broken or gone or a
+  closed one is opened, `MapPathParameter` is changed, or `AttachmentOffset` moves the piece along its path. Legs that
+  only touch are valid. The two ends of a loop with one sharp corner may overlap at that corner.
+- End Miter, Notch, Extend / Cut, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now,
+  over one arc or several edges, as a body or as a target, itself or a Link to it: "... is a bent piece: this tool does
+  not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile
+  is bent. A Cutout without a pattern works on the flat faces of a profile on one arc, straight in from its sketch; it
+  refuses its curved faces, a sketch out of line with the face, and a piece over several edges. Folded Bar takes
+  straight profiles only. Profile Pattern between faces refuses a piece over several edges, and moves one on an arc only
+  along the axis of its bend. The straight pieces made with `one_piece=False` take every tool.
 
 ```python
 from freecad.maxproframe.profile_factory import find_profiles, make_profile
@@ -275,7 +307,8 @@ parametric_line.make_line_between_vertices(vertex1, vertex2, *, doc=None)
 
 - `make_profile_pattern` copies `piece` along the straight `edge` (`(object, "Edge3")`) as `App::Link`s, made at
   the next recompute. `mode` is `"Count and pitch"` (`count` copies `pitch` mm apart, `sense` `"Edge sense"`,
-  `"Inverted"` or `"Symmetric"`) or `"Between faces"` (`count` copies spread between the two `faces`). The pattern
+  `"Inverted"` or `"Symmetric"`) or `"Between faces"` (`count` copies spread between the two `faces`). A profile on one arc moves between
+  faces only along the axis of its bend. The pattern
   goes in the document of the piece; a piece object from another document than `doc` is refused.
 - `makeLink` makes an attachable MaxProFrame Link to `source`, labelled `<label>_Link`, and **recomputes `doc`**.
 - `make_line_from_vertex` draws a parametric line from `(object, "Vertex1")`, `length` mm along `direction`: `"+X"`
@@ -322,9 +355,18 @@ create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None
   `cutlist_spreadsheet` take existing sheets, whose list is replaced from A1; what the user added beside or below
   stays. A sheet where something of the user could be lost (a changed list, content or merged cells where the new list
   goes, cells but no record of a MaxProFrame list) is left as it is and its list goes to a new sheet, with a warning in
-  the Report view. It returns both sheets as written: use them, they may not be the ones you passed.
+  the Report view. It returns both sheets as written: use them, they may not be the ones you passed. One sheet given for
+  both lists is refused with `ValueError` before anything is written.
 - `make_bom` and `make_cut_list` are the lower-level writers it uses (rows of `create_bom.traverse_assembly`, bars of
   `best_fit.best_fit_decreasing`); each returns the sheet it wrote, by the same rule.
+- With a bent piece among the rows, the BOM gets a **Bends** column (O) and the cut list too (I), after the others:
+  `R100.0 90.0° / R200.0 45.0°`, the radius on the neutral axis (mm) and the angle of each bend from end A. Without
+  bent pieces the sheets do not have it. Bent pieces share a row, and an ID with `group_ids_for_identical`, only when
+  `populate_ids.same_bends` holds for their `populate_ids.bent_shape`; a piece moved, rotated or turned end for end
+  is the same piece, its mirror image is not unless it is the piece turned over. With cutouts or drill holes, an ID
+  needs the same finished solid too, not mirrored either. A piece in error is listed, and named once with its error in a
+  console warning; so is a piece that was not recomputed, as `make_profile` leaves it: call `doc.recompute()` before the
+  lists and the IDs. A link whose object or file is gone is named too, and listed with `include_links=True`.
 
 ```python
 from freecad.maxproframe._utils import get_profiles_and_links_from_document
@@ -390,7 +432,7 @@ A piece (a Profile, or a trim, cutout or hole made from one) adds:
 | `ends` | `{"A": [...], "B": [...]}`: the treatments of each end, from the profile up: `bevel` (`angle_y`, `angle_x`), `miter` (`boundary`, `angle` from a square cut, `gap`, `extend`), `extend_cut` (`boundary`, `angle`, `gap`), `notch` (`boundary`, `gap`), each with `by`, the object making it. |
 | `unresolved_treatments` | Treatments whose end cannot be read, each with a `reason`. Empty on a well-formed frame. |
 | `cutouts`, `holes` | `{by, type, face, sketch, cut_type}` and `{by, face, vertex, diameter, count, cut_type}`. |
-| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute). |
+| `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; a bent piece has no one straight axis: its `axes`, `start`, `end` and `path` are None and its `ends` empty). |
 
 **End A** is the end the cut list and the `BevelACut` properties call A: the lower position along the piece's axis
 (`axes.z` runs from A to B). It is not necessarily the first vertex of the path edge: `path.points` tells which path

@@ -224,6 +224,50 @@
         <translation>Проигнорировано %s: выберите эскиз, проводник или отдельные ребра.</translation>
     </message>
     <message>
+        <source>Curved edges are skipped: %s</source>
+        <translation>Криволинейные рёбра пропущены: %s</translation>
+    </message>
+    <message>
+        <source>Curved path</source>
+        <translation>Криволинейный путь</translation>
+    </message>
+    <message>
+        <source>One bent piece</source>
+        <translation>Одна гнутая деталь</translation>
+    </message>
+    <message>
+        <source>One piece per edge</source>
+        <translation>Отдельная деталь на каждое ребро</translation>
+    </message>
+    <message>
+        <source>Straight edges and arcs joined tangent: bend them from one tube, or make one piece per edge and weld them.</source>
+        <translation>Прямые рёбра и дуги, соединённые по касательной: согните их из одной трубы или сделайте отдельную деталь на каждое ребро и сварите их.</translation>
+    </message>
+    <message>
+        <source>Editing %s pieces</source>
+        <translation>Редактирование деталей: %s</translation>
+    </message>
+    <message>
+        <source>Remove piece</source>
+        <translation>Удалить деталь</translation>
+    </message>
+    <message>
+        <source>Split into separate pieces at sharp corners: %s</source>
+        <translation>Разделено на отдельные детали в острых углах: %s</translation>
+    </message>
+    <message>
+        <source>Split into separate pieces where more than one edge continues the path: %s</source>
+        <translation>Разделено на отдельные детали там, где путь продолжает более одного ребра: %s</translation>
+    </message>
+    <message>
+        <source>Separate pieces where edges nearly meet or are nearly tangent: %s</source>
+        <translation>Отдельные детали там, где рёбра почти соединяются или почти касательны: %s</translation>
+    </message>
+    <message>
+        <source>{} is a bent piece: this tool does not follow its bends yet.</source>
+        <translation>{} — гнутая деталь: этот инструмент пока не следует её изгибам.</translation>
+    </message>
+    <message>
         <source>Pending changes</source>
         <translation>Ожидающие изменения</translation>
     </message>
@@ -2432,6 +2476,26 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Угол рассчитать невозможно: вычислите его вручную!</translation>
     </message>
     <message>
+        <source>Bends</source>
+        <translation>Гибы</translation>
+    </message>
+    <message>
+        <source>Bends: radius on the neutral axis (mm) and angle of each bend, from one end to the other</source>
+        <translation>Гибы: радиус по нейтральной оси (мм) и угол каждого гиба, от одного конца к другому</translation>
+    </message>
+    <message>
+        <source>{}: what this link shows was deleted, or its file was not found.
+</source>
+        <translation>{}: то, что показывает эта ссылка, удалено, или её файл не найден.
+</translation>
+    </message>
+    <message>
+        <source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
+</source>
+        <translation>{}: эта деталь содержит ошибку ({}): её длина, резы и гибы здесь указаны по последнему успешному пересчёту или равны 0.
+</translation>
+    </message>
+    <message>
         <source>Create BOM</source>
         <translation>Создать спецификацию</translation>
     </message>
@@ -2506,6 +2570,10 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>Between faces moves the piece by the offsets of its profile, across the piece: click an edge across it, not along it, or use Count and pitch.</source>
         <translation>Перемещение детали между гранями осуществляется путем задания смещений ее профиля; для перемещения детали поперек нее выберите ребро (в поперечном, а не продольном направлении) либо воспользуйтесь параметрами «Количество» (Count) и «Шаг» (Pitch).</translation>
+    </message>
+    <message>
+        <source>Between faces moves the piece by the offsets of its profile, and in the plane of its bend they would bend {} to another radius: click an edge along the axis of the bend, or use Count and pitch.</source>
+        <translation>«Между гранями» перемещает деталь смещениями её профиля, и в плоскости гиба они изменили бы радиус {}: щёлкните ребро вдоль оси гиба или используйте «Количество и шаг».</translation>
     </message>
     <message>
         <source>Between faces moves the piece by the offsets of its profile, and an expression sets {} of {}.</source>

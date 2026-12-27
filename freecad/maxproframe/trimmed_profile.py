@@ -28,6 +28,7 @@ from freecad.maxproframe.miter_geometry import (
     miter_plane,
     real_stretch,
 )
+from freecad.maxproframe.profile_chain import refuse_bent, refuse_chain
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -187,11 +188,15 @@ def _path_frame(profile):
     """Global placement of the path of ``profile``: where its attachment puts it, before its own offset.
 
     The attachment offset turns and moves the section (RotationAngle, OffsetX, OffsetY): left out, a face
-    keeps its place in this frame only while the section stays as it was.
+    keeps its place in this frame only while the section stays as it was. The turn of a bent or welded piece to
+    its bending plane (BendRoll) is of the path: the upright frame may turn over as its sketch is tilted, the section not.
     """
+    refuse_chain(profile, MiterError)
     placement = _container_placement(profile).multiply(_own_placement(profile))
     if getattr(profile, "MapMode", "Deactivated") != "Deactivated" and hasattr(profile, "AttachmentOffset"):
         placement = placement.multiply(profile.AttachmentOffset.inverse())
+        roll = App.Rotation(App.Vector(0, 0, 1), getattr(profile, "BendRoll", 0.0))
+        placement = placement.multiply(App.Placement(App.Vector(), roll))
     return placement
 
 
@@ -429,6 +434,8 @@ class TrimmedProfile:
             return
         if len(fp.TrimmingBoundary) == 0:
             return
+        for piece in (fp.TrimmedBody, *(target for target, _ in fp.TrimmingBoundary)):
+            refuse_bent(piece, MiterError)
         _TRIM_MOVES[(fp.Document.Name, fp.Name)] = _target_moves(fp)
 
         # One method per joint type: a new joint adds a method instead of growing a chain of cases.
@@ -828,6 +835,7 @@ class TrimmedProfile:
     def getTarget(self, link):
         while True:
             if hasattr(link, "Target"):
+                refuse_bent(link, MiterError)
                 return link.Target
             elif hasattr(link, "TrimmedProfileType"):
                 link = link.TrimmedBody

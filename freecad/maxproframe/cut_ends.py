@@ -11,7 +11,7 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe._utils import is_profile, sets_its_length
-from freecad.maxproframe.populate_ids import profile_source
+from freecad.maxproframe.populate_ids import bend_list, profile_source
 from freecad.maxproframe.trimmed_profile import face_normal, in_frame_of
 
 ROUND_FAMILIES = ("Round Bar", "Pipe")
@@ -116,13 +116,17 @@ def cut_ends(obj):
     profile (not made from a profile, no solid, no section), keeps its CuttingAngleA/B and gets no Ends symbol. A
     crossbar with tabs (``is_tab_piece``) has the ends of the piece under its tabs: they are cut with its end, which is
     then not one flat cut; so has a tube with the fingers of an End Miter corner (``is_finger_piece``): the ends of its
-    End Miter.
+    End Miter. A bent piece has square ends, cut before it is bent: a bevel set on one is not cut (curved profiles T5).
     """
+    if bend_list(obj):
+        return "0.0", "0.0", ""
     if sets_its_length(obj) and obj.baseObject:
         return cut_ends(obj.baseObject[0])
     fallback = (obj.CuttingAngleA, obj.CuttingAngleB, "")
     source = profile_source(obj)
-    if source is None or not is_profile(source) or obj.Shape.isNull() or not obj.Shape.Solids:
+    if source is None or not is_profile(source) or source.Shape.isNull():
+        return fallback
+    if obj.Shape.isNull() or not obj.Shape.Solids:
         return fallback
     section = _section(source)
     if section is None:

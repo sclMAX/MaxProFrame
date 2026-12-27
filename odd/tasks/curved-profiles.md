@@ -1,0 +1,338 @@
+# Curved profiles: profiles on sketch arcs, bent in the factory
+A profile on a curved edge is a straight extrusion today (profile.py:1217-1218), so an arc gives a wrong straight bar
+without warning. This feature first refuses curved edges (phase 0), then builds bent profiles on circular arcs with
+their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, PR and merge stay the user's decisions.
+
+## Specs
+- S1 Guard (phase 0, L3 choice "Documento de la feature y fase 0"): until bent profiles exist, a profile is never
+  built on a curved edge as a straight bar. `make_profile` rejects a curved edge with a ValueError naming the object
+  and edge; the Create Profile panel leaves curved edges out of its selection and says so. Straight edges keep
+  today's behavior.
+- S2 Source (L2.6): "de cualquie sketch" -> a circular arc of any sketch, wire or path the panel accepts today gives a
+  profile that follows the arc (section swept along it). Curves that are not circular arcs keep the S1 refusal.
+- S3 Piece mode (L2.1): "Que sea una opcion, una sola pieza (se hagarra un tubo y se curba y quedan sus extremos
+  rectos) o 3 piezas (las dos rectas y una curba que luego se suelda en fabrica)" -> a tangent chain of straight and
+  arc edges is either one bent piece (straight ends included) or one piece per edge (the straights and the bend,
+  welded later). Default (L3): "Una pieza (tubo curvado)".
+- S4 Length (L2.2): "el desarrollado por el eje neutro y dependinedo del punto 1 incluye o no los resctos." -> the
+  cut length of a bent piece is its developed length on the neutral axis, taken as the axis through the section's
+  centroid (L4); in one-piece mode it includes the straight ends, in one-piece-per-edge mode each piece has its own.
+  The cut list also shows the bend radius and angle.
+- S5 Factory limits (L2.3): "en una primera version dejaremo fuera los limites de fabrica." -> no minimum bend radius
+  or bending-machine checks.
+- S6 Nominal geometry (L2.5): "Por ahora nominal (el springback que o manejen en fabrica)" -> no springback or
+  elongation allowance.
+- S7 End cuts (L3 choice "Ingletes y biseles en los extremos"): bevels and End Miter work at the ends of a bent
+  profile.
+- S8 Trims (L3 choice "Recortes, Extend Cut y Notch"): trims, Extend Cut and Notch work with a bent profile as target
+  or as the trimmed piece.
+- S9 Holes and cutouts (L3 choice "Agujeros y cutouts sobre el tramo curvo"): Drill Hole and Cutout are placed along
+  the curved part, not along a straight axis.
+- S10 Sharp corner in one-piece mode (L15): "Cortar ahí en piezas separadas": "Cada tramo tangente queda como una pieza
+  y el panel avisa que se separó."
+- S11 Closed chain in one-piece mode (L15): "Una pieza, junta en medio de un recto": "Un tubo curvado que se cierra con
+  una sola soldadura en la mitad del tramo recto más largo."
+
+## Tasks
+- T1 [S1] phase 0 guard: `make_profile` and the Create Profile panel refuse curved edges; tests; CHANGELOG.
+  route=inline (headless) + explore for the panel; commit=21c4311 [x] (full suite green on CI run 51957160897, PR #236)
+- T2 [S2, S4] bent profile on one circular arc: swept solid, developed length on the centroid axis, reported Length,
+  Bend radius/angle properties, A/B gizmo on the arc ends; S1 guard relaxed to circular arcs. route=worker (context
+  backstop); commit=6c7c717, 393c441 [x] (verify passed, review approved, CI green 3ea0596)
+- T2f [S2, S4] review follow-ups of T2 (advisory, lineage review-73b830667cb2f106): reversed / wire-reversed arcs
+  and arcs on solid faces covered by tests (R3-arc-frame-coverage); gizmo coords shrink when an arc becomes straight
+  (R3-gizmo-stale-coords, setNum); OffsetA+OffsetB that leave an angle <= 0 or > 360 deg refused
+  (R3-offset-angle-unguarded); arc-to-line transition test (R3-stale-bend-length-on-path-change); the verifier's
+  regression tests (L11: reversed/tilted arcs, arcs of a filleted solid, asymmetric section on its centroid, retarget
+  to a line); OffsetA/OffsetB measured on the neutral axis (L12). route=worker; commit=f5247a6 (review and verify
+  passed) + 5bf9db1 [x]
+  (CI green)
+- T3a [S3, S4, S10, S11] geometry and headless: one Profile over a tangent chain (several edges in Target), pure
+  chain grouping, make_profile option, developed length, unsupported tools refuse a chain. route=worker (context
+  backstop); commit=7f03b3e (review approved; verify: B1 and B2 open, see
+  T3c)
+- T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
+- T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=24e207e (review approved, CI green; verify: open findings, T3e)
+- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=d879214, aab3c65 (CI green), f3d41f4, 403f13f
+- T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
+  messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
+- T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
+  route=worker; commit=f4fc802 (review approved, CI green) + bb4250c + (L30
+  commit; verify pending)
+- T4b [S7, S8, S9] before the merge of PR #236: a profile on ONE arc is refused by the tools that follow a straight axis,
+  as a chain is (L41). route=worker; commit=c977121 (review approved, CI green)
+- T5 [S7] (own PR) shared base bent_axis (end, locate, carry), then bevels and End Miter at the straight ends of a bent
+  piece; end cuts in Length, cut angles, describe and the identity of the lists. route=tbd; commit=
+- T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
+  route=tbd; commit=
+- T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
+  neutral axis; the curved inner and outer faces later. route=tbd; commit=
+- T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
+
+Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
+
+## Log
+- L1 (2026-12-26, original request): "Analizar el caso de crear estructuras curvas, un sketch con curvas poder montar
+  perfiles (en fabrica se crearian con curvadoras)"
+- L2 (2026-12-26, answers to the feasibility questions): "1. Que sea una opcion, una sola pieza (se hagarra un tubo y
+  se curba y quedan sus extremos rectos) o 3 piezas (las dos rectas y una curba que luego se suelda en fabrica)
+  2. el desarrollado por el eje neutro y dependinedo del punto 1 incluye o no los resctos. 3. en una primera version
+  dejaremo fuera los limites de fabrica. 4. No 5. Por ahora nominal (el springback que o manejen en fabrica) 6. de
+  cualquie sketch"
+- L3 (2026-12-26, scope form): in v1 on bent pieces: "Ingletes y biseles en los extremos", "Recortes, Extend Cut y
+  Notch", "Agujeros y cutouts sobre el tramo curvo"; default mode "Una pieza (tubo curvado)"; next step "Documento de
+  la feature y fase 0".
+- L4 (decision, parent): neutral axis = axis through the section centroid, no K-factor (nominal, S6); the sketch edge
+  is not always that axis (offsets and anchors move the section), so the developed radius is the sketch radius
+  corrected by the centroid's distance in the bending plane. Phase 1 covers circular arcs only (feasibility
+  analysis); other curves stay refused.
+- L5 (evidence): feasibility analysis 2026-12-26: edges accepted untyped at profile_factory.py:319-332; straight
+  extrude profile.py:1217-1218; chord length _utils.py:333-370; Folded Bar refuses curves folded_chain.py:96.
+- L7 (T1 suite): one local run hit its 40 min limit at 2236/2686 OK, 0 failures. A 2-shard rerun: shard 1 SIGSEGV
+  in test_extend_cut_folded_bar (PySide QMetaObject::Connection destructor; the module alone passes 16/16, matches
+  the intermittent issue #69 lead), shard 2 reached 1227 OK, 0 failures before the parent stopped it by mistake.
+  native assess of 21c4311: medium, reviewDue false (under_budget).
+- L8 (T1 suite, baseline): the same 2-shard run on origin/main (ac2eeaf, without T1) also crashed with the same
+  SIGSEGV (QMetaObject::Connection::~Connection in PySide) in test_profile_edit_state.TestCustomProfileEditState,
+  the module where the T1 shard 2 crashed; main shard 1 passed 1361 tests. The crash predates T1 (local long runs).
+  Full suite for T1 delegated to CI on draft PR #236 (user choice "Sí, push y PR en borrador").
+- L6 (T1 evidence): RED observed: test_profile_factory 2 failures ("ValueError not raised"), panel test
+  test_curved_sketch_edges_are_skipped_and_named failed with the panel change stashed. GREEN: test_profile_factory
+  37 OK, test_path_selection_filter 8 OK, test_task_panel_edge_properties 42 OK (stable 1.1.4). `is_straight_edge`
+  moved from profile_pattern.py to _utils.py (one rule, imported back by profile_pattern). Notice reuses
+  label_ignored_selection; es and ru translations added and .qm rebuilt with tools/compile_translations.py.
+- L9 (T2 evidence, worker): RED test_curved_profile 9/10 errors ("Path Edge1 is curved"), updated T1 tests failed on
+  HEAD; GREEN stable 1.1.4: test_curved_profile 10 OK, test_profile_factory 39 OK, test_path_selection_filter 8 OK,
+  test_task_panel_edge_properties 42 OK, test_profile_helper_vertices 2 OK, test_tape_length 12 OK. Design: sweep =
+  revolution of the section about the arc axis (exact for a planar arc); OffsetA/B add offset/radius of angle;
+  centroid = area-weighted CenterOfMass; BendRadius/BendAngle (group Bend, read-only) only on bent profiles, removed
+  when the path is no longer an arc; length_along_normal returns BendRadius x BendAngle; factory message now "...
+  is curved: profiles follow straight edges and circular arcs only." Open: offsets can drive the angle <= 0 or past
+  360 deg (no guard yet); trimmed/cut-out pieces of a bent profile still measure the chord (T6); gizmo X/Y guide at
+  end B stays on local axes.
+- L10 (T2 native review): lineage review-73b830667cb2f106 over 21c4311..6c7c717 (tier high, escalated item 3,
+  lenses reliability + risk). Correction R3-bevels-silently-ignored (CRITICAL): a bevel set on a bent profile was
+  dropped silently -> 393c441 warns in the report view (RED/GREEN test_curved_profile 11 OK). Targeted validator
+  approved; authority burned. Four advisory findings recorded as T2f.
+- L11 (T2 verify, gentle-ai-verify on 6c7c717): S2, S4, S5, S6 and the T2 rules met; straight profiles identical to
+  21c4311 in 9 setups (geometry, properties, shape hash). Runs: test_curved_profile 10 OK, test_profile_factory 39
+  OK, test_length_restore 10 OK, test_headless_trims 10 OK, probe 11 OK. Length = Volume / area within 1e-6 for
+  centred, offset_x +/-20, offset_y 20, mirrored, rotated and anchored sections; reversed, tilted and solid-face
+  arcs stay between the arc ends. Follow-ups: offsets measured on the sketch radius (OffsetA=B=50 with offset_x=20
+  adds 104, not 100) -> user decision; out-of-range offsets unguarded; trimmed pieces measure the chord (T6).
+- L12 (user decision on the verifier's finding): OffsetA/OffsetB of a bent profile are measured "Sobre el eje neutro
+  (recomendado)": +50 adds exactly 50 to the cut length, as on a straight profile (angle = offset / bend radius on
+  the centroid axis, not the sketch radius).
+- L13 (T2f evidence, worker): offsets are lengths on the neutral axis (offset_bend, shared by the solid and the
+  gizmo): R=500, offset_x=20, A=B=50 gives 520*pi/2 + 100. Offsets that leave no bend or more than 360 degrees raise
+  ValueError before anything is written; valid ones recover the profile. RED 12 failures (subtests) on the previous
+  profile.py; GREEN stable 1.1.4: test_curved_profile 24, test_profile_factory 39, test_profile_helper_vertices 2,
+  test_length_restore 10 OK. Straight profiles byte-identical to before (status, properties, BREP, gizmo). Did not
+  hold: R3-gizmo-stale-coords (the coordinates are rebuilt each time) and R3-stale-bend-length-on-path-change; both
+  have a transition test now. Arc frames were already right: tests added.
+- L14 (T2f verify + review): native review review-f1906289c28ff22c approved, no findings. gentle-ai-verify on f5247a6:
+  no blocking finding; 11 sections x 11 offset pairs change Length by exactly A+B and match volume / area; refused
+  offsets change nothing and recover; straight, untargeted and custom profiles equal to 00d71d4. F1 (recomputing a
+  selected bent profile hid its A/B markers) fixed by the parent, RED/GREEN, test_curved_profile 26 OK; it also keeps
+  them for straight profiles when an offset changes. Open: F2 markers misplaced after a retarget to a straight edge
+  with Target set before AttachmentSupport (line to line has it too, before this feature); F3 markers move to refused
+  offsets; F4 BOM and cut list include Invalid profiles without a warning (0 mm or last valid length) -> look at it
+  in T4.
+- L15 (2026-12-26, user choices): sharp corner "Cortar ahí en piezas separadas (recomendado)"; closed chain "Una
+  pieza, junta en medio de un recto (recomendado)".
+- L16 (T3 design, parent, from a read-only exploration): one bent piece = ONE Profile whose Target lists the edges of
+  the chain in order, not a container like Folded Bar: one length and one BOM row for free, offsets at the two ends.
+  The section is carried edge by edge (moved along straights, turned about each arc axis), so it keeps its
+  orientation in S-shaped chains. Total length = straights + sum(Ri * angle i) + OffsetA + OffsetB, Ri from the
+  section centroid to each arc axis. Only a chain with at least one arc becomes one piece: chains of straight edges
+  keep one profile per edge, as released. At a fork the tangent pair goes on and the branch is its own piece; an
+  ambiguous fork (two tangent ways) ends the pieces there. A closed chain without a straight edge has its joint
+  between two arcs. About 20 sites in 12 modules read only the first edge of Target: until T5-T7 the tools that
+  cannot handle a chain refuse it with a message. A chain that is broken after a sketch edit is an error, never a
+  straight bar.
+- L17 (T3a evidence, worker, stable 1.1.4): new profile_chain.py (grouping, runs, refusal). NormalToEdge puts Z against
+  the sense of the edge: a backwards first edge needs MapPathParameter 0 and MapReversed, a closed joint 0.5. A chain
+  has BendRadii / BendAngles (lists, A to B); one arc keeps BendRadius / BendAngle. End A is the end with the greatest
+  x, then y, then z. make_profile(one_piece=True). RED on HEAD plus the new module: 45 run, 4 failures and 48 errors;
+  GREEN 45 OK, and 189, 156 and 252 OK in the modules of the touched tools. Single-edge profiles equal before and after
+  over 45 setups. End Miter, Notch, Extend / Cut, Drill Hole, Cutout, Folded Bar and Pattern between faces refuse a
+  chain. Open: the joint stays on the straight chosen at creation; an all-arc ring opened at its joint becomes a valid
+  open piece; cut_ends on a chain (T4); describe omits a bevel set on a chain; agent_tools.make_profile has no
+  one_piece argument (T8).
+- L18 (T3a native review, lineage review-44c69a54c4dd6c7d over e0adac2..bc2a417, tier high, four lenses, approved).
+  Advisories for T3c: R3-arc-ring-opened-silently (an all-arc ring opened at its joint stays valid);
+  R3-cutout-refusal-at-creation-unproved (a cutout may be made before it is refused); R4-chain-refusal-lost-with-path
+  (after the sketch is deleted the piece is no longer seen as a chain); R3-loop-corner-warning-wrong (a teardrop loop
+  warns of separate pieces though it is one); R2-middle-run-blames-offset-b; R2-describe-reuses-refusal-text;
+  R2-bent-path-none-contract (docstring).
+- L19 (T3b evidence, worker): "Curved path" drop-down under the edge list, shown only for a chain with an arc,
+  remembered on OK (Default One Piece). RED 13 of 13, GREEN 13 OK; the 40 modules that open either panel 456 OK. When
+  the edges of a piece had different values it takes those of the row being edited, else of its first row. CI of T3a
+  failed in the host suite only: the Spanish of its new message was missing; added here. Host suite 311 OK.
+- L20 (T3a verify, gentle-ai-verify on bc2a417): S3 and S11 met, S10 met with follow-ups, S4 UNMET.
+  B1: fuse of the runs of a 3D path can freeze FreeCAD for good (intermittent; an L 30x40x4 over five edges with two
+  arcs in different planes: 3 of 6 recomputes). B2: a section entirely past the arc axis (R50, offset_x=-80) gives a
+  Valid bar folded over itself: the sign of the radius is lost. F1: a bend too tight for the section fails with
+  "BRep_API: command not done" after Length, weight, price and radii were overwritten (single arcs too). F2: radius
+  exactly half the section: Valid with an invalid shape. F3: MapPathParameter edited by hand is not refused. F4:
+  self-crossing paths are Valid with 1-3 % of the volume missing. F5: a joint gap over 1e-4 mm (3-4 decimal DXF)
+  splits without a warning. F6: in tilted sketches the section is rolled against the sketch plane, so the tube bends
+  on a skew (single arcs too). F7: the agent tool text still says one profile per edge. Tab Interlock has no refusal
+  (unverified). BOM merges different bends into one row (T4); a bevel set on a chain shows in the cut list (T5).
+  Unchanged from the baseline: 298 records of single-edge and straight profiles.
+- L21 (2026-12-26, user decision on F6): "Alineado con el plano de la curva (recomendado)": "Una cara del tubo queda
+  apoyada en el plano de curvado, como en la curvadora. La rotación se suma desde ahí. Los perfiles rectos no cambian."
+  Part of T3c.
+- L22 (T3c evidence, worker): B1: the solid is sewn from the swept side faces and the two ends, no boolean: 60
+  recomputes of the frozen case, 0.03 s each; 8-edge frame 2.0 -> 0.11 s. B2, F1, F2: a section that reaches the axis
+  of a bend is refused before anything is written, single arcs too. F3, F7, all of L18 and Tab Interlock fixed. F4: the
+  path is checked against itself (agrees with OCC in 400 random paths, 201 crossing). F5: joins within 0.01 mm and
+  0.05 degrees, names what is nearly joined up to 1 mm or 1 degree; 32 of 150 random paths rounded to 3 decimals still
+  split, none at 4. F6 / L21: BendRoll, read-only, only when not zero. ClosedPath marks a closed piece. RED 59 failures
+  and 15 errors on HEAD; GREEN 201, 160 and 93 OK, host 311 OK. Two older tests drew a tangent line and arc 0.0002
+  degrees off and expected them apart: the parent made them ask for one piece per edge. A teardrop stays one valid
+  piece: its ends overlap at the corner until T5. Open: with one piece per edge in a tilted sketch the straights keep
+  the frame of today and do not match the bends (30 degrees in a sketch tilted 30); profile_pattern.offset_axes does
+  not know BendRoll; a profile saved on a tilted arc changes when recomputed.
+- L23 (native reviews, split by commit because the joint candidate exceeds the reviewer budget): 9a5197a..0be6350 (T3c)
+  approved, lineage review-2d2ae19a8eb4c974; 5ded3d2..9a5197a (T3b) correction_required, lineage
+  review-6acd65094c99ecbf: R3-default-one-piece-exposes-3d-freeze, the panel previews a 3D chain through the fuse of B1.
+  Resolved in the shipped code by 0be6350 (no fuse; approved apart); that lineage stays open. Advisories for T3d:
+  R4-overlap-check-unbounded-work (long thin hairpin: some 280000 checks per recompute); R3-multi-region-section-refused;
+  R3-three-decimal-join-overclaimed (CHANGELOG and docs promise what 32 of 150 paths do not do);
+  R3-bend-roll-pattern-axes; R3-inverted-tilt-section-unasserted; R3-closed-chain-by-picks-unproved;
+  R2-any-list-hides-side-effect, R2-double-set-edges-unexplained, R2-guidance-refresh-regroups-state,
+  R2-panel-overwrites-list-widget-captions, R2-translate-sources-not-literal. R3-loop-corner-notice-false: fixed in T3c.
+- L24 (2026-12-26, user decision): one piece per edge in a tilted sketch: "Alinear también los rectos de esa cadena
+  (recomendado)": "Los rectos tangentes a una curva toman la orientación de la curva, así las caras coinciden para
+  soldar. Los demás perfiles rectos no cambian."
+- L25 (gentle-ai-verify on c2588e4; CI green, run 51985634943): B1, B2, F1, F2 gone (300 recomputes of the frozen case,
+  503 random 3D chains, 26 offsets around the axis), S4, S10, S11 met, 400 straight-profile records equal to
+  origin/main. Blocking, for T3d: V1 profile_pattern.offset_axes ignores BendRoll, so Between faces moves a tilted arc
+  sideways and changes its cut length (460.1 -> 538.6 mm) while Valid; V2 _set_roll replaces the user's own expressions
+  on .AttachmentOffset without a word; V3 one piece per edge mismatches in tilted and upright sketches (L24).
+  Follow-ups: edges of 0.01 mm or less split the chain with a false reason; the overlap check takes 13 s on a coil of
+  24 half turns; exact contact of flat faces is refused as crossing; narrow teardrops overlap; Base.z on a chain is
+  refused with no cause. Its tests: tests/test_curved_profile_t3c_verify.py.
+- L26 (T4 evidence, worker): a last column Bends ("R100.0 90.0° / R200.0 45.0°") in the BOM, the cut list and the piece
+  table, only with a bent piece. Rows and IDs are equal only for pieces that moving and turning superposes, end for end
+  included, never by mirroring (parent's correction). Cutouts and drill holes over a bent profile are that bent piece;
+  its trims stay for T6. Ends are 0.0 without slicing. A piece in error is named in the Report view. Nesting by the
+  developed length needed no change. RED observed per rule; GREEN test_bent_cut_list 27, 21 list modules 240 OK, 14
+  others 335 OK, host 311 OK. Not printed: straight lengths between bends and their planes. CHANGELOG entry: with T3d.
+- L27 (T4 native review, lineage review-ee28f66940cf9abf over 13d9afc..f4fc802, approved, eight advisories; follow-up by
+  the worker): a rewritten sheet loses its old bends and legend row whatever the language; the bends take the next free
+  column instead of overwriting one of the user's; a piece whose path or custom section is gone is listed in error
+  with its reason (a deleted custom section aborted the BOM); section area compared at 1e-6. RED observed; GREEN
+  test_bent_cut_list 35, 22 list modules 263 OK, host 311 OK. For T3d: one arc whose path is gone recomputes as a valid
+  straight bar (bent_path raises only with BendRadii). Before this feature too, not fixed: a BOM or cut list rewritten
+  with fewer pieces keeps the old rows, legend and statistics below the new ones -> user decision.
+- L28 (T3d evidence, worker): V1 offset_axes turned by BendRoll. V2 expressions of the user on AttachmentOffset are
+  kept, with a warning when the section is then off the bending plane. V3 / L24: with one piece per edge a straight
+  stores the nearest arc of its chain (BendEdge, read-only) and takes its roll at each recompute, also when drawn the
+  other way (MapReversed). A one-arc piece whose path is gone is an error. The overlap check is analytic per lane: 24
+  half turns 8.4 -> 0.04 s; 440 random paths and 220 near misses agree with OCC (the old one had 12 false refusals);
+  legs that only touch are valid. 1512 records of other profiles identical to 13d9afc. RED on a copy of 13d9afc;
+  GREEN 299, 260 and 240 OK, host 311 OK. Open: a random path took 2.3 s in the check; a straight between bends in
+  different planes matches only one; a trim on a turned straight after a re-tilt is untested.
+- L29 (gentle-ai-verify on bb4250c, T4; CI green, run 51991571408): totals, nesting, straight-only lists (13713 cells) and
+  speed met. Blocking: B1 arcs of near angles and large radius merge though they differ by mm of bar; B2 a square or
+  T-Slot section turned +30 / -30 merges with its mirror image; B5 a custom section Link without its source stops the
+  lists; B3, B4 rewriting a sheet loses the format of the Bends column and takes a user's look-alike text. B1, B2, B5
+  and F2 (one arc in two edges is one bend) by the T4 worker; B3, B4 and F1 by the sheet record of
+  odd/tasks/rewritten-lists.md (own PR, user choice).
+- L30 (T4 equality, worker, for L29): each bend and the piece are also compared by their developed length in mm; the
+  section by its outline as it sits in the bend, within 0.05 mm; arcs of one circle are one bend; sections or bases that
+  are gone, and pieces never recomputed, are listed in error. 631 random pairs agree with an independent superposition
+  (116 of square tube, 121 of T-Slot). 400 pieces: IDs 0.9 to 1.2 s. RED per item; GREEN 21 list modules 262 OK, again
+  by the parent 181 OK, host 311 OK. Limit: angles within 0.05 degrees are one (5 mm at the end of a 6 m straight).
+  Pending: the sheet tests of L29 (B3, B4, F1), kept out until odd/tasks/rewritten-lists.md is merged here.
+- L31 (T3d native review, lineage review-1fc3c3bc77dbc83f over bb4250c..24e207e, approved; CI green, run 52003051069).
+  Advisories, to fix with the verifier's findings: BendEdge stale after a retarget or a joint that is no longer tangent;
+  its loss is silent; ends A / B of a straight attached the other way unproved with miters, trims, holes, bevels and
+  describe; a flipped single arc is refused with a message that does not name MapReversed; IndexError on a Target
+  without an edge name; one more wall-clock assertion.
+- L32 (gentle-ai-verify on 24e207e): the blockers of L25 are gone as reported; straight-only documents identical (162
+  objects). Blocking: W1 the overlap check skips dips shorter than its stride (up to 1.9 mm into each other); W2 past
+  vertical the section turns 180 degrees against its sketch, so a trim to a face of a turned straight goes through it;
+  W3 a retargeted turned straight keeps its old BendEdge; W4 the two modes give other total lengths with asymmetric or
+  offset sections (76 of 288 cases); W5 Between faces across the plane of an arc bends it again (628 -> 70 mm); W6 a
+  straight whose named arc is deleted no longer matches its other bend. Follow-ups: warnings of other attachment
+  expressions; a turned straight without its sketch loses its roll; 11 s on 8 half turns of R3000 with a 0.3 mm gap.
+- L33 (parent decisions for T3e): W2: the section keeps its side with respect to its sketch at any tilt: the upward rule is
+  applied in the coordinates of the source, not in those of the document. W4: with one piece per edge every piece takes
+  the section the one-piece mode carries to it. W5: moving an arc in its own plane is refused with a message.
+- L34 (T4 native review, lineage review-b28ef8a88ea20ab3 over 24e207e..ea173cb, approved; CI green, run 52005238574).
+  Advisories for the T4 worker: _never_bent catches only ValueError, so a straight profile with a broken Target may stop
+  the lists; Populate IDs does not name a cutout or trim without its base; an arc in several edges shows them again once
+  in error; a rounded segment of no length; lost trim bases untested.
+- L35 (T4 follow-up of L34, worker): a broken Target of any profile is listed in error and never stops the lists; every
+  piece in error, also trims, cutouts and Folded Bars, is named and has its own ID and row; a split arc is one bend while
+  its path can be read (the saved lists get one entry per bend in T3e); one warning per piece in the piece table. RED per
+  item; GREEN 24 list modules on 4dfcf8e 316 OK. To enable after T3e: test_a_split_arc_without_its_path_is_one_bend.
+- L36 (T3e evidence, worker): W1 the check moves only as far as it cannot go 0.025 mm deep unseen: 4142 random paths
+  against OCC, no overlap over 0.05 mm missed; 8 half turns of R3000 11.6 -> 1.4 s, tight serpentines take twice as long
+  (0.94 s). W2 "up" is read in the coordinates of the source. W3, W6 BendEdge lists the edges of the path; a piece no
+  longer joined to a bend of it becomes a profile on its own, told once. W4 each piece has the section the one-piece bar
+  has there. W5 refused with a message. One entry per bend in BendRadii / BendAngles. RED 18 and 121 failures; GREEN 234,
+  393, 181 and 130 OK; by the parent 283 OK on stable 1.1.4 and on weekly 2026.12.23, host 311 OK. Open: end A is still
+  chosen by the greatest x in the document, so one sketch placed elsewhere may start from its other end and mirror an
+  asymmetric section; miters, trims and holes on pieces attached the other way are for T5-T7.
+- L37 (T4 review, lineage review-a461dd6b29185d8d over 4dfcf8e..ffd33c5, approved after the correction ffd33c5: the piece
+  table kept shapes by Name, unique only in a document). Left for the final pass of T4: a straight custom profile whose
+  section is gone and not recomputed yet; a test of a Folded Bar in error.
+- L38 (2026-12-26): PR #240 (odd/tasks/rewritten-lists.md) merged to main as c7dc372 and into this branch: the bends are
+  cells of the list like any other, bends_column is gone, and the sheet findings of L29 (B3, B4, F1) hold with its rule:
+  their tests are enabled. 164 list tests OK on stable 1.1.4.
+- L39 (gentle-ai-verify on ba03d8f, T4; CI green, run 52023882165): 3519 random pairs, 0 disagreements with a superposition
+  of the solids; counts and lengths exact; 336 rewrites and 12606 cells of straight-only lists right; 400 pieces about 1 s.
+  Blocking: X1 the two hands of a long bent bar with a small hole share an ID (tolerance relative to the whole bar); X2 a
+  link whose object is gone stops the lists (also on origin/main). Follow-ups taken in the final pass: Folded Bars in
+  error, pieces never recomputed, trims and cutouts without their data, pattern copies named once each and lost copies,
+  corner holes that split a face, an empty shape under a cutout; and those of L37 and of the review of the merge
+  (lineage review-eb3f4e5f1bc56480, approved): a straight custom profile without its section, one sheet for both lists.
+  Native review of T3e (lineage review-ae2509465a6b2ea0): open, its reviewers passed the 120 s first-output bound twice.
+- L40 (gentle-ai-verify on ba03d8f, T3e): W1, W3 to W6 gone; both modes give the same pieces (93 random paths, 0.0 mm);
+  overlaps deeper than 0.023 mm never accepted in 1463 placements at the limit; straight-only (726 records) and level arcs
+  (190) unchanged; 249 of 252 tool and tilt cases right. Blocking, fixed by the parent: a bar cut to a face of a welded
+  straight went through it after a re-tilt, because the trim remembers the face in FreeCAD's upright frame; _path_frame
+  now has the BendRoll. Also fixed: a piece whose joint breaks keeps BendEdge and matches again once joined (it warns when
+  its section turns, once). RED on ba03d8f; GREEN 207 curved and 338 trim, notch and miter tests. Left: 0.1 mm at a free
+  end with sides flush within 0.001 mm; an attachment expression of the user warns at every recompute; a retargeted
+  piece keeps MapReversed.
+- L41 (design map for T5 to T7, read-only): only chains are refused today: a profile on one arc passes End Miter, Extend /
+  Cut, Notch, Drill Hole and Tab Interlock, which take its chord or its tangent at end A as a straight axis. Shared base:
+  bent_axis.py, None for straight profiles; end A's frame carried through the runs gives that of end B; an end cut is
+  bounded to its end run; Length = developed length at the longest corner. Refused in the first version: a teardrop mitered
+  with itself, fingers, tabs and folding; for good: cutting to a curved face.
+- L42 (2026-12-26, user decisions): a bevel or miter on an end that finishes in a bend: "No por ahora: pedir un tramo recto
+  (recomendado)". Holes: "Caras planas: rectos y costados (recomendado)". Distance of a hole along a bend: "El eje neutro
+  (recomendado)". Delivery: "Mergear lo hecho y seguir en PRs aparte (recomendado)".
+- L43 (native review of T3e, in two parts because the reviewers ran out of time on the whole; reliability lens). Part 1
+  (paths and overlaps): approved after R3-001, a division by zero in the overlap check when a run starts at the center of
+  another bend; RED "float division by zero", GREEN 152 tests. Part 2 (sections and trims): one finding, pieces per edge
+  saved between 24e207e and d879214 lose their match when recomputed; never on main, and the user has no such documents
+  ("No (recomendado: no agregar codigo)"), so nothing is read from that form. Its note on a test that skipped invalid
+  trims: every trim is now asserted Valid before and after. Its lineage, that of the whole T3e and the old one of T3b
+  abandoned with the user's authorization. Follow-up: overlap() needs at least one bend; its only caller asks for one before.
+- L44 (T4b): on one arc End Miter gave a wrong length (444.1), Extend / Cut and Notch followed the chord, a hole asked
+  100 mm along landed 16 mm off the axis and the copies of a cutout pattern fell off the bar, all of them Valid. Refused
+  now by one rule (bent_problem / refuse_bent in profile_chain), also through a Link and when a straight profile is bent
+  later. Kept and tested: a single cutout on a flat face, Count and pitch, Between faces along the axis of the bend, and
+  every tool on the straight pieces of a welded path. The list tests make their holes with the refusal patched out until
+  T7. RED 36 failures on the tree before; GREEN 195 + 322 tests. Left: a cutout whose sketch sits on a side that becomes
+  curved keeps its old shape, Touched, while its sketch is in error.
+- L45 (T4 final pass, after L39): X1 and X2 fixed. What the cuts of a bent piece take off is compared by itself (volume
+  within 1e-3, place within 0.05 mm, second moments): the two hands of a long bar with a small hole are apart, and the
+  same hole is one ID wherever the piece is; 58 cases from 0.8 to 12 m, 8 placements each. A link whose object or file is
+  gone is listed and named. In error, named once and never grouped: pieces without a shape or never recomputed, a Folded
+  Bar with a tube in error, a trim without boundary, a cutout without sketch, a custom section that is gone. One sheet for
+  both lists is a ValueError. GREEN 83 bent list tests on stable and weekly, 185 list tests. Left: a Link to a face; Populate IDs takes 0.3 s per bent pipe with
+  a hole (125 s for 400), to look at in T7, when Drill Hole takes bent pieces; straight pieces with a hole on a corner may
+  get two IDs (2 of 7 placements), as before.
+- L46 (native reviews of T4b and of the T4 final pass, reliability lens): T4b approved; its notes for T7: a cutout whose
+  attached sketch loses its side is only Touched, the Cutout panel with a pattern on an arc and the "?" angle have no
+  test. T4: R3-001, the tolerance on how the cuts sit came from all of them together, so two slots far apart, turned a
+  quarter, shared an ID; each cut is compared by itself now, which also tells three holes turned over apart. RED
+  ['1', '1', '1'], GREEN 84 stable and 48 weekly; approved. T1 to T4b are ready to merge as PR #236 (L42); T5 to T7 follow
+  in their own PRs.

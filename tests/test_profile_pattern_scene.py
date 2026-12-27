@@ -5,6 +5,7 @@ inner faces of both long sides. Five slats between the inner faces of the short 
 gaps of 70 mm.
 """
 
+import math
 import os
 import shutil
 import tempfile
@@ -26,7 +27,13 @@ from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, make_extruded_cutout
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.piece_table import table_rows
-from freecad.maxproframe.profile_pattern import BETWEEN_FACES, make_profile_pattern
+from freecad.maxproframe.profile_factory import make_profile
+from freecad.maxproframe.profile_pattern import (
+    BETWEEN_FACES,
+    between_faces_problem,
+    make_profile_pattern,
+    offset_axes,
+)
 
 X = App.Vector(1, 0, 0)
 Y = App.Vector(0, 1, 0)
@@ -44,6 +51,57 @@ def extent(shape, axis):
     """(lowest, highest) projection of the vertices of ``shape`` on ``axis``: the slats are straight tubes."""
     values = [vertex.Point.dot(axis) for vertex in shape.Vertexes]
     return min(values), max(values)
+
+
+class TestOffsetAxesOfBends(unittest.TestCase):
+    """Between faces moves a piece along the axes offset_axes tells: those its offsets really move it along."""
+
+    def test_a_piece_turned_to_a_bending_plane_moves_along_them(self):
+        doc = App.newDocument("OffsetAxes")
+        self.addCleanup(App.closeDocument, doc.Name)
+        sketch = doc.addObject("Sketcher::SketchObject", "Path")
+        sketch.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(300, 0, 0)), False)
+        circle = Part.Circle(App.Vector(300, 100, 0), Z, 100)
+        sketch.addGeometry(Part.ArcOfCircle(circle, -math.pi / 2, 0), False)
+        sketch.Placement = App.Placement(App.Vector(1, 2, 3), App.Rotation(App.Vector(1, 1, 0), 40))
+        part = doc.addObject("App::Part", "Part")
+        part.addObject(sketch)
+        part.Placement = TABLE_PLACEMENT
+        doc.recompute()
+        for profile in make_profile([(sketch, [])], "Square Hollow", "40x3.0", one_piece=False, rotation=20.0):
+            doc.recompute()
+            self.assertIn("BendRoll", profile.PropertiesList)
+            _, along_x, along_y = offset_axes(profile)
+            for prop, axis in (("OffsetX", along_x), ("OffsetY", along_y)):
+                with self.subTest(edge=profile.Target[1][0], prop=prop):
+                    before = profile.getGlobalPlacement().Base
+                    setattr(profile, prop, 5.0)
+                    doc.recompute()
+                    self.assertLess((profile.getGlobalPlacement().Base - before - axis * 5).Length, 1e-6)
+
+
+class TestBetweenFacesOfABend(unittest.TestCase):
+    def test_only_along_the_axis_of_the_bend(self):
+        """W5: in the plane of the bend the offsets would give it another radius."""
+        doc = App.newDocument("BendBetweenFaces")
+        self.addCleanup(App.closeDocument, doc.Name)
+        sketch = doc.addObject("Sketcher::SketchObject", "Path")
+        circle = Part.Circle(App.Vector(300, 100, 0), Z, 100)
+        sketch.addGeometry(Part.ArcOfCircle(circle, -math.pi / 2, 0), False)
+        sketch.Placement = App.Placement(App.Vector(1, 2, 3), App.Rotation(App.Vector(1, 1, 0), 40))
+        part = doc.addObject("App::Part", "Part")
+        part.addObject(sketch)
+        part.Placement = TABLE_PLACEMENT
+        doc.recompute()
+        (profile,) = make_profile([(sketch, [])], "Square Hollow", "40x3.0", rotation=20.0)
+        doc.recompute()
+        turn = part.Placement.Rotation.multiply(sketch.Placement.Rotation)
+        for way in (Z, -Z):
+            self.assertIsNone(between_faces_problem(profile, turn.multVec(way)))
+        for way in (X, Y, App.Vector(1, 1, 0).normalize(), App.Vector(0, 0.1, 1).normalize()):
+            problem = between_faces_problem(profile, turn.multVec(way))
+            self.assertIn(profile.Label, problem or "")
+            self.assertIn("bend", problem)
 
 
 class SceneFixture(PieceTableFixture):

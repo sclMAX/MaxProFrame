@@ -14,8 +14,8 @@ new ones, as if they were valid. Branch fix/rewritten-lists (worktree ../MaxProF
 ## Tasks
 - R1 [S1, S2] BOM and cut list (and the piece table if it has the same fault): the sheet remembers what the add-on wrote,
   and only that is replaced. route=worker; commit=d02d11c (CI green; replaced by R2)
-- R2 [S1, S3] simpler design: replace in place only when it is safe, else a new sheet. route=worker; commit=89415ba + (L7 commit) (review
-  approved; CI pending)
+- R2 [S1, S3] simpler design: replace in place only when it is safe, else a new sheet. route=worker; commit=89415ba + e01ef68 [x] (review
+  approved, CI green, merged in PR #240)
 
 ## Log
 - L1 (2026-12-26, user choice): "Sí, en un PR aparte (recomendado)": "Al regenerar se borra la lista anterior completa y

@@ -35,6 +35,7 @@ from freecad.maxproframe.extruded_cutout import (
 from freecad.maxproframe.ff_tools import ICONPATH, place_in_container_of, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 from freecad.maxproframe.profile import section_shift
+from freecad.maxproframe.profile_chain import refuse_bent
 from freecad.maxproframe.view_restore import restore_view
 
 # Depth of a new drill hole: the wall under the face.
@@ -60,6 +61,7 @@ def _checked_face(selected_face, vertex, doc):
     selected_object = resolve_object(selected_object, doc)
     if not (is_profile(selected_object) or is_trimmedbody(selected_object) or is_extrudedcutout(selected_object)):
         raise ValueError(translate("MaxProFrame", "{} is not a profile").format(selected_object.Label))
+    refuse_bent(selected_object)
     faces = [faces] if isinstance(faces, str) else list(faces)
     if len(faces) != 1:
         raise ValueError(f"expected one face name such as 'Face3', got {faces}")
@@ -86,9 +88,9 @@ def make_drill_hole(selected_face: "tuple", vertex: str, *, doc: "App.Document |
     that object on the plane of the face (a corner of the face, or of another face in its plane). The hole is
     ``DEFAULT_DIAMETER`` mm across, at the vertex until its offsets (mm) are set. It is in the folder or Part/Body
     holding the object of the face. ValueError, before anything is made, for a Name in no object, an object that is
-    no profile, more than one face name, a sub-element that is not one or a vertex off the plane of a planar face
-    (the message names the valid ones). A face that is not planar is made, and its recompute fails with the reason.
-    No transaction, no recompute.
+    no profile, a bent piece, more than one face name, a sub-element that is not one or a vertex off the plane of a
+    planar face (the message names the valid ones). A face that is not planar is made, and its recompute fails with
+    the reason. No transaction, no recompute.
     """
     selected_face, vertex = _checked_face(selected_face, vertex, doc)
     selected_object = selected_face[0]
@@ -605,6 +607,8 @@ class DrillHole(ExtrudedCutout):
         """Drill the holes when the object is recomputed."""
         if fp.baseObject is None or not fp.baseObject[1]:
             raise FrameForgeException(translate("MaxProFrame", "Drill Hole: no face to drill."))
+        # Measured along one straight axis: a hole on a bend, even one that looks right, would be somewhere else.
+        refuse_bent(fp.baseObject[0], FrameForgeException)
         for child in get_childrens_from_extrudedcutout(fp.baseObject[0]):
             hide(child)
         normal, centers = self.centers(fp)

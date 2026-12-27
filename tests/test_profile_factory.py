@@ -256,6 +256,33 @@ class TestMakeProfileErrors(FactoryCase):
     def test_missing_edge(self):
         self.assert_rejected(self.make(edges=[(self.sketch, ["Edge1", "Edge9"])]), "Edge9")
 
+    def add_curve(self, curve):
+        self.sketch.addGeometry(curve, False)
+        self.doc.recompute()
+
+    def add_ellipse_arc(self):
+        self.add_curve(Part.ArcOfEllipse(Part.Ellipse(App.Vector(100, 30, 0), 40, 20), -1.5708, 1.5708))
+
+    def test_curved_edge_is_rejected(self):
+        """Curved profiles S1, S2: a profile is never built on a curve other than a circular arc."""
+        self.add_ellipse_arc()
+        message = self.assert_rejected(self.make(edges=[(self.sketch, ["Edge1", "Edge3"])]), "Path", "Edge3")
+        self.assertIn("straight", message)
+
+    def test_whole_sketch_with_a_curved_edge_is_rejected(self):
+        self.add_ellipse_arc()
+        self.assert_rejected(self.make(edges=[(self.sketch, [])]), "Path", "Edge3")
+
+    def test_full_circle_is_rejected(self):
+        self.add_curve(Part.Circle(App.Vector(100, 30, 0), App.Vector(0, 0, 1), 30))
+        self.assert_rejected(self.make(edges=[(self.sketch, ["Edge3"])]), "Path", "Edge3")
+
+    def test_circular_arc_is_accepted(self):
+        """Curved profiles S2: a profile follows an open circular arc, also from the whole sketch."""
+        self.add_curve(Part.ArcOfCircle(Part.Circle(App.Vector(100, 30, 0), App.Vector(0, 0, 1), 30), -1.5708, 1.5708))
+        profiles = self.make(edges=[(self.sketch, [])], one_piece=False)()
+        self.assertEqual([tuple(profile.Target[1]) for profile in profiles], [("Edge1",), ("Edge2",), ("Edge3",)])
+
     def test_sub_element_that_is_not_an_edge(self):
         box = self.doc.addObject("Part::Box", "Box")
         self.doc.recompute()

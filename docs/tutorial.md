@@ -48,6 +48,8 @@ You can change the size just below the family, the tool has a lot of predefined 
 
 (You can also select the sketch in the view before launching the create profile tool, it will create profiles for all edges in the profiles)
 
+If the sketch has arcs tangent to its lines (rounded corners, for example), the lines and arcs make **One bent piece**, a tube bent along them. Choose **One piece per edge** in **Curved path**, under the list of edges, to get the straight pieces and the bends apart, to weld them. The path is cut into separate pieces at sharp corners, and the panel says where.
+
 1. And press OK in the Create Profile Task. Now, you have four profiles !
 
 ![Profiles](images/14-profiles-done.png)
@@ -755,7 +757,7 @@ Workflow:
 
     - Keep existing IDs : pieces that already have an ID keep it; only the pieces without one are numbered (their IDs are reserved)
 
-    - Group profiles ID if identical : identical pieces share one ID. Two profiles are identical when they have the same material, family (or custom profile) and size, and their finished solids, with every cut, miter, hole and cutout, are the same shape wherever they are in the assembly: a bar moved, rotated or turned end for end is the same piece; the same bar with a hole somewhere else is another piece. A piece and its mirror image (the left-hand and the right-hand version of one piece) count as identical: give them different IDs by hand if you need to tell them apart. Links are identical when they link the same object at the same price.
+    - Group profiles ID if identical : identical pieces share one ID. Two profiles are identical when they have the same material, family (or custom profile) and size, and their finished solids, with every cut, miter, hole and cutout, are the same shape wherever they are in the assembly: a bar moved, rotated or turned end for end is the same piece; the same bar with a hole somewhere else is another piece. A straight piece and its mirror image (the left-hand and the right-hand version of one piece) count as identical: give them different IDs by hand if you need to tell them apart. Bent profiles are identical when their bends are, as in the BOM (see About Bends below), and there the mirror image is another piece, with its own ID, also when only its holes and cutouts are mirrored, unless it is the same piece turned over. Links are identical when they link the same object at the same price.
 
     - Include Part count in PID : with Group profiles ID if identical, adds the number of pieces to the ID, for example "3 x4". It counts every piece of the document left with that ID, selected or not: a piece outside the selection that already has the ID gets the new count too (only its " x4" changes, never its ID).
 
@@ -804,7 +806,7 @@ Workflow:
 - Number the pieces with "Populate IDs": a piece without ID gets no row.
 - Select one or more Views and click on the "Piece Table" Command in the MaxProFrame Output toolbar (or **MaxProFrame > Output** in the menu). Or click the Command first, then a View on the page. A detail view gets no table: the status bar says so and waits for another View. Esc, clicking the Command again or selecting something outside TechDraw cancels.
 
-The table lists only the pieces of the selected Views, one row per ID, with how many pieces have that ID: the same numbers as the balloons. A piece shown in several of the Views counts once. Piece is the name of the profile only (`TC80x40x1.5`, not `Profile_TC80x40x1.5_001_Tr`). Length is the longest side of the piece, as in the BOM (see About Length below). The cut angles are written as in the BOM, with the face each one is seen on: `45.0 <80`, or `45.0 <80 + 10.0 <40` for a compound cut. Lengths and angles take the decimal separator of the FreeCAD language (`45,0 <80` in Spanish).
+The table lists only the pieces of the selected Views, one row per ID, with how many pieces have that ID: the same numbers as the balloons. A piece shown in several of the Views counts once. Piece is the name of the profile only (`TC80x40x1.5`, not `Profile_TC80x40x1.5_001_Tr`). Length is the longest side of the piece, as in the BOM (see About Length below). The cut angles are written as in the BOM, with the face each one is seen on: `45.0 <80`, or `45.0 <80 + 10.0 <40` for a compound cut. When a piece is bent, a last column gives its **Bends** (see About Bends below). Lengths and angles take the decimal separator of the FreeCAD language (`45,0 <80` in Spanish).
 
 The table is a spreadsheet (Spreadsheet workbench) shown on the page of the first selected View; move it on the page where you want it. The status bar tells how many rows and pieces it lists and how many pieces have no ID; those are named in the Report view. If no piece has an ID, no table is made.
 
@@ -825,7 +827,7 @@ It also can contains all the Links, ie the LaserCut Parts for instance.
 
 If selected, you can also create a CutList, **sorted to optimize your work** at the saw.
 - Add Kerf and Stock Length.
-- Identical pieces of one stock bar (same ID, length, angles and ends) take one row, with their Quantity, also when one is turned end for end. Pieces of different bars are never added together, and pieces without ID keep one row each.
+- Identical pieces of one stock bar (same ID, length, angles, ends and bends) take one row, with their Quantity, also when one is turned end for end. Pieces of different bars are never added together, and pieces without ID keep one row each.
 - Stock bars of one material cut alike (the same rows, in any order) take one block: its title ends with the number of bars (`×2 bars`) and the Stock column lists their indexes (`0, 2`). Cut the block that many times. The Stock statistics still count every bar.
 
 About Length (the Length property of a piece, in the BOM, the CutList, its stock bars and the Piece Table):
@@ -833,6 +835,20 @@ About Length (the Length property of a piece, in the BOM, the CutList, its stock
 - Square ends, or cuts converging (`\_/`): the long side runs tip to tip, nothing changes.
 - A parallelogram (`/_/`) of 12°/12° on a 40x40 tube: both sides are 40 × tan 12° = 8.5 mm shorter than tip to tip, and the length is that of a side.
 - A round tube or bar has no straight side along its axis: its length stays tip to tip.
+
+About Bends (bent pieces, in the BOM, the CutList and the Piece Table):
+- A list with a bent piece has one more column at its end, **Bends** (Spanish *Curvas*): the radius on the neutral axis, in mm, and the angle, in degrees, of each bend, in order from end A of the piece. A list without bent pieces does not have the column. When you update an existing list it is replaced with its bends, or a new sheet is made, by the rule below for every list.
+- A bent piece is cut straight at its Length, the developed length on the same axis, with square ends, and bent afterwards: it takes that length of the stock bar. Bevels are not cut on it yet, so its angles are `0.0`, also when one is set.
+
+| Piece | Length | CutAngle1 | CutAngle2 | Bends |
+|-------|--------|-----------|-----------|-------|
+| straight | 500.0 | 0.0 | 0.0 | |
+| one arc | 785.4 | 0.0 | 0.0 | R500.0 90.0° |
+| two bends | 864.2 | 0.0 | 0.0 | R100.0 90.0° / R200.0 45.0° |
+
+- Bent pieces are the same piece when their section, straight lengths, radii and angles are the same, and so are the planes of their bends and the way the section sits in them: a U and an S of the same bends are two pieces, and so is an 80x40 tube bent the flat way and the hard way. They are the same when every length, in mm, is within 0.05 mm (each straight, each radius, the developed length of each bend and that of the piece), every angle within 0.05°, and the outline of the section, as it sits in the bend, within 0.05 mm: on a large radius, a few hundredths of a degree are millimeters to cut, and another piece. An arc drawn as several edges is one bend, written once. A piece moved, rotated or turned end for end is the same piece; its mirror image is not, unless it is the same piece turned over, as with a tube bent in one plane. The left-hand and the right-hand version of a tube bent in two planes are two rows with two IDs, and so are, in general, those of an angle section.
+- The straight lengths between the bends and the planes of the bends are not in the column: two rows can show the same Length and Bends and be different pieces.
+- A cutout or a drill hole on a bent profile is that bent piece. For their IDs, what the cuts take off is compared by itself, however long the bar: its volume, its place, within 0.05 mm, and how it sits there. A trim of a bent profile has no Bends yet.
 
 About Angles (CutAngle1 / CutAngle2, in the BOM and the CutList):
 - Each angle is read on the finished piece (bevels, End Miter, Extend / Cut, cutouts, inside a Part too), so a Profile and a TrimmedProfile are written the same way.
@@ -850,6 +866,10 @@ The Ends column tells how both ends sit:
 - Empty: both ends square, or tilted on different faces, or compound.
 
 Both sheets end with a Legend of these marks.
+
+A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a piece that was never recomputed, one whose path (or an edge of it) or custom section was deleted, a cutout or trim whose base was, a trim without what it is trimmed to, a cutout without its sketch, and a Folded Bar when one of its tubes is in error; the Piece Table and Populate IDs name it too, and it gets an ID and a row of its own. Each list names it once, also when a Profile Pattern copies it. Correct it and make the lists again.
+
+A link whose object was deleted, or whose file is not found, does not stop the lists: the Report view names it, and with **Include Links** it is listed, without a Part/Type. So are the copies of a Profile Pattern whose piece was deleted: they are no longer counted as pieces.
 
 The column titles, the section titles, the stock bar titles ("used", "left", "×2 bars"), the "Yes" of Drill/Cutout and the Legend of both sheets follow the FreeCAD language (Spanish is available); the marks and IDs are the same in every language.
 

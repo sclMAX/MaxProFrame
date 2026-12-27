@@ -112,6 +112,17 @@
     <message><source>%s edges selected</source><translation>%s aristas seleccionadas</translation></message>
     <message><source>Select edges or a whole object to use its edges, or enter a positive length.</source><translation>Seleccioná aristas o un objeto completo para usar sus aristas, o ingresá una longitud positiva.</translation></message>
     <message><source>Ignored %s: select a sketch, wire or specific edges.</source><translation>Se ignoró %s: seleccioná un croquis, un alambre o aristas específicas.</translation></message>
+    <message><source>Curved edges are skipped: %s</source><translation>Se omiten las aristas curvas: %s</translation></message>
+    <message><source>Curved path</source><translation>Trayectoria curva</translation></message>
+    <message><source>One bent piece</source><translation>Una pieza curvada</translation></message>
+    <message><source>One piece per edge</source><translation>Una pieza por arista</translation></message>
+    <message><source>Straight edges and arcs joined tangent: bend them from one tube, or make one piece per edge and weld them.</source><translation>Aristas rectas y arcos unidos en tangencia: curvalas de un solo tubo, o hacé una pieza por arista y soldalas.</translation></message>
+    <message><source>Editing %s pieces</source><translation>Editando %s piezas</translation></message>
+    <message><source>Remove piece</source><translation>Quitar pieza</translation></message>
+    <message><source>Split into separate pieces at sharp corners: %s</source><translation>Se separó en piezas distintas en las esquinas vivas: %s</translation></message>
+    <message><source>Split into separate pieces where more than one edge continues the path: %s</source><translation>Se separó en piezas distintas donde más de una arista continúa la trayectoria: %s</translation></message>
+    <message><source>Separate pieces where edges nearly meet or are nearly tangent: %s</source><translation>Piezas separadas donde las aristas casi se tocan o son casi tangentes: %s</translation></message>
+    <message><source>{} is a bent piece: this tool does not follow its bends yet.</source><translation>{} es una pieza curvada: esta herramienta todavía no sigue sus curvas.</translation></message>
     <message><source>Pending changes</source><translation>Cambios pendientes</translation></message>
     <message><source>Preview updated</source><translation>Previsualización actualizada</translation></message>
     <message><source>Apply: update preview. OK: confirm. Cancel: discard.</source><translation>Aplicar: actualizar la previsualización. OK: confirmar. Cancelar: descartar.</translation></message>
@@ -1354,6 +1365,14 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Perfect Cut, you have to notch it !</source><translation>Corte perfecto: ¡hay que encastrarlo!</translation></message>
     <message><source>Angles 1 and 2 are rotated 90° along the edge (end that is not one flat cut)</source><translation>Los ángulos 1 y 2 están girados 90° a lo largo de la arista (extremo que no es un único corte plano)</translation></message>
     <message><source>Can't compute the angle, do it yourself !</source><translation>No se puede calcular el ángulo: ¡calculalo a mano!</translation></message>
+    <message><source>Bends</source><translation>Curvas</translation></message>
+    <message><source>Bends: radius on the neutral axis (mm) and angle of each bend, from one end to the other</source><translation>Curvas: radio sobre el eje neutro (mm) y ángulo de cada curva, de un extremo al otro</translation></message>
+    <message><source>{}: what this link shows was deleted, or its file was not found.
+</source><translation>{}: lo que muestra este enlace se borró, o no se encontró su archivo.
+</translation></message>
+    <message><source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
+</source><translation>{}: esta pieza está en error ({}): su longitud, sus cortes y sus curvas acá son los de su último recálculo válido, o 0.
+</translation></message>
     <message><source>Create BOM</source><translation>Crear lista de materiales</translation></message>
     <message><source>BOM</source><translation>Lista de materiales</translation></message>
     <message><source>BOM Name</source><translation>Nombre de la lista de materiales</translation></message>
@@ -1373,6 +1392,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Profile Pattern: the limits must be planar faces.</source><translation>Patrón de perfiles: los límites tienen que ser caras planas.</translation></message>
     <message><source>Between faces moves the piece by the offsets of its profile, and {} has no path edge to offset from. Use Count and pitch.</source><translation>Entre caras mueve la pieza con los desplazamientos de su perfil, y {} no tiene arista de trayectoria desde donde desplazarla. Usá Cantidad y paso.</translation></message>
     <message><source>Between faces moves the piece by the offsets of its profile, across the piece: click an edge across it, not along it, or use Count and pitch.</source><translation>Entre caras mueve la pieza con los desplazamientos de su perfil, a lo ancho de la pieza: hacé clic en una arista que la cruce, no en una a lo largo, o usá Cantidad y paso.</translation></message>
+    <message><source>Between faces moves the piece by the offsets of its profile, and in the plane of its bend they would bend {} to another radius: click an edge along the axis of the bend, or use Count and pitch.</source><translation>Entre caras mueve la pieza con los desplazamientos de su perfil, y en el plano de su curva cambiarían el radio de {}: hacé clic en una arista a lo largo del eje de la curva, o usá Cantidad y paso.</translation></message>
     <message><source>Between faces moves the piece by the offsets of its profile, and an expression sets {} of {}.</source><translation>Entre caras mueve la pieza con los desplazamientos de su perfil, y una expresión fija {} de {}.</translation></message>
     <message><source>Profile Pattern: {} pieces of {} mm do not fit between the faces ({} mm).</source><translation>Patrón de perfiles: {} piezas de {} mm no entran entre las caras ({} mm).</translation></message>
     <message><source>Profile Pattern: a piece and a direction edge are needed.</source><translation>Patrón de perfiles: hacen falta una pieza y una arista de dirección.</translation></message>

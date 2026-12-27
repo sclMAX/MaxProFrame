@@ -40,6 +40,7 @@ from freecad.maxproframe.folded_bar import bar_chain, release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar, whole_bar_target_message
 from freecad.maxproframe.folded_chain import base_profile
 from freecad.maxproframe.miter_geometry import TOLERANCE
+from freecad.maxproframe.profile_chain import bent_problem, refuse_bent
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import (
@@ -127,13 +128,18 @@ def _picked_point(obj, sub):
     return None
 
 
-def trimmed_body_problem(fp, obj):
-    """Why ``obj`` cannot be the body trimmed by ``fp`` (None while creating), or None when it can."""
+def piece_problem(fp, obj):
+    """Why ``obj`` is no piece ``fp`` (None while creating) can be made on, bent or not; None when it is one."""
     if not (is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj)):
         return translate("MaxProFrame", "{} is not a profile").format(obj.Label)
     if fp is not None and fp in _trim_chain(obj):
         return translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)
     return None
+
+
+def trimmed_body_problem(fp, obj):
+    """Why ``obj`` cannot be the body trimmed by ``fp`` (None while creating), or None when it can."""
+    return piece_problem(fp, obj) or bent_problem(obj)
 
 
 def make_target_joint(
@@ -149,8 +155,8 @@ def make_target_joint(
     default the active document); the target Name is looked up in the document of the body. ``target`` is (object or
     its Name, face names): one face ("Face3", ("Face3",), or a path such as "Box.Face3" into a Part or link), or none
     (()) for a whole profile. ``joint``: one of JOINTS. ValueError, before anything is made, for a Name in no object,
-    a body that is no profile, a sub-element that is no face of the target or an unknown joint (the message names
-    the valid ones). No transaction, no recompute.
+    a body that is no profile, a bent body or target, a sub-element that is no face of the target or an unknown joint
+    (the message names the valid ones). No transaction, no recompute.
     """
     body = resolve_object(body, doc)
     problem = trimmed_body_problem(None, body)
@@ -158,6 +164,7 @@ def make_target_joint(
         raise ValueError(problem)
     target_obj, faces = target
     target_obj = resolve_object(target_obj, body.Document)
+    refuse_bent(target_obj)
     faces = [faces] if isinstance(faces, str) else list(faces)
     target = (target_obj, [check_subelement(target_obj, face, "Face") for face in faces])
     check_choice(joint, JOINTS, "joint")
@@ -261,10 +268,10 @@ def fold_problem(body, target):
 def _profile_axis(obj):
     """The direction of the straight path of the profile under ``obj``, in the coordinates of its container.
 
-    None for a curved path or no profile: the recompute then judges the target.
+    None for a bent piece or no profile: the recompute then judges the target.
     """
     profile = _base_profile(obj)
-    if profile is None:
+    if profile is None or bent_problem(profile) is not None:
         return None
     try:
         # Attachment does not follow containers: the profile keeps its path edge in its own coordinates,
@@ -532,6 +539,7 @@ class ExtendCutTaskPanel:
     def _set_target(self, obj, subs):
         """Make ``obj``, with the faces _target_faces keeps, the target; return the problems."""
         faces, problem = self._target_faces(obj, subs)
+        problem = problem or bent_problem(obj)
         if problem is not None:
             return [problem]
         if any(_related(obj, profile) for profile in self.profiles):
@@ -559,6 +567,9 @@ class ExtendCutTaskPanel:
         """List ``obj`` as a profile to extend or cut; return the problems."""
         if _base_profile(obj) is None:
             return [translate("MaxProFrame", "{} is not a profile").format(obj.Label)]
+        problem = bent_problem(obj)
+        if problem is not None:
+            return [problem]
         if self.target is not None and _related(obj, self.target[0]):
             return [translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)]
         problem = fold_problem(obj, self.target[0]) if self.target is not None else None

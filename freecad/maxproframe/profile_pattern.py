@@ -15,11 +15,14 @@ from freecad.maxproframe._utils import (
     check_choice,
     check_subelement,
     get_profile_from_trimmedbody,
+    is_circular_arc,
     is_profile,
     is_profile_pattern,
+    is_straight_edge,
     resolve_object,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, place_in_container_of, translate
+from freecad.maxproframe.profile_chain import chain_problem, refuse_chain
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -105,10 +108,6 @@ def link_sub(link):
     if not link or link[0] is None or not link[1]:
         return None
     return link[0], link[1][0]
-
-
-def is_straight_edge(element):
-    return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Line) and len(element.Vertexes) == 2
 
 
 def is_planar_face(element):
@@ -329,10 +328,13 @@ def find_element(obj, sub, kept, kind):
 def offset_axes(profile):
     """(axis, x, y): global unit vectors of the path of ``profile`` and of what its OffsetX and OffsetY move it along.
 
-    The offsets drive its AttachmentOffset, applied in the frame of the path edge.
+    The offsets drive its AttachmentOffset, applied in the frame of the path edge, which BendRoll turns to the plane of a
+    bend. ValueError for a path of several edges.
     """
+    refuse_chain(profile)
     frame = container_placement(profile).multiply(profile.Placement.multiply(profile.AttachmentOffset.inverse()))
-    return tuple(frame.Rotation.multVec(axis) for axis in (Z, X, Y))
+    rotation = frame.Rotation.multiply(App.Rotation(Z, getattr(profile, "BendRoll", 0.0)))
+    return tuple(rotation.multVec(axis) for axis in (Z, X, Y))
 
 
 def _has_expression(obj, prop):
@@ -342,7 +344,8 @@ def _has_expression(obj, prop):
 def between_faces_problem(piece, direction):
     """Why Between faces cannot move ``piece`` along ``direction``, or None when it can.
 
-    It moves the piece by the offsets of its profile (OffsetX, OffsetY): across the profile, not along it.
+    It moves the piece by the offsets of its profile (OffsetX, OffsetY): across the profile, not along it, and one on
+    an arc only along the axis of the arc: in its plane the offsets change the radius of the bend.
     """
     profile = get_profile_from_trimmedbody(piece)
     if (
@@ -356,6 +359,16 @@ def between_faces_problem(piece, direction):
             "Between faces moves the piece by the offsets of its profile, and {} has no path edge to offset from. "
             "Use Count and pitch.",
         ).format(piece.Label)
+    problem = chain_problem(profile)
+    if problem is not None:
+        return problem
+    edge = global_element(*link_sub(profile.Target)) if link_sub(getattr(profile, "Target", None)) else None
+    if is_circular_arc(edge) and edge.Curve.Axis.cross(direction).Length > ACROSS_TOLERANCE:
+        return translate(
+            "MaxProFrame",
+            "Between faces moves the piece by the offsets of its profile, and in the plane of its bend they would bend "
+            "{} to another radius: click an edge along the axis of the bend, or use Count and pitch.",
+        ).format(profile.Label)
     axis, along_x, along_y = offset_axes(profile)
     if abs(axis.dot(direction)) > ACROSS_TOLERANCE:
         return translate(
