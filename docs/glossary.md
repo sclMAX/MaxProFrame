@@ -910,7 +910,7 @@ event loop). Code: `freecad/maxproframe/observers.py:Teardown`. See
 ### Blocking target
 
 A CI target with `"blocking": true` in `ci/targets.json` (today only `stable`). Its failures fail the workflow, while
-`weekly` and `windows` are informative. Source: `ci/targets.json`, `.github/workflows/ci.yml`. See
+`26.3`, `weekly` and `windows` are informative. Source: `ci/targets.json`, `.github/workflows/ci.yml`. See
 [CI](ci.md#pinned-targets-citargetsjson).
 
 ### Gate job

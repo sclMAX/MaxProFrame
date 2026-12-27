@@ -20,7 +20,7 @@ status: current
 MaxProFrame runs inside FreeCAD, so "running it" means pointing a FreeCAD at this checkout. Two guides hold the
 details; this page is the short path through them:
 
-- [docs/local-freecad-testing.md](../local-freecad-testing.md): run the stable and weekly FreeCAD AppImages against
+- [docs/local-freecad-testing.md](../local-freecad-testing.md): run the FreeCAD 1.1.4, 26.3 and weekly AppImages against
   the checkout in isolated profiles, and run the native suite.
 - [docs/development.md](../development.md): the formatting hook, lint and security scan, and the release tool.
 
@@ -28,7 +28,7 @@ details; this page is the short path through them:
 
 | Need | Version | Source |
 |---|---|---|
-| FreeCAD | 1.1.4 or newer; the CI pins the official 1.1.4 Linux AppImage and a weekly | `package.xml` `<freecadmin>`, `ci/targets.json` |
+| FreeCAD | 1.1.4 or newer; the CI pins the official 1.1.4 and 26.3 Linux AppImages and a weekly | `package.xml` `<freecadmin>`, `ci/targets.json` |
 | Python (inside FreeCAD) | 3.11 or newer | `package.xml` `<pythonmin>` |
 | Host Python for `ci/` and `tools/` scripts | `python3`; CI uses 3.11 | `ci.yml` `actions/setup-python` `python-version: '3.11'` |
 | Format tools (optional, for commits) | Python 3.12 venv, pinned Black, isort, ruff, bandit | [development.md](../development.md), `ci/requirements-format.txt` |
@@ -39,11 +39,12 @@ The add-on has no third-party runtime dependency (`pyproject.toml` `dependencies
 ## Steps
 
 Option A, isolated test profiles (Linux AppImages; recommended for development). Put
-`FreeCAD_1.1.4-Linux-x86_64-py311.AppImage` and the weekly AppImage named by `ci/targets.json` `weekly.url` in the
+`FreeCAD_1.1.4-Linux-x86_64-py311.AppImage` (or the 26.3 or weekly AppImage named by its `url` in `ci/targets.json`) in the
 checkout's parent directory, executable, then from the repository root:
 
 ```bash
 python3 tools/freecad-test.py 1.1.4
+python3 tools/freecad-test.py 26.3
 python3 tools/freecad-test.py weekly
 python3 tools/freecad-test.py 1.1.4 /absolute/path/to/copy.FCStd   # optionally open a document
 ```

@@ -11,6 +11,18 @@
     "expected_freecad": ["1", "1", "4"],
     "expected_python": [3, 11]
   },
+  "26.3": {
+    "label": "FreeCAD 26.3",
+    "url": "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Linux-x86_64.AppImage",
+    "sha256": "e2028091b1e4168ce75f62f49e9a6694932f7865911a712efed1368ee96c39b2",
+    "timeout": 720,
+    "blocking": false,
+    "shards": 4,
+    "platform": "linux",
+    "pull_request": true,
+    "expected_freecad": ["26", "3", "0"],
+    "expected_python": [3, 13]
+  },
   "weekly": {
     "label": "FreeCAD weekly-2026.12.23",
     "url": "https://github.com/FreeCAD/FreeCAD/releases/download/weekly-2026.12.23/FreeCAD_weekly-2026.12.23-Linux-x86_64.AppImage",

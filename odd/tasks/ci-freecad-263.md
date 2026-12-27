@@ -16,7 +16,7 @@ Worktree `MaxProFrame-ci`. Policy tests: `python3 -m unittest discover -s ci/tes
 
 ## Tasks
 
-- T1. [S1, S2] Runner decoding, slow_tests.json, 720 s — route: inline — commit: pending
+- T1. [S1, S2] Runner decoding, slow_tests.json, 720 s — route: inline — commit: c2ba029 (PR #260)
 - T2. [S3, S5, S6] FreeCAD 26.3 target, informative — route: inline — commit: pending
 - T3. [S4] Failures on 26.3 sorted and reported; target blocking once green — route: inline — commit: pending
 - T4. [S7] SIGSEGV in help_viewer.py eventFilter — route: inline, 45 minutes at most — commit: pending
@@ -34,3 +34,5 @@ Worktree `MaxProFrame-ci`. Policy tests: `python3 -m unittest discover -s ci/tes
   > 3) Después, con tope de unos 45 minutos: un SIGSEGV visto una vez en help_viewer.py:92 (eventFilter), al entregar un cambio de idioma (run 52142604631, stable 5/6). E2 no lo reprodujo y no volvió. Buscá si el filtro puede quedar vivo cuando su ventana u objeto ya se borró. Si hay causa demostrable, corregila con un test que la fuerce, en su PR; si no, sin parches a ciegas: anotá qué viste y qué diagnóstico haría falta.
   >
   > Merge con el OK general de Max: estable, weekly y formato en verde sobre el mismo commit, y revisión nativa si corresponde. Una falla solo en Windows no frena, pero tiene que tener dueño. Mirá los shards, no la conclusión del run: weekly y Windows no la cambian. Los PR en borrador corren solo la estable. Tests puntuales con FreeCAD: /home/max/Documentos/Desarrollo/FreeCAD/MaxProFrame/.freecad-test/tests-turn.sh stable|weekly <dir reportes> --test <módulo>. No publiques versiones ni toques release.
+- L2. The native review of T1 left two notes on docs, fixed with T2: the example of the nightly dispatch asked for 5 repetitions with a maximum of 3, and the local commands ran the whole suite in one process with the timeout of a shard.
+- L3. 26.3: the digest GitHub publishes, the sha256 in `ci/targets.json` and that of the user's copy are the same (`e2028091...`); it reports 26.3.0 and Python 3.13. `nightly.yml` reads only `stable` and `ci/bump_weekly.py` only `weekly`: neither assumes two targets. A draft ran "the blocking targets"; it is now `stable` by name, so that a blocking 26.3 stays out of drafts.
