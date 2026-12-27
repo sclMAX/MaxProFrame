@@ -81,6 +81,9 @@ Order: Specs, Tasks, Log.
   virtual KWin, dark in Spanish and light in English, screenshots looked at. Two defects the offscreen tests did not see:
   the text of Create Profile was below the part of the panel in sight (819 px in a panel that shows 274), so OK seemed to do
   nothing; in the section review the text squeezed the fields and cut the code. Fixed in tell(): it scrolls the panel or
-  makes the dialog taller. RED 2 failures, GREEN 128 tests on stable, 31 of the changed modules on the weekly. Right as
+  makes the dialog taller. RED 2 failures, GREEN 128 tests on stable, 31 of the changed modules on the weekly. The
+  orange of the errors, fixed at #c06000, had a contrast of 1.5 on the dark theme of the weekly and 2.6 on the one of 1.1.4:
+  color_errors() gives a light or a dark one by the theme, also in Profile Pattern; 4.7 to 9.4 measured on the
+  screenshots, RED 4 themes. Right as
   they were: the notification, the status line (also with a text of two lines) and the profile editor. Left as it is: the
   status line has no color of its own for errors, by its earlier design.

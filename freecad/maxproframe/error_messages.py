@@ -43,6 +43,14 @@ def show_failures(label, objects):
     label.setVisible(bool(lines))
 
 
+def color_errors(label):
+    """Give ``label`` the orange of the errors, light or dark as the theme needs. The palette of a style sheet keeps the
+    background of the system, so the ink of the theme tells which."""
+    label.ensurePolished()
+    dark_theme = label.palette().color(label.foregroundRole()).lightness() > 127
+    label.setStyleSheet(f"color: {'#ffcc90' if dark_theme else '#a85000'};")
+
+
 def tell(text, label=None):
     """Tell ``text`` in ``label``, of the panel the user is looking at, or by a notification of FreeCAD when there is
     none. The Report view always gets it, once."""
