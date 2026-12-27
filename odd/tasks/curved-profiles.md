@@ -62,7 +62,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T4b [S7, S8, S9] before the merge of PR #236: a profile on ONE arc is refused by the tools that follow a straight axis,
   as a chain is (L41). route=worker; commit=c977121 (review approved, CI green)
 - T5a [S7, S4] (branch feat/bent-end-cuts) shared base bent_axis; bevels cut at the straight ends of a bent piece; Length,
-  cut angles, Ends mark, describe and the identity of the lists. route=worker; commit=
+  cut angles, Ends mark, describe and the identity of the lists. route=worker; commit=840af56, 5475eac (review
+  approved), and the fixes of L49
 - T5b [S7] (same PR) End Miter with a bent piece as body and as boundary, at its straight ends. route=worker; commit=
 - T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
   route=tbd; commit=
@@ -345,3 +346,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   Lists: angles and Ends of that bar; pieces that are the same turned end for end share a row, with the angles of the
   first. 22 of 25 new tests RED on the code before; GREEN on stable and weekly; 276 straight shapes and their lists as
   before. For T6 and T7: _utils.length_along_normal gives a chain its length without bevels.
+- L49 (T5a, native review and gentle-ai-verify on 840af56). Review approved; R3-loop-split-end fixed (5475eac): the
+  beveled ends of a loop may meet at its corner also when drawn as several edges. Verifier: 211 random pieces with the
+  ends of straight profiles, 1800 pairs in the lists without an error, straight profiles and unbeveled pieces as before
+  (0 differences). Fixed: B1, a bevel driven past 60 degrees by an expression was listed at an angle that is not cut
+  (bevel_turns now limits it); F1, a bevel that takes all of the straight of a round section was refused. Left: F2, a
+  piece whose path crosses itself only until its bevel is cut is refused; F3, files of this branch from before T5a list
+  an old bevel until recomputed; a beveled round piece is measured tip to tip, a straight one along its seam.

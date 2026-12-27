@@ -351,12 +351,18 @@ def _set_bend(obj, values):
 
 def bevel_turns(obj):
     """The turns ((axis, degrees), ...), one after the other, that take the square cut of end A of the profile ``obj``,
-    and that of end B, to its bevels: about the point of its path there, in the frame of its section."""
+    and that of end B, to its bevels: about the point of its path there, in the frame of its section.
+
+    Within the 60 degrees ``execute`` keeps them in: an expression leaves its property past them."""
     x, y, z = vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)
+
+    def bevel(name):
+        return max(-60, min(60, getattr(obj, f"Bevel{name}")))
+
     if hasattr(obj, "BevelStartCut"):
-        start = (y, obj.BevelStartCut), (z, -obj.BevelStartRotate)
-        return start, ((y, -obj.BevelEndCut), (z, -obj.BevelEndRotate))
-    return ((y, obj.BevelACutY), (x, -obj.BevelACutX)), ((y, -obj.BevelBCutY), (x, obj.BevelBCutX))
+        start = (y, bevel("StartCut")), (z, -bevel("StartRotate"))
+        return start, ((y, -bevel("EndCut")), (z, -bevel("EndRotate")))
+    return ((y, bevel("ACutY")), (x, -bevel("ACutX"))), ((y, -bevel("BCutY")), (x, bevel("BCutX")))
 
 
 def cut_normals(obj):
@@ -1744,7 +1750,7 @@ class Profile:
             for index, (end, solid) in beveled.items():
                 joint = -end.straight if index else end.straight
                 # Without the face it has at the joint with the bend.
-                faces = [f for f in solid.Faces if max(abs(v.Z - joint) for v in f.Vertexes) > SEW_TOLERANCE]
+                faces = [face for face in solid.Faces if abs(face.CenterOfMass.z - joint) > SEW_TOLERANCE]
                 caps[index] = [face.transformed(end.frame.toMatrix()) for face in faces]
                 inner[index] += -end.edges if index else end.edges
             sides = [
