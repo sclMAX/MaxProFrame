@@ -36,6 +36,7 @@ from freecad.maxproframe.extruded_cutout import (
     axis_positions,
     bent_depth,
     cut_tools,
+    cuts_nothing,
     keep_runs,
     restore_cut_length,
     runs_changed,
@@ -784,7 +785,15 @@ class DrillHole(ExtrudedCutout):
         middle = sum(centers, App.Vector()) * (1.0 / len(centers))
         tools = cut_tools(shape, disks, -normal, cut_type, depth, middle)
         # Cut the way a cutout is, so both sit where their base is.
-        fp.Shape = shape.cut(tools) if tools is not None else _uncut_shape(shape)
+        drilled = shape.cut(tools) if tools is not None else _uncut_shape(shape)
+        if path is not None and cuts_nothing(shape, drilled):
+            raise FrameForgeException(
+                translate(
+                    "MaxProFrame",
+                    "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.",
+                ).format(fp.baseObject[0].Label)
+            )
+        fp.Shape = drilled
         self._update_structure_data(fp)
 
 

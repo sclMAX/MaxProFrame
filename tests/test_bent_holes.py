@@ -28,6 +28,7 @@ PAST = "Drill Hole: a hole is past the end of its straight or bend: check the of
 OTHER_RUNS = (
     "Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again."
 )
+NOTHING = "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again."
 BROKEN = "{} is in error."
 
 
@@ -418,14 +419,19 @@ class TestFollows(BentHoleCase):
                 self.assert_holes(bend, [on_bend(math.degrees(50 / (100 - y)), 100 - y, z + 18.5)])
 
     def test_the_corner_is_gone(self):
-        """As on a straight bar: the hole keeps its place and warns, on a leg and on a bend."""
+        """The hole keeps its place and warns, on a leg and on a bend; with its face gone from there it would drill
+        nothing, and is in error."""
         piece = self.bent(STEPS)
         leg = self.drill(piece, (50, 0, 20), (0, -20, 20), 30, 20)
         bend = self.drill(piece, on_bend(45, z=20), (100, -20, 20), 50, 20)
-        piece.ProfileWidth = piece.ProfileHeight = 50
+        piece.ProfileWidth = 50
         self.doc.recompute()
         for hole in (leg, bend):
             self.assertEqual((hole.getStatusString(), hole.ReferenceWarning), ("Valid", WARNING))
+        piece.ProfileHeight = 50
+        self.doc.recompute()
+        for hole in (leg, bend):
+            self.assert_in_error(hole, NOTHING.format(piece.Label))
         piece.ProfileWidth = piece.ProfileHeight = 40
         self.doc.recompute()
         self.assert_holes(leg, [(30, 0, 18.5)])

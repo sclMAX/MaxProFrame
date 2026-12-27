@@ -22,6 +22,7 @@ from freecad.maxproframe.expression_fields import (
     restore_expressions,
 )
 from freecad.maxproframe.extruded_cutout import (
+    ALONG_PATH,
     CUT_TYPES,
     MAX_COUNT,
     ExtrudedCutout,
@@ -149,10 +150,35 @@ def face_outline(obj, face):
     ]
 
 
-def _first_corner(path, obj, face):
-    """Name of the corner of the ``face`` of ``obj``, bent along ``path``, that is nearest to end A along it."""
-    corner = min(obj.Shape.getElement(face).Vertexes, key=lambda vertex: path.locate(vertex.Point).distance)
-    return next(f"Vertex{index}" for index, vertex in enumerate(obj.Shape.Vertexes, 1) if vertex.isSame(corner))
+def _attach_along(sketch, path, obj, face):
+    """Attach ``sketch`` to the ``face`` of ``obj``, bent along ``path``, by the path edge of the bend nearest to the run
+    of the face: at the end of the bend toward that run, on the bending plane whatever the tilt of the path.
+
+    Not by the face or a corner of it: a bevel, a miter or a trim moves the corners and numbers them again.
+    """
+    shape = obj.Shape.getElement(face)
+    run = path.runs_of(shape)[0]
+    index = path.stretches.index(run)
+    bends = [place for place, stretch in enumerate(path.stretches) if stretch.run.bent]
+    bend = min(bends, key=lambda place: abs(place - index))
+    first = index < bend or index == bend > 0 or len(path.stretches) == 1
+    stretch = path.stretches[bend]
+    joint = stretch.frame_at(stretch.start + (0 if first else stretch.length))
+    source, names = _base_profile(obj).Target
+    sketch.AttachmentSupport = [(source, names[bend % len(names)])]
+    sketch.MapMode = ALONG_PATH
+    ends = {}
+    for parameter in (0, 1):
+        sketch.MapPathParameter = parameter
+        sketch.positionBySupport()
+        ends[parameter] = sketch.Placement
+    parameter = min(ends, key=lambda end: ends[end].Base.distanceToPoint(joint.Base))
+    frame, normal = ends[parameter], shape.normalAt(0, 0)
+    along = joint.Rotation.multVec(App.Vector(0, 0, 1))
+    origin = frame.Base - normal * (frame.Base - shape.CenterOfMass).dot(normal)
+    placed = App.Placement(origin, App.Rotation(along, normal.cross(along), normal, "ZXY"))
+    sketch.MapPathParameter = parameter
+    sketch.AttachmentOffset = frame.inverse().multiply(placed)
 
 
 def make_cutout_sketch(
@@ -178,9 +204,7 @@ def make_cutout_sketch(
         sketch.MapMode = "FlatFace"
     else:
         # FlatFace goes by where the piece is attached, its end A: a sketch on another run would not go with its face.
-        # The corner of the face toward end A does, and turns with it.
-        sketch.AttachmentSupport = [(obj, face), (obj, _first_corner(path, obj, face))]
-        sketch.MapMode = "TangentPlane"
+        _attach_along(sketch, path, obj, face)
     for edge in face_outline(obj, face):
         sketch.addExternal(obj.Name, edge)
     return sketch

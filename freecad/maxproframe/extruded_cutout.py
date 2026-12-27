@@ -37,6 +37,8 @@ REFERENCE_TOLERANCE = 0.001
 SAME_WAY = 1e-9**0.5
 # How far (mm) from a round outline the points it is measured on along a bend may leave it.
 OUTLINE_DEFLECTION = 1e-3
+# How the sketch the tool makes on a bent piece is attached: to an edge of its path.
+ALONG_PATH = "FrenetTN"
 # What is before the side in PathRuns (keep_runs).
 SIDE = "; "
 # Part of the volume of a piece below which a cut takes nothing off it: rounding.
@@ -241,21 +243,35 @@ def _side_of(path, face):
     return " ".join([str(place), *(f"{round(value, 3) + 0:g}" for value in normal)])
 
 
+def _place_of(fp, path, face):
+    """The _side_of ``face``, and the run the sketch of the cutout ``fp`` is in ("-": in several) with the way it looks,
+    out of the face or into it; without a closed region, only the side."""
+    side = _side_of(path, face)
+    wires = [wire for wire in fp.Sketch.Shape.Wires if wire.isClosed()] if side and fp.Sketch is not None else []
+    if not wires:
+        return side
+    runs = [_run_under(path, face, Part.Face(wire).CenterOfMass) for wire in wires]
+    alone = runs[0] is not None and all(run is runs[0] for run in runs)
+    outward = fp.Sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1)).dot(face.normalAt(0, 0)) > 0
+    return f"{side} {path.stretches.index(runs[0]) if alone else '-'} {'+' if outward else '-'}"
+
+
 def side_changed(fp, path, face):
     """Whether the ``face`` of the cutout ``fp`` is another side of the piece bent along ``path`` than the one it was
-    placed on: FreeCAD names the faces by their order, which a bevel over edges in line or a hole under it may change.
-    """
-    before = getattr(fp, "PathRuns", "").partition(SIDE)[2]
-    now = _side_of(path, face) if before and path is not None else ""
-    return bool(now) and now != before
+    placed on, or its sketch is in another run of it: FreeCAD names the faces by their order, which a hole under it may
+    change, and a sketch goes where its attachment takes it."""
+    before = getattr(fp, "PathRuns", "").partition(SIDE)[2].split()
+    now = _place_of(fp, path, face).split() if before and path is not None else []
+    # A sketch that was empty has its place once something is drawn on it.
+    return any(one != other for one, other in zip(before, now))
 
 
 def keep_runs(fp, path, face=None):
     """Write on ``fp`` the straights and bends of the ``path`` it is placed on now (runs_changed), and for a cutout the
-    side its ``face`` is (side_changed)."""
+    side its ``face`` is and the run of its sketch (side_changed)."""
     if path is None and not hasattr(fp, "PathRuns"):
         return
-    side = _side_of(path, face) if path is not None and face is not None else ""
+    side = _place_of(fp, path, face) if path is not None and face is not None else ""
     write_runs(fp, _path_runs(path) + (SIDE + side if side else ""))
 
 
@@ -303,9 +319,25 @@ def _bent_regions(fp, path, face):
     if problem is None and not fp.Sketch.isValid():
         # Attached to a side that is gone: its outline is the one it had before.
         problem = translate("MaxProFrame", "{} is in error.").format(fp.Sketch.Label)
+    if problem is None and fp.Sketch.MapMode == ALONG_PATH and not _on_path_of(fp):
+        problem = translate(
+            "MaxProFrame",
+            "Cutout / Hole: {} follows another path than the sketch of the cutout: attach the sketch again.",
+        ).format(piece.Label)
     if problem is not None:
         raise FrameForgeException(problem)
+    if fp.Sketch.MapMode == ALONG_PATH:
+        # The sketch goes with the path, not with the section: its face is where the size of the section puts it.
+        regions = [
+            region.translated(normal * (face.CenterOfMass - region.CenterOfMass).dot(normal)) for region in regions
+        ]
     return regions
+
+
+def _on_path_of(fp):
+    """Whether the sketch of the cutout ``fp`` is attached to an edge of the path its piece follows."""
+    source, names = get_profile_from_extrudedcutout(fp).Target
+    return any(link == source and set(edges) & set(names) for link, edges in fp.Sketch.AttachmentSupport)
 
 
 def _middle(regions):
@@ -478,6 +510,11 @@ def cut_tools(shape, faces, direction, cut_type, distance, center):
     else:
         length = shape.BoundBox.DiagonalLength + (center - shape.BoundBox.Center).Length
     return Part.Compound(faces).extrude(direction * length)
+
+
+def cuts_nothing(shape, cut):
+    """Whether ``cut``, what a cut left of ``shape``, is all of it."""
+    return shape.Volume - cut.Volume <= NO_CUT * shape.Volume
 
 
 def _uncut_shape(shape):
@@ -669,8 +706,7 @@ class ExtrudedCutout:
                 raise FrameForgeException(
                     translate(
                         "MaxProFrame",
-                        "Cutout / Hole: its face on {} is another one now. Double-click the cutout, check where it is and "
-                        "press OK.",
+                        "Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.",
                     ).format(fp.baseObject[0].Label)
                 )
             if path is not None:
@@ -678,7 +714,7 @@ class ExtrudedCutout:
             elif len(offsets) > 1:
                 direction = profile_path_direction(fp, face.normalAt(0, 0))
             keep_runs(fp, path, face)
-        cuts_nothing = False
+        nothing = False
         try:
             # Ensure the Sketch and baseObject properties are valid.
             if fp.Sketch is None or fp.baseObject is None:
@@ -730,8 +766,8 @@ class ExtrudedCutout:
             whole = selected_object.Shape
             # Soustraction (Cut)
             cut_shape = whole.cut(extruded_shape) if extruded_shape is not None else whole
-            cuts_nothing = bent is not None and whole.Volume - cut_shape.Volume <= NO_CUT * whole.Volume
-            if not cuts_nothing:
+            nothing = bent is not None and cuts_nothing(whole, cut_shape)
+            if not nothing:
                 # Assigne la forme au FeaturePython
                 fp.Shape = cut_shape
 
@@ -739,7 +775,7 @@ class ExtrudedCutout:
 
         except FrameForgeException as e:
             App.Console.PrintError(f"Error: {e}\n")
-        if cuts_nothing:
+        if nothing:
             # Left off the piece as it was bent, or drawn there: never an uncut piece that looks right.
             raise FrameForgeException(
                 translate("MaxProFrame", "Cutout / Hole: the sketch cuts nothing of {}: check where it is.").format(
