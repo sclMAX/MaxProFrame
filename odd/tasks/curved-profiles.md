@@ -442,6 +442,18 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.5 (2026-12-27, the user's OK to merge the work on bent pieces, given to the Orquestador: "ok pare mergear todo"):
   PR #246 goes in with T7a to T7c, its docs and its CHANGELOG entry, once green; T7d follows in a branch and PR of its
   own. main merged twice (a9457c8 with #241, ee1a69b): 173 tests of miters and holes on stable and weekly on the first.
+- L59 (T6b, gentle-ai-verify on 2ed1cc9; native review approved): 94 random bars, 318 flat faces, 160 clearances of a Notch
+  and 59 saved objects without a difference. Blocking, fixed: B1, a bar drawn from one leg of a bent target to another was
+  cut to a stub and Valid (17 mm for 280) when it starts at the joint of a closed piece, where a side is drawn as two edges,
+  where a bend starts, or in the opening of a channel: the leg is now every run that holds the point, those in line with
+  them included, within the outline of the section; B2, a Notch into both legs was listed with one notched end. Fixed too:
+  the second Extend / Cut of a U to one beam takes the other leg also by script, says when both are cut, and the end chosen
+  is kept in KeepEnd, so that it does not jump when the beam moves (an error when it meets it no more); a target put on
+  other path edges is told by FreeCAD's own identity of the edge; a bevel added to the target later. Left: trims made
+  before a recompute stay in Auto; the lower of two trims, edited, does not see the one above it; a target path in another
+  file, edited while this document is closed.
+- L60 (2026-12-27): found by the worker of T6c and merged on its own (PR #258, 74a5e17): a hole over an oblique cut of a bent
+  piece was listed with the ends of its profile, 0.0 for 45.0, and could share an ID with another piece.
 - L61 (T6c, gentle-ai-worker): a Notch of a bent body cuts its end run as a straight bar; the solid it takes off is kept in
   the hidden property BentNotches, beside BentMiters, in the frame of its end, and later trims, the lists and copies read
   it. The end whose straight run the target crosses is notched; KeepEnd chooses when both are crossed. A notch that leaves

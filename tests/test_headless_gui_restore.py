@@ -550,7 +550,8 @@ class HeadlessDocumentInGuiTest(unittest.TestCase):
         self.assertEqual([], error.call_args_list)
         messages = [call.args[0] for call in warning.call_args_list if "MaxProFrame" in call.args[0]]
         self.assertEqual(1, len(messages), messages)
-        self.assertIn(copy, messages[0])
+        # FreeCAD names its files with "/", on Windows too.
+        self.assertIn(copy.replace(os.sep, "/"), messages[0])
         expected = view_providers()
         self.assertEqual(
             {name: expected[role] for role, name in by_role(self.names)},

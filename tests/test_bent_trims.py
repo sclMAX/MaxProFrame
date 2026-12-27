@@ -17,6 +17,7 @@ from test_bent_cut_list import PIPE, SPACE, superpose
 from test_bent_miters import MiterCase
 from test_profile_chain import ANGLE, BEND, FRAME, REFUSED, TUBE
 
+from freecad.maxproframe import profile_factory
 from freecad.maxproframe._utils import get_profile_from_trimmedbody
 from freecad.maxproframe.bent_axis import bent_axis
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
@@ -220,7 +221,7 @@ class TestWhichEnd(TrimCase):
         side = (b - a).normalize()
         beam = self.bar(a + ahead * 60 - side * 100, b + ahead * 60 + side * 100)
         for target, piece, keeps in (
-            ((beam, ""), u, ["Auto", "Start"]),
+            ((beam, ""), u, ["End", "Start"]),
             ((self.wall_at(bent, 0, -30), "Face1"), bent, ["Auto"]),
         ):
             body, moved = piece, []
@@ -242,6 +243,133 @@ class TestWhichEnd(TrimCase):
         self.assertEqual(panel._add_profile(first), [])
         self.assertEqual(panel._set_target(beam, ("",)), [])
         self.assertEqual(panel.keep_ends, {first.Name: "Start"})
+
+    def beam_over(self, u, out=60):
+        """A beam across both legs of the U ``u``, ``out`` mm ahead of their tips."""
+        (a, ahead), (b, _) = self.tips(u)
+        side = (b - a).normalize()
+        return self.bar(a + ahead * out - side * 100, b + ahead * out + side * 100)
+
+    def cut(self, body, target):
+        """As a script makes it: KeepEnd is left as it comes."""
+        made = make_extend_cut_profile(body, target)
+        self.doc.recompute()
+        self.assertEqual(made.getStatusString(), "Valid")
+        return made
+
+    def test_a_script_cuts_each_end_once(self):
+        u, bent = self.bent(U), self.bent(FLAT)
+        beam, wall = self.beam_over(u), self.wall_at(bent, 0, -30)
+        self.doc.recompute()
+        first = self.cut(u, (beam, ()))
+        both = self.cut(first, (beam, ()))
+        self.assertAlmostEqual(first.Length.Value, u.Length.Value + 40, places=4)
+        self.assertAlmostEqual(both.Length.Value, u.Length.Value + 80, places=4)
+        # Without a recompute between them too.
+        self.assertAlmostEqual(
+            self.cut(make_extend_cut_profile(u, (beam, ())), (beam, ())).Length.Value, both.Length.Value, places=4
+        )
+        one, count = self.cut(bent, (wall, "Face1")), len(self.doc.Objects)
+        for body, target in ((both, (beam, ())), (one, (wall, "Face1"))):
+            with self.assertRaises(ValueError) as caught:
+                make_extend_cut_profile(body, target)
+            name = get_profile_from_trimmedbody(body).Label
+            self.assertEqual(str(caught.exception), f"{name} is already cut against this target")
+        self.assertEqual(len(self.doc.Objects), count)
+        # What was never recomputed, or is in error, is left to the recompute.
+        (new,) = profile_factory.make_profile([(self.route(U), [])], **TUBE)
+        self.assertEqual(make_extend_cut_profile(new, (beam, ())).KeepEnd, "Auto")
+        one.TrimGap = 500
+        self.doc.recompute()
+        self.assertFalse(one.isValid())
+        self.assertEqual(make_extend_cut_profile(one, (wall, "Face1")).TrimmedBody, one)
+
+    def test_an_end_that_cannot_be_cut_is_no_other_end(self):
+        bent = self.bent([(200, 20, 0), 300])
+        end, ahead = self.tips(bent)[0 if bent.Target[1][0] == "Edge2" else 1]
+        wall = self.wall(end + ahead * 20, ahead)
+        self.doc.recompute()
+        cut = self.cut(bent, (wall, "Face1"))
+        with self.assertRaisesRegex(ValueError, "is already cut against this target"):
+            make_extend_cut_profile(cut, (wall, "Face1"))
+
+    def test_the_ends_stay_when_the_target_moves(self):
+        """Tilted either way, so that either end is the nearest; and off one leg, whose trim says so."""
+        u = self.bent(U)
+        beam = self.beam_over(u)
+        (a, ahead), (b, _) = self.tips(u)
+        first = self.cut(u, (beam, ()))
+        both = self.cut(first, (beam, ()))
+        path, middle = beam.Target[0], (a + b) * 0.5 + ahead * 60
+        shape = path.Shape.copy()
+        for degrees in (12, -12):
+            path.Shape = shape.copy().rotate(middle, Z, degrees)
+            self.doc.recompute()
+            self.assertEqual((first.getStatusString(), both.getStatusString()), ("Valid", "Valid"))
+            self.assertEqual((self.moved(first), self.moved(both)), ([0], [0, 1]))
+            self.assertLess(both.Shape.common(beam.Shape).Volume, 1e-3)
+            self.assertLess(max(piece.distToShape(beam.Shape)[0] for piece in self.ends_of(both, u)), 1e-4)
+        for way, missed in ((b - a, first), (a - b, both)):
+            path.Shape = shape.translated(way * 0.8)
+            self.doc.recompute()
+            self.assertEqual(first.isValid(), missed is both)
+            message = f"Extend / Cut: the profile axis crosses no face of {beam.Label}."
+            self.assertEqual(missed.getStatusString(), message)
+
+    def ends_of(self, trim, u):
+        """The faces of ``trim`` at the tips of the legs of ``u``."""
+        return [
+            min(trim.Shape.Faces, key=lambda face: (face.CenterOfMass - tip - ahead * 40).Length)
+            for tip, ahead in self.tips(u)
+        ]
+
+    def test_the_panel_keeps_the_end_and_flips_it(self):
+        """The end kept shows as no side flipped; Flip side goes to an end that is free, and says when it is not."""
+        keep_auto_preview(self, True)
+        self.doc.UndoMode = 1
+        u = self.bent(U)
+        beam = self.beam_over(u)
+        first = self.cut(u, (beam, ()))
+        self.assertEqual(first.KeepEnd, "End")
+        steps = self.doc.UndoCount
+        edit = ExtendCutTaskPanel(edited=first)
+        self.addCleanup(lambda: edit._closed or edit.reject())
+        self.assertNotIn("flipped", edit.form.profiles_list.item(0).text())
+        self.assertTrue(edit.accept())
+        self.assertEqual((first.KeepEnd, self.doc.UndoCount), ("End", steps))
+        edit = ExtendCutTaskPanel(edited=first)
+        for keep, shown in (("Start", True), ("End", False)):
+            edit._flip([u])
+            self.assertEqual(edit.form.message_label.text(), "")
+            self.assertEqual(first.KeepEnd, keep)
+            self.assertEqual("flipped" in edit.form.profiles_list.item(0).text(), shown)
+        self.assertTrue(edit.accept())
+        both = self.cut(first, (beam, ()))
+        edit = ExtendCutTaskPanel(edited=both)
+        self.addCleanup(lambda: edit._closed or edit.reject())
+        edit._flip([first])
+        self.assertEqual(edit.form.message_label.text(), f"{u.Label} is already cut against this target")
+        self.assertEqual(edit._set_target(beam, (self.wall_like(beam, self.tips(u)[0][1])[1],)), [])
+        self.assertTrue(edit.accept())
+        self.assertEqual((both.KeepEnd, self.moved(both)), ("Start", [0, 1]))
+
+    def test_the_panel_with_a_trim_in_error_under_it(self):
+        """R3-003: what the other trims say is not lost, and a third one is refused."""
+        keep_auto_preview(self, False)
+        u = self.bent(U)
+        beam = self.beam_over(u)
+        first = self.cut(u, (beam, ()))
+        both = self.cut(first, (beam, ()))
+        for broken in (first, both):
+            kept = broken.TrimmingBoundary
+            broken.TrimmingBoundary = [(beam, ("?Face1",))]
+            self.doc.recompute()
+            self.assertFalse(broken.isValid())
+            panel = ExtendCutTaskPanel([(beam, ("",)), (both, ("",))])
+            self.addCleanup(panel.reject)
+            self.assertEqual(panel.form.message_label.text(), f"{u.Label} is already cut against this target")
+            self.assertEqual(panel.profiles, [])
+            broken.TrimmingBoundary = kept
 
 
 class TestRefused(TrimCase):
@@ -474,7 +602,7 @@ class TestItFollows(TrimCase):
     """Rule 8."""
 
     def shown(self, trim):
-        return cut_ends(trim), bent_shape(trim).readings[0].cuts, trim.Length.Value
+        return cut_ends(trim), self.cuts(trim), round(trim.Length.Value, 9)
 
     def test_the_sketch_tilted_and_the_target_moved(self):
         bent = self.bent(FLAT, ANGLE)

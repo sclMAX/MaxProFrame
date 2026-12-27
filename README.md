@@ -32,6 +32,7 @@ Made for metal workshops, makers and engineers who build in steel tube, aluminiu
 - **Catalogs**: HEA, HEB, HEM, IPE, IPN, UPN, UPE, channels, lipped C, angles, square, rectangular and round tubes, bars and flats, T-Slot and V-Slot aluminium extrusions, and wood sections.
 - **Custom sections**: capture any closed Sketcher section or import a DXF, with the weight calculated from its area and the material density.
 - **Profile Library Manager**: create, duplicate, share (ZIP or shared folder) and edit libraries, with section cards and a built-in English and Spanish guide.
+- **Bent pieces**: a profile follows the arcs of the sketch. Lines and arcs become one tube to bend, or one piece per edge to weld, with miters and bevels at the straight ends, holes on the flat faces, and the cut length and bends in the cut list. See the [bent pieces tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#bent-pieces).
 - **Placement**: nine alignment anchors, rotation, mirrors and X/Y offsets per edge, with a live preview.
 
 ### Joints and machining
@@ -58,6 +59,10 @@ See the [folded miters tutorial](https://github.com/sclMAX/MaxProFrame/blob/main
 - **Export all TechDraw pages as PDF** in one click.
 
 ## Screenshots
+
+**Bent piece**: the same path as one tube to bend, and as one piece per edge to weld.
+
+![A U-shaped square tube with two rounded corners, as one bent piece and as three straight tubes and two bends](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/bent-piece.png)
 
 **Folded Bar**: a whole frame from one tube, folded at its corners, and the straight bar it unfolds to for the tube laser.
 
