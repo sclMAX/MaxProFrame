@@ -15,7 +15,7 @@ from miter_helpers import keep_auto_preview
 from test_bent_bevels import FLAT, OFF, SHARP, TILTS
 from test_bent_cut_list import PIPE, SPACE, superpose
 from test_bent_miters import MiterCase
-from test_profile_chain import ANGLE, BEND, FRAME, REFUSED, TUBE
+from test_profile_chain import ANGLE, BEND, FRAME, REFUSED, TUBE, arc, line
 
 from freecad.maxproframe._utils import get_profile_from_trimmedbody
 from freecad.maxproframe.bent_axis import bent_axis
@@ -304,6 +304,64 @@ class TestEditedToAnotherTarget(TrimCase):
         self.assertFalse(panel.accept())
         self.assertIn("parallel to the profile axis", panel.form.message_label.text())
         self.assertEqual((over.TrimmingBoundary, self.cuts(over)), ([(walls[0], ("Face1",))], [1, 1]))
+
+
+class TestTheEndCutIsKept(TrimCase):
+    """A piece whose two ends look at the target, once it is turned: the cut never goes to the other one."""
+
+    HOOK = (
+        line(0, 0, 0, 400), arc(100, 400, 100, 90, 180), line(100, 500, 600, 500), arc(600, 400, 100, 0, 90),
+        line(700, 400, 700, -100), arc(600, -100, 100, 270, 360), line(600, -200, 300, -200),
+    )  # fmt: skip
+
+    def setUp(self):
+        super().setUp()
+        keep_auto_preview(self, False)
+        self.hook = self.make(self.sketch(self.HOOK))
+        self.beam = self.bar(App.Vector(-500, -100, 0), App.Vector(500, -100, 0))
+        self.straight = self.beam.Target[0].Shape.copy()
+
+    def assert_kept(self, trim):
+        """Turned, it is an error that leaves the piece as it was; turned back, it is the cut it was."""
+        path, length = trim.TrimmingBoundary[0][0].Target[0], trim.Length.Value
+        self.assertAlmostEqual(length, trim.TrimmedBody.Length.Value + 80, places=4)
+        for degrees, valid in ((90, False), (0, True)):
+            path.Shape = self.straight.copy().rotate(App.Vector(0, -100, 0), Z, degrees)
+            self.doc.recompute()
+            self.assertEqual(trim.isValid(), valid, trim.getStatusString())
+            self.assertAlmostEqual(trim.Length.Value, length, places=4)
+
+    def test_by_script(self):
+        trim = make_extend_cut_profile(self.hook, (self.beam, ()))
+        self.doc.recompute()
+        self.assert_kept(trim)
+
+    def test_by_the_panel(self):
+        panel = ExtendCutTaskPanel([(self.beam, ("",)), (self.hook, ("",))])
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        self.assertNotIn("flipped", panel.form.profiles_list.item(0).text())
+        self.assertTrue(panel.accept(), panel._error)
+        trim = next(obj for obj in self.doc.Objects if getattr(obj, "TrimmedBody", None) == self.hook)
+        edit = ExtendCutTaskPanel(edited=trim)
+        self.assertNotIn("flipped", edit.form.profiles_list.item(0).text())
+        self.assertTrue(edit.accept())
+        self.assert_kept(trim)
+
+    def test_one_saved_on_auto(self):
+        """As those made before: opening it changes no shape and leaves nothing to recompute."""
+        trim = self.trim(self.hook, (self.beam, ()))
+        self.assertEqual(trim.KeepEnd, "Auto")
+        shown = trim.Length.Value, round(trim.Shape.Volume, 3)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.doc.saveAs(os.path.join(folder, "auto.FCStd"))
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(os.path.join(folder, "auto.FCStd"))
+        self.addCleanup(lambda opened: opened in App.listDocuments() and App.closeDocument(opened), self.doc.Name)
+        trim = next(obj for obj in self.doc.Objects if getattr(obj, "TrimmedBody", None) is not None)
+        self.assertEqual((trim.Length.Value, round(trim.Shape.Volume, 3)), shown)
+        self.assertEqual((trim.KeepEnd in ("Start", "End"), trim.State), (True, ["Up-to-date"]))
+        self.assert_kept(trim)
 
 
 class TestRefused(TrimCase):

@@ -468,6 +468,22 @@ def work_out_bent_miters(piece):
     return found
 
 
+def keep_saved_end(fp):
+    """Set KeepEnd of the Extend / Cut ``fp`` of a bent piece, saved with Auto, to hold the end its last recompute cut,
+    read in what it kept (BentMiters), as a new one does; left as it is when that does not tell one end."""
+    if fp.TrimmedProfileType != "Extend Cut" or getattr(fp, "KeepEnd", None) != AUTO:
+        return
+    if not getattr(fp, BENT_MITERS, ()) or fp.TrimmedBody is None:
+        return
+    try:
+        now, before = bent_miters(fp), bent_miters(fp.TrimmedBody)
+    except MiterError:  # Its body was never recomputed.
+        return
+    cut = [at for at in now if now[at] != before.get(at)]
+    if len(cut) == 1:
+        fp.KeepEnd = START if cut[0] else END
+
+
 class TrimmedProfile:
     def __init__(self, obj):
         ensure_observer()
@@ -611,6 +627,7 @@ class TrimmedProfile:
         restore_custom_profile_link(fp)
         # Opening never fails on it: the next recompute reports what is wrong with the target.
         take_target_face(fp)
+        keep_saved_end(fp)
         restore_view(fp)
 
     def execute(self, fp):
