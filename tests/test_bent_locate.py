@@ -109,6 +109,24 @@ class LocateTests(BentLocateCase):
         self.assertAlmostEqual(distances[2], distances[3], 6)
         self.assertAlmostEqual(abs(distances[0] - distances[2]), 300 + 30 * math.pi, 6)
 
+    def test_how_far_a_point_may_be_from_a_run(self):
+        """By the rounding of the path, and never as much as a wall, however long its runs."""
+        self.assertAlmostEqual(bent_axis(self.bent(STEPS)).slack, 1e-3, 6)
+        for length, kink, low, high in ((200, 1e-5, 2e-3, 0.02), (6000, 8e-4, 0.1, 0.1)):
+            path = self.path(
+                [
+                    Part.makeLine(App.Vector(-length, -length * kink, 0), App.Vector()),
+                    Part.Arc(
+                        App.Vector(), App.Vector(100 * math.sin(math.pi / 4), 100 - 100 * math.cos(math.pi / 4), 0),
+                        App.Vector(100, 100, 0),
+                    ).toShape(),
+                    Part.makeLine(App.Vector(100, 100, 0), App.Vector(100 + length * kink, 100 + length, 0)),
+                ]
+            )  # fmt: skip
+            slack = bent_axis(self.make(path)).slack
+            self.assertGreaterEqual(slack, low)
+            self.assertLessEqual(slack, high)
+
 
 class LocateFaceTests(BentLocateCase):
     def kinds(self, piece):

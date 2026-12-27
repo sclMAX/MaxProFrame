@@ -1,8 +1,9 @@
 """Tools that follow one straight axis on a profile bent over one arc (curved profiles T4b: S7, S8, S9).
 
-They refuse it as they refuse a bent piece over several edges, until T5, T6 and T7 bring them back. Drill Hole and its
-panel take its flat sides (test_bent_holes.py, test_bent_holes_panel.py). What is right on an arc as it is stays: a
-cutout straight into a flat face, a pattern by count and pitch, and every tool on the straight pieces of a welded path.
+They refuse it as they refuse a bent piece over several edges, until T5, T6 and T7 bring them back. Drill Hole and
+Cutout / Hole take its flat sides (test_bent_holes.py, test_bent_holes_panel.py, test_bent_cutouts.py) and refuse the
+rest with their own reasons. What is right on an arc as it is stays: a cutout straight into a flat face, a pattern by
+count and pitch, and every tool on the straight pieces of a welded path.
 """
 
 import math
@@ -10,6 +11,7 @@ import unittest
 
 import FreeCAD as App
 import Part
+from test_bent_holes import ACROSS, CURVED
 from test_profile_chain import BEND, REASON, REFUSED, TUBE, ChainCase, arc, line
 
 from freecad.maxproframe import (
@@ -150,12 +152,13 @@ class TestNothingIsMade(BentToolCase):
             "tabs rail, curved face": lambda: tabs(self.post, self.top(self.post), self.bent, curved),
             "fingers first": lambda: fingers((self.bent, top), (self.post, self.top(self.post))),
             "fingers second": lambda: fingers((self.post, self.top(self.post)), (self.bent, curved)),
-            "cutout, curved face": lambda: create_extruded_cutout_tool.make_extruded_cutout(None, (self.bent, curved)),
-            "cutout sketch, curved face": lambda: create_extruded_cutout_tool.make_cutout_sketch(self.bent, curved),
         }
         for name, call in calls.items():
             with self.subTest(name):
                 self.assert_refused(call)
+        reason = CURVED.format(curved, self.bent.Label)
+        self.assert_refused(lambda: create_extruded_cutout_tool.make_extruded_cutout(None, (self.bent, curved)), reason)
+        self.assert_refused(lambda: create_extruded_cutout_tool.make_cutout_sketch(self.bent, curved), reason)
 
     def test_a_folded_bar_says_why_in_its_own_words(self):
         reason = f"{self.bent.Label} follows a curved path: only straight profiles can be folded."
@@ -232,6 +235,7 @@ class TestStraightThatIsBentLater(BentToolCase):
         self.assertAlmostEqual(min(along, RADIUS * math.pi / 2 - along), 60, places=4)
         with self.subTest("a cutout over a trim in error, recomputed on its own"):
             recompute_frame_objects(doc=self.doc)
+            self.message = f"{over.baseObject[0].Label} is in error."
             self.assert_in_error(over)
         bar.Target = (straight, ["Edge1"])
         bar.AttachmentSupport = [(straight, "Edge1")]
@@ -283,14 +287,14 @@ class TestStraightThatIsBentLater(BentToolCase):
             self.assert_in_error(piece)
 
     def test_cutouts(self):
-        """Right where its sketch follows a flat side; else in error, when it is on a side that is curved now, has a
-        pattern, or its sketch stayed square to the end it was on."""
+        """Right where its sketch follows a flat side, its pattern along the arc; else in error, when it is on a side
+        that is curved now or on an end."""
         bar = self.bar(300, 0, 300, 400)
         attached = create_extruded_cutout_tool.make_cutout_sketch(bar, self.top(bar))
         for curve in self.square(0, 0).Geometry:
             attached.addGeometry(curve, False)
         follows = self.cutout(bar, self.top(bar), attached)
-        repeated = self.cutout(bar, self.top(bar), self.square(300, 300))
+        repeated = self.cutout(bar, self.top(bar), self.square(290, 50))
         repeated.AlongForwardCount = 1
 
         def upright(place, way):
@@ -309,8 +313,14 @@ class TestStraightThatIsBentLater(BentToolCase):
         under = Part.Face(attached.Shape.Wires[0]).extrude(Z * -3).common(bar.Shape).Volume
         self.assertGreater(under, 100)
         self.assertAlmostEqual(bar.Shape.Volume - follows.Shape.Volume, under, places=3)
-        for name, cutout in {"pattern": repeated, "curved side": side, "end": end}.items():
+        self.assert_valid(repeated)
+        plugs = sorted(bar.Shape.cut(repeated.Shape).Solids, key=lambda plug: plug.CenterOfMass.y)
+        self.assertEqual(len(plugs), 2)
+        first, second = (math.atan2(plug.CenterOfMass.y, plug.CenterOfMass.x) for plug in plugs)
+        self.assertAlmostEqual((second - first) * RADIUS, 50, places=4)
+        for name, cutout, reason in (("curved side", side, CURVED), ("end", end, ACROSS)):
             with self.subTest(name):
+                self.message = reason.format(cutout.baseObject[1][0], bar.Label)
                 self.assert_in_error(cutout)
         side.Sketch.deleteAllGeometry()
         self.doc.recompute()
@@ -355,7 +365,7 @@ class TestRightAsItIs(BentToolCase):
             self.assertIsNone(problem(bent, self.face(bent, way, at)))
         for way in (-X, -Y):
             name = self.face(bent, way, 0)
-            self.assertEqual(problem(bent, name), f"{bent.Label}: {name} is an end face (wall thickness)")
+            self.assertEqual(problem(bent, name), ACROSS.format(name, bent.Label))
 
     def test_count_and_pitch(self):
         """Each copy is the bent piece itself, moved along the edge by its pitch."""
