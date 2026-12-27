@@ -480,3 +480,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   a hole made on a piece of several edges with main between #246 and this branch asks to pick its face again once
   recomputed; no released version has them, no migration (Orquestador). R3-own-frenet-sketch-refused: a sketch of the
   user attached by FrenetTN to something else than the path is refused with a message; left.
+- L-T7.14 (user decision, through the Orquestador: "Válido, con aviso"; it replaces the part of L-T7.11 on patterns): when
+  some holes of a pattern on a straight piece cut and others do not (past the end, off across, over a miter, a cut or
+  another hole), the piece stays valid and a warning says which ones do not cut. When none cuts, or a single hole cuts
+  nothing: error that says what to check. The warning goes the way of those Drill Hole has now ("check the hole") and in
+  the panel while it is open; once per change, not at every recompute, and no pop-up. Holes half over an edge stay valid
+  without a warning. On bent pieces a pattern past its straight or bend stays an error, as in T7d.
