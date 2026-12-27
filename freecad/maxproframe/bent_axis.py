@@ -17,6 +17,8 @@ STRAIGHT_SIDE, BEND_SIDE, END, CURVED = "straight side", "bend side", "end", "cu
 ALONG_TOLERANCE = 1e-6
 # Two runs are as near to a point when their distances to it (mm) differ by less.
 NEAR_TOLERANCE = 1e-6
+# Distance (mm) from a run within which a point is in it.
+HOLD_TOLERANCE = 1e-3
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,7 @@ class Stretch:
 
     ``frame``: that of the profile at its start, ``start`` mm from end A. ``length`` and ``start`` are measured on the
     neutral axis (the centroid of the section), which goes ``radius`` mm per unit of ``run.size`` (Run.radius_of).
+    ``origin``: mm from end A to where the path of the run starts, which is not its start in a first run with OffsetA.
     """
 
     run: Run
@@ -65,6 +68,7 @@ class Stretch:
     start: float
     length: float
     radius: float
+    origin: float
 
     def frame_at(self, distance):
         """The frame of the profile ``distance`` mm from end A of the piece; past its ends the run goes on."""
@@ -81,6 +85,18 @@ class Stretch:
         angle = (angle - run.size / 2 + math.pi) % (2 * math.pi) - math.pi + run.size / 2
         return self.start + angle * self.radius
 
+    def lay(self, point):
+        """``point`` with the run laid out as a straight bar along Z: its place in the section, in the frame of the
+        profile there, and the mm on the neutral axis from the origin of the run. In the first run, when it is straight,
+        it is ``point`` local to the profile."""
+        distance = self.distance_of(point)
+        offset = self.frame_at(distance).inverse().multVec(point)
+        return App.Vector(offset.x, offset.y, distance - self.origin)
+
+    def place(self, laid):
+        """The point that is at ``laid`` in the layout of the run (lay)."""
+        return self.frame_at(self.origin + laid.z).multVec(App.Vector(laid.x, laid.y, 0))
+
 
 @dataclass(frozen=True)
 class Located:
@@ -96,14 +112,24 @@ class Located:
     kind: str = None
 
 
+@dataclass(frozen=True)
+class LaidFace:
+    """What is in a run of a face laid out with it (Stretch.lay), as much of a flat face as Drill Hole measures: its
+    ``Vertexes`` and, for ``CenterOfMass``, the middle of their extents."""
+
+    Vertexes: list
+    CenterOfMass: App.Vector
+
+
 class BentAxis:
     """The path of a bent piece from end A to end B, in the coordinates of the container of its profile (bent_axis).
 
-    ``stretches``: its runs; ``length``: mm on the neutral axis; ``closed``: whether its ends meet at one joint.
+    ``stretches``: its runs; ``length``: mm on the neutral axis; ``closed``: whether its ends meet at one joint;
+    ``section``: the face it is swept from, in the frame of the profile.
     """
 
     def __init__(self, stretches, section, closed):
-        self.stretches, self.closed, self._section = stretches, closed, section
+        self.stretches, self.closed, self.section = stretches, closed, section
         self.length = stretches[-1].start + stretches[-1].length
 
     def carry(self, distance):
@@ -138,6 +164,53 @@ class BentAxis:
             return _of_kind(place, STRAIGHT_SIDE if across(place) < ALONG_TOLERANCE else END)
         return _of_kind(place, BEND_SIDE if run.axis.cross(normal).Length < ALONG_TOLERANCE else END)
 
+    def holds(self, stretch, point):
+        """Whether ``point`` of the piece is in the run ``stretch``, its ends included, or past the end of the piece
+        there, as far as a bevel, a miter or a trim may take it."""
+        past = self._past(stretch, point)
+        if past <= HOLD_TOLERANCE:
+            return True
+        # Past an end there may be another leg, in line with this one.
+        return past < math.inf and past <= min(self._past(other, point) for other in self.stretches) + HOLD_TOLERANCE
+
+    def _past(self, stretch, point):
+        """How far (mm) past an end of the piece ``point`` is in the run ``stretch``: 0 in it, inf when not of it."""
+        distance = stretch.distance_of(point)
+        before, after = stretch.start - distance, distance - stretch.start - stretch.length
+        if (before > HOLD_TOLERANCE and stretch is not self.stretches[0]) or (
+            after > HOLD_TOLERANCE and stretch is not self.stretches[-1]
+        ):
+            return math.inf
+        offset = stretch.frame_at(distance).inverse().multVec(point)
+        off = self.section.distToShape(Part.Vertex(offset))[0]
+        return max(before, after, 0) if off <= HOLD_TOLERANCE else math.inf
+
+    def lay_face(self, stretch, face):
+        """The LaidFace of what of ``face`` is in the run ``stretch``; None when it does not go along it."""
+        laid = [stretch.lay(vertex.Point) for vertex in face.Vertexes if self.holds(stretch, vertex.Point)]
+        first = stretch.start - stretch.origin
+        for edge in face.Edges:
+            # Two runs in line may be one face, with no vertex left where they meet.
+            ends = [stretch.lay(vertex.Point) for vertex in edge.Vertexes]
+            along = [end.z for end in ends]
+            for z in (first, first + stretch.length):
+                if min(along) < z - HOLD_TOLERANCE and max(along) > z + HOLD_TOLERANCE:
+                    joint = App.Vector(ends[0].x, ends[0].y, z)
+                    if edge.distToShape(Part.Vertex(stretch.place(joint)))[0] <= HOLD_TOLERANCE:
+                        laid.append(joint)
+        if not laid:
+            return None
+        low, high = (App.Vector(*(pick(values) for values in zip(*laid))) for pick in (min, max))
+        if high.z - low.z <= HOLD_TOLERANCE:
+            return None
+        return LaidFace([Part.Vertex(point) for point in laid], (low + high) * 0.5)
+
+    def runs_of(self, face):
+        """The runs ``face`` goes along, that of its middle first."""
+        middle = self.locate_face(face).stretch
+        runs = sorted(self.stretches, key=lambda stretch: stretch is not middle)
+        return [stretch for stretch in runs if self.lay_face(stretch, face) is not None]
+
     @staticmethod
     def _amount(place):
         return (place.distance - place.stretch.start) / place.stretch.radius
@@ -149,7 +222,7 @@ class BentAxis:
             distance = stretch.distance_of(point)
             offset = stretch.frame_at(distance).inverse().multVec(point)
             past = max(stretch.start - distance, distance - stretch.start - stretch.length, 0)
-            gap = math.hypot(past, self._section.distToShape(Part.Vertex(offset))[0])
+            gap = math.hypot(past, self.section.distToShape(Part.Vertex(offset))[0])
             places.append((gap, Located(stretch, distance, offset)))
         return places
 
@@ -175,6 +248,6 @@ def bent_axis(profile):
         after = profile.OffsetB if index == len(runs) - 1 else 0
         first = run.carry_frame(frame, -before / radius)
         length = radius * run.size + before + after
-        stretches.append(Stretch(run.extended(before, after, radius), first, start, length, radius))
+        stretches.append(Stretch(run.extended(before, after, radius), first, start, length, radius, start + before))
         frame, start = run.carry_frame(frame, run.size), start + length
     return BentAxis(stretches, section, closed)
