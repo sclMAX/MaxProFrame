@@ -35,6 +35,11 @@ COUNT_SUFFIX = re.compile(r" x[1-9][0-9]*\Z")
 SHAPE_TOLERANCE = 1e-6
 # Bent pieces whose lengths (mm) and angles (degrees) differ less are the same piece: the BOM writes one decimal.
 BEND_TOLERANCE = 0.05
+# What the cuts take off a bent piece is compared by itself, however long the bar: where it is and how it sits within
+# this distance (mm), its volume within this share. The same cut on bars of up to 12 m, moved and turned, differs by
+# 6e-4 mm and 9e-5.
+CUT_DISTANCE = 0.05
+CUT_VOLUME_TOLERANCE = 1e-3
 # A bent profile has one of these properties, or the other.
 BEND_NAMES = {"BendRadius", "BendRadii"}
 # What the section of a profile is built from.
@@ -190,6 +195,18 @@ def lost_base(obj):
         return None
     *_, last = piece_stack(obj)
     return last if is_trimmedbody(last) or is_extrudedcutout(last) else None
+
+
+def is_lost_link(obj):
+    """Whether ``obj`` is a link that shows nothing: what it linked was deleted, or its file was not found."""
+    return obj.TypeId == "App::Link" and obj.LinkedObject is None
+
+
+def warn_lost_link(obj):
+    """Name on the console the link ``obj``, an ``is_lost_link``."""
+    App.Console.PrintWarning(
+        translate("MaxProFrame", "{}: what this link shows was deleted, or its file was not found.\n").format(obj.Label)
+    )
 
 
 def profile_source(profile):
@@ -481,26 +498,46 @@ def bent_shape(obj):
             reason = reason or str(error)
     if bends is None:  # Its path is not the one of its bends any more.
         return PieceInError(reason or f"{profile.Label}: the path of this bent piece is another one", tuple(entries))
-    section = None
     if reason is None:
         try:
             section = _section_of(profile)
         except (ValueError, Part.OCCError) as error:
             reason = str(error)
-    if section is None:
-        reason = reason or f"{profile.Label}: the custom section of this bent piece is gone"
+    if reason is not None:
         return PieceInError(reason, tuple(bends))
     return _read_bends(profile, runs, bends, *section)
 
 
 def _error_of(obj):
     """Why the piece ``obj``, or one it is made from, is in error; None when they are all sound."""
-    for piece in piece_stack(obj):
+    pieces = list(piece_stack(obj))
+    for piece in pieces:
         if not piece.isValid():
             return piece.getStatusString()
     if lost_base(obj):
         return f"{obj.Label}: the piece it is made from is gone"
-    return _path_error(piece) if is_profile(piece) else None
+    return next(filter(None, map(_unseen_error, pieces)), None)
+
+
+def _unseen_error(piece):
+    """Why ``piece``, which FreeCAD reports as valid, is in error by itself; None when it is sound."""
+    if is_trimmedbody(piece) and not piece.TrimmingBoundary:
+        return f"{piece.Label}: what it is trimmed to is gone"
+    # A drill hole and the pieces of an Interlock are cutouts that never have a sketch.
+    if is_extrudedcutout(piece) and piece.Sketch is None:
+        if not {"ReferenceVertex", "InterlockRole"}.intersection(piece.PropertiesList):
+            return f"{piece.Label}: its sketch is gone"
+    if is_foldedbar(piece):
+        return next(filter(None, map(_error_of, piece.Segments)), None)
+    if is_profile(piece):
+        if piece.Family == "Custom Profile" and _custom_shape(piece) is None:
+            return f"{piece.Label}: its custom section is gone"
+        reason = _path_error(piece)
+        if reason is not None:
+            return reason
+    if piece.Shape.isNull() or bent_profile(piece) and not piece.Shape.Solids:
+        return f"{piece.Label}: it has no solid, recompute it"
+    return None
 
 
 def _path_error(profile):
@@ -555,16 +592,19 @@ def _merged_bends(runs, entries):
     return bends
 
 
+def _custom_shape(profile):
+    """The shape of the custom section of ``profile``; None when it is gone or empty."""
+    # A Link whose source was deleted has no shape.
+    shape = getattr(getattr(profile, "CustomProfile", None), "Shape", None)
+    return None if shape is None or shape.isNull() else shape
+
+
 def _section_of(profile):
-    """(outline, area) of the section of ``profile``, without its mirrors; None when its custom section is gone."""
+    """(outline, area) of the section of ``profile``, without its mirrors."""
     parameters = tuple((name, getattr(profile, name)) for name in SECTION_PARAMETERS if hasattr(profile, name))
     if profile.Family != "Custom Profile":
         return catalog_outline(parameters)
-    # A Link whose source was deleted has no shape.
-    shape = getattr(getattr(profile, "CustomProfile", None), "Shape", None)
-    if shape is None or shape.isNull():
-        return None
-    face = build_section_face(dict(parameters), shape).Faces[0]
+    face = build_section_face(dict(parameters), _custom_shape(profile)).Faces[0]
     return section_outline(face), face.Area
 
 
@@ -649,40 +689,64 @@ def same_bends(a, b):
     return a is None and b is None
 
 
-def cut_moments(obj, bends):
-    """What the cutouts and drill holes of the bent piece ``obj`` take off, and where, read from each of its ends.
+@dataclass(frozen=True)
+class Cuts:
+    """What the cutouts and drill holes of a bent piece take off: its ``volume`` and, read from each end of the piece,
+    its ``readings`` (center from that of the bare piece, mm; second moments by volume about its own center, mm2)."""
 
-    ``bends``: its ``bent_shape``. [(first moment by volume, mm; second moments by volume, mm2)] of the finished solid
-    about the center of its bare profile, on the axes of the first bend and, turned end for end, on those of the last
-    one. Unlike ``shape_measures``, a piece and its mirror image have different ones.
+    volume: float
+    readings: tuple
+
+
+def cut_moments(obj, bends):
+    """The ``Cuts`` of the bent piece ``obj``, of ``bent_shape`` ``bends``; None when they take nothing off.
+
+    On the axes of the first bend and, turned end for end, on those of the last one: a piece and its mirror image have
+    different ones. Measured on the solids taken off, not as the bare piece less the finished one: a small hole is lost
+    in the rounding of a long bar, and OCC integrates the faces of a bent pipe with holes to a few mm3 only.
     """
     profile = bent_profile(obj)
-    solids = in_frame_of(profile, obj, obj.Shape).Solids
-    volume = sum(solid.Volume for solid in solids)
-    center = profile.Shape.Solids[0].CenterOfMass
-    offset = sum(((solid.CenterOfMass - center) * solid.Volume for solid in solids), App.Vector()) * (1 / volume)
-    readings = []
-    for axes in (reading.axes for reading in bends.readings):
-        first = [offset.dot(axis) for axis in axes]
-        second = [
-            sum(x.dot(solid.MatrixOfInertia.multVec(y)) for solid in solids) / volume
-            for x, y in itertools.combinations_with_replacement(axes, 2)
-        ]
-        readings.append((first, second))
-    return readings
+    parts = [
+        (solid.Volume, solid.CenterOfMass, solid.MatrixOfInertia)
+        for solid in profile.Shape.cut(in_frame_of(profile, obj, obj.Shape)).Solids
+    ]
+    if not parts:
+        return None
+    volume = sum(part[0] for part in parts)
+    middle = sum((center * share for share, center, _ in parts), App.Vector()) * (1 / volume)
+    offset = middle - profile.Shape.Solids[0].CenterOfMass
+
+    def second(x, y):
+        """The second moment about ``middle`` on the axes ``x`` and ``y``."""
+        total = 0
+        for share, center, inertia in parts:
+            arm = center - middle
+            total += x.dot(inertia.multVec(y)) + share * (arm.dot(arm) * x.dot(y) - arm.dot(x) * arm.dot(y))
+        return total / volume
+
+    pairs = list(itertools.combinations_with_replacement(range(3), 2))
+    return Cuts(
+        volume,
+        tuple(
+            ([offset.dot(axis) for axis in axes], [second(axes[i], axes[j]) for i, j in pairs])
+            for axes in (reading.axes for reading in bends.readings)
+        ),
+    )
 
 
 def same_cuts(a, b, ways):
     """Whether the ``cut_moments`` ``a`` and ``b`` are those of one piece in one of the ``bend_matches`` ``ways``."""
-    first, second = a[0]
-    size = max(map(abs, second))
+    if a is None or b is None:
+        return a is b
+    center, second = a.readings[0]
+    # What moving the cut CUT_DISTANCE from its center does to its second moments.
+    reach = 2 * CUT_DISTANCE * math.sqrt(max(map(abs, second)))
 
     def near(ours, theirs, tolerance):
         return all(abs(x - y) <= tolerance for x, y in zip(ours, theirs))
 
-    return any(
-        near(first, b[way][0], SHAPE_TOLERANCE * math.sqrt(size)) and near(second, b[way][1], SHAPE_TOLERANCE * size)
-        for way in ways
+    return math.isclose(a.volume, b.volume, rel_tol=CUT_VOLUME_TOLERANCE) and any(
+        near(center, b.readings[way][0], CUT_DISTANCE) and near(second, b.readings[way][1], reach) for way in ways
     )
 
 
@@ -690,7 +754,7 @@ def group_identical_profiles(profiles):
     """Profiles of the same material, family and size whose finished solids are the same shape, wherever placed.
 
     Bent profiles are compared by their bends (``same_bends``), as the BOM and the cut list do; those with cutouts or
-    drill holes by their finished solids too, and never as mirror images (``same_cuts``).
+    drill holes by what these take off too, and never as mirror images (``same_cuts``).
     A piece in error is named on the console and is a group of its own.
     Objects without a solid are grouped by their length, cutting angles and cutout flag, as before.
     """
@@ -698,12 +762,11 @@ def group_identical_profiles(profiles):
     for obj in profiles:
         bends, cuts = bent_shape(obj), None
         warn_if_in_error(obj, bends)
-        # Those of a piece in error or a bare bent profile are not compared.
-        compared = bends is None or isinstance(bends, BentShape) and not is_profile(obj)
-        measures = shape_measures(obj) if compared else None
+        measures = shape_measures(obj) if bends is None else None
         if bends is not None:
             key = (profile_family(obj), obj.Material, obj.SizeName)
-            cuts = cut_moments(obj, bends) if isinstance(bends, BentShape) and measures else None
+            if isinstance(bends, BentShape) and not is_profile(obj):
+                cuts = cut_moments(obj, bends)
         elif measures is None and is_foldedbar(obj):
             # A Folded Bar has no cutting angles: its developed length tells it apart.
             key = (profile_family(obj), round(float(obj.DevelopedLength.Value), 1), obj.Material, obj.SizeName)
@@ -720,7 +783,7 @@ def group_identical_profiles(profiles):
             else:
                 same_shape = measures is group_measures
             same_shape = same_shape and group_key == key and same_bends(bends, group_bends)
-            if same_shape and (cuts is None or same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))):
+            if same_shape and (bends is None or same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))):
                 members.append(obj)
                 break
         else:
@@ -845,6 +908,7 @@ def populate_ids(
     check_prefix(links_prefix, links_mode, "links")
     start_values = {"number": start_number, "letter": start_letter}
 
+    lost_links = [obj for obj in (*sel_profiles, *sel_links) if is_lost_link(obj)]
     # A Profile Pattern copy is numbered through the piece it copies: it takes that ID.
     sel_profiles = originals(sel_profiles)
 
@@ -894,13 +958,16 @@ def populate_ids(
         # Each numbering reserves only the IDs that carry its prefix: "P-1" and "L-1" do not clash.
         gen_links = IdGenerator(links_used, links_mode, strategy, start_values[links_mode], prefix=links_prefix)
 
+    for link in lost_links:
+        warn_lost_link(link)
+
     # group profiles / links if needed
     if group_ids_for_identical:
-        group_links_key_func = lambda obj: (
-            # obj.Parent, # ???
-            obj.LinkedObject.Label,
-            getattr(obj.LinkedObject, "Price", "N/A"),
-        )
+
+        def group_links_key_func(obj):
+            if is_lost_link(obj):
+                return obj  # Nothing tells it is the same as another.
+            return obj.LinkedObject.Label, getattr(obj.LinkedObject, "Price", "N/A")
 
         links_grouped = defaultdict(list)
         # IDs the selection leaves: the pieces still carrying them get their count updated.

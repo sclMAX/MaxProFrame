@@ -1367,6 +1367,9 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Can't compute the angle, do it yourself !</source><translation>No se puede calcular el ángulo: ¡calculalo a mano!</translation></message>
     <message><source>Bends</source><translation>Curvas</translation></message>
     <message><source>Bends: radius on the neutral axis (mm) and angle of each bend, from one end to the other</source><translation>Curvas: radio sobre el eje neutro (mm) y ángulo de cada curva, de un extremo al otro</translation></message>
+    <message><source>{}: what this link shows was deleted, or its file was not found.
+</source><translation>{}: lo que muestra este enlace se borró, o no se encontró su archivo.
+</translation></message>
     <message><source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
 </source><translation>{}: esta pieza está en error ({}): su longitud, sus cortes y sus curvas acá son los de su último recálculo válido, o 0.
 </translation></message>

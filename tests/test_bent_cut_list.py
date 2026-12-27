@@ -491,6 +491,71 @@ class TestCutPieces(BentListCase):
         self.assertEqual([[a == b for b in ids] for a in ids], same)
         self.assertEqual(ids, ["1", "2", "2", "3", "3", "1", "1"])
 
+    def long_cut(self, *holes, place=App.Placement()):
+        """A bar of 5 m on an arc of 60 degrees, moved by ``place``, with square holes through its top wall: (mm along
+        the bar from its start, mm from its middle to the inside of the bend) of each."""
+        radius = 5000 / math.radians(60)
+
+        def spot(along, across):
+            angle, reach = along / radius, radius - across
+            return App.Vector(reach * math.sin(angle), radius - reach * math.cos(angle), 0)
+
+        first, *others = (spot(*hole) for hole in holes)
+        cut = self.cutout(self.bent([(radius, 60, 0)]), first, 1)
+        profile, sketch = cut.baseObject[0], cut.Sketch
+        for point in others:
+            for x, y in ((-5, -5), (5, -5), (5, 5), (-5, 5)):
+                ends = [App.Vector(*corner, 0) + point - first for corner in ((x, y), (-y, x))]
+                sketch.addGeometry(Part.LineSegment(*ends), False)
+        path, shape = profile.Target[0], profile.Target[0].Shape.copy()
+        shape.transformShape(place.toMatrix(), True)
+        path.Shape, sketch.Placement = shape, place.multiply(sketch.Placement)
+        profile.recompute()
+        # The face under the holes, wherever the bar went.
+        faces, there = profile.Shape.Faces, Part.Vertex(sketch.Placement.Base)
+        cut.baseObject = (profile, f"Face{min(range(len(faces)), key=lambda i: faces[i].distToShape(there)[0]) + 1}")
+        self.doc.recompute()
+        self.assertEqual(cut.getStatusString(), "Valid")
+        self.assertAlmostEqual(profile.Shape.Volume - cut.Shape.Volume, 300 * len(holes), delta=0.01)
+        return cut
+
+    def test_the_place_of_a_small_hole_counts_however_long_the_bar(self):
+        """0.2 mm further is another piece, wherever the pieces are; the bar is 5 m long."""
+        away = App.Placement(App.Vector(4000, -7000, 900), App.Rotation(App.Vector(1, 2, 3), 77))
+        cuts = [self.long_cut((along, 0), place=place) for along in (2560, 2560.2) for place in (App.Placement(), away)]
+        cuts += [self.long_cut((along, 0)) for along in (100, 4900)]
+        self.assertEqual(self.number(*cuts), ["1", "1", "2", "2", "3", "4"])
+
+    def test_how_small_holes_sit_around_their_middle_counts(self):
+        """Two holes along the bar or across it: the same volume off around the same place."""
+        along, *across = [((1993, 0), (2007, 0)), ((2000, -7), (2000, 7)), ((2000, 7), (2000, -7))]
+        self.assertEqual(self.number(*(self.long_cut(*holes) for holes in (along, *across))), ["1", "2", "2"])
+
+    def test_the_same_hole_in_a_bent_pipe_is_one_piece_wherever_it_is(self):
+        """Its faces are parts of a torus: with a hole, their volume is integrated to a few mm3 only."""
+        steps, places = [(4775, 60, 0)], [
+            App.Placement(App.Vector(700, -300, 50), App.Rotation(App.Vector(1, 2, 3), turn)) for turn in (0, 23, 77)
+        ]
+        edge = self.route(steps).Shape.Edges[0]
+        bodies = [(self.bent(steps, PIPE, place), place) for place in places * 2]
+        pieces = []
+        for index, (body, place) in enumerate(bodies):
+            along = edge.valueAt(0.3 + index // 3 * 0.2 / 4775)  # The last three 0.2 mm further.
+            tool = Part.makeCylinder(12.5, 100, along, App.Vector(0, 0, 1))
+            tool.transformShape(place.toMatrix(), True)
+            sketch = self.doc.addObject("Sketcher::SketchObject", "CutSketch")
+            pieces.append(self.doc.addObject("Part::FeaturePython", "Cutout"))
+            ExtrudedCutout(pieces[-1], sketch, (body, ("Face1",)))
+            pieces[-1].Shape = body.Shape.cut(tool)
+        self.assertEqual(self.number(*pieces), ["1"] * 3 + ["2"] * 3)
+
+    def test_cutouts_that_take_nothing_off_are_one_piece(self):
+        cuts = [self.cutout(self.bent([(500, 90, 0)]), self.MIDDLE) for _ in range(3)]
+        for cut in cuts[:2]:
+            cut.Sketch.deleteAllGeometry()
+        self.doc.recompute()
+        self.assertEqual(self.number(*cuts), ["1", "1", "2"])
+
     def test_a_cutout_over_a_straight_profile_keeps_its_row(self):
         body = self.straight(500)
         body.BevelACutY = 45.0

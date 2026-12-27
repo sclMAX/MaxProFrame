@@ -27,11 +27,15 @@ from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
 from freecad.maxproframe.cut_ends import ONE_SQUARE, PARALLELOGRAM, TRAPEZOID, cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
 from freecad.maxproframe.populate_ids import (
+    PieceInError,
     bent_shape,
     int_to_letters,
+    is_lost_link,
     letters_to_int,
+    own_pid,
     same_bends,
     warn_if_in_error,
+    warn_lost_link,
 )
 
 # The marks the angle and Ends columns print, with what they mean (translated when written).
@@ -171,9 +175,30 @@ def bends_text(shape):
     return " / ".join(f"R{radius:.1f} {angle:.1f}°" for radius, angle in bends)
 
 
+def listed(obj, rows):
+    """Whether one of ``rows`` is that of ``obj``, or of a Profile Pattern copy of it: it was named then."""
+    return any(row.get("piece") == obj for row in rows)
+
+
 def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_path=False):
     p = {}
-    if is_fusion(obj):
+    if is_lost_link(obj):
+        # Also a Profile Pattern copy whose piece was deleted: nothing tells its length any more.
+        if not listed(obj, links_data):
+            warn_lost_link(obj)
+        links_data.append(
+            {
+                "parent": parent,
+                "ID": own_pid(obj),
+                "label": obj.Label,
+                "part": "",
+                "quantity": "1",
+                "price": "N/A",
+                "piece": obj,
+            }
+        )
+
+    elif is_fusion(obj):
         for child in obj.Shapes:
             traverse_assembly(
                 profiles_data,
@@ -209,11 +234,10 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
 
     elif is_pattern_link(obj):
         # A Profile Pattern copy: one more piece of what it copies, with its ID, under its own name.
-        if obj.LinkedObject is not None:
-            start = len(profiles_data)
-            traverse_assembly(profiles_data, links_data, obj.LinkedObject, parent, full_parent_path)
-            for row in profiles_data[start:]:
-                row["label"] = obj.Label
+        start = len(profiles_data)
+        traverse_assembly(profiles_data, links_data, obj.LinkedObject, parent, full_parent_path)
+        for row in profiles_data[start:]:
+            row["label"] = obj.Label
 
     elif is_unfoldedbar(obj) or folded_into_bar(obj):
         # The straight bar and the pieces folded into a bar are that bar.
@@ -233,8 +257,9 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["material"] = obj.Material
         p["length"] = f"{obj.DevelopedLength.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = "", "", ""
-        p["bent_shape"] = bent_shape(obj)
-        warn_if_in_error(obj, p["bent_shape"])
+        p["piece"], p["bent_shape"] = obj, bent_shape(obj)
+        if isinstance(p["bent_shape"], PieceInError) and not listed(obj, profiles_data):
+            warn_if_in_error(obj, p["bent_shape"])
         p["cutout"] = translate("MaxProFrame", "Yes")
         p["approx_weight"] = str(obj.ApproxWeight)
         p["price"] = str(obj.Price)
@@ -258,9 +283,10 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["material"] = obj.Material
         p["length"] = f"{obj.Length.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = cut_ends(obj)
-        p["bent_shape"] = bent_shape(obj)
+        p["piece"], p["bent_shape"] = obj, bent_shape(obj)
         p["bends"] = bends_text(p["bent_shape"])
-        warn_if_in_error(obj, p["bent_shape"])
+        if isinstance(p["bent_shape"], PieceInError) and not listed(obj, profiles_data):
+            warn_if_in_error(obj, p["bent_shape"])
         p["cutout"] = translate("MaxProFrame", "Yes") if obj.Cutout else ""
         p["approx_weight"] = str(obj.ApproxWeight)
         p["price"] = str(obj.Price)
@@ -361,7 +387,8 @@ def group_links(links_data):
     links_data_grouped = defaultdict(list)
 
     for lnk in links_data:
-        key = (lnk["parent"], lnk["part"], lnk["price"])
+        # A link that lost what it shows has its "piece": nothing tells it is the same as another.
+        key = (lnk["parent"], lnk["part"], lnk["price"], lnk.get("piece"))
         links_data_grouped[key].append(lnk)
 
     for k, group in links_data_grouped.items():
@@ -625,6 +652,7 @@ def is_bom_source(obj):
         or is_extrudedcutout(obj)
         or is_foldedbar(obj)
         or is_link(obj)
+        or is_lost_link(obj)
     )
 
 
@@ -653,8 +681,8 @@ def make_bom_from_objects(
     A sheet where that could lose something of the user is left as it is, and its list goes to a new one with a
     warning in the Report view (``write_list``).
 
-    Returns the sheets written (BOM, cut list or None). ValueError, before anything is written, for a Name in no object
-    or an object a BOM cannot list. No transaction, no recompute.
+    Returns the sheets written (BOM, cut list or None). ValueError, before anything is written, for a Name in no object,
+    an object a BOM cannot list, or one sheet given for both lists. No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
     objects = [resolve_object(obj, doc) for obj in objects]
@@ -668,6 +696,11 @@ def make_bom_from_objects(
         bom_spreadsheet = resolve_object(bom_spreadsheet, doc)
     if cutlist_spreadsheet is not None:
         cutlist_spreadsheet = resolve_object(cutlist_spreadsheet, doc)
+    if cut_list and bom_spreadsheet is not None and bom_spreadsheet == cutlist_spreadsheet:
+        raise ValueError(
+            f"The sheet '{bom_spreadsheet.Name}' is given for both lists: the cut list would replace the BOM. "
+            "Give each its own sheet."
+        )
     if not name:
         name = f"{objects[0].Label}_BOM" if len(objects) == 1 else "BOM"
 

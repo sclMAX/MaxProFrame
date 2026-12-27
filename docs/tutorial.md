@@ -848,7 +848,7 @@ About Bends (bent pieces, in the BOM, the CutList and the Piece Table):
 
 - Bent pieces are the same piece when their section, straight lengths, radii and angles are the same, and so are the planes of their bends and the way the section sits in them: a U and an S of the same bends are two pieces, and so is an 80x40 tube bent the flat way and the hard way. They are the same when every length, in mm, is within 0.05 mm (each straight, each radius, the developed length of each bend and that of the piece), every angle within 0.05°, and the outline of the section, as it sits in the bend, within 0.05 mm: on a large radius, a few hundredths of a degree are millimeters to cut, and another piece. An arc drawn as several edges is one bend, written once. A piece moved, rotated or turned end for end is the same piece; its mirror image is not, unless it is the same piece turned over, as with a tube bent in one plane. The left-hand and the right-hand version of a tube bent in two planes are two rows with two IDs, and so are, in general, those of an angle section.
 - The straight lengths between the bends and the planes of the bends are not in the column: two rows can show the same Length and Bends and be different pieces.
-- A cutout or a drill hole on a bent profile is that bent piece. A trim of a bent profile has no Bends yet.
+- A cutout or a drill hole on a bent profile is that bent piece. For their IDs, what the cuts take off is compared by itself, however long the bar: its volume, its place, within 0.05 mm, and how it sits there. A trim of a bent profile has no Bends yet.
 
 About Angles (CutAngle1 / CutAngle2, in the BOM and the CutList):
 - Each angle is read on the finished piece (bevels, End Miter, Extend / Cut, cutouts, inside a Part too), so a Profile and a TrimmedProfile are written the same way.
@@ -867,7 +867,9 @@ The Ends column tells how both ends sit:
 
 Both sheets end with a Legend of these marks.
 
-A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a piece whose path (or an edge of it) or custom section was deleted, and a cutout or trim whose base was; the Piece Table and Populate IDs name it too, and it gets an ID and a row of its own. Correct it and make the lists again.
+A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a piece that was never recomputed, one whose path (or an edge of it) or custom section was deleted, a cutout or trim whose base was, a trim without what it is trimmed to, a cutout without its sketch, and a Folded Bar when one of its tubes is in error; the Piece Table and Populate IDs name it too, and it gets an ID and a row of its own. Each list names it once, also when a Profile Pattern copies it. Correct it and make the lists again.
+
+A link whose object was deleted, or whose file is not found, does not stop the lists: the Report view names it, and with **Include Links** it is listed, without a Part/Type. So are the copies of a Profile Pattern whose piece was deleted: they are no longer counted as pieces.
 
 The column titles, the section titles, the stock bar titles ("used", "left", "×2 bars"), the "Yes" of Drill/Cutout and the Legend of both sheets follow the FreeCAD language (Spanish is available); the marks and IDs are the same in every language.
 

@@ -2,12 +2,12 @@
 
 import re
 
-from freecad.maxproframe._utils import is_extrudedcutout, is_link, is_profile, is_trimmedbody
+from freecad.maxproframe._utils import is_extrudedcutout, is_foldedbar, is_link, is_profile, is_trimmedbody
 from freecad.maxproframe.create_bom import BENDS, bends_text, decimal_text, localized, write_list
 from freecad.maxproframe.create_edit_balloons_tool import piece_id, pieces_of, view_sources
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
-from freecad.maxproframe.populate_ids import bent_shape, warn_if_in_error
+from freecad.maxproframe.populate_ids import bent_shape, warn_if_in_error, warn_lost_link
 
 # The column titles, in order (translated when written); the last one only when a piece is bent.
 HEADER = (
@@ -76,7 +76,9 @@ def table_rows(views):
     shapes, texts = {}, {}
     for obj in pieces:
         target = obj.LinkedObject if is_link(obj) else obj
-        if target is not None and is_cut_piece(target):
+        if target is None:
+            warn_lost_link(obj)
+        elif is_cut_piece(target) or is_foldedbar(target):
             if target not in shapes:
                 shapes[target] = bent_shape(target)
                 warn_if_in_error(target, shapes[target])

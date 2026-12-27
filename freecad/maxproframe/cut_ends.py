@@ -124,7 +124,9 @@ def cut_ends(obj):
         return cut_ends(obj.baseObject[0])
     fallback = (obj.CuttingAngleA, obj.CuttingAngleB, "")
     source = profile_source(obj)
-    if source is None or not is_profile(source) or obj.Shape.isNull() or not obj.Shape.Solids:
+    if source is None or not is_profile(source) or source.Shape.isNull():
+        return fallback
+    if obj.Shape.isNull() or not obj.Shape.Solids:
         return fallback
     section = _section(source)
     if section is None:

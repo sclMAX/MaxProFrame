@@ -355,7 +355,8 @@ create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None
   `cutlist_spreadsheet` take existing sheets, whose list is replaced from A1; what the user added beside or below
   stays. A sheet where something of the user could be lost (a changed list, content or merged cells where the new list
   goes, cells but no record of a MaxProFrame list) is left as it is and its list goes to a new sheet, with a warning in
-  the Report view. It returns both sheets as written: use them, they may not be the ones you passed.
+  the Report view. It returns both sheets as written: use them, they may not be the ones you passed. One sheet given for
+  both lists is refused with `ValueError` before anything is written.
 - `make_bom` and `make_cut_list` are the lower-level writers it uses (rows of `create_bom.traverse_assembly`, bars of
   `best_fit.best_fit_decreasing`); each returns the sheet it wrote, by the same rule.
 - With a bent piece among the rows, the BOM gets a **Bends** column (O) and the cut list too (I), after the others:
@@ -363,7 +364,9 @@ create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None
   bent pieces the sheets do not have it. Bent pieces share a row, and an ID with `group_ids_for_identical`, only when
   `populate_ids.same_bends` holds for their `populate_ids.bent_shape`; a piece moved, rotated or turned end for end
   is the same piece, its mirror image is not unless it is the piece turned over. With cutouts or drill holes, an ID
-  needs the same finished solid too, not mirrored either. A piece in error is listed, and named with its error in a console warning.
+  needs the same finished solid too, not mirrored either. A piece in error is listed, and named once with its error in a
+  console warning; so is a piece that was not recomputed, as `make_profile` leaves it: call `doc.recompute()` before the
+  lists and the IDs. A link whose object or file is gone is named too, and listed with `include_links=True`.
 
 ```python
 from freecad.maxproframe._utils import get_profiles_and_links_from_document

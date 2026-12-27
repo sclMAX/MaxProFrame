@@ -322,3 +322,12 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   every tool on the straight pieces of a welded path. The list tests make their holes with the refusal patched out until
   T7. RED 36 failures on the tree before; GREEN 195 + 322 tests. Left: a cutout whose sketch sits on a side that becomes
   curved keeps its old shape, Touched, while its sketch is in error.
+- L45 (T4 final pass, after L39): X1 and X2 fixed. What the cuts of a bent piece take off is compared by itself (volume
+  within 1e-3, place within 0.05 mm, second moments): the two hands of a long bar with a small hole are apart, and the
+  same hole is one ID wherever the piece is; 58 cases from 0.8 to 12 m, 8 placements each. A link whose object or file is
+  gone is listed and named. In error, named once and never grouped: pieces without a shape or never recomputed, a Folded
+  Bar with a tube in error, a trim without boundary, a cutout without sketch, a custom section that is gone. One sheet for
+  both lists is a ValueError. GREEN 83 bent list tests on stable and weekly, 185 list tests. Left: three or more holes
+  with equal volume, center and second moments share an ID; a Link to a face; Populate IDs takes 0.3 s per bent pipe with
+  a hole (125 s for 400), to look at in T7, when Drill Hole takes bent pieces; straight pieces with a hole on a corner may
+  get two IDs (2 of 7 placements), as before.

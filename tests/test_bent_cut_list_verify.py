@@ -16,6 +16,7 @@ from freecad.maxproframe import profile_factory
 from freecad.maxproframe._utils import get_profiles_and_links_from_document
 from freecad.maxproframe.create_bom import make_bom_from_objects
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
+from freecad.maxproframe.create_link import add_link
 from freecad.maxproframe.piece_table import table_rows
 from freecad.maxproframe.populate_ids import populate_ids
 from freecad.maxproframe.profile_pattern import make_profile_pattern
@@ -402,6 +403,139 @@ class TestLinksInError(InErrorCase):
         self.assertEqual([row[-1] for row in rows], ["R500.0 90.0°", "R300.0 45.0°"])
 
 
+class TestLostLinks(InErrorCase):
+    GONE = "{}: what this link shows was deleted, or its file was not found.\n"
+
+    def assert_named(self, warning, *links):
+        self.assertEqual([call.args[0] for call in warning.call_args_list], [self.GONE.format(o.Label) for o in links])
+
+    def assert_lost(self, links, sound):
+        """Every list names each of ``links`` once and goes on, and none is the same as another."""
+        everything, found = get_profiles_and_links_from_document(doc=self.doc)
+        for grouped in (True, False):
+            with mock.patch.object(App.Console, "PrintWarning") as warning:
+                populate_ids(
+                    [sound], links, everything, found, "number_for_profiles_letters_for_links", False, grouped, False,
+                    False, "fill_selection",
+                )  # fmt: skip
+            self.assert_named(warning, *links)
+            self.assertEqual([obj.PID for obj in (sound, *links)], ["1", "A", "B"])
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            bom, _ = self.lists(sound, *links, include_links=True)
+        self.assert_named(warning, *links)
+        parts = next(row for row, text in self.column(bom, "A").items() if text == "Parts")
+        rows = [[cell(bom, f"{column}{parts + 2 + k}") for column in "BCDEF"] for k in range(3)]
+        self.assertEqual(rows, [["A", "", "N/A", "1", links[0].Label], ["B", "", "N/A", "1", links[1].Label], [""] * 5])
+        with (
+            mock.patch("freecad.maxproframe.piece_table.view_sources", side_effect=lambda view: view),
+            mock.patch.object(App.Console, "PrintWarning") as warning,
+        ):
+            rows, _, _ = table_rows([[sound, *links]])
+        self.assert_named(warning, *links)
+        self.assertEqual([row[:4] for row in rows[1:]], [(o.PID, o.Label, "1", "") for o in links])
+
+    def test_links_whose_object_was_deleted(self):
+        box, links = self.doc.addObject("Part::Box", "Bolt"), [add_link(self.doc, "Copy") for _ in range(2)]
+        for link in links:
+            link.LinkedObject = box
+        self.doc.removeObject(box.Name)
+        self.assert_lost(links, self.straight(500))
+
+    def test_links_whose_file_is_missing(self):
+        sound, names = self.straight(500).Name, []
+        with tempfile.TemporaryDirectory() as folder:
+            other = App.newDocument("Bolts")
+            box = other.addObject("Part::Box", "Bolt")
+            for doc in (other, self.doc):
+                doc.saveAs(os.path.join(folder, f"{doc.Name}.FCStd"))
+            for _ in range(2):
+                link = add_link(self.doc, "Copy")
+                link.LinkedObject = box
+                names.append(link.Name)
+            self.doc.save()
+            here = self.doc.FileName
+            App.closeDocument(self.doc.Name)
+            App.closeDocument(other.Name)
+            os.rename(os.path.join(folder, "Bolts.FCStd"), os.path.join(folder, "Moved.FCStd"))
+            self.doc = App.openDocument(here)
+            self.assert_lost([self.doc.getObject(name) for name in names], self.doc.getObject(sound))
+
+    def test_a_link_made_without_maxproframe(self):
+        """It has no attachment and no ID of its own, and reads those of what it links while it is there."""
+        bolt, link = self.straight(300), self.doc.addObject("App::Link", "Copy")
+        link.LinkedObject = bolt
+        self.doc.removeObject(bolt.Name)
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            bom, _ = self.lists(self.straight(500), link, include_links=True)
+        self.assert_named(warning, link)
+        self.assertIn(link.Label, self.column(bom, "F").values())
+
+    def test_the_copies_of_a_pattern_whose_piece_was_deleted(self):
+        piece, sound, rail = self.bent(SPACE), self.straight(500), self.doc.addObject("Part::Feature", "Rail")
+        rail.Shape = Part.makeLine(App.Vector(), App.Vector(0, 0, 900))
+        copies = make_profile_pattern(piece, (rail, "Edge1"), count=2, pitch=100.0)
+        self.doc.recompute()
+        copies = copies.Copies
+        self.doc.removeObject(piece.Name)
+        everything, links = get_profiles_and_links_from_document(doc=self.doc)
+        for made in (
+            lambda: populate_ids(
+                [sound, *copies], [], everything, links, "all_numbers", False, True, False, False, "fill_selection"
+            ),
+            lambda: self.lists(sound, *copies),
+        ):
+            with mock.patch.object(App.Console, "PrintWarning") as warning:
+                made()
+            self.assert_named(warning, *copies)
+        self.assertEqual(sound.PID, "1")
+
+
+class TestOneSheetForBothLists(InErrorCase):
+    def test_it_is_refused_before_anything_is_written(self):
+        arc, bar = self.bent([(500, 90, 0)]), self.straight(500)
+        sheet, _ = self.lists(arc)
+        before, objects = sheet.cells.Content, len(self.doc.Objects)
+        for given in (sheet, sheet.Name):
+            with self.assertRaisesRegex(ValueError, f"The sheet '{sheet.Name}' is given for both lists"):
+                self.lists(bar, bom_spreadsheet=sheet, cutlist_spreadsheet=given)
+        self.assertEqual((sheet.cells.Content, len(self.doc.Objects)), (before, objects))
+        # Without a cut list there is only one list to write.
+        bom, cuts = make_bom_from_objects([bar], bom_spreadsheet=sheet, cutlist_spreadsheet=sheet, doc=self.doc)
+        self.assertEqual((bom, cuts), (sheet, None))
+
+
+class TestNotRecomputed(InErrorCase):
+    def test_straight_and_bent_pieces_as_a_script_leaves_them(self):
+        for steps in ([500], [(500, 90, 0)], SPACE):
+            with self.subTest(steps=steps):
+                sound, path = self.bent(steps), self.route(steps)
+                lost = [profile_factory.make_profile([(path, [])], **TUBE)[0] for _ in range(2)]
+                self.assert_in_error(lost, sound)
+
+    def test_an_edited_piece_not_recomputed_yet_is_sound(self):
+        pieces = [self.straight(500), self.straight(500)]
+        pieces[0].Label = "Post"
+        pieces[0].touch()
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.number(*pieces), ["1", "1"])
+        warning.assert_not_called()
+
+    def test_a_straight_custom_profile_without_its_section(self):
+        for linked in (False, True):
+            with self.subTest(linked=linked):
+                sections = [self.custom_section() for _ in range(2)]
+                used = sections[0]
+                if linked:
+                    used = self.doc.addObject("App::Link", "SectionLink")
+                    used.LinkedObject = sections[0]
+                    self.doc.recompute()
+                path = self.sketch([line(0, 0, 500, 0)])
+                lost, sound = self.custom(path, used), self.custom(path, sections[1])
+                self.doc.removeObject(sections[0].Name)
+                self.assertTrue(lost.isValid())
+                self.assert_in_error([lost], sound)
+
+
 class TestBaseGone(InErrorCase):
     def mitered(self, body):
         """An End Miter of ``body``, a bar of 500 mm along X, against a bar across its end."""
@@ -438,6 +572,53 @@ class TestBaseGone(InErrorCase):
             for piece in lost:
                 self.doc.removeObject(piece.baseObject[0].Name)
             self.assert_in_error(lost, sound)
+
+    def test_a_trim_without_its_boundary(self):
+        """FreeCAD reports it as valid, with its last shape."""
+        for recompute in (False, True):
+            with self.subTest(recompute=recompute):
+                lost, sound = [self.mitered(self.straight(500)) for _ in range(2)], self.mitered(self.straight(500))
+                for piece in lost:
+                    self.doc.removeObject(piece.TrimmingBoundary[0][0].Name)
+                if recompute:
+                    self.doc.recompute()
+                    self.assertEqual(lost[0].getStatusString(), "Valid")
+                self.assert_in_error(lost, sound)
+
+    def middle_cut(self, name):
+        body = self.straight(500) if name == "straight" else self.bent([(500, 90, 0)])
+        point = App.Vector(250, 0, 0) if name == "straight" else test_bent_cut_list.TestCutPieces.MIDDLE
+        return self.cutout(body, point)
+
+    def test_a_cutout_without_its_sketch(self):
+        for name in ("straight", "bent"):
+            for recompute in (False, True):
+                with self.subTest(name, recompute=recompute):
+                    lost, sound = [self.middle_cut(name) for _ in range(2)], self.middle_cut(name)
+                    for piece in lost:
+                        self.doc.removeObject(piece.Sketch.Name)
+                    if recompute:
+                        self.doc.recompute()
+                        self.assertEqual(lost[0].getStatusString(), "Valid")
+                    self.assert_in_error(lost, sound)
+
+    def test_a_drill_hole_never_has_a_sketch(self):
+        holes = [self.hole(self.straight(500)) for _ in range(2)]
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.number(*holes), ["1", "1"])
+        warning.assert_not_called()
+
+    def test_a_cutout_over_a_piece_with_an_empty_shape(self):
+        for name, empty in (
+            ("straight", Part.Shape()),
+            ("bent", Part.Shape()),
+            ("bent", Part.Compound([])),
+        ):
+            with self.subTest(name, null=empty.isNull()):
+                lost, sound = [self.middle_cut(name) for _ in range(2)], self.middle_cut(name)
+                for piece in lost:
+                    piece.baseObject[0].Shape = empty
+                self.assert_in_error(lost, sound)
 
     def test_a_cutout_whose_profile_was_deleted_is_listed_in_error(self):
         for name in ("straight", "bent"):

@@ -2484,6 +2484,12 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Гибы: радиус по нейтральной оси (мм) и угол каждого гиба, от одного конца к другому</translation>
     </message>
     <message>
+        <source>{}: what this link shows was deleted, or its file was not found.
+</source>
+        <translation>{}: то, что показывает эта ссылка, удалено, или её файл не найден.
+</translation>
+    </message>
+    <message>
         <source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
 </source>
         <translation>{}: эта деталь содержит ошибку ({}): её длина, резы и гибы здесь указаны по последнему успешному пересчёту или равны 0.
