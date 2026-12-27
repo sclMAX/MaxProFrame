@@ -388,3 +388,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   end can end on it too (both legs of a U on one beam). A trim that goes past the path end leaves out the bevel there; one
   that only cuts keeps it. A square cut that takes all of the straight run is refused. 22 new tests, RED on the code before
   (the refusal); GREEN on stable and weekly, with 961 tests of its neighbours.
+- L58 (T6a, gentle-ai-verify on f39ad81; native review approved): 182 random trims right, 1632 planes always the nearest end,
+  357 pairs of IDs without an error, 409 straight trims as before. Blocking, fixed: B1, an extension over an end already
+  cut inside its path stayed short of its target and Valid; it is now an error that names the cut that stops it (parent's
+  decision: never short without a word, never undoing the lower cut). Fixed too: "Null shape" with a second cut past an
+  extension, Flip side when the end taken cannot be cut, three old tests that expected the refusal. Left: a loop extended
+  past its corner crosses itself and is Valid (as OffsetA does); a cut stopped by a bevel of a piece whose path is outside
+  its section is not told.

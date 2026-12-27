@@ -194,7 +194,10 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   ends, or when the other end can end on the plane too (both legs of a U against one target: one trim over the other,
   `"End"` and `"Start"`). `Length` is the longest side of the bar before it is bent. A trim over another cut of the same
   end leaves what both leave; one that goes past the end of the path extends the end whole, without its bevel, its
-  negative offset and the trims that stop outside the path, but does not give back what a trim under it cut into the piece.
+  negative offset and the trims that stop outside the path. What a trim under it cut into the piece is not given back:
+  an Extend / Cut, or an End Miter that extends, stopped by it before its target is in error, "<profile>: the cut at end
+  A does not reach its target: <trim>, made before it, left that end shorter: change or delete it", and keeps its last
+  shape. An End Miter over a square cut goes on from where that cut left the end, as on a straight piece.
 - Notch, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several
   edges, as a body or as a target, and Extend / Cut refuses it as the target, itself or a Link to it: "... is a bent piece: this tool does
   not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile

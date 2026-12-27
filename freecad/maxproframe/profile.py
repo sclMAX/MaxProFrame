@@ -417,6 +417,8 @@ def _bar_maker(section, turns, size, corner, miters=None):
                 solid = solid.cut(_bevel_box(turns[end], end, at[end], size, corner))
             way = 1 if end else -1
             for slope, past in planes:
+                if not solid.Solids:  # All of it is cut off already: a null shape cannot be cut.
+                    return solid
                 kept = vec(slope.real, slope.imag, -way).normalize()
                 plane = MiterPlane(vec(0, 0, at[end] + way * past), kept, None, None)
                 solid = solid.cut(plane.removal_volume(whole))

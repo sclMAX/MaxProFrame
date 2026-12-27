@@ -276,6 +276,10 @@
         <translation>{}: рез на конце {} заходит в деталь на {} мм, а прямой участок там {} мм: конец режется только на прямом участке, удлините его</translation>
     </message>
     <message>
+        <source>{}: the cut at end {} does not reach its target: {}, made before it, left that end shorter: change or delete it</source>
+        <translation>{}: рез на конце {} не доходит до цели: {}, сделанный раньше, укоротил этот конец: измените или удалите его</translation>
+    </message>
+    <message>
         <source>{} is a bent piece: this tool does not follow its bends yet.</source>
         <translation>{} — гнутая деталь: этот инструмент пока не следует её изгибам.</translation>
     </message>

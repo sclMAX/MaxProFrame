@@ -1189,7 +1189,6 @@ class TestToolsRefuseAChain(ChainCase):
         chain_face = self.face_across_x(chain, 0)
         sketch, top = self.sketch(()), self.top_face(chain)
         cuts = {
-            "extend body": lambda: create_extend_cut_tool.make_extend_cut_profile(chain, (post, post_face)),
             "extend target": lambda: create_extend_cut_tool.make_extend_cut_profile(post, (chain, chain_face)),
             "notch body": lambda: create_notch_tool.make_notch_profile(chain, post),
             "notch target": lambda: create_notch_tool.make_notch_profile(post, chain),
@@ -1220,7 +1219,6 @@ class TestToolsRefuseAChain(ChainCase):
         trims = [
             create_notch_tool.make_notch_profile(straight, self.post),
             create_notch_tool.make_notch_profile(self.post, straight),
-            create_extend_cut_tool.make_extend_cut_profile(straight, (self.post, self.face_across_x(self.post, 80))),
         ]
         top = self.top_face(straight)
         face = straight.Shape.getElement(top)
@@ -1286,7 +1284,6 @@ class TestToolsRefuseAChain(ChainCase):
     def test_panels_say_it(self):
         panel = create_extend_cut_tool.ExtendCutTaskPanel()
         self.addCleanup(panel.reject)
-        self.assertEqual(panel._add_profile(self.chain), [self.message])
         self.assertEqual(panel._set_target(self.chain, (self.face_across_x(self.chain, 0),)), [self.message])
         self.assertEqual((panel.profiles, panel.target), ([], None))
 

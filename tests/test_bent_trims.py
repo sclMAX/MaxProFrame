@@ -248,6 +248,43 @@ class TestRefused(TrimCase):
         self.assertEqual(trim.getStatusString(), "Valid")
         self.assertAlmostEqual(trim.Shape.Volume, before[0], places=3)
 
+    STOPPED = (
+        "{}: the cut at end A does not reach its target: {}, made before it, left that end shorter: change or delete it"
+    )
+
+    def test_a_cut_under_it_stops_it(self):
+        """Never Valid and short of its target, wherever that is past the cut; the error names the trim of that end."""
+        bent = self.bent(FLAT)
+        for out, turn, target in ((-20, 0, 80), (-20, 0, -2), (-5, 30, 80)):
+            with self.subTest(out=out, turn=turn, target=target):
+                lower = self.trim(bent, self.wall_at(bent, 0, out, turn))
+                other = self.trim(lower, self.wall_at(bent, 1, -10))
+                trim = make_extend_cut_profile(other, (self.wall_at(bent, 0, target), "Face1"))
+                self.assert_fails(trim, self.STOPPED.format(bent.Label, lower.Label))
+
+    def test_a_cut_stopped_later_keeps_its_state_and_recovers(self):
+        bent = self.bent(FLAT)
+        lower = self.trim(bent, self.wall_at(bent, 0, 10))
+        trim = self.trim(lower, self.wall_at(bent, 0, 80))
+        kept = trim.Length.Value, trim.Shape.Volume
+        self.assertAlmostEqual(kept[0], bent.Length.Value + 80, places=4)
+        lower.TrimGap = 30
+        self.assert_fails(trim, self.STOPPED.format(bent.Label, lower.Label))
+        self.assertEqual((trim.Length.Value, trim.Shape.Volume), kept)
+        lower.TrimGap = 0
+        self.doc.recompute()
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.assertAlmostEqual(trim.Shape.Volume, kept[1], places=4)
+
+    def test_an_end_miter_over_an_oblique_cut(self):
+        """The same error when it extends; without extending it cuts nothing, as on a straight piece."""
+        bent = self.bent(FLAT)
+        end, ahead = self.tips(bent)[0]
+        lower = self.trim(bent, self.wall_at(bent, 0, -5, 30))
+        post = self.bar(end + ahead * 80, end + ahead * 80 + Z * 300)
+        self.assert_fails(make_end_miter_profile(lower, [post]), self.STOPPED.format(bent.Label, lower.Label))
+        self.same(self.miter(lower, post, extend=False).Shape, lower.Shape)
+
     def test_an_end_in_a_bend_and_a_closed_path(self):
         chain = self.bent([(100, 90, 0), 200])
         at = 0 if chain.Target[1][0] == "Edge1" else 1
@@ -305,10 +342,9 @@ class TestStacked(TrimCase):
                 walls = [self.wall_at(bent, 0, *place) for place in (first, second)]
                 whole, end = (self.trim(self.trim(piece, walls[0]), walls[1]) for piece in (bent, welded[0]))
                 self.assert_end_of_straight(whole, end, welded[1:])
-        # What was cut into the piece is not given back: on a straight piece a loose chip would be left past it.
-        walls = self.wall_at(bent, 0, -40), self.wall_at(bent, 0, 20)
-        lower = self.trim(bent, walls[0])
-        self.same(self.trim(lower, walls[1]).Shape, lower.Shape)
+        # Against the same plane the end is already there.
+        lower = self.trim(bent, self.wall_at(bent, 0, -40, 20))
+        self.same(self.trim(lower, self.wall_at(bent, 0, -40, 20)).Shape, lower.Shape)
         ends = [self.wall_at(bent, at, out, 20) for at, out in ((0, -40), (1, 30))]
         for order in (ends, ends[::-1]):
             whole = self.trim(self.trim(bent, order[0]), order[1])
