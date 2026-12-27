@@ -474,3 +474,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   1.1.4: a square tube 40x40x3 with sharp corners, 400 long, a hole of 10 mm from each corner of its long flat faces, in
   and out (32), 60 along and 10 across; ProfileHeight 40 to 50 or to 30, or ProfileWidth 40 to 50: the 8 on the wall that
   moves away cut nothing (236 mm3 before), Valid, with only "The reference vertex changed: check the hole.".
+- L-T7.12 (native review of what came after 11109a2, in a local chain on main 74dbce6, since the whole does not fit in one;
+  review-9e35d6a084632506, risk and reliability): approved, four notes. R3-closed-path-attachment-unproved: right, tested
+  now on a frame drawn wider. R3-cut-message-translation: not so, both languages have it. R3-legacy-bent-without-pathruns:
+  a hole made on a piece of several edges with main between #246 and this branch asks to pick its face again once
+  recomputed; no released version has them, no migration (Orquestador). R3-own-frenet-sketch-refused: a sketch of the
+  user attached by FrenetTN to something else than the path is refused with a message; left.

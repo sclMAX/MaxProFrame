@@ -14,7 +14,7 @@ import Part
 from test_bent_bevels import SHARP, TILTS
 from test_bent_holes import ACROSS, BROKEN, CURVED, STEPS, BentHoleCase, X, Y, Z, on_bend
 from test_cutout_pattern_panel import PAST_THE_FACE, PatternPanelFixture
-from test_profile_chain import ANGLE, REFUSED
+from test_profile_chain import ANGLE, FRAME, REFUSED
 
 from freecad.maxproframe._utils import recompute_frame_objects
 from freecad.maxproframe.bent_axis import bent_axis, bent_path, bent_side
@@ -638,6 +638,43 @@ class TestFollows(BentCutoutCase):
                     self.doc.recompute()
                     self.assertEqual(miter.getStatusString(), "Valid")
                     self.assert_in_place(cutouts)
+
+    def test_on_a_closed_path_that_grows(self):
+        """A frame of 500 x 300 with corners of 50, its joint in the middle of the top, drawn 100 wider: each cutout goes
+        with the corner next to it."""
+
+        def frame(width):
+            edges = [curve.toShape() for curve in FRAME]
+            moved = [App.Vector(width - 500 if x > 250 else 0, 0, 0) for x in range(501)]
+            points = [[edge.valueAt(at) for at in self.places_along(edge)] for edge in edges]
+            points = [[point + moved[round(point.x)] for point in some] for some in points]
+            return [
+                (Part.makeLine(some[0], some[2]) if isinstance(edge.Curve, Part.Line) else Part.Arc(*some).toShape())
+                for edge, some in zip(edges, points)
+            ]
+
+        piece = self.make(self.path(frame(500)), SHARP)
+        far = 50 + 50 * math.sqrt(0.5)
+        shift, cutouts = App.Vector(100, 0, 0), {}
+        for x, y in ((150, 300), (350, 300), (0, 150), (500, 150), (250, 0)) + tuple(
+            (x, y) for x in (100 - far, 400 + far) for y in (100 - far, 200 + far)
+        ):
+            outline = mark(x, y, size=0.5)
+            cutouts[self.make_cutout(piece, (x, y, 20), self.make_attached(piece, (x, y, 20), outline))] = (x, outline)
+        for cutout, (_, outline) in cutouts.items():
+            self.assert_cut(cutout, [outline])
+        piece.Target[0].Shape = Part.Wire(frame(600))
+        self.doc.recompute()
+        self.assertEqual(piece.getStatusString(), "Valid")
+        for cutout, (x, outline) in cutouts.items():
+            with self.subTest(at=tuple(outline[0])):
+                # In the middle of the bottom, with one corner or with the other.
+                goes = self.taken(cutout)[1].x > 300 if x == 250 else x > 250
+                self.assert_cut(cutout, [[point + shift for point in outline] if goes else outline])
+
+    def places_along(self, edge):
+        first, last = edge.FirstParameter, edge.LastParameter
+        return first, (first + last) / 2, last
 
     def test_a_leg_cut_shorter_than_its_place(self):
         """The cutout does not go to the bend with the end of the leg: it cuts nothing, and says so."""
