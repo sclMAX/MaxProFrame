@@ -11,8 +11,8 @@ from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_
 
 
 class TestTrimsVerified(TrimCase):
-    def test_an_extension_over_an_oblique_cut_reaches_its_target(self):
-        """As the straight piece, one solid that ends on the wall; or an error, never Valid and short of it."""
+    def test_an_extension_over_an_oblique_cut_names_it(self):
+        """The straight piece ends on the wall, with a slot: the bent one says which cut stops it (L58)."""
         bent, welded = self.modes(self.route(FLAT))
         end, _ = self.tips(bent)[0]
         post, wall = self.bar(end, end + App.Vector(0, 0, 300)), self.wall_at(bent, 0, 80)
@@ -24,9 +24,10 @@ class TestTrimsVerified(TrimCase):
             self.doc.recompute()
             self.assertEqual(len(end_piece.Shape.Solids), 1)
             self.assertAlmostEqual(end_piece.Shape.distToShape(wall.Shape)[0], 0, places=5)
-            if whole.isValid():
-                self.assertAlmostEqual(whole.Shape.distToShape(wall.Shape)[0], 0, places=5)
-                self.assertAlmostEqual(whole.Length.Value, bent.Length.Value + 80, places=4)
+            self.assertFalse(whole.isValid())
+            self.assertIn(
+                f"does not reach its target: {whole.TrimmedBody.Label}, made before it", whole.getStatusString()
+            )
 
     def test_two_cuts_over_an_extension(self):
         """The tip past the path is all gone at the first cut: the second one has nothing left to cut there."""
