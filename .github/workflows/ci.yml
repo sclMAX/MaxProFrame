@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # The first three are GitHub's defaults; ready_for_review adds the targets a draft leaves out.
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
   push:
@@ -96,6 +98,8 @@ jobs:
       # ci/targets.json is the single source of truth for the pinned runtimes (see docs/ci.md).
       - name: Build the target matrix
         id: matrix
+        env:
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
@@ -106,6 +110,9 @@ jobs:
           # Targets with "pull_request": false (Windows) run only on push to main and workflow_dispatch.
           if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
               targets = {name: data for name, data in targets.items() if data["pull_request"]}
+              # A draft runs only the blocking target; ready_for_review runs the rest.
+              if os.environ.get("PR_DRAFT") == "true":
+                  targets = {name: data for name, data in targets.items() if data["blocking"]}
           runners = {"linux": "ubuntu-24.04", "windows": "windows-latest"}
           keys = ("label", "url", "sha256", "timeout", "blocking")
           # One job per target shard; the gate matrix has one `Native FreeCAD (<target>)` job per target.

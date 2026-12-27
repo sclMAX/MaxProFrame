@@ -92,7 +92,7 @@ not evidence that the full suite passes; CI continues to run full discovery.
 | **S2** | Formatting | **Black + isort**, 120-column limit, pinned tool versions. Enforced strictly on **new or modified Python files** (no retroactive repository reformatting). The same job lints the whole runtime package `freecad/` with **ruff** (rules `F821`, `E722`, `B`, `S307` in `pyproject.toml`) and scans it with **bandit** (`-ll`, medium and high severity); any finding fails it. |
 | **S3** | Tests | Full test suite executed on changes to code, tests, runtime resources, or execution configs. Native tests are skipped for purely documentation changes. |
 | **S4** | Failure | Formatting and native test targets run in **independent matrix jobs** (`fail-fast: false`), each target split into parallel shards. The CI policy tests (`ci/tests`) run once, in their own job (`CI policy tests`). Any test failure, error, or timeout fails CI immediately without automatic retries. |
-| **S5** | Triggers | Active on Pull Requests targeting `main`, pushes to `main`, and manual execution via `workflow_dispatch`. Standard Ubuntu runner; the Windows target runs on `windows-latest`, never on pull requests. |
+| **S5** | Triggers | Active on Pull Requests targeting `main` (a draft runs only stable; see "Draft pull requests"), pushes to `main`, and manual execution via `workflow_dispatch`. Standard Ubuntu runner; the Windows target runs on `windows-latest`, never on pull requests. |
 | **S6** | Security | Minimal read-only permissions (`contents: read`). No secrets passed to tests. No automated commits, releases, or package publications. |
 | **S7** | Evidence | Small failure reports preserved as unique per-shard artifacts (`test-failure-reports-<target>-shard-<n>`) for **7 days**. Validated on Linux x86_64; the Windows target is informative and macOS is out of scope. |
 | **S8** | Scope | Pinned CI scripts, workflow, tests and supporting documentation. A separately authorized importer correction preserves caller transactions (S9); packaging metadata declares minimum 1.1.4. |
@@ -259,6 +259,17 @@ python3 ci/run_tests.py \
 ```
 
 When a shard crashes, the gdb rerun of the single crashing test runs that test alone (outside the shard); a seeded replay (`--shuffle-seed`) replays the same shard and seed.
+
+### Draft pull requests
+
+| Event | Native targets |
+|-------|----------------|
+| Draft pull request (opened, reopened or a push to it) | the `blocking` one: stable |
+| Draft marked "Ready for review" (`ready_for_review`) | stable and weekly |
+| Ready pull request (opened, reopened or a push to it) | stable and weekly |
+| Push to `main`, `workflow_dispatch` | all: stable, weekly and windows |
+
+Marking a draft as ready starts a new run, which repeats stable and cancels the draft's run if it is still going. Re-running a draft's old run keeps its draft state, so it does not add weekly. To run every target on a draft's branch, dispatch the workflow on that branch.
 
 ### Required checks and gate jobs
 

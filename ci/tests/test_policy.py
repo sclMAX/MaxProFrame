@@ -1192,7 +1192,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         self.assertNotRegex(self.content, r"weekly-\d{4}\.\d{2}\.\d{2}")
         self.assertNotIn("releases/download", self.content)
 
-    def _targets_outputs(self, targets_json=None, event="push"):
+    def _targets_outputs(self, targets_json=None, event="push", draft=""):
         """Run the targets job script against TARGETS_JSON and return its GITHUB_OUTPUT lines as a dict."""
         script = self.content.split("python3 - <<'PY' >> \"$GITHUB_OUTPUT\"\n", 1)[1].split("\n          PY\n", 1)[0]
         script = "\n".join(line[10:] for line in script.splitlines())
@@ -1203,7 +1203,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
             done = subprocess.run(
                 [sys.executable, "-I", "-c", script],
                 cwd=tmp,
-                env=dict(os.environ, GITHUB_EVENT_NAME=event),
+                env=dict(os.environ, GITHUB_EVENT_NAME=event, PR_DRAFT=draft),
                 capture_output=True,
                 text=True,
                 timeout=60,
@@ -1250,6 +1250,22 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
             [(e["shard"], e["runner"]) for e in pushed["matrix"] if e["target"] == "windows"],
             [(1, "windows-latest"), (2, "windows-latest"), (3, "windows-latest")],
         )
+
+    def test_workflow_draft_pull_requests_run_only_the_blocking_target(self):
+        """A draft runs stable alone; a ready PR runs weekly too, and other events have no draft state."""
+        draft = self._targets_outputs(event="pull_request", draft="true")
+        self.assertEqual(draft["matrix"], self._expected_matrix(["stable"]))
+        self.assertEqual(draft["gates"], [{"target": "stable", "blocking": True}])
+        ready = self._targets_outputs(event="pull_request", draft="false")
+        self.assertEqual(ready["matrix"], self._expected_matrix(["stable", "weekly"]))
+        self.assertEqual([gate["target"] for gate in ready["gates"]], ["stable", "weekly"])
+        self.assertIn("PR_DRAFT: ${{ github.event.pull_request.draft }}\n", self._job("targets"))
+
+    def test_workflow_runs_again_when_a_draft_is_marked_ready(self):
+        """`types` replaces GitHub's defaults (opened, synchronize, reopened), so they are listed too."""
+        trigger = self.content.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
+        self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]", trigger)
+        self.assertIn("    branches:\n      - main", trigger)
 
     def test_workflow_single_shard_target_keeps_one_job(self):
         stable = dict(load_targets()["stable"], shards=1)
