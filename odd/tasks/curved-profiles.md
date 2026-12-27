@@ -69,8 +69,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   route=tbd; commit=
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
   neutral axis; the curved inner and outer faces later. route=tbd; commit=
-  T7 is done by the Orquestador session on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
-  - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=
+  T7 is done by its own session, for the Orquestador, on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
+  - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=2d86e93 [x]
   - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=
   - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=
   - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46). commit=
@@ -373,3 +373,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   which T6 uses. Shared CI shards stay with Curvas. Readings of the parent for T7, not words of the user: a hole stays
   round in the bent piece (S6, nominal); positions, centering and patterns are measured on the picked face, within its
   run or bend, and a pattern does not go on past its end.
+- L-T7.1 (T7a; the entries of T7 have their own numbers until its branch is rebased): bent_axis(profile) measures the piece
+  as it is made, OffsetA and OffsetB included, from end A on its neutral axis. locate goes by the nearest section, so the
+  legs of a U are told apart; where the ends of a loop meet, a face square to a leg there is an end. A trimmed piece may
+  have one flat face over several runs (removeSplitter): the picked point tells the run. 13 tests on stable and weekly,
+  RED before (nothing to import); positions by hand, every vertex there and back in 5 tilts and 4 sections.
