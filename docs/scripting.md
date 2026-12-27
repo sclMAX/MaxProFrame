@@ -250,8 +250,10 @@ create_extruded_cutout_tool.make_extruded_cutout(sketch, selected_face, *, point
 - `make_cutout_sketch` makes a sketch on `face` of `obj`, holding the face outline as construction geometry. Draw the
   closed wires to cut in it, then `make_extruded_cutout(sketch, (obj, "Face3"))` cuts them. On a bent piece the sketch
   is parallel to a flat side of a straight run or of a bend, and is cut straight in; its pattern goes along the run the
-  sketch is in, and turns with a bend. A curved face or an end raises `ValueError`; a copy past the end of its run is in
-  error at the recompute.
+  sketch is in, and turns with a bend. A curved face or an end raises `ValueError`; a copy past the end of its run, and
+  a sketch that cuts nothing, are in error at the recompute.
+- A hole or cutout on a bent piece is in error once its path has other straights and bends. Check its face, then place
+  it there: `hole.ReferenceName = ""`, or `extruded_cutout.write_runs(cutout, "")`.
 - On a Folded Bar, a face of the bar stands for the face of the tube under the global `point=`, and the bar folds
   the cut at the next recompute. A point on a bend is refused.
 

@@ -395,7 +395,9 @@ To change the cut type, the depth or the pattern, double-click the cutout: the s
 - The sketch is cut straight in from the face, where you drew it, and must be parallel to it.
 - The pattern goes along the straight run or the bend the sketch is in, its pitch measured on the axis through the section's centroid, and each cutout turns with the bend. One with its middle past the end of that run or bend is an error: the pattern does not go on into the next one.
 - **Through All** cuts the walls of its own run or bend, not another leg of the piece behind it. **Distance** does not have that limit.
-- When the path changes, the sketch the command makes stays on its face. A sketch of your own, or one made while the profile was still straight, goes where its attachment takes it: check it after bending the profile, as a sketch that is left off the piece cuts nothing.
+- When the path changes its lengths, radii or angles, the sketch the command makes stays on its face. A sketch of your own goes where its attachment takes it.
+- When lines or arcs are added to the path or taken away from it, also when a straight profile becomes a piece of several edges, the cutout is in error: double-click it, check where it is now, and press **OK** to leave it there.
+- A sketch that cuts nothing of the piece is an error too.
 
 ### With your own sketch
 
@@ -433,7 +435,7 @@ The hole remembers where its vertex was. When the profile changes and FreeCAD re
 - A hole whose center is past the end of its run or bend is an error, also one of a pattern: a pattern does not go on into the next one.
 - Holes are round in the bent piece; the change of their shape while bending is not worked out.
 - **Through All** drills the walls of its own run or bend, not another leg of the piece behind it. **Distance** does not have that limit.
-- When the path changes, the hole keeps its place in its run or bend, from the corner it was measured from. When that run is gone the hole is in error: double-click it and click a face again. After adding or removing edges between end A of the piece and the hole, check that it is still on the run you want.
+- When the path changes, the hole keeps its place in its run or bend, from the corner it was measured from. When lines or arcs are added to the path or taken away from it, nothing says which one the hole goes on: it is in error until you double-click it and click its face again.
 
 A slot across the whole width of a face makes two faces of it: a pattern stays on the one you pick.
 

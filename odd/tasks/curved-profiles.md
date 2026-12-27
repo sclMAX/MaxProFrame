@@ -424,3 +424,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   last edit. L44/L46: when the side becomes curved the sketch is in error and the cutout stays Touched until it is
   recomputed, then in error. Left: a sketch drawn while the profile was straight may end up off the piece once it is a
   chain, and cuts nothing, Valid.
+- L-T7.7 (native review of T7d, 288ed39..11109a2, risk and reliability lenses, review-ebcdeb8b14b8b9d1): approved, with two
+  notes, both fixed. R3-cutout-off-piece-silent: a sketch that cuts nothing of a bent piece is an error.
+  R3-cutout-run-drift-unproved: the faces go by their order, so with edges added or taken away the same name may be on
+  another run; the straights and bends of the path are kept with the hole or cutout (PathRuns) and it is in error once
+  they are others, also when a straight profile becomes a chain; picking the face of the hole again, or OK in the panel of
+  the cutout, places it. It closes R3-reference-run-index-drift of L-T7.3 too. Nothing is written on straight pieces.
+  RED before; GREEN 379 tests on stable and weekly.
