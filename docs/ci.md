@@ -229,7 +229,7 @@ To bump the weekly pin by hand, edit **only** `ci/targets.json` (the `weekly` en
 
 ## Parallel shards
 
-The native suite of each target is split into `shards` parallel jobs (`ci/targets.json`: stable 6, weekly 5, windows 5; stable and weekly had 2 until the folded-bar-tools tests outgrew them, issue #148, and stable had 4 until PR #229), each with its own `timeout` (stable 480 s, weekly 540 s since the folded-miter tests; 420 s and 480 s before). Each job sets up its own runtime (apt packages, cached AppImage, extraction) and runs one shard, so wall time drops while the total of minutes grows slightly. Measured before sharding, the whole stable job took 3m34s and weekly 4m31s. The suite then grew past what two shards run within their timeout (issue #148): with four shards each job runs about a quarter of the tests after the same setup (stable shards 4m12s to 5m27s, weekly 4m45s to 5m24s, setup included, in PR #150). The stable suite kept growing: its four shard jobs took 5m23s to 6m49s in PR #219 and 7m33s to 8m16s in PR #228, setup included, and in PR #229 stable shard 1/4 hit the 480 s timeout with no failing test, so stable went to five shards. In PR #241 the tests of bent pieces took stable shard 3/5 and weekly shard 1/4 past their timeouts, again with no failing test, so stable went to six shards and weekly to five. Windows was already at 570 s of its 600 s with three shards, and all three timed out on `main` after that merge: it went to five. Its slowest shard still took 577 s and 591 s in two runs of the same tests, and the same shard 351 s and 577 s, so its timeout went from 600 s to 900 s: with about one minute of setup, a shard that times out still ends well within the 30 minutes of the job.
+The native suite of each target is split into `shards` parallel jobs (`ci/targets.json`: stable 6, weekly 5, windows 5; stable and weekly had 2 until the folded-bar-tools tests outgrew them, issue #148, and stable had 4 until PR #229), each with its own `timeout` (stable and weekly 720 s, windows 900 s; stable had 480 s and weekly 540 s until a weekly shard took 513 s, on `main` after PR #254). Each job sets up its own runtime (apt packages, cached AppImage, extraction) and runs one shard, so wall time drops while the total of minutes grows slightly. Measured before sharding, the whole stable job took 3m34s and weekly 4m31s. The suite then grew past what two shards run within their timeout (issue #148): with four shards each job runs about a quarter of the tests after the same setup (stable shards 4m12s to 5m27s, weekly 4m45s to 5m24s, setup included, in PR #150). The stable suite kept growing: its four shard jobs took 5m23s to 6m49s in PR #219 and 7m33s to 8m16s in PR #228, setup included, and in PR #229 stable shard 1/4 hit the 480 s timeout with no failing test, so stable went to five shards. In PR #241 the tests of bent pieces took stable shard 3/5 and weekly shard 1/4 past their timeouts, again with no failing test, so stable went to six shards and weekly to five. Windows was already at 570 s of its 600 s with three shards, and all three timed out on `main` after that merge: it went to five. Its slowest shard still took 577 s and 591 s in two runs of the same tests, and the same shard 351 s and 577 s, so its timeout went from 600 s to 900 s: with about one minute of setup, a shard that times out still ends well within the 30 minutes of the job.
 
 `python3 ci/run_tests.py --shard INDEX/COUNT` runs shard INDEX (1-based) of COUNT. The tests are dealt by their measured seconds, heaviest first, each to the shard with the least time so far (ties: discovery order, lowest shard), and run in discovery order inside the shard. Each discovered test runs in exactly one shard, and the COUNT shards together run the whole suite (or the `--test` selection). The partition does not depend on the machine or on `--shuffle-seed`, which only reorders the tests inside the shard. `--shard 1/1` is the unsharded run. Values other than `INDEX/COUNT` with `1 <= INDEX <= COUNT` (for example `0/2`, `3/2`, `a/b`, `1/0`) are rejected before launching FreeCAD, with exit 2. A shard with no tests fails like any run that executes zero tests.
 
@@ -238,7 +238,7 @@ The native suite of each target is split into `shards` parallel jobs (`ci/target
 Refresh the file when the shard times drift apart or a new test takes many seconds. Take a run whose stable and weekly shards all finished, download its durations into a new directory and rebuild the file with `jq`:
 
 ```bash
-run=52106906891 dir=$(mktemp -d)
+run=52148610420 dir=$(mktemp -d)
 gh run download "$run" -p 'test-durations-stable-*' -p 'test-durations-weekly-*' -D "$dir"
 jq -s --arg run "$run" '[.[].tests[]] | group_by(.id) | map({key: .[0].id, value: (map(.seconds) | max)}) | {
   run: $run,
@@ -253,7 +253,7 @@ Run one shard locally exactly like CI does:
 python3 ci/run_tests.py \
   --freecad-bin /path/to/squashfs-root/AppRun \
   --reports /path/to/reports \
-  --timeout 480 \
+  --timeout 720 \
   --target stable \
   --shard 1/2
 ```
@@ -378,7 +378,7 @@ rerun is also skipped under `--native-diagnostics`, which already runs under gdb
 Dispatch CI with the boolean `native_diagnostics` enabled (default: false).
 Only the stable shard jobs pass `--native-diagnostics`; PR, push,
 Weekly and ordinary manual runs retain the normal launch path and deadlines.
-Locally, add `--native-diagnostics --target stable --timeout 480` to the native
+Locally, add `--native-diagnostics --target stable --timeout 720` to the native
 runner command above. GDB must already be installed; timeouts <=160 are rejected.
 
 The inferior is launched under GDB, not attached by a sibling process. AppImage
@@ -416,7 +416,7 @@ Diagnostics do not dismiss dialogs, synthesize input, skip tests or repair the G
 `.github/workflows/nightly.yml` ("Nightly native flakiness") looks for tests that fail only sometimes. It runs on a daily schedule (04:17 UTC) and on manual dispatch, with read-only permissions, on `ubuntu-24.04`, against the pinned stable target (FreeCAD 1.1.4, same URL, SHA-256, cache key and action SHAs as `ci.yml`; the checksum is verified on cache hits too).
 
 - **What it runs:** the full native suite `repetitions` times (default 3) in the original order, plus one run in a random order from `--shuffle-seed`. The default seed is the workflow run id and is printed at the start of the shuffled run.
-- **Shards:** every run is split into the stable shards of `ci/targets.json` (`--shard 1/6` to `--shard 6/6`), each stopped at the per-shard `timeout` (480 s), as in `ci.yml`. The whole suite in one process no longer fits that timeout. The shuffled run shuffles the tests inside each shard. The job budget (355 minutes) covers every shard of 6 repetitions plus the shuffled run timing out, plus setup (20 repetitions before the stable suite went to 4 shards, 9 before it went to 5, 7 before it went to 6). A stable `timeout` or `shards` that is not a positive integer stops the job at the first step with a message naming the value.
+- **Shards:** every run is split into the stable shards of `ci/targets.json` (`--shard 1/6` to `--shard 6/6`), each stopped at the per-shard `timeout` (720 s), as in `ci.yml`. The whole suite in one process no longer fits that timeout. The shuffled run shuffles the tests inside each shard. The job budget (355 minutes) covers every shard of 3 repetitions plus the shuffled run timing out, plus setup (20 repetitions before the stable suite went to 4 shards, 9 before it went to 5, 7 before it went to 6, 6 before its timeout went to 720 s). A stable `timeout` or `shards` that is not a positive integer stops the job at the first step with a message naming the value.
 - **Failures are never hidden:** every run executes even after a failure, there are no automatic retries, and the job fails if any run failed, even once.
 - **Reports:** each shard of each run writes to its own directory (`run-<run>-<shard>`). The job summary has one row per shard with the run and shard number, order or seed, result, test count and the crashing test (if any). The reports of all failing runs are uploaded as one `nightly-failure-reports` artifact kept for 7 days.
 
@@ -428,7 +428,7 @@ Use the seed from the failed run's log or job summary. The same seed gives the s
 python3 ci/run_tests.py \
   --freecad-bin /path/to/squashfs-root/AppRun \
   --reports /path/to/reports \
-  --timeout 480 \
+  --timeout 720 \
   --target stable \
   --shard 1/2 \
   --shuffle-seed 123456789
@@ -440,7 +440,7 @@ Use the shard of the failed row: the same seed and shard give the same order.
 
 ### Dispatch manually
 
-In GitHub, open Actions, select "Nightly native flakiness" and use "Run workflow". Optional inputs: `repetitions` (1-7, default 3) and `seed` (non-negative integer, default the run id). With the GitHub CLI: `gh workflow run nightly.yml -f repetitions=5 -f seed=123456789`.
+In GitHub, open Actions, select "Nightly native flakiness" and use "Run workflow". Optional inputs: `repetitions` (1-3, default 3) and `seed` (non-negative integer, default the run id). With the GitHub CLI: `gh workflow run nightly.yml -f repetitions=5 -f seed=123456789`.
 
 ## GitHub Actions runner infrastructure and Node 24
 

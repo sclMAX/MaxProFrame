@@ -702,6 +702,34 @@ class TestRunTestsPolicy(unittest.TestCase):
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "run_tests error: FreeCAD child process failed with exit code 1.\n")
 
+    def test_output_that_is_not_utf8_keeps_the_result_of_the_child(self):
+        """Run 52148505886: 655 tests passed and a lone 0xc3 at the end of stdout turned the shard red."""
+        self.fake_bin.write_text(
+            "#!/usr/bin/env python3\n"
+            "import os, sys\n"
+            "sys.stdout.buffer.write(b'stdout \\xc3')\n"
+            "sys.stderr.buffer.write(b'stderr \\xc3')\n"
+            "with open(os.environ['FAKE_SUMMARY_PATH'], 'w', encoding='utf-8') as f:\n"
+            "    f.write(os.environ['FAKE_SUMMARY_CONTENT'])\n"
+            "sys.exit(int(os.environ['FAKE_EXIT_CODE']))\n",
+            encoding="utf-8",
+        )
+        for exit_code, failures, expected in (("0", 0, 0), ("0", 1, 1), ("3", 0, 3)):
+            with self.subTest(exit_code=exit_code, failures=failures):
+                summary = {"tests": 2, "failures": failures, "errors": 0, "skipped": 0, "successful": not failures}
+                proc = self._run_tests_host(
+                    env_overrides={
+                        "FAKE_SUMMARY_PATH": str(self.reports_dir / "summary.json"),
+                        "FAKE_SUMMARY_CONTENT": json.dumps(summary),
+                        "FAKE_EXIT_CODE": exit_code,
+                    }
+                )
+                self.assertEqual(proc.returncode, expected, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                for name in ("stdout", "stderr"):
+                    text = (self.reports_dir / f"{name}.log").read_text(encoding="utf-8")
+                    self.assertEqual(text, f"{name} \ufffd")
+
     def test_missing_or_corrupted_summary_fails(self):
         proc = self._run_tests_host(env_overrides={"FAKE_EXIT_CODE": "0"})
         self.assertNotEqual(proc.returncode, 0)
@@ -1067,7 +1095,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
             "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Linux-x86_64-py311.AppImage",
         )
         self.assertEqual(stable["sha256"], "f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434")
-        self.assertEqual((stable["timeout"], stable["blocking"], stable["shards"]), (480, True, 6))
+        self.assertEqual((stable["timeout"], stable["blocking"], stable["shards"]), (720, True, 6))
         self.assertEqual((stable["expected_freecad"], stable["expected_python"]), (["1", "1", "4"], [3, 11]))
         self.assertEqual((stable["platform"], stable["pull_request"]), ("linux", True))
 
@@ -1079,7 +1107,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
             weekly["url"],
             f"https://github.com/FreeCAD/FreeCAD/releases/download/{tag}/FreeCAD_{tag}-Linux-x86_64.AppImage",
         )
-        self.assertEqual((weekly["timeout"], weekly["blocking"], weekly["shards"]), (540, False, 5))
+        self.assertEqual((weekly["timeout"], weekly["blocking"], weekly["shards"]), (720, False, 5))
         self.assertEqual((weekly["platform"], weekly["pull_request"]), ("linux", True))
 
     def test_windows_pin_is_the_portable_1_1_4_archive(self):
