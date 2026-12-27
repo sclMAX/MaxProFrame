@@ -27,7 +27,7 @@ from freecad.maxproframe.extruded_cutout import (
     ExtrudedCutout,
     ViewProviderExtrudedCutout,
     axis_positions,
-    cutout_runs_changed,
+    cutout_moved,
     pattern_extents,
     wall_thickness,
     write_runs,
@@ -477,17 +477,17 @@ class CreateExtrudedCutoutTaskPanel:
         self._deferred = None
         self.form = self._build_form()
         self.doc.openTransaction("Edit Cutout")
-        # The piece has other straights and bends than when the cutout was placed: it is shown where it is now, and OK
-        # leaves it there.
+        # The faces of the piece may be others than when the cutout was placed: it is shown where it is now, and OK leaves
+        # it there.
         self._initial_runs = getattr(obj, "PathRuns", None)
-        self._placed_again = self._runs_changed()
+        self._placed_again = self._moved()
         if self._placed_again:
             write_runs(obj, "")
             self._apply()
 
-    def _runs_changed(self):
+    def _moved(self):
         try:
-            return cutout_runs_changed(self.obj)
+            return cutout_moved(self.obj)
         except Exception:  # noqa: BLE001 - a piece gone or in error: the cutout says so.
             return False
 

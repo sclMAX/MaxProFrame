@@ -94,6 +94,8 @@ ROLL_EPSILON = 1e-7
 VOLUME_TOLERANCE = 1e-3
 # Distance (mm) within which the edges of two runs of a bent solid are one: that of FreeCAD's sewShape, or less.
 SEW_TOLERANCE = 5e-7
+# Distance (mm) from a face within which a point is on it.
+SIDE_TOLERANCE = 1e-5
 # Mean thickness (mm) above which what the tip of a beveled end shares with another run of its piece is not contact.
 TIP_DEPTH = 0.025
 # Sine below which a cut is square to the piece.
@@ -425,6 +427,18 @@ def _bar_maker(section, turns, size, corner, miters=None):
         return solid
 
     return bar
+
+
+def _sides_at(wire, swept, faces):
+    """Those of ``faces``, the sides of a beveled end, that start at the ``wire`` of its joint with the bend, in the order
+    of the ``swept`` ones of a square end."""
+    middles = [edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2) for edge in wire.Edges]
+    found = []
+    for side in swept:
+        for middle in map(Part.Vertex, middles):
+            if side.distToShape(middle)[0] <= SIDE_TOLERANCE:
+                found += [face for face in faces if face.distToShape(middle)[0] <= SIDE_TOLERANCE][:1]
+    return found
 
 
 def _by_order(solid):
@@ -1810,7 +1824,8 @@ class Profile:
 
         Sewn from its faces, which share the edges of the section between two runs: a fusion of the runs would look for
         intersections of faces that only touch, and may never end (B1). The faces are given in one order, side by side
-        of the section along the path, so their names stay across recomputes.
+        of the section along the path, so their names stay across recomputes; also those of a beveled end, whose cut goes
+        last as its square face does.
         """
         if len(runs) == 1:
             solid = runs[0].sweep(section)
@@ -1831,11 +1846,17 @@ class Profile:
                 faces = [face for face in solid.Faces if abs(face.CenterOfMass.z - joint) > SEW_TOLERANCE]
                 caps[index] = [face.transformed(end.frame.toMatrix()) for face in faces]
                 inner[index] += -end.edges if index else end.edges
-            sides = [
-                run.sweep(at.Wires[index]).Faces
-                for index in range(len(section.Wires))
-                for run, at in list(zip(runs, sections))[slice(*inner)]
-            ]
+            sides = []
+            for index in range(len(section.Wires)):
+                swept = [run.sweep(at.Wires[index]).Faces for run, at in zip(runs, sections)]
+                kept = swept[slice(*inner)]
+                for end in beveled:
+                    # The run next to the bend: the sides of the whole end start there.
+                    whole = swept[inner[1] if end else inner[0] - 1]
+                    own = _sides_at(sections[inner[end]].Wires[index], whole, caps[end])
+                    caps[end] = [face for face in caps[end] if not any(face.isSame(side) for side in own)]
+                    kept.insert(len(kept) if end else 0, own)
+                sides += kept
             ends = [] if closed else [*caps[0], *caps[1]]
             shell = Part.Compound([face for faces in sides for face in faces] + ends)
             shell.sewShape()

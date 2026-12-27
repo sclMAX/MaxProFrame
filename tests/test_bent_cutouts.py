@@ -14,9 +14,10 @@ import Part
 from test_bent_bevels import SHARP, TILTS
 from test_bent_holes import ACROSS, BROKEN, CURVED, STEPS, BentHoleCase, X, Y, Z, on_bend
 from test_cutout_pattern_panel import PAST_THE_FACE, PatternPanelFixture
-from test_profile_chain import ANGLE
+from test_profile_chain import ANGLE, REFUSED
 
 from freecad.maxproframe._utils import recompute_frame_objects
+from freecad.maxproframe.bent_axis import bent_axis, bent_side
 from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import (
     AddExtrudedCutoutCommandClass,
@@ -31,6 +32,13 @@ OFF_RUN = "Cutout / Hole: the pattern has no direction: its face does not go alo
 OTHER_RUNS = (
     "Cutout / Hole: the path of {} has other straights and bends now. Double-click the cutout, check where it is and press "
     "OK."
+)
+OTHER_FACE = (
+    "Cutout / Hole: its face on {} is another one now. Double-click the cutout, check where it is and press OK."
+)
+TWO_RUNS = (
+    "Cutout / Hole: the pattern goes along one straight or bend, and the sketch has shapes in more than one: use a cutout "
+    "for each."
 )
 NOTHING = "Cutout / Hole: the sketch cuts nothing of {}: check where it is."
 PAST = "Cutout / Hole: a cutout is past the end of its straight or bend: check the counts and pitches."
@@ -236,6 +244,16 @@ class TestPlaces(BentCutoutCase):
             self.assertEqual(cutout.getStatusString(), "Valid")
             self.assertGreater(piece.Shape.Volume - cutout.Shape.Volume, 100)
         self.assert_in_error(self.pattern(cutout, (1, 80)), OFF_RUN)
+
+    def test_shapes_in_more_than_one_run(self):
+        """One cutout of them all, as drawn; a pattern has no one way to carry them."""
+        piece = self.bent(STEPS)
+        for outlines in ([mark(50, 0), mark(200, 200, 90)], [mark(60, 0), bend_mark(12)]):
+            cutout = self.make_cutout(piece, (50, 0, 20), self.drawn(*outlines))
+            self.assert_cut(cutout, outlines)
+            self.assert_in_error(self.pattern(cutout, forward=(1, 20)), TWO_RUNS)
+        both = self.make_cutout(piece, (50, 0, 20), self.drawn(mark(30, 0), mark(60, 0)))
+        self.assert_cut(self.pattern(both, forward=(1, 15)), [mark(x, 0) for x in (30, 60, 45, 75)])
 
     def test_over_a_hole_and_over_another_cutout(self):
         piece = self.bent(STEPS)
@@ -504,6 +522,59 @@ class TestFollows(BentCutoutCase):
         for cutout, outline in cutouts.items():
             self.assert_cut(cutout, [outline])
 
+    def test_bevels_set_after_it(self):
+        """On each run, outside and on the inner side of a wall: the cuts of the ends leave the others where they were."""
+        steps = [100, (100, 90, 0), 200, (80, 90, 180), 150]
+        for section in (SHARP, ANGLE):
+            piece = self.bent(steps, section)
+            path, cutouts = bent_axis(piece), {}
+            for index, face in enumerate(piece.Shape.Faces, 1):
+                if not bent_side(path, face) or face.Area < 900:
+                    continue
+                corner = min(vertex.Point.distanceToPoint(face.CenterOfMass) for vertex in face.Vertexes)
+                self.assertGreater(corner, 5)
+                run = path.locate_face(face).stretch
+                middle = run.place(path.lay_face(run, face).CenterOfMass)
+                sketch = self.doc.addObject("Sketcher::SketchObject", "Drawn")
+                sketch.Placement = App.Placement(middle, App.Rotation(Z, face.normalAt(0, 0)))
+                sketch.addGeometry(Part.Circle(App.Vector(), Z, 3), False)
+                cutout = make_extruded_cutout(sketch, (piece, f"Face{index}"))
+                cutout.CutType = "One wall"
+                cutouts[cutout] = middle
+            self.doc.recompute()
+            self.assertGreater(len(cutouts), 10)
+            removed = {cutout: self.taken(cutout) for cutout in cutouts}
+            for bevels in ({"BevelACutY": 20}, {"BevelBCutY": -25}, {"BevelACutX": 30, "BevelBCutX": 15}, {}):
+                with self.subTest(section=section["family"], bevels=bevels):
+                    for name in ("BevelACutX", "BevelACutY", "BevelBCutX", "BevelBCutY"):
+                        setattr(piece, name, bevels.get(name, 0))
+                    self.doc.recompute()
+                    self.assertEqual(piece.getStatusString(), "Valid")
+                    for cutout, (volume, center) in removed.items():
+                        self.assertEqual(cutout.getStatusString(), "Valid", cutout.baseObject[1])
+                        now, at = self.taken(cutout)
+                        self.assertAlmostEqual(now, volume, 3)
+                        self.assertLess((at - center).Length, 1e-4)
+
+    def taken(self, cutout):
+        """(volume, center) of what ``cutout`` takes off its base."""
+        (off,) = cutout.baseObject[0].Shape.cut(cutout.Shape).Solids
+        self.assertGreater(off.Volume, 50)
+        return off.Volume, off.CenterOfMass
+
+    def test_its_face_is_another_side(self):
+        """Named by their order, the faces may be others: in error, not cut there; right again on its own."""
+        piece = self.bent(STEPS)
+        cutout = self.make_cutout(piece, (50, 0, 20), self.drawn(mark(50, 0)))
+        own = cutout.baseObject[1][0]
+        for on in ((200, 200, 20), on_bend(45, z=20)):
+            cutout.baseObject = (piece, [self.face_at(piece, on)])
+            self.doc.recompute()
+            self.assert_in_error(cutout, OTHER_FACE.format(piece.Label))
+        cutout.baseObject = (piece, [own])
+        self.doc.recompute()
+        self.assert_cut(cutout, [mark(50, 0)])
+
     def test_a_sketch_off_the_piece(self):
         """A straight bar takes it, uncut, as before."""
         for piece, message in ((self.bent(STEPS), NOTHING), (self.straight(400), None)):
@@ -626,6 +697,17 @@ class TestRefused(BentCutoutCase):
         first.OffsetAlong = 30
         self.doc.recompute()
         self.assert_cut(second, [mark(60, 0)])
+
+    def test_a_link_to_a_bent_piece(self):
+        link = self.doc.addObject("App::Link", "Copy")
+        link.LinkedObject = piece = self.bent(STEPS)
+        self.doc.recompute()
+        before = [obj.Name for obj in self.doc.Objects]
+        for call in (make_cutout_sketch, lambda obj, face: make_extruded_cutout(None, (obj, face))):
+            with self.assertRaises(ValueError) as caught:
+                call(link, self.face_at(piece, (50, 0, 20)))
+            self.assertEqual(str(caught.exception), f"{piece.Label} {REFUSED}")
+        self.assertEqual([obj.Name for obj in self.doc.Objects], before)
 
 
 class TestPanel(PatternPanelFixture, BentCutoutCase):
@@ -765,7 +847,7 @@ class TestPanel(PatternPanelFixture, BentCutoutCase):
                     self.assertEqual(self.warning(panel), "")
                     self.assertTrue(panel.accept())
                     self.assert_cut(cutout, [mark(50, 0)])
-                    self.assertEqual(cutout.PathRuns, "straight bend straight bend straight")
+                    self.assertEqual(cutout.PathRuns, "straight bend straight bend straight; 4 0 1 0")
 
     def test_refused_faces(self):
         """Clicked and preselected: why, and nothing is made; with a sketch too, no Undo step is left open."""

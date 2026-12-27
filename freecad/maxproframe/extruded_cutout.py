@@ -21,7 +21,7 @@ from freecad.maxproframe._utils import (
     restore_length,
     sets_its_length,
 )
-from freecad.maxproframe.bent_axis import bent_face_problem, bent_path
+from freecad.maxproframe.bent_axis import bent_face_problem, bent_path, bent_side
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 from freecad.maxproframe.profile_chain import bent_problem, refuse_bent
@@ -37,6 +37,8 @@ REFERENCE_TOLERANCE = 0.001
 SAME_WAY = 1e-9**0.5
 # How far (mm) from a round outline the points it is measured on along a bend may leave it.
 OUTLINE_DEFLECTION = 1e-3
+# What is before the side in PathRuns (keep_runs).
+SIDE = "; "
 # Part of the volume of a piece below which a cut takes nothing off it: rounding.
 NO_CUT = 1e-9
 # Sample points per side of a sketch region where One wall measures the wall.
@@ -219,7 +221,7 @@ def runs_changed(fp, path, placed):
     """
     now = _path_runs(path)
     # Nothing is written on a cutout of a straight piece: placed without it, it was on one.
-    before = getattr(fp, "PathRuns", _path_runs(None) if placed else "") or now
+    before = getattr(fp, "PathRuns", _path_runs(None) if placed else "").partition(SIDE)[0] or now
     return now != before and (" " in now or " " in before)
 
 
@@ -228,11 +230,33 @@ def _path_runs(path):
     return " ".join("bend" if run.run.bent else "straight" for run in path.stretches) if path else "straight"
 
 
-def keep_runs(fp, path):
-    """Write on ``fp`` the straights and bends of the ``path`` it is placed on now (runs_changed)."""
+def _side_of(path, face):
+    """Which side of a piece bent along ``path`` the ``face`` is: its run, from end A, unless it goes along several, and
+    the way it looks in the section. "" for one that is no flat side."""
+    runs = path.runs_of(face) if bent_side(path, face) else []
+    if not runs:
+        return ""
+    place = path.stretches.index(runs[0]) if len(runs) == 1 else "-"
+    normal = runs[0].frame.Rotation.inverted().multVec(face.normalAt(0, 0))
+    return " ".join([str(place), *(f"{round(value, 3) + 0:g}" for value in normal)])
+
+
+def side_changed(fp, path, face):
+    """Whether the ``face`` of the cutout ``fp`` is another side of the piece bent along ``path`` than the one it was
+    placed on: FreeCAD names the faces by their order, which a bevel over edges in line or a hole under it may change.
+    """
+    before = getattr(fp, "PathRuns", "").partition(SIDE)[2]
+    now = _side_of(path, face) if before and path is not None else ""
+    return bool(now) and now != before
+
+
+def keep_runs(fp, path, face=None):
+    """Write on ``fp`` the straights and bends of the ``path`` it is placed on now (runs_changed), and for a cutout the
+    side its ``face`` is (side_changed)."""
     if path is None and not hasattr(fp, "PathRuns"):
         return
-    write_runs(fp, _path_runs(path))
+    side = _side_of(path, face) if path is not None and face is not None else ""
+    write_runs(fp, _path_runs(path) + (SIDE + side if side else ""))
 
 
 def write_runs(fp, runs):
@@ -250,9 +274,11 @@ def write_runs(fp, runs):
         fp.PathRuns = runs
 
 
-def cutout_runs_changed(fp):
-    """runs_changed of the cutout ``fp``, placed by its first recompute."""
-    return runs_changed(fp, bent_path(fp.baseObject[0]), not fp.Shape.isNull())
+def cutout_moved(fp):
+    """Whether the cutout ``fp`` may not be where it was placed on a bent piece (runs_changed, side_changed): it is in
+    error until it is placed again."""
+    path = bent_path(fp.baseObject[0])
+    return runs_changed(fp, path, not fp.Shape.isNull()) or side_changed(fp, path, cut_face(fp)[1])
 
 
 def _bent_regions(fp, path, face):
@@ -328,6 +354,14 @@ def _bent_cut(fp, path, face, offsets):
     middle = _middle(regions)
     run = _run_under(path, face, middle)
     if len(offsets) > 1:
+        if any(_run_under(path, face, region.CenterOfMass) is not run for region in regions):
+            raise FrameForgeException(
+                translate(
+                    "MaxProFrame",
+                    "Cutout / Hole: the pattern goes along one straight or bend, and the sketch has shapes in more than "
+                    "one: use a cutout for each.",
+                )
+            )
         low, high = _run_extent(fp.baseObject[0].Shape, path, run, face)
         # Forward is toward the end of the profile path: end A, where a run starts.
         place = run.lay(middle).z
@@ -631,11 +665,19 @@ class ExtrudedCutout:
                     ).format(fp.baseObject[0].Label)
                 )
             _, face = cut_face(fp)
+            if side_changed(fp, path, face):
+                raise FrameForgeException(
+                    translate(
+                        "MaxProFrame",
+                        "Cutout / Hole: its face on {} is another one now. Double-click the cutout, check where it is and "
+                        "press OK.",
+                    ).format(fp.baseObject[0].Label)
+                )
             if path is not None:
                 bent = _bent_cut(fp, path, face, offsets)
             elif len(offsets) > 1:
                 direction = profile_path_direction(fp, face.normalAt(0, 0))
-            keep_runs(fp, path)
+            keep_runs(fp, path, face)
         cuts_nothing = False
         try:
             # Ensure the Sketch and baseObject properties are valid.

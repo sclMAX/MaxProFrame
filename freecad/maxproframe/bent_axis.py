@@ -10,7 +10,7 @@ import Part
 
 from freecad.maxproframe._utils import get_profile_from_trimmedbody, piece_stack
 from freecad.maxproframe.ff_tools import translate
-from freecad.maxproframe.profile_chain import Run, is_bent, parallel
+from freecad.maxproframe.profile_chain import Run, is_bent, parallel, refuse_bent
 
 # What a face of a bent piece is (Located.kind): the flat side of a straight run, that of a bend (square to its axis),
 # a flat face that cuts the path (an end, square, beveled or trimmed), or a curved one.
@@ -263,8 +263,11 @@ def bent_axis(profile):
 def bent_path(piece, error=ValueError):
     """The BentAxis of the bent profile ``piece`` is made from; None when it is straight.
 
-    ``error`` when the piece, or one under it, is in error: its shape is the one it had before.
+    ``error`` when the piece, or one under it, is in error: its shape is the one it had before; and for a Link to a bent
+    piece, which has no face of its own to cut.
     """
+    if piece.getLinkedObject(True) != piece:
+        refuse_bent(piece, error)
     profile = get_profile_from_trimmedbody(piece)
     if not is_bent(profile):
         return None
@@ -290,6 +293,11 @@ def not_a_side(piece, face_name, curved):
             "The face {} of {} goes across the bent piece, as its ends do: holes and cutouts go on the flat sides only.",
         )
     return text.format(face_name, piece.Label)
+
+
+def bent_side(path, face):
+    """Whether ``face``, of a piece bent along ``path``, is a flat side of it: no curved face and no end."""
+    return path.locate_face(face).kind not in (CURVED, END)
 
 
 def bent_face_problem(path, piece, face_name):
