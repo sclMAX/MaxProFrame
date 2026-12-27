@@ -83,7 +83,7 @@ document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` call
 
 | Message | Raised in | Cause | What the user sees | Recoverable |
 |---|---|---|---|---|
-| `Failed to create profile: <error>` | `create_profiles_tool.py:CreateProfileTaskPanel.accept` | Any exception while creating profiles. | The text in the panel while it is open, else a FreeCAD notification; once in the Report view. The transaction is aborted and imported sketches of the session are removed. | yes |
+| `Failed to create profile: <error>` | `create_profiles_tool.py:CreateProfileTaskPanel.accept` | Any exception while creating profiles. | The text in the panel while it is open, else a FreeCAD notification; once in the Report view. The transaction is aborted and imported sketches of the session are removed; an open panel keeps working and the next change makes the previews again. | yes |
 | `RadiusLarge …`, `RadiusSmall … cannot exceed Thickness …`, `Unknown V-Slot H/W`, `LipLength property missing for C profile` | `profile.py` (section builders) | Profile parameters out of range or unknown size. | Profile in error after recompute. | yes, fix the property |
 | `<label>: its CustomProfile link could not be turned into a global one.` | `_utils.py:restore_custom_profile_link` | A document saved with a local `CustomProfile` link could not be migrated on open. | Report view warning; the document still opens. | yes |
 

@@ -1661,6 +1661,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         self._one_piece = True
         # The panel tells that there is nothing to make.
         self._nothing_told = False
+        # OK failed and undid the previews: the panel tells why until a change makes them again.
+        self._creation_failed = False
         super().__init__()
         # FreeCAD may close the dialog without OK or Cancel: the form is then deleted.
         self.form[0].destroyed.connect(self._form_gone)
@@ -2014,6 +2016,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def _show_failures(self):
         if self._nothing_told and self._nothing_to_make():
             return  # It stays until an edge or a length is given.
+        if self._creation_failed:
+            return
         self._nothing_told = False
         super()._show_failures()
 
@@ -2109,7 +2113,9 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 except Exception:
                     pass
         self._update_placement_guidance()
-        if any(not self._made_as(self._objects.get(key), self._alone.get(key)) for key in self._edge_properties):
+        if self._creation_failed or any(
+            not self._made_as(self._objects.get(key), self._alone.get(key)) for key in self._edge_properties
+        ):
             # Without the removed edge others join into one piece, or have no bend to match.
             self.proceed()
 
@@ -2232,7 +2238,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         # Presentation reads snapshots and can reset mixed controls; apply the
         # user's intent before reconciling or repainting the selected rows.
         self._update_placement_guidance()
-        if not had_edge_properties:
+        if self._creation_failed or not had_edge_properties:
             self.proceed()
 
         self._refresh_selection_presentation()
@@ -2421,12 +2427,10 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             target_doc.commitTransaction()
             target_doc.recompute()
             return True
-        except ReferenceError:
-            raise
         except Exception as err:
             # FreeCAD has already closed the panel of a deferred OK; otherwise it keeps it open.
-            label = self.label_errors if self._saved_form_proxy is None else None
-            tell(f"{translate('MaxProFrame', 'Failed to create profile')}: {err}", label)
+            panel_open = self._saved_form_proxy is None
+            tell(self._creation_error(err), self.label_errors if panel_open else None)
 
             if target_doc is not None and (not hasattr(App, "listDocuments") or target_doc.Name in App.listDocuments()):
                 try:
@@ -2455,9 +2459,26 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     except Exception:
                         pass
             self._objects.clear()
+            if panel_open:
+                self._resume(target_doc)
             return False
         finally:
             self._accept_finalizing = False
+
+    @staticmethod
+    def _creation_error(err):
+        return f"{translate('MaxProFrame', 'Failed to create profile')}: {err}"
+
+    def _resume(self, target_doc):
+        """Keep the open panel working after an OK that failed: clean() stopped it, and its transaction is undone."""
+        self._creation_failed = True
+        self._part_moves.clear()
+        self._placed_in_part = False
+        self._profile_container = None
+        target_doc.openTransaction("Add Profile")
+        self._preview_closed = False
+        Gui.Selection.addObserver(self)
+        App.addDocumentObserver(self)
 
     def clean(self):
         self._preview_closed = True
@@ -2568,7 +2589,17 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def proceed(self):
         if getattr(self, "_initializing", False):
             return
+        try:
+            self._make_previews()
+        except Exception as err:
+            if self._creation_failed and not self._accept_finalizing:
+                self.label_errors.setText(self._creation_error(err))
+            raise
+        self._creation_failed = False
+        if not self._preview_closed:
+            self._refresh_edge_editor()
 
+    def _make_previews(self):
         self._prune_dead_previews()
         self._restore_preview_highlight()
         seen_profiles = []
@@ -2631,8 +2662,6 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     pass
 
         self._clean_unreferenced_session_sources()
-        if not self._preview_closed:
-            self._refresh_edge_editor()
 
     def _remove_preview(self, key):
         """Delete the preview of ``key``; whether its document let it go."""
