@@ -3,6 +3,7 @@ title: Error catalog
 owner: sclMAX
 sources:
   - freecad/maxproframe/frameforge_exceptions.py
+  - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/miter_geometry.py
   - freecad/maxproframe/trimmed_profile.py
   - freecad/maxproframe/folded_chain.py
@@ -30,7 +31,7 @@ status: current
 # Error catalog
 
 MaxProFrame has no error codes. An error is an exception class plus a translated message, and what the user sees
-depends on where it is caught. This page lists the classes, the five ways errors reach the user, and the main messages
+depends on where it is caught. This page lists the classes, the ways errors reach the user, and the main messages
 by area. The exact text of every message is in the source (and in the `.ts` catalogs); the tables quote the main ones.
 
 ## Exception classes
@@ -57,7 +58,9 @@ do not catch it. `extruded_cutout.py:ExtrudedCutout.execute` and `create_extrude
 |---|---|---|
 | Object in error | An exception in a FeaturePython `execute` leaves the object invalid; FreeCAD shows it in the tree and its status string holds the message. Panels read it back with `obj.isValid()` and `obj.getStatusString()` (`create_end_miter_tool.py:_failures`: "A miter that fails to recompute does not raise: its status tells"). | `MiterError` in `TrimmedProfile.execute` |
 | Panel message, OK disabled | Task panels collect problems and show them in the panel; OK stays disabled until they are fixed. | `create_folded_bar_tool.py` `_check` / `problems`; `create_interlock_tool.py` `_refusal`; `populate_ids_tool.py:_show_message` |
-| Modal dialog | `QMessageBox` with a title such as "Error", "Warning", "Import DXF", "Security Warning". | `library_manager_dialog.py` (about 40 call sites), `create_profiles_tool.py`, `custom_profile_editor.py` |
+| Text in the open panel | `error_messages.py:tell` with a label: shown there and written once to the Report view, without a notification. | `create_profiles_tool.py`, `custom_profile_editor.py`, `dxf_section_dialog.py` (`label_errors`); `library_manager_dialog.py:_tell` (status line, or the profile editor while it is up) |
+| FreeCAD notification | `error_messages.py:tell` without a label, when no panel is open: `App.Console.PrintError` notifies and writes to the Report view. | `create_profiles_tool.py:CreateProfileTaskPanel._finalize_accept`, once OK has closed the panel |
+| Modal dialog | `QMessageBox`, only when the user must decide something or loses changes. | `library_manager_dialog.py` (unsaved changes, deletions, a section edit closed with its changes lost), `custom_profile_editor.py` |
 | Report view | `App.Console.PrintError` / `PrintWarning`. | `parametric_line.py:ParametricLine.execute`, `trimmed_profile.py`, `folded_bar.py` |
 | Status bar | `show_status`, 10 s (`STATUS_TIMEOUT_MS = 10000`). | `create_edit_balloons_tool.py:apply_in_transaction` |
 
@@ -80,7 +83,7 @@ document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` call
 
 | Message | Raised in | Cause | What the user sees | Recoverable |
 |---|---|---|---|---|
-| `Failed to create profile: <error>` | `create_profiles_tool.py:CreateProfileTaskPanel.accept` | Any exception while creating profiles. | Critical dialog "Create Profile" and `Create Profile error: …` in the Report view; the transaction is aborted and imported sketches of the session are removed. | yes |
+| `Failed to create profile: <error>` | `create_profiles_tool.py:CreateProfileTaskPanel.accept` | Any exception while creating profiles. | The text in the panel while it is open, else a FreeCAD notification; once in the Report view. The transaction is aborted and imported sketches of the session are removed. | yes |
 | `RadiusLarge …`, `RadiusSmall … cannot exceed Thickness …`, `Unknown V-Slot H/W`, `LipLength property missing for C profile` | `profile.py` (section builders) | Profile parameters out of range or unknown size. | Profile in error after recompute. | yes, fix the property |
 | `<label>: its CustomProfile link could not be turned into a global one.` | `_utils.py:restore_custom_profile_link` | A document saved with a local `CustomProfile` link could not be migrated on open. | Report view warning; the document still opens. | yes |
 
@@ -129,14 +132,14 @@ document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` call
 
 | Message | Raised in | Cause | What the user sees | Recoverable |
 |---|---|---|---|---|
-| `Failed to load libraries: <error>`, `Error loading library '<name>': <error>` | `library_manager_dialog.py` | Unreadable or invalid catalog (`library_manager.py` validation `ValueError`s). | Dialog "Error". | yes |
-| `Could not create / import / export / register / duplicate / unregister / delete library …: <error>` | `library_manager_dialog.py` | The matching `library_manager.py` or `library_archive.py` operation failed. | Dialog "Error"; the operation is not applied. | yes |
-| `Error saving library: <error>` | `library_manager_dialog.py` | Write failed. | Dialog "Error"; unsaved edits stay in the dialog. | yes |
-| ZIP refusals: `Unsafe archive path`, `Archive member count exceeds limit.`, `Archive expanded size exceeds limit.`, `ZIP root must contain library.json.`, `Duplicate, special, encrypted or unsupported ZIP member.` | `library_archive.py` | Hostile or malformed ZIP. | Dialog `Could not import library: …`; nothing is written. | no (fix the file) |
-| DXF refusals: `Unsupported binary DXF; export an ASCII DXF`, `DXF requires closed 2D polylines`, `Unknown DXF units; explicit unit override required`, `Native DXF API unsupported in this FreeCAD runtime` | `dxf_section_import.py` | Unsupported or malformed DXF, or FreeCAD without the API. | Dialog "Import DXF": `Could not import DXF: …`. | yes for units, else fix the file |
-| `XML with a DTD or entity declarations is not read`, `XML not read: …` | `safe_xml.py` | Library `.FCStd` `Document.xml` with DTD or entities, or malformed. | Dialog from the calling operation. | no (fix the file) |
-| `Invalid asset path: <error>` | `library_manager_dialog.py` (from `section_library.py:resolve_and_validate_asset_path`) | Section asset path escapes the library root. | Dialog "Security Warning". | no |
-| Section capture refusals, for example `Source sketch has conflicting or malformed constraints`, `Captured sketch still has external geometry links`, `Asset file already exists` | `section_capture.py` (`capture_section_sketch`, `save_section_asset`) | Sketch not usable as a section, or asset path conflict. | The section is not saved; after a DXF import the dialog "Import DXF" shows `Could not add section: …` (`library_manager_dialog.py`). | yes, fix the sketch |
+| `Error loading libraries: <error>`, `Error loading library '<name>': <error>` | `library_manager_dialog.py` | Unreadable or invalid catalog (`library_manager.py` validation `ValueError`s). | The reason in the status line. | yes |
+| `Could not create / import / export / register / duplicate / unregister / delete library …: <error>` | `library_manager_dialog.py` | The matching `library_manager.py` or `library_archive.py` operation failed. | The reason in the status line; the operation is not applied. | yes |
+| `Error saving library: <error>` | `library_manager_dialog.py` | Write failed. | The reason in the status line; unsaved edits stay in the dialog. | yes |
+| ZIP refusals: `Unsafe archive path`, `Archive member count exceeds limit.`, `Archive expanded size exceeds limit.`, `ZIP root must contain library.json.`, `Duplicate, special, encrypted or unsupported ZIP member.` | `library_archive.py` | Hostile or malformed ZIP. | `Could not import library: …` in the status line; nothing is written. | no (fix the file) |
+| DXF refusals: `Unsupported binary DXF; export an ASCII DXF`, `DXF requires closed 2D polylines`, `Unknown DXF units; explicit unit override required`, `Native DXF API unsupported in this FreeCAD runtime` | `dxf_section_import.py` | Unsupported or malformed DXF, or FreeCAD without the API. | `Could not import DXF: …` in the status line. | yes for units, else fix the file |
+| `XML with a DTD or entity declarations is not read`, `XML not read: …` | `safe_xml.py` | Library `.FCStd` `Document.xml` with DTD or entities, or malformed. | The reason from the calling operation, where it tells its errors. | no (fix the file) |
+| `Invalid asset path: <error>` | `library_manager_dialog.py` (from `section_library.py:resolve_and_validate_asset_path`) | Section asset path escapes the library root. | The reason in the status line, or in the profile editor while it is up. | no |
+| Section capture refusals, for example `Source sketch has conflicting or malformed constraints`, `Captured sketch still has external geometry links`, `Asset file already exists` | `section_capture.py` (`capture_section_sketch`, `save_section_asset`) | Sketch not usable as a section, or asset path conflict. | The section is not saved; the review shows `Could not add section: …` (`library_manager_dialog.py`). | yes, fix the sketch |
 
 ### Output ([output](../features/output/README.md))
 

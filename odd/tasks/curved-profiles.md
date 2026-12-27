@@ -64,7 +64,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T5a [S7, S4] (branch feat/bent-end-cuts) shared base bent_axis; bevels cut at the straight ends of a bent piece; Length,
   cut angles, Ends mark, describe and the identity of the lists. route=worker; commit=840af56, 5475eac (review
   approved), and the fixes of L49
-- T5b [S7] (same PR) End Miter with a bent piece as body and as boundary, at its straight ends. route=worker; commit=
+- T5b [S7] (same PR) End Miter with a bent piece as body and as boundary, at its straight ends. route=worker; commit=bf91e66, 6752fc1
+  and the fixes of L52
 - T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
   route=tbd; commit=
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
@@ -363,3 +364,15 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   against is deleted a bent piece keeps its cut, but the lists read it as square (0.0 for 32.5), and a miter over it undid
   the lower cut; it is now a piece in error with its last angles. Approved. CI on 7c390fb: stable shard 3/5 and weekly 1/4
   ran out of time with no failing test (455 and 514 s of tests); stable goes to 6 shards and weekly to 5.
+- L52 (T5b, gentle-ai-verify on 7c390fb): 135 random miters as those of the welded pieces (3e-9 in volume), 736 pairs in the
+  lists without an error, 36 straight documents as before. Two blocking findings, fixed: B1, the free end of a short post
+  near the other tip of a U was cut too (post 90 -> 183.8 instead of 98.3): a second joint of two pieces needs ends as close
+  as the first ones, or within half the diagonal of the smaller section; B2, each miter worked out again those of its
+  boundaries, and theirs: End Miter keeps its planes in the hidden property BentMiters. 20 pieces one by one: 54 s to 11 s
+  per recompute, 47 s to 7 s the lists. A miter over one whose boundary was deleted is Valid again, with the right solid;
+  the lists still name the lower one. Left: a post whose free end nearly touches the other leg still gets two joints; a bar
+  in line with a bent piece may get none in the panel when the path is rounded to 3 or 6 decimals.
+- L53 (2026-12-27): work shared with other sessions, coordinated by the session Orquestador at the user's request: T7 in
+  feat/bent-holes (its bent_axis, carry and locate, 2d86e93, are the shared base for T6), E2 in feat/error-popups. Every
+  branch adds its own texts to the .ts files; the .qm files are built again on a rebase. T6 stays here: a trim of a bent
+  piece must leave its own Length, which T7's cutouts read.

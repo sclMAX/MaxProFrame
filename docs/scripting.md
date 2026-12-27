@@ -183,8 +183,10 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   only touch are valid. The two ends of a loop with one sharp corner may overlap at that corner. The text for a section
   that reaches the axis gives the radius and the reach of the section, and is in the language of FreeCAD.
 - End Miter takes a piece bent over several edges, as the body and as a boundary, at its ends that finish in a straight
-  run at least as long as the cut; a boundary that meets both ends is given once. It refuses the other ends, a closed
-  path, a loop with itself, a profile over one arc, a Link to a bent piece and one with holes or cutouts.
+  run at least as long as the cut; a boundary that meets both ends is given once. It is mitered at the closest ends,
+  and at the other ones only when they are as close, or within half the diagonal of the smaller section. It refuses an
+  end in a bend or on a shorter run, a closed path, a loop with itself, a profile over one arc, a Link to a bent piece
+  and one with holes or cutouts.
 - Notch, Extend / Cut, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now,
   over one arc or several edges, as a body or as a target, itself or a Link to it: "... is a bent piece: this tool does
   not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile
