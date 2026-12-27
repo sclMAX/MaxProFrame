@@ -75,43 +75,38 @@ def _bring_into_sight(label):
         if layout is not None:
             window.resize(window.width(), max(window.height(), layout.totalHeightForWidth(window.width())))
         return
-    scroller = label.findChild(_Scroller)
-    if scroller is None:
-        _Scroller(area, label)
-    else:
-        scroller.start()
+    (label.findChild(_Scroller) or _Scroller(area, label)).follow()
 
 
 class _Scroller(QtCore.QTimer):
     """Keeps ``label`` in sight in ``area`` while the panel is still laid out, in several steps and slower on some
-    systems: each change of its height scrolls again. It ends when the user scrolls or the text is hidden, and with the
-    label, its parent."""
+    systems: each change of its height scrolls again, until the user scrolls or the text is hidden. One for each label,
+    its parent, which it lives as long as."""
 
     def __init__(self, area, label):
         super().__init__(label)
         self.area, self.label = area, label
+        self.following = False
         self.setSingleShot(True)
         self.timeout.connect(self.scroll)
-        bar = area.verticalScrollBar()
-        bar.rangeChanged.connect(self.laid_out)
-        bar.actionTriggered.connect(self.end)
+        area.verticalScrollBar().rangeChanged.connect(self.laid_out)
+        area.verticalScrollBar().actionTriggered.connect(self.leave)
+
+    def follow(self):
+        self.following = True
         self.start()
 
+    def leave(self, *_action):
+        self.following = False
+
     def laid_out(self, *_range):
-        self.start()  # Not at once: the range changes before the text has its new place.
+        if self.following:
+            self.start()  # Not at once: the range changes before the text has its new place.
 
     def scroll(self):
-        if self.label.isHidden():
-            self.end()
-        else:
+        self.following = self.following and not self.label.isHidden()
+        if self.following:
             self.area.ensureWidgetVisible(self.label)
-
-    def end(self, *_action):
-        self.stop()
-        self.area.verticalScrollBar().rangeChanged.disconnect(self.laid_out)
-        self.area.verticalScrollBar().actionTriggered.disconnect(self.end)
-        self.setParent(None)
-        self.deleteLater()
 
 
 def _millimeters(value):

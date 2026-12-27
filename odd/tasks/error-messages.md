@@ -95,3 +95,8 @@ Order: Specs, Tasks, Log.
   Now each change of the height of the panel scrolls again, without waits, until the user scrolls or the text is hidden.
   The test no longer guesses when the panel is ready. RED 2 failures on stable and 3 on the weekly of 3 tests; GREEN 23
   tests three times on both, and 80 of the other modules that tell a text.
+- L19 (E5) The first run with Windows (52142604631) passed these tests there and had a SIGSEGV on stable, in the event filter
+  of help_viewer.py while a language change was delivered, after these tests in the same process. Not reproduced: 6 runs of
+  the same order and 4 of a stress test. The object that scrolls no longer deletes itself inside its own signal, the one
+  suspicious thing in the change; the cause is not proven. test_nothing_to_make... failed when it ran first in a FreeCAD,
+  also on main: it now measures the document once the panel has settled.

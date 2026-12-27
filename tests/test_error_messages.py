@@ -246,6 +246,7 @@ class TestCreateProfileOk(ErrorCase):
             with self.subTest(action=action, correct=correct.__name__):
                 panel, button = self.open()
                 self.assertIsNone(self.shown(panel))
+                notified()  # The first panel of a FreeCAD still changes the document in its event loop.
                 opened = self.state()
                 reports = reported(NOTHING)
                 if action == "ok":
