@@ -1092,7 +1092,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
                 "sha256": "4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d",
                 "timeout": 600,
                 "blocking": False,
-                "shards": 3,
+                "shards": 5,
                 "platform": "windows",
                 "pull_request": False,
                 "expected_freecad": ["1", "1", "4"],
