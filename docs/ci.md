@@ -178,7 +178,7 @@ failure artifacts), without changing the runner deadline, verdicts or dialogs:
   crash diagnosis do not change. This is the only Python trace of a crash that
   does not reproduce in the gdb rerun.
 - `modal-state.jsonl`: a snapshot every 30 seconds on the GUI thread until the
-  suite ends, at most 20 (600 seconds, the longest target timeout in
+  suite ends, at most 30 (900 seconds, the longest target timeout in
   `ci/targets.json`).
   Only the active modal class (80 characters) and elapsed time are recorded. The
   other top-level widgets are not listed: wrapping each of them from the timer
@@ -229,7 +229,7 @@ To bump the weekly pin by hand, edit **only** `ci/targets.json` (the `weekly` en
 
 ## Parallel shards
 
-The native suite of each target is split into `shards` parallel jobs (`ci/targets.json`: stable 6, weekly 5, windows 5; stable and weekly had 2 until the folded-bar-tools tests outgrew them, issue #148, and stable had 4 until PR #229), each with its own `timeout` (stable 480 s, weekly 540 s since the folded-miter tests; 420 s and 480 s before). Each job sets up its own runtime (apt packages, cached AppImage, extraction) and runs one shard, so wall time drops while the total of minutes grows slightly. Measured before sharding, the whole stable job took 3m34s and weekly 4m31s. The suite then grew past what two shards run within their timeout (issue #148): with four shards each job runs about a quarter of the tests after the same setup (stable shards 4m12s to 5m27s, weekly 4m45s to 5m24s, setup included, in PR #150). The stable suite kept growing: its four shard jobs took 5m23s to 6m49s in PR #219 and 7m33s to 8m16s in PR #228, setup included, and in PR #229 stable shard 1/4 hit the 480 s timeout with no failing test, so stable went to five shards. In PR #241 the tests of bent pieces took stable shard 3/5 and weekly shard 1/4 past their timeouts, again with no failing test, so stable went to six shards and weekly to five. Windows was already at 570 s of its 600 s with three shards, and all three timed out on `main` after that merge: it went to five.
+The native suite of each target is split into `shards` parallel jobs (`ci/targets.json`: stable 6, weekly 5, windows 5; stable and weekly had 2 until the folded-bar-tools tests outgrew them, issue #148, and stable had 4 until PR #229), each with its own `timeout` (stable 480 s, weekly 540 s since the folded-miter tests; 420 s and 480 s before). Each job sets up its own runtime (apt packages, cached AppImage, extraction) and runs one shard, so wall time drops while the total of minutes grows slightly. Measured before sharding, the whole stable job took 3m34s and weekly 4m31s. The suite then grew past what two shards run within their timeout (issue #148): with four shards each job runs about a quarter of the tests after the same setup (stable shards 4m12s to 5m27s, weekly 4m45s to 5m24s, setup included, in PR #150). The stable suite kept growing: its four shard jobs took 5m23s to 6m49s in PR #219 and 7m33s to 8m16s in PR #228, setup included, and in PR #229 stable shard 1/4 hit the 480 s timeout with no failing test, so stable went to five shards. In PR #241 the tests of bent pieces took stable shard 3/5 and weekly shard 1/4 past their timeouts, again with no failing test, so stable went to six shards and weekly to five. Windows was already at 570 s of its 600 s with three shards, and all three timed out on `main` after that merge: it went to five. Its slowest shard still took 577 s and 591 s in two runs of the same tests, and the same shard 351 s and 577 s, so its timeout went from 600 s to 900 s: with about one minute of setup, a shard that times out still ends well within the 30 minutes of the job.
 
 `python3 ci/run_tests.py --shard INDEX/COUNT` runs shard INDEX (1-based) of COUNT. The tests are dealt by their measured seconds, heaviest first, each to the shard with the least time so far (ties: discovery order, lowest shard), and run in discovery order inside the shard. Each discovered test runs in exactly one shard, and the COUNT shards together run the whole suite (or the `--test` selection). The partition does not depend on the machine or on `--shuffle-seed`, which only reorders the tests inside the shard. `--shard 1/1` is the unsharded run. Values other than `INDEX/COUNT` with `1 <= INDEX <= COUNT` (for example `0/2`, `3/2`, `a/b`, `1/0`) are rejected before launching FreeCAD, with exit 2. A shard with no tests fails like any run that executes zero tests.
 
@@ -282,7 +282,7 @@ Each shard uploads its own reports on failure as `test-failure-reports-<target>-
 
 ## Windows target
 
-`windows` in `ci/targets.json` runs the native suite inside the official portable FreeCAD 1.1.4 for Windows, `FreeCAD_1.1.4-Windows-x86_64-py311.7z` (SHA-256 `4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d`), on `windows-latest`, in 3 shards with a 600 s timeout each. It validates the same runtime as stable: FreeCAD 1.1.4 and Python 3.11.
+`windows` in `ci/targets.json` runs the native suite inside the official portable FreeCAD 1.1.4 for Windows, `FreeCAD_1.1.4-Windows-x86_64-py311.7z` (SHA-256 `4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d`), on `windows-latest`, in 5 shards with a 900 s timeout each. It validates the same runtime as stable: FreeCAD 1.1.4 and Python 3.11.
 
 - **Informative:** `blocking: false`, so its shards run with `continue-on-error` and its gate `Native FreeCAD (windows)` never fails the workflow.
 - **Triggers:** push to `main` and `workflow_dispatch`, never on pull requests. Its `"pull_request": false` makes the `targets` job leave it out of both matrices (shards and gate) on `pull_request` events.
@@ -296,7 +296,7 @@ Run one shard on a Windows machine (PowerShell, from the repository root, after 
 python ci\run_tests.py `
   --freecad-bin C:\path\to\FreeCAD_1.1.4-Windows-x86_64-py311\bin\FreeCAD.exe `
   --reports C:\path\to\reports `
-  --timeout 600 `
+  --timeout 900 `
   --target windows `
   --shard 1/5
 ```
