@@ -493,19 +493,21 @@ class TestCutPieces(BentListCase):
 
     def long_cut(self, *holes, place=App.Placement()):
         """A bar of 5 m on an arc of 60 degrees, moved by ``place``, with square holes through its top wall: (mm along
-        the bar from its start, mm from its middle to the inside of the bend) of each."""
+        the bar from its start, mm from its middle to the inside of the bend) of each, and after the first one its size,
+        (x, y), when it is not 10 mm."""
         radius = 5000 / math.radians(60)
 
         def spot(along, across):
             angle, reach = along / radius, radius - across
             return App.Vector(reach * math.sin(angle), radius - reach * math.cos(angle), 0)
 
-        first, *others = (spot(*hole) for hole in holes)
+        first, *others = (spot(*hole[:2]) for hole in holes)
         cut = self.cutout(self.bent([(radius, 60, 0)]), first, 1)
         profile, sketch = cut.baseObject[0], cut.Sketch
-        for point in others:
-            for x, y in ((-5, -5), (5, -5), (5, 5), (-5, 5)):
-                ends = [App.Vector(*corner, 0) + point - first for corner in ((x, y), (-y, x))]
+        for hole, point in zip(holes[1:], others):
+            x, y = (size / 2 for size in (hole[2:] or (10, 10)))
+            corners = [App.Vector(*corner, 0) + point - first for corner in ((-x, -y), (x, -y), (x, y), (-x, y))]
+            for ends in zip(corners, corners[1:] + corners[:1]):
                 sketch.addGeometry(Part.LineSegment(*ends), False)
         path, shape = profile.Target[0], profile.Target[0].Shape.copy()
         shape.transformShape(place.toMatrix(), True)
@@ -516,7 +518,8 @@ class TestCutPieces(BentListCase):
         cut.baseObject = (profile, f"Face{min(range(len(faces)), key=lambda i: faces[i].distToShape(there)[0]) + 1}")
         self.doc.recompute()
         self.assertEqual(cut.getStatusString(), "Valid")
-        self.assertAlmostEqual(profile.Shape.Volume - cut.Shape.Volume, 300 * len(holes), delta=0.01)
+        volume = sum(3 * math.prod(hole[2:] or (10, 10)) for hole in holes)
+        self.assertAlmostEqual(profile.Shape.Volume - cut.Shape.Volume, volume, delta=0.1)
         return cut
 
     def test_the_place_of_a_small_hole_counts_however_long_the_bar(self):
@@ -530,6 +533,14 @@ class TestCutPieces(BentListCase):
         """Two holes along the bar or across it: the same volume off around the same place."""
         along, *across = [((1993, 0), (2007, 0)), ((2000, -7), (2000, 7)), ((2000, 7), (2000, -7))]
         self.assertEqual(self.number(*(self.long_cut(*holes) for holes in (along, *across))), ["1", "2", "2"])
+
+    def test_each_cut_is_compared_by_itself(self):
+        """R3-001: slots far apart, turned; and three holes, of the same middle and moments when turned half a circle."""
+        slots = [[(2500, 0), (200, 0, *size), (4800, 0, *size)] for size in ((16, 8), (8, 16))]
+        holes = [[(2500 + way * x, way * y) for x, y in ((10, 0), (-5, 8.66), (-5, -8.66))] for way in (1, -1)]
+        for first, second in (slots, holes):
+            cuts = [self.long_cut(*first), self.long_cut(*second), self.long_cut(*first, place=TestSamePiece.BACK)]
+            self.assertEqual(self.number(*cuts), ["1", "2", "1"])
 
     def test_the_same_hole_in_a_bent_pipe_is_one_piece_wherever_it_is(self):
         """Its faces are parts of a torus: with a hole, their volume is integrated to a few mm3 only."""

@@ -689,65 +689,65 @@ def same_bends(a, b):
     return a is None and b is None
 
 
-@dataclass(frozen=True)
-class Cuts:
-    """What the cutouts and drill holes of a bent piece take off: its ``volume`` and, read from each end of the piece,
-    its ``readings`` (center from that of the bare piece, mm; second moments by volume about its own center, mm2)."""
-
-    volume: float
-    readings: tuple
-
-
 def cut_moments(obj, bends):
-    """The ``Cuts`` of the bent piece ``obj``, of ``bent_shape`` ``bends``; None when they take nothing off.
+    """What the cutouts and drill holes of the bent piece ``obj``, of ``bent_shape`` ``bends``, take off, read from each
+    end of the piece: [(volume, center from that of the bare piece, mm; second moments by volume about its own center,
+    mm2)] of each solid. None when they take nothing off.
 
     On the axes of the first bend and, turned end for end, on those of the last one: a piece and its mirror image have
     different ones. Measured on the solids taken off, not as the bare piece less the finished one: a small hole is lost
     in the rounding of a long bar, and OCC integrates the faces of a bent pipe with holes to a few mm3 only.
     """
     profile = bent_profile(obj)
-    parts = [
-        (solid.Volume, solid.CenterOfMass, solid.MatrixOfInertia)
-        for solid in profile.Shape.cut(in_frame_of(profile, obj, obj.Shape)).Solids
-    ]
-    if not parts:
+    middle = profile.Shape.Solids[0].CenterOfMass
+    solids = profile.Shape.cut(in_frame_of(profile, obj, obj.Shape)).Solids
+    if not solids:
         return None
-    volume = sum(part[0] for part in parts)
-    middle = sum((center * share for share, center, _ in parts), App.Vector()) * (1 / volume)
-    offset = middle - profile.Shape.Solids[0].CenterOfMass
-
-    def second(x, y):
-        """The second moment about ``middle`` on the axes ``x`` and ``y``."""
-        total = 0
-        for share, center, inertia in parts:
-            arm = center - middle
-            total += x.dot(inertia.multVec(y)) + share * (arm.dot(arm) * x.dot(y) - arm.dot(x) * arm.dot(y))
-        return total / volume
-
     pairs = list(itertools.combinations_with_replacement(range(3), 2))
-    return Cuts(
-        volume,
-        tuple(
-            ([offset.dot(axis) for axis in axes], [second(axes[i], axes[j]) for i, j in pairs])
-            for axes in (reading.axes for reading in bends.readings)
-        ),
-    )
+    return [
+        [
+            (
+                solid.Volume,
+                [(solid.CenterOfMass - middle).dot(axis) for axis in axes],
+                [axes[i].dot(solid.MatrixOfInertia.multVec(axes[j])) / solid.Volume for i, j in pairs],
+            )
+            for solid in solids
+        ]
+        for axes in (reading.axes for reading in bends.readings)
+    ]
 
 
 def same_cuts(a, b, ways):
     """Whether the ``cut_moments`` ``a`` and ``b`` are those of one piece in one of the ``bend_matches`` ``ways``."""
     if a is None or b is None:
         return a is b
-    center, second = a.readings[0]
-    # What moving the cut CUT_DISTANCE from its center does to its second moments.
-    reach = 2 * CUT_DISTANCE * math.sqrt(max(map(abs, second)))
+    return any(_same_solids(a[0], b[way]) for way in ways)
 
-    def near(ours, theirs, tolerance):
-        return all(abs(x - y) <= tolerance for x, y in zip(ours, theirs))
 
-    return math.isclose(a.volume, b.volume, rel_tol=CUT_VOLUME_TOLERANCE) and any(
-        near(center, b.readings[way][0], CUT_DISTANCE) and near(second, b.readings[way][1], reach) for way in ways
-    )
+def _same_solids(ours, theirs):
+    """Whether each solid of one reading of ``cut_moments`` is one of the other: the same volume, place and way it sits.
+
+    One by one: cuts far apart would hide in their common moments how each one sits.
+    """
+
+    def near(first, second, tolerance):
+        return all(abs(x - y) <= tolerance for x, y in zip(first, second))
+
+    left = list(theirs)
+    for volume, center, second in ours:
+        # What moving the solid CUT_DISTANCE from its center does to its second moments.
+        reach = 2 * CUT_DISTANCE * math.sqrt(max(map(abs, second)))
+        for other in left:
+            if (
+                math.isclose(volume, other[0], rel_tol=CUT_VOLUME_TOLERANCE)
+                and near(center, other[1], CUT_DISTANCE)
+                and near(second, other[2], reach)
+            ):
+                left.remove(other)
+                break
+        else:
+            return False
+    return not left
 
 
 def group_identical_profiles(profiles):
