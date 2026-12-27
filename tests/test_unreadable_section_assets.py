@@ -170,9 +170,10 @@ class EditSectionDialogTest(unittest.TestCase):
         self.fixture.warnings_logged.clear()
         with unreadable():
             self.dialog._on_edit_section()
+        self.assertEqual(self.fixture.warnings_logged, [])
         self.assertEqual(
-            self.fixture.warnings_logged,
-            [f"Failed to open section for editing: {cannot_be_read('unreadable.FCStd')}"],
+            self.dialog.lbl_status.text(),
+            f"Failed to open section for editing: {cannot_be_read('unreadable.FCStd')}",
         )
         self.assertIsNone(self.dialog._active_edit_session)
         self.assertEqual(set(App.listDocuments()), documents)

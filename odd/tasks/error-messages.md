@@ -18,8 +18,8 @@ Order: Specs, Tasks, Log.
 ## Tasks
 - E1 [S1, S2, S3, S5] the module, the Create Profile panel, the measures, the notification. route=worker; commit=see git log "E1"
 - E2 [S4, S5] pop-ups that only inform follow the same rule, tool by tool. Branch feat/error-popups, own PR.
-  - E2a [S4, S5] the shared helper in error_messages.py and the three pop-ups of Create Profile. route=worker; commit=
-  - E2b [S4, S5] the library manager and the profile editor, after E2a. route=worker; commit=
+  - E2a [S4, S5] the shared helper in error_messages.py and the three pop-ups of Create Profile. route=worker; commit=see git log "E2a"
+  - E2b [S4, S5] the library manager and the profile editor, after E2a. route=worker; commit=see git log "E2b"
   - E2c translations and CHANGELOG, once, after rebasing on the merge of PR #241. route=parent; commit=
 
 ## Log
@@ -46,3 +46,16 @@ Order: Specs, Tasks, Log.
   library manager. The status line of the library manager is its panel. "Select a row" hints only inform. The two warnings
   that an edit session was closed with its changes lost (library_manager_dialog.py:2652, :2664) stay pop-ups. Extend / Cut,
   Notch, Drill Hole and Cutout have none to change.
+- L9 (E2a; probe on 1.1.4 and the weekly, same result): out of a recompute PrintUserError and PrintUserWarning notify but
+  do not write to the Report view; PrintError and PrintWarning do both; PrintMessage only writes. So tell() uses
+  PrintMessage and a label in a panel, and PrintError alone without one. A failed OK has two paths: deferred (first import
+  of a section), the panel is closed and FreeCAD notifies; otherwise the panel stays open and shows it. RED 47 tests with
+  13 failures and 3 errors, GREEN 114 on both versions.
+- L10 (E2b): the 35 pop-ups of L8 are text now, none turned out to need a decision. They go to the status line, or to the
+  profile editor or the section review while one covers the manager. The warning before the unsaved changes question
+  (:877) went too: Save fails with the same reason and keeps the edits. GREEN 204 tests on both versions.
+- L11 For E2c, no new texts. No longer used by the code: "Select Edges or set Length to create a profile\n", "Not Accepting
+  CreateProfile\nSelect Edges or set Length\n", "Failed to load libraries: %s", "Could not calculate weight: %s",
+  "Security Warning", "Error". "Create Profile" and "Information" look unused but tests or a plain string still need them.
+- L12 Follow-up, also on main: after a failed OK that keeps the panel open, Create Profile no longer reacts to changes
+  (clean() already stopped it), so its reason stays until the next OK or Cancel.
