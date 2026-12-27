@@ -18,7 +18,7 @@ Worktree `MaxProFrame-ci`. Policy tests: `python3 -m unittest discover -s ci/tes
 
 - T1. [S1, S2] Runner decoding, slow_tests.json, 720 s — route: inline — commit: c2ba029, 1e3cc35 (PR #260, merged as 15368c4)
 - T2. [S3, S5, S6] FreeCAD 26.3 target, informative — route: inline — commit: cab0ba5, f152026 (PR #261, merged)
-- T3. [S4] Failures on 26.3 sorted and reported; target blocking once green — route: inline — commit: pending
+- T3. [S4] Failures on 26.3 sorted and reported; target blocking once green — route: inline — commit: fe6617e (PR #262, merged as aaf7f80)
 - T4. [S7] SIGSEGV in help_viewer.py eventFilter — route: inline, 45 minutes at most — closed without a change, no cause shown (L4)
 
 ## Log
