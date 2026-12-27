@@ -440,7 +440,7 @@ Use the shard of the failed row: the same seed and shard give the same order.
 
 ### Dispatch manually
 
-In GitHub, open Actions, select "Nightly native flakiness" and use "Run workflow". Optional inputs: `repetitions` (1-3, default 3) and `seed` (non-negative integer, default the run id). With the GitHub CLI: `gh workflow run nightly.yml -f repetitions=5 -f seed=123456789`.
+In GitHub, open Actions, select "Nightly native flakiness" and use "Run workflow". Optional inputs: `repetitions` (1-3, default 3) and `seed` (non-negative integer, default the run id). With the GitHub CLI: `gh workflow run nightly.yml -f repetitions=3 -f seed=123456789`.
 
 ## GitHub Actions runner infrastructure and Node 24
 
