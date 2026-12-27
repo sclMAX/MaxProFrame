@@ -421,6 +421,16 @@ To change a drill hole, double-click it: the same panel opens with the stored va
 
 The hole remembers where its vertex was. When the profile changes and FreeCAD renumbers its vertices, the hole finds its vertex again and stays in place. When an end of the piece moves along the profile (a longer or shorter piece, an end offset, another **Extend / Cut**, or a frame resized from a spreadsheet), a hole measured from a corner of that end follows it and keeps its offsets: 22 mm from the end stays 22 mm. When the vertex is gone (for example the section changed size and no corner is left where it was), the hole keeps its place and its **Reference Warning** property, also shown in the panel, says "The reference vertex changed: check the hole." Double-click the hole and pick a point to place it again; the warning also clears when the vertex comes back.
 
+**On a bent piece**, over one arc or over lines and arcs, holes go on the flat faces: the sides of its straight runs and the flat sides of its bends. Curved faces and the ends are refused, and the panel says why.
+- Each straight run and each bend is measured by itself: the nine circles are those of the run or bend you click.
+- **Offset along** and the pitch along follow the bend, measured on the axis through the section's centroid, the one its cut length is measured on. A hole near a bevel or a miter is measured from the corner you pick, where the cut leaves it.
+- A hole whose center is past the end of its run or bend is an error, also one of a pattern: a pattern does not go on into the next one.
+- Holes are round in the bent piece; the change of their shape while bending is not worked out.
+- **Through All** drills the walls of its own run or bend, not another leg of the piece behind it. **Distance** does not have that limit.
+- When the path changes, the hole keeps its place in its run or bend, from the corner it was measured from. When that run is gone the hole is in error: double-click it and click a face again. After adding or removing edges between end A of the piece and the hole, check that it is still on the run you want.
+
+A slot across the whole width of a face makes two faces of it: a pattern stays on the one you pick.
+
 The cut list and the IDs treat a drill hole like a cutout.
 
 

@@ -410,3 +410,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   as before, Cancel with undo off included. 182 tests on stable and weekly after the last edit. The Orquestador lets T7
   add its own texts to the .ts files, one commit per batch (31bd807): CI refuses a text without a Spanish message. Left:
   one flat face over a bend and both its legs would hide the bend from the panel; none is made today, look again with T6.
+- L-T7.5 (2026-12-27, the user's OK to merge the work on bent pieces, given to the Orquestador: "ok pare mergear todo"):
+  PR #246 goes in with T7a to T7c, its docs and its CHANGELOG entry, once green; T7d follows in a branch and PR of its
+  own. main merged twice (a9457c8 with #241, ee1a69b): 173 tests of miters and holes on stable and weekly on the first.
