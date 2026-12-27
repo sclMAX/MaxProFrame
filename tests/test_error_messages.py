@@ -2,6 +2,7 @@
 
 import math
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -10,12 +11,12 @@ import FreeCADGui as Gui
 import Part
 import Sketcher  # Registers the native sketch type.
 from miter_helpers import use_language
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe import create_profiles_tool
 from freecad.maxproframe.create_profiles_tool import CreateProfileTaskPanel
 from freecad.maxproframe.edit_profile_tool import EditProfileTaskPanel
-from freecad.maxproframe.error_messages import tell
+from freecad.maxproframe.error_messages import color_errors, tell
 from freecad.maxproframe.ff_tools import get_param_group
 from freecad.maxproframe.profile_factory import make_profile
 
@@ -274,6 +275,32 @@ class TestCreateProfileOk(ErrorCase):
                 Gui.Selection.clearSelection()
                 self.assertEqual(self.state(), self.before)
 
+    def test_it_is_scrolled_into_sight(self):
+        """The panel is taller than most screens, and the text is below the part it opens with."""
+        window = Gui.getMainWindow()
+        size, shown = window.size(), window.isVisible()
+        self.addCleanup(lambda: (window.resize(size), window.setVisible(shown)))
+        window.resize(1200, 700)
+        window.show()
+        panel, button = self.open()
+        label = panel.label_errors
+        area = label.parentWidget()
+        while not isinstance(area, QtWidgets.QScrollArea):
+            area = area.parentWidget()
+        deadline = time.monotonic() + 10
+        height, before = 0, -1
+        while (not height or height != before) and time.monotonic() < deadline:
+            notified()  # Its event loop lays the panel out, in several steps.
+            height, before = area.verticalScrollBar().maximum(), height
+        self.assertGreater(height, 0)
+
+        button.click()
+        notified()
+
+        top = label.mapTo(area.viewport(), QtCore.QPoint(0, 0)).y()
+        self.assertGreaterEqual(top, 0)
+        self.assertLessEqual(top + label.height(), area.viewport().height())
+
     def failing_ok(self, panel, button, reason, deferred):
         """Click OK on a profile that fails with ``reason``; the notifications it adds."""
         text = f"Failed to create profile: {reason}"
@@ -483,6 +510,35 @@ class TestCreateProfileOk(ErrorCase):
                     recomputed.assert_not_called()
                     cleared.assert_not_called()
                     self.assertEqual(self.state(), self.before)
+
+
+class TestReadable(ErrorCase):
+    @staticmethod
+    def luminance(color):
+        parts = (color.redF(), color.greenF(), color.blueF())
+        red, green, blue = (part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4 for part in parts)
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    def test_the_errors_are_read_on_the_background_of_any_theme(self):
+        """The backgrounds of the FreeCAD themes; 4.5 is the contrast WCAG asks of a text."""
+        style = self.app.styleSheet()
+        self.addCleanup(self.app.setStyleSheet, style)
+        for ink, paper in (
+            ("#000000", "#fafafa"),
+            ("#000000", "#f0f0f0"),
+            ("#ffffff", "#2d2d2d"),
+            ("#ffffff", "#5a5a5a"),
+        ):
+            with self.subTest(paper=paper):
+                self.app.setStyleSheet(f"QWidget {{ color: {ink}; background-color: {paper}; }}")
+                label = QtWidgets.QLabel("Why")
+                self.addCleanup(label.deleteLater)
+                color_errors(label)
+                label.ensurePolished()
+                color = label.palette().color(label.foregroundRole())
+                self.assertGreater(color.red(), color.blue())  # Still an orange, not the ink of the theme.
+                dark, light = sorted((self.luminance(color), self.luminance(QtGui.QColor(paper))))
+                self.assertGreaterEqual((light + 0.05) / (dark + 0.05), 4.5)
 
 
 class TestAxisText(ErrorCase):
