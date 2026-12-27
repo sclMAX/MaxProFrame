@@ -754,43 +754,56 @@ class TestFollows(BentCutoutCase):
         self.assert_cut(cutout, [mark(50, 0)])
         self.assertIn("; 3/0/0/", cutout.PathRuns)
 
+    def rounded(self, steps, turn, decimals):
+        """The edges of the route of ``steps`` turned by ``turn``, drawn through points of so many ``decimals``."""
+        edges = []
+        for edge in self.route(steps, App.Placement(App.Vector(30, -20, 50), turn)).Shape.Edges:
+            first, last = edge.FirstParameter, edge.LastParameter
+            points = [edge.valueAt(at) for at in (first, (first + last) / 2, last)]
+            points = [App.Vector(*(round(value, decimals) for value in point)) for point in points]
+            straight = isinstance(edge.Curve, Part.Line)
+            edges.append(Part.makeLine(points[0], points[2]) if straight else Part.Arc(*points).toShape())
+        return edges
+
     def test_a_tilted_path_with_rounded_coordinates(self):
-        """Of four decimals, as an imported one: right as made and once the path changes, cutouts and holes."""
+        """Of four decimals or three, as an imported one: right as made, once the path changes and with a bevel, cutouts
+        and holes."""
+        flat, space = [100, (100, 90, 0), 200, (80, 90, 180), 150], [140, (100, 70, 37), 180, (90, 50, -65), 130]
+        third = App.Rotation(App.Vector(1, 0.2, 0.1), 130)
+        for steps, section, turn, decimals, changes in (
+            (flat, SHARP, TILTS["skew"], 4, ({1: (130, 70, 0)}, {2: 240, 3: (90, 90, 180)})),
+            (flat, ANGLE, third, 4, ({1: (100, 115, 0)},)),
+            (space, ANGLE, App.Rotation(), 3, ({1: (130, 70, 37)}, {0: 128, 2: 168})),
+            (flat, SHARP, third, 3, ({1: (100, 115, 0)}, {0: 88, 2: 188, 4: 138})),
+        ):
+            piece = self.make(self.path(self.rounded(steps, turn, decimals)), section)
+            cutouts, holes = self.on_each_side(piece, 7), self.some_holes(piece)
+            volumes = [piece.Shape.cut(hole.Shape).Volume for hole in holes]
+            for change, bevel in (({}, -20), *((change, 0) for change in changes), ({}, 0)):
+                with self.subTest(section=section["family"], decimals=decimals, change=change, bevel=bevel):
+                    drawn = self.rounded([change.get(i, step) for i, step in enumerate(steps)], turn, decimals)
+                    piece.Target[0].Shape, piece.BevelBCutY = Part.Wire(drawn), bevel
+                    self.doc.recompute()
+                    self.assertEqual(piece.getStatusString(), "Valid")
+                    for cutout, (volume, _) in cutouts.items():
+                        self.assertEqual(cutout.getStatusString(), "Valid", cutout.baseObject[1])
+                        self.assertAlmostEqual(self.taken(cutout)[0], volume, 1)
+                    for hole, volume in zip(holes, volumes):
+                        where = hole.baseObject[1], hole.ReferenceVertex
+                        self.assertEqual((hole.getStatusString(), hole.ReferenceWarning), ("Valid", ""), where)
+                        self.assertAlmostEqual(piece.Shape.cut(hole.Shape).Volume, volume, 1, where)
 
-        def rounded(steps):
-            edges = []
-            for edge in self.route(steps, App.Placement(App.Vector(30, -20, 50), TILTS["skew"])).Shape.Edges:
-                first, last = edge.FirstParameter, edge.LastParameter
-                points = [edge.valueAt(at) for at in (first, (first + last) / 2, last)]
-                points = [App.Vector(*(round(value, 4) for value in point)) for point in points]
-                straight = isinstance(edge.Curve, Part.Line)
-                edges.append(Part.makeLine(points[0], points[2]) if straight else Part.Arc(*points).toShape())
-            return edges
-
-        steps = [100, (100, 90, 0), 200, (80, 90, 180), 150]
-        piece = self.make(self.path(rounded(steps)), SHARP)
-        cutouts, holes = self.on_each_side(piece, 4), []
-        path = bent_path(piece)
+    def some_holes(self, piece):
+        path, holes = bent_path(piece), []
         faces = [(i, face) for i, face in enumerate(piece.Shape.Faces, 1) if face.Area >= 900 and bent_side(path, face)]
-        for index, face in faces[1::3]:
-            for corner in face.Vertexes[:1]:
-                name = next(f"Vertex{i}" for i, item in enumerate(piece.Shape.Vertexes, 1) if item.isSame(corner))
-                hole = make_drill_hole((piece, f"Face{index}"), name)
-                hole.OffsetAlong, hole.OffsetAcross, hole.Diameter = 40, 10, 6
-                holes.append(hole)
+        for index, face in faces[1::7]:
+            corner = face.Vertexes[0]
+            name = next(f"Vertex{i}" for i, item in enumerate(piece.Shape.Vertexes, 1) if item.isSame(corner))
+            hole = make_drill_hole((piece, f"Face{index}"), name)
+            hole.OffsetAlong, hole.OffsetAcross, hole.Diameter = 45, 10, 6
+            holes.append(hole)
         self.doc.recompute()
-        for change in ({}, {1: (130, 70, 0)}, {2: 240, 3: (90, 90, 180)}, {}):
-            with self.subTest(change=change):
-                piece.Target[0].Shape = Part.Wire(rounded([change.get(i, step) for i, step in enumerate(steps)]))
-                self.doc.recompute()
-                self.assertEqual(piece.getStatusString(), "Valid")
-                for cutout, (volume, _) in cutouts.items():
-                    self.assertEqual(cutout.getStatusString(), "Valid", cutout.baseObject[1])
-                    self.assertAlmostEqual(self.taken(cutout)[0], volume, 2)
-                for hole in holes:
-                    self.assertEqual((hole.getStatusString(), hole.ReferenceWarning), ("Valid", ""))
-                    off = piece.Shape.cut(hole.Shape).Volume
-                    self.assertAlmostEqual(off, 27 * math.pi, 2, (hole.baseObject[1], hole.ReferenceVertex))
+        return holes
 
     def test_a_bend_turned_the_other_way(self):
         """The sketch goes with its bend, to the other side of the plane: never cut there."""

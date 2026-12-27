@@ -488,3 +488,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   the joints of a path may have. On the way: App.Rotation(a, b) of FreeCAD is not a number for some directions that are
   the same but for the rounding (turn_to); profile_chain.overlap uses it too, told to Curvas. Accepted, in the tutorial: a
   path changed in one step for another one with the same order of straights and bends moves holes and cutouts, Valid.
+- L-T7.15 (fourth pass of gentle-ai-verify, on 61efa48): the section moved is right on both versions, straight pieces have
+  no difference; on paths of 4 decimals 1 false error of 272 and of 3 decimals 17: the faces of the piece were still told
+  with 1e-6. They go now by what the joints of a path may have, and the distances by how far its runs are from square
+  (BentAxis.slack), 1e-3 mm on an exact path. App.Rotation(a, b) in main, measured by Curvas: never not a number with the
+  directions profile_chain.overlap, the trims and the miters give it (0 of 100000 to 160000): nothing to change there.

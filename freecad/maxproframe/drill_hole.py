@@ -76,7 +76,7 @@ def bent_face_vertices(path, piece, face_name):
     face = piece.Shape.getElement(face_name)
     normal, runs, found = face.normalAt(0, 0), path.runs_of(face), {}
     for index, vertex in enumerate(piece.Shape.Vertexes, 1):
-        if _on_plane(face, normal, vertex.Point):
+        if _on_plane(face, normal, vertex.Point, path.slack):
             run = next((run for run in runs if path.holds(run, vertex.Point)), None)
             if run is not None:
                 found[f"Vertex{index}"] = run
@@ -261,7 +261,7 @@ def _side(point, face, axis):
     return 0.0 if abs(shift) <= REFERENCE_TOLERANCE else (1.0 if shift > 0 else -1.0)
 
 
-def _follow_along(face, point, axis, side):
+def _follow_along(face, point, axis, side, slack=0):
     """Point of the vertex of ``face`` the reference vertex at ``point`` slid to along ``axis``, or None.
 
     An end of the piece moved along the profile (a longer or shorter piece, another trim): the vertex is on
@@ -269,7 +269,9 @@ def _follow_along(face, point, axis, side):
     a side, the vertex on the line nearest ``point``.
     """
     on_line = [
-        vertex.Point for vertex in face.Vertexes if (vertex.Point - point).cross(axis).Length <= REFERENCE_TOLERANCE
+        vertex.Point
+        for vertex in face.Vertexes
+        if (vertex.Point - point).cross(axis).Length <= REFERENCE_TOLERANCE + slack
     ]
     if side:
         ends = [candidate for candidate in on_line if _side(candidate, face, axis) == side]
@@ -416,29 +418,29 @@ def _element(elements, name, prefix):
     return None
 
 
-def _resolve_vertex(shape, name, point):
+def _resolve_vertex(shape, name, point, slack=0):
     """The point of vertex ``name`` of ``shape`` when it is at ``point``, else of the nearest vertex at ``point``.
 
     None when no vertex of ``shape`` is at ``point`` any more.
     """
     named = _element(shape.Vertexes, name, "Vertex")
-    if named is not None and named.Point.distanceToPoint(point) <= REFERENCE_TOLERANCE:
+    if named is not None and named.Point.distanceToPoint(point) <= REFERENCE_TOLERANCE + slack:
         return named.Point
     nearest = min(shape.Vertexes, key=lambda vertex: vertex.Point.distanceToPoint(point), default=None)
-    if nearest is not None and nearest.Point.distanceToPoint(point) <= REFERENCE_TOLERANCE:
+    if nearest is not None and nearest.Point.distanceToPoint(point) <= REFERENCE_TOLERANCE + slack:
         return nearest.Point
     return None
 
 
-def _resolve_face(shape, name, normal, point, usable=lambda face: True):
+def _resolve_face(shape, name, normal, point, usable=lambda face: True, slack=0):
     """Face ``name`` of ``shape`` when it is on the reference plane, else the nearest face on it, else None.
 
     Only the faces that are ``usable`` count.
     """
     named = _element(shape.Faces, name, "Face")
-    if named is not None and _on_plane(named, normal, point) and usable(named):
+    if named is not None and _on_plane(named, normal, point, slack) and usable(named):
         return named
-    faces = [face for face in shape.Faces if _on_plane(face, normal, point) and usable(face)]
+    faces = [face for face in shape.Faces if _on_plane(face, normal, point, slack) and usable(face)]
     return min(faces, key=lambda face: face.distToShape(Part.Vertex(point))[0], default=None)
 
 
@@ -714,13 +716,15 @@ class DrillHole(ExtrudedCutout):
         if across or (run.run.bent and run.run.axis.cross(outward).Length > PLACED_TOLERANCE):
             raise FrameForgeException(not_a_side(piece, face_name, not across))
         place = run.place(point)
-        face = _resolve_face(shape, face_name, outward, place, lambda found: path.lay_face(run, found) is not None)
+        face = _resolve_face(
+            shape, face_name, outward, place, lambda found: path.lay_face(run, found) is not None, path.slack
+        )
         laid = path.lay_face(run, face) if face is not None else None
-        vertex = _resolve_vertex(shape, fp.ReferenceVertex, place)
+        vertex = _resolve_vertex(shape, fp.ReferenceVertex, place, path.slack)
         vertex = run.lay(vertex) if vertex is not None and path.holds(run, vertex) else None
         if vertex is None and laid is not None:
             _add_reference_side(fp, _side(point, laid, LAID_AXIS))
-            vertex = _follow_along(laid, point, LAID_AXIS, fp.ReferenceSide)
+            vertex = _follow_along(laid, point, LAID_AXIS, fp.ReferenceSide, path.slack)
         lost = vertex is None or laid is None
         self._warn(fp, translate("MaxProFrame", "The reference vertex changed: check the hole.") if lost else "")
         around = laid or path.lay_face(run, shape)

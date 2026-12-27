@@ -209,12 +209,13 @@ def profile_path_direction(fp, normal):
     return path_direction(normal, profile.Placement.Rotation.multVec(App.Vector(0, 0, 1)))
 
 
-def _on_plane(face, normal, point):
-    """Whether ``face`` is planar, faces along ``normal`` and its plane holds ``point``."""
+def _on_plane(face, normal, point, slack=0):
+    """Whether ``face`` is planar, faces along ``normal`` and its plane holds ``point``. ``slack``: that of a bent piece
+    (BentAxis.slack), whose path may have rounded coordinates."""
     return (
         isinstance(face.Surface, Part.Plane)
-        and face.normalAt(0, 0).getAngle(normal) < SAME_WAY
-        and abs((point - face.CenterOfMass).dot(normal)) <= REFERENCE_TOLERANCE
+        and face.normalAt(0, 0).getAngle(normal) < (PLACED_TOLERANCE if slack else SAME_WAY)
+        and abs((point - face.CenterOfMass).dot(normal)) <= REFERENCE_TOLERANCE + slack
     )
 
 
@@ -406,7 +407,7 @@ def _run_extent(shape, path, run, face):
     laid = []
     if run is not None:
         normal = face.normalAt(0, 0)
-        faces = [other for other in shape.Faces if _on_plane(other, normal, face.CenterOfMass)]
+        faces = [other for other in shape.Faces if _on_plane(other, normal, face.CenterOfMass, path.slack)]
         laid = [found for found in (path.lay_face(run, other) for other in faces) if found is not None]
     if not laid:
         raise FrameForgeException(
