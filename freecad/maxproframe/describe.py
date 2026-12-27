@@ -79,9 +79,9 @@ def describe(
     - "ends": {"A": [...], "B": [...]}, the treatments of each end, from the profile up to this piece. Each has "type"
       and "by" (the object making it): "bevel" ("angle_y", "angle_x": BevelACutY/X or BevelBCutY/X), "miter"
       ("boundary", "angle" from a square cut, "gap", "extend"), "extend_cut" ("boundary", "angle", "gap"), "notch"
-      ("boundary", "gap"), one per trimming boundary. A treatment whose end cannot be read, or a boundary the trim
-      does not cut against (a Notch or an Extend / Cut uses its first one only), goes in "unresolved_treatments"
-      with a "reason";
+      ("boundary", "gap"), one per trimming boundary; at both ends, a notch from one leg of a bent target to
+      another one. A treatment whose end cannot be read, or a boundary the trim does not cut against (a Notch or an
+      Extend / Cut uses its first one only), goes in "unresolved_treatments" with a "reason";
     - "cutouts": {"by", "type", "face", "sketch", "cut_type"} and "holes": {"by", "face", "vertex", "diameter",
       "count", "cut_type"}, from the profile up to this piece.
 
@@ -285,8 +285,10 @@ def trim_angles_by_end(trim):
             continue
         kind = TRIMS[item.TrimmedProfileType][1]
         treatments = _trim_treatments(item)
-        # A Notch or an Extend / Cut cuts against its first boundary only.
-        for entry, at_start, _ in treatments if kind == "miter" else treatments[:1]:
+        if kind != "miter":
+            # A Notch or an Extend / Cut cuts against its first boundary only; a Notch may cut both ends.
+            treatments = [treatment for treatment in treatments if treatment[2] is None] or treatments[:1]
+        for entry, at_start, _ in treatments:
             at_a = at_start is not None and first_is_a is not None and at_start == first_is_a
             angle = round(entry["angle"], 1) if "angle" in entry else "?"
             ends[0 if at_a else 1].append("P" if kind == "notch" else angle)
@@ -314,12 +316,16 @@ def _trim_treatments(item):
                 )
                 for plane in proxy.miter_planes(item)
             ]
-        # The end a Notch or an Extend / Cut moves is the one it does not keep.
-        far_start = proxy.kept_start(item)
         if kind == "extend_cut":
-            entries[0]["angle"] = _number(proxy.extend_cut_plane(item).cut_angle())
+            plane = proxy.extend_cut_plane(item)
+            entries[0]["angle"], starts = _number(plane.cut_angle()), [plane.at_start]
+        else:
+            # The end a Notch cuts is the one it does not keep; both, from one leg of a bent target to another one.
+            kept = proxy.kept_start(item)
+            starts = [True, False] if kept is None else [not kept]
         unused = f"a {item.TrimmedProfileType} cuts against its first boundary only: this one cuts nothing"
-        return [(entries[0], not far_start, None)] + [(entry, None, unused) for entry in entries[1:]]
+        cuts = [({**entries[0]}, at_start, None) for at_start in starts]
+        return cuts + [(entry, None, unused) for entry in entries[1:]]
     except Exception as error:
         return [(entry, None, f"{type(error).__name__}: {error}") for entry in entries]
 

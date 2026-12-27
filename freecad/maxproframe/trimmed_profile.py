@@ -35,15 +35,17 @@ from freecad.maxproframe.miter_geometry import (
     real_stretch,
 )
 from freecad.maxproframe.miter_joints import meeting_pairs
-from freecad.maxproframe.profile import _reach_across
+from freecad.maxproframe.profile import _reach_across, cut_normals
 from freecad.maxproframe.profile_chain import (
     JOIN_GAP,
     Run,
+    _hull,
     bent_problem,
     is_bent,
     is_chain,
     miter_problem,
     overlap,
+    parallel,
     refuse_bent,
     refuse_chain,
 )
@@ -72,14 +74,16 @@ MISSING_ELEMENT_PREFIX = "?"
 # Distance (mm) and angle (radians) within which a face of a target lies on the plane of the face a trim ended on.
 FACE_TOLERANCE = 1e-3
 FACE_ANGLE_TOLERANCE = 1e-5
-# (document name, trim name) -> (target name, face name, point, normal, place, count): the face of its target an Extend
-# Cut ends on, its point and normal in the frame of the path of the profile the target is built on, and on a bent one its
-# BentTarget.place, that frame being then the one at the start of its run (_face_snapshot). Taken from the
-# face its link names when the link is set, on opening and after an Undo or Redo, and from every face found on
-# its plane again, so a face FreeCAD loses or names after another face on the next change is found again.
+# How far (mm) the outline of a section is drawn from its curved sides, to tell what is in it.
+OUTLINE_DEFLECTION = 1e-3
+# (document name, trim name) -> (target name, face name, point, normal, place, numbering): the face of its target an
+# Extend Cut ends on, its point and normal in the frame of the path of the profile the target is built on, and on a bent
+# one its BentTarget.place, that frame being then the one at the start of its run (_face_snapshot). Taken from the face
+# its link names when the link is set, on opening and after an Undo or Redo, and from every face found on its plane
+# again, so a face FreeCAD loses or names after another face on the next change is found again.
 _TARGET_FACES = {}
-# (document name, trim name) -> whether the piece a Notch kept at its last recompute reaches the axis start, so
-# reading its end (cut angles, describe) needs no second crossing test.
+# (document name, trim name) -> whether the piece a Notch kept at its last recompute reaches the axis start (None:
+# neither end, _notch_kept_start), so reading its end (cut angles, describe) needs no second crossing test.
 _NOTCH_KEPT_START = {}
 # Hidden property of an End Miter or an Extend / Cut of a bent piece: what its last recompute worked out
 # (keep_bent_miters).
@@ -255,6 +259,15 @@ class BentTarget:
     def __init__(self, target, body=None):
         self.target, self.profile = target, _profile_of(target)
         self.axis = bent_axis(self.profile)
+        # Of each run, end A to end B: the name of its path edge, what tells that edge whatever its name is (in a sketch
+        # FreeCAD names it g5 and so on, and gives Edge5 to another one when the sketch is edited), and whether it is
+        # bent.
+        source, names = self.profile.Target
+        shape = Part.getShape(source)
+        edges = [(name, "." not in name and shape.getElementMappedName(name) or name) for name in names]
+        # The last run of a closed path is the other half of its first edge.
+        runs = enumerate(self.axis.stretches)
+        self.path = tuple((*edges[run % len(edges)], stretch.run.bent) for run, stretch in runs)
         # From the coordinates of the container of the profile to those.
         first = self.axis.stretches[0]
         own = _container_placement(self.profile).inverse().multiply(_path_frame(self.profile, first))
@@ -274,41 +287,71 @@ class BentTarget:
         return next(run for run, stretch in enumerate(self.axis.stretches) if stretch is located.stretch)
 
     def place(self, face):
-        """(run, kind, path edges) that tells the flat ``face``: the index of its run, its Located.kind and the names of
-        the edges the runs are on."""
+        """(run, kind, path) that tells the flat ``face``: the index of its run, its Located.kind and the ``path`` the
+        runs are on."""
         located = self.axis.locate_face(face.transformed(self.move.inverse().toMatrix()))
-        return self.run_of(located), located.kind, tuple(self.profile.Target[1])
+        return self.run_of(located), located.kind, self.path
 
     def place_now(self, place):
-        """The ``place`` as it is now, when the profile may follow other edges; None when its run is gone."""
+        """The ``place`` as it is now, when the profile may follow other edges; None when its run is gone.
+
+        Its run is on the same edge, whatever its name and its order in the path are now. When that edge is gone, as in
+        a path drawn again, it is the same run only if every edge has the name and is as bent as before: with other
+        names the profile was put on other edges, as FreeCAD tells those of an edited sketch apart.
+        """
         if place is None:
             return None
         run, kind, before = place
-        names = tuple(self.profile.Target[1])
-        if len(names) != len(before):
-            # The last run of a closed path is the other half of its first edge.
-            name = before[run % len(before)]
-            if name not in names:
-                return None
-            run = names.index(name)
-        return run, kind, names
+        _, edge, bent = before[run]
+        same = [at for at, (_, other, _) in enumerate(self.path) if other == edge]
+        if same:
+            run = same[-1 if run else 0]
+        elif [(name, turns) for name, _, turns in before] != [(name, turns) for name, _, turns in self.path]:
+            return None
+        return (run, kind, self.path) if self.path[run][2] == bent else None
 
     def frame(self, place):
         return _target_frame(self.target, self.axis.stretches[place[0]])
 
-    def run_around(self, point):
-        """The index of the run ``point`` is in, the hollow of its section included, or None."""
-        place = self.locate(point)
-        stretch, (section, _, _) = place.stretch, self.profile.Proxy.bent_parts(self.profile)
-        inside = 0 <= place.distance - stretch.start <= stretch.length and any(
-            Part.Face(face.OuterWire).isInside(place.offset, TOLERANCE, True) for face in section.Faces
-        )
-        return self.run_of(place) if inside else None
+    def numbering(self):
+        """What the numbers of the faces of the target hold for: how many there are, and the cuts of its ends, which
+        change their order (Profile._swept_solid)."""
+        cut = next(filter(is_trimmedbody, piece_stack(self.target.getLinkedObject(True))), None)
+        # All of each cut but how far it goes.
+        cuts = [value for index, value in enumerate(getattr(cut, BENT_MITERS, ())) if index % 5 < 4]
+        cuts += [value for normal in cut_normals(self.profile) for value in normal]
+        return len(Part.getShape(self.target).Faces), tuple(round(value, 6) for value in cuts)
+
+    def leg_of(self, point):
+        """The indexes of the runs that are the leg ``point`` is in; empty when it is in none.
+
+        It is in a leg when it is within the outline of its section, what is hollow or open of it included: the path of
+        a channel is in its opening. The leg is every run that holds the point, two where they meet, and the straight
+        ones in line with them, as the two halves of the edge a closed path starts in.
+        """
+        point, stretches, leg = self.move.inverse().multVec(point), self.axis.stretches, set()
+        edges = [edge for face in self.axis.section.Faces for edge in face.OuterWire.Edges]
+        corners = _hull({(at.x, at.y) for edge in edges for at in edge.discretize(Deflection=OUTLINE_DEFLECTION)})
+        for run, stretch in enumerate(stretches):
+            distance = stretch.distance_of(point)
+            at = stretch.frame_at(distance).inverse().multVec(point)
+            if -JOIN_GAP <= distance - stretch.start <= stretch.length + JOIN_GAP and all(
+                (u2 - u1) * (at.y - v1) - (v2 - v1) * (at.x - u1) >= -JOIN_GAP * math.hypot(u2 - u1, v2 - v1)
+                for (u1, v1), (u2, v2) in zip(corners, corners[1:] + corners[:1])
+            ):
+                leg.add(run)
+        joints = list(zip(range(len(stretches)), range(1, len(stretches))))
+        joints += [(len(stretches) - 1, 0)] if self.axis.closed else []
+        for a, b in (*joints, *joints[::-1], *joints):  # Both ways, and past where a closed path starts.
+            one, other = stretches[a].run, stretches[b].run
+            if (a in leg) != (b in leg) and not one.bent and not other.bent and parallel(one.ahead, other.ahead):
+                leg |= {a, b}
+        return leg
 
 
 def _face_snapshot(target, face):
-    """(point, normal, place, count) of the flat ``face`` of ``target`` in the frame of the profile ``target`` is built
-    on; on a bent one, in that of the run its BentTarget.place tells. ``count``: how many faces ``target`` has."""
+    """(point, normal, place, numbering) of the flat ``face`` of ``target`` in the frame of the profile ``target`` is
+    built on; on a bent one, in that of the run its BentTarget.place tells, with its BentTarget.numbering."""
     bent = BentTarget.of(target)
     place = None if bent is None else bent.place(face)
     frame = (_target_frame(target) if bent is None else bent.frame(place)).inverse()
@@ -316,7 +359,7 @@ def _face_snapshot(target, face):
         frame.multVec(face.CenterOfMass),
         frame.Rotation.multVec(face_normal(face)),
         place,
-        len(Part.getShape(target).Faces),
+        None if bent is None else bent.numbering(),
     )
 
 
@@ -761,11 +804,10 @@ class TrimmedProfile:
         # Which end is far, and whether the target crosses, come from the real target: the gap only moves the cut.
         kept_start = self._notch_kept_start(fp, member, target_shape)
         _NOTCH_KEPT_START[(fp.Document.Name, fp.Name)] = kept_start
-        far_section = member.section_at(kept_start)
-        bent, ends = BentTarget.of(target, body), [member.end(at_start)[2] for at_start in (True, False)]
-        if bent is not None and None not in map(bent.run_around, ends):
-            # From one leg of the target to another one: what is between them stays.
-            far_section = Part.Vertex((ends[0] + ends[1]) * 0.5)
+        if kept_start is None:
+            far_section = Part.Vertex((member.end(True)[2] + member.end(False)[2]) * 0.5)
+        else:
+            far_section = member.section_at(kept_start)
         cutter = in_frame_of(body, target, self._notch_cutter(fp, target))
         pieces = BOPTools.SplitAPI.slice(body_shape, [cutter], mode="Split").Solids
         kept = min(range(len(pieces)), key=lambda index: pieces[index].distToShape(far_section)[0], default=None)
@@ -981,8 +1023,8 @@ class TrimmedProfile:
         if bent is None:
             return plane, lambda face: True, lambda named: named and (named, subs[0], False)
         # FreeCAD may name another of its faces in the link; their order is that of the runs and of the sides of the
-        # section (Profile._swept_solid), so a new size leaves each one its number.
-        same = target.getSubObject(kept[1]) if len(Part.getShape(target).Faces) == kept[5] else None
+        # section (Profile._swept_solid), so a new size leaves each one its number while its ends are cut as they were.
+        same = target.getSubObject(kept[1]) if bent.numbering() == kept[5] else None
         same = (same, kept[1], True) if is_flat_face(same) and bent.place(same) == place else None
         return plane, lambda face: bent.place(face) == place, lambda named: same
 
@@ -1040,24 +1082,29 @@ class TrimmedProfile:
         return (chosen if choosable and chosen is not None else far_start), choosable
 
     def kept_start(self, fp):
-        """Whether the piece kept by ``fp`` reaches the axis start, read as ``execute`` does.
+        """Whether the piece kept by ``fp`` reaches the axis start, read as ``execute`` does; None when a Notch cuts
+        both ends (_notch_kept_start).
 
         Unlike ``kept_end``, a Notch reuses the end its last recompute kept, else runs the crossing test only for a
         chosen end: a recompute reads it.
         """
         if fp.TrimmedProfileType == "Extend Cut":
             return self.kept_end(fp)[0]
-        kept = _NOTCH_KEPT_START.get((fp.Document.Name, fp.Name))
-        if kept is not None:
-            return kept
+        key = (fp.Document.Name, fp.Name)
+        if key in _NOTCH_KEPT_START:
+            return _NOTCH_KEPT_START[key]
         body, target = fp.TrimmedBody, fp.TrimmingBoundary[0][0]
         return self._notch_kept_start(fp, self._miter_member(body), in_frame_of(body, target, target.Shape))
 
     def _notch_kept_start(self, fp, member, target_shape):
         """Whether the piece a Notch keeps reaches the axis start; only a chosen end needs the crossing test.
 
+        None for a body from one leg of a bent target to another one: what is between them stays, cut at both ends.
         ``target_shape`` is the target in the coordinates of the container of the body.
         """
+        bent = BentTarget.of(fp.TrimmingBoundary[0][0], fp.TrimmedBody)
+        if bent is not None and all(bent.leg_of(member.end(at_start)[2]) for at_start in (True, False)):
+            return None
         chosen = self._chosen_far_start(fp)
         if chosen is not None and self._target_crosses(member, target_shape):
             return chosen
@@ -1123,19 +1170,21 @@ class TrimmedProfile:
 
         The end nearest the plane along its run moves; of two as near, the one nearest the target, then end A. KeepEnd
         can choose while the plane crosses the lines of both ends, as on a straight piece, and also when the other end
-        can end on the plane too: both legs of a U may look at one target.
+        can end on the plane too: both legs of a U may look at one target. The end it chose does not go to the other one
+        when the target moves: MiterError when that end meets no flat face of the target any more.
         """
-        planes, into, error = [None, None], [math.inf, math.inf], None
+        planes, into, error, missed = [None, None], [math.inf, math.inf], None, [None, None]
         ends = [member.end(at_start)[1:] for at_start in (True, False)]
         for index, (inward, centroid) in enumerate(ends):
             try:
                 origin, normal = plane_seen_from(index == 1)
-                if abs(normal.dot(inward)) < TOLERANCE:
-                    raise MiterError(
-                        translate("MaxProFrame", "Extend / Cut: the target plane is parallel to the profile axis.")
-                    )
             except MiterError as problem:
-                error = problem
+                error = missed[index] = problem
+                continue
+            if abs(normal.dot(inward)) < TOLERANCE:
+                error = MiterError(
+                    translate("MaxProFrame", "Extend / Cut: the target plane is parallel to the profile axis.")
+                )
                 continue
             planes[index] = origin, normal
             into[index] = (origin - centroid).dot(normal) / normal.dot(inward)
@@ -1147,8 +1196,11 @@ class TrimmedProfile:
             far_start = gaps[0] > gaps[1] + MOVED_TOLERANCE
         other = 0 if far_start else 1
         choosable = into[other] < member.ends[other].straight or 0 < min(into) and max(into) < math.inf
-        if choosable and chosen == (not far_start):
-            far_start = not far_start
+        if chosen == (not far_start):
+            if missed[other] is not None:
+                raise missed[other]
+            if into[other] < math.inf:
+                far_start, choosable = not far_start, True
         return far_start, *planes[1 if far_start else 0], choosable
 
     def _target_crosses(self, member, target_shape):
@@ -1186,11 +1238,11 @@ class TrimmedProfile:
     def _crossed_face(self, member, target, far_start, shape, bent):
         """(point, normal) of the flat face of ``shape`` (of ``target``) the axis crosses first, seen from the far end.
 
-        Of a target that is ``bent`` (BentTarget), ahead of the far end and not on the run that end is in; MiterError
-        when the axis meets a curved face of a bend before it.
+        Of a target that is ``bent`` (BentTarget), ahead of the far end and not on the leg that end is in (leg_of);
+        MiterError when the axis meets a curved face of a bend of another one before it.
         """
         far, axis = member.far_point(not far_start), member.end(not far_start)[1]
-        crossed, around = [], None if bent is None else bent.run_around(far)
+        crossed, leg = [], None if bent is None else bent.leg_of(far)
         for face in shape.Faces:
             if not is_flat_face(face):
                 continue
@@ -1202,15 +1254,22 @@ class TrimmedProfile:
             crossing = far + axis * (normal.dot(point - far) / along)
             if bent is not None and (crossing - far).dot(axis) >= 0:
                 continue
-            if face.isInside(crossing, CROSSING_TOLERANCE, True) and (bent is None or bent.place(face)[0] != around):
+            if face.isInside(crossing, CROSSING_TOLERANCE, True) and (bent is None or bent.place(face)[0] not in leg):
                 crossed.append(((crossing - far).Length, point, normal))
         if bent is not None:
             box = shape.BoundBox
-            sight = min([length for length, *_ in crossed], default=box.DiagonalLength + (box.Center - far).Length)
-            sight = Part.makeLine(far, far - axis * sight)
+            nearest = min([length for length, *_ in crossed], default=box.DiagonalLength + (box.Center - far).Length)
+            sight = Part.makeLine(far, far - axis * nearest)
             for face in shape.Faces:
-                gap, (at, *_), _ = face.distToShape(sight) if not is_flat_face(face) else (math.inf, (None,), None)
-                if gap < CROSSING_TOLERANCE and bent.locate(at[0]).stretch.run.bent:
+                if is_flat_face(face):
+                    continue
+                gap, points, _ = face.distToShape(sight)
+                at = min((at for at, _ in points), key=lambda at: (at - far).Length)
+                # Where a bend starts, its curved side and the flat one of the straight run are met at once.
+                if gap >= CROSSING_TOLERANCE or crossed and (at - far).Length > nearest - CROSSING_TOLERANCE:
+                    continue
+                place = bent.locate(at)
+                if place.stretch.run.bent and bent.run_of(place) not in leg:
                     raise MiterError(
                         translate(
                             "MaxProFrame",
