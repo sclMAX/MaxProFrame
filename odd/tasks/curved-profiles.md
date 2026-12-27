@@ -450,3 +450,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   they are others, also when a straight profile becomes a chain; picking the face of the hole again, or OK in the panel of
   the cutout, places it. It closes R3-reference-run-index-drift of L-T7.3 too. Nothing is written on straight pieces.
   RED before; GREEN 379 tests on stable and weekly.
+- L-T7.8 (gentle-ai-verify of T7d on 11109a2): straight pieces of documents saved with v1.17.4, 0 differences in names,
+  links, shapes and lengths on stable and weekly; 54 random cutouts on bent pieces right to its own arithmetic. Blocking,
+  fixed: a bevel set after a cutout moved the sides of that end to the last places of the face order, and 6 of 8 cutouts
+  cut nothing: _swept_solid leaves them in their places, and a cutout whose face is another side now is in error
+  (side_changed); a pattern of a sketch with shapes in two runs carried one of them wrong: refused. Also a Link to a bent
+  piece is refused with its message again. Left, as on straight pieces: a path that becomes vertical turns the section and
+  what is attached to it; a Profile Pattern along an edge of a bent piece may take a parallel edge after a path change.
