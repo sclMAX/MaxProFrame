@@ -359,3 +359,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   that closes a U gives two. 20 new tests, RED on the code before; GREEN on stable and weekly, with 930 tests of miters,
   trims, lists and chains. Decided: an extended end leaves out its bevel and its negative offset. Still refused: a loop
   with itself, fingers, tabs, folding, a single arc, an end in a bend.
+- L51 (T5b, native review, reliability lens): R3-deleted-boundary-lists fixed (6752fc1): once the piece it was mitered
+  against is deleted a bent piece keeps its cut, but the lists read it as square (0.0 for 32.5), and a miter over it undid
+  the lower cut; it is now a piece in error with its last angles. Approved. CI on 7c390fb: stable shard 3/5 and weekly 1/4
+  ran out of time with no failing test (455 and 514 s of tests); stable goes to 6 shards and weekly to 5.
