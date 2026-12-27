@@ -60,7 +60,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   route=worker; commit=f4fc802 (review approved, CI green) + bb4250c + (L30
   commit; verify pending)
 - T4b [S7, S8, S9] before the merge of PR #236: a profile on ONE arc is refused by the tools that follow a straight axis,
-  as a chain is (L41). route=worker; commit=see git log "T4b" (review and CI pending)
+  as a chain is (L41). route=worker; commit=c977121 (review approved, CI green)
 - T5 [S7] (own PR) shared base bent_axis (end, locate, carry), then bevels and End Miter at the straight ends of a bent
   piece; end cuts in Length, cut angles, describe and the identity of the lists. route=tbd; commit=
 - T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
@@ -327,7 +327,12 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   same hole is one ID wherever the piece is; 58 cases from 0.8 to 12 m, 8 placements each. A link whose object or file is
   gone is listed and named. In error, named once and never grouped: pieces without a shape or never recomputed, a Folded
   Bar with a tube in error, a trim without boundary, a cutout without sketch, a custom section that is gone. One sheet for
-  both lists is a ValueError. GREEN 83 bent list tests on stable and weekly, 185 list tests. Left: three or more holes
-  with equal volume, center and second moments share an ID; a Link to a face; Populate IDs takes 0.3 s per bent pipe with
+  both lists is a ValueError. GREEN 83 bent list tests on stable and weekly, 185 list tests. Left: a Link to a face; Populate IDs takes 0.3 s per bent pipe with
   a hole (125 s for 400), to look at in T7, when Drill Hole takes bent pieces; straight pieces with a hole on a corner may
   get two IDs (2 of 7 placements), as before.
+- L46 (native reviews of T4b and of the T4 final pass, reliability lens): T4b approved; its notes for T7: a cutout whose
+  attached sketch loses its side is only Touched, the Cutout panel with a pattern on an arc and the "?" angle have no
+  test. T4: R3-001, the tolerance on how the cuts sit came from all of them together, so two slots far apart, turned a
+  quarter, shared an ID; each cut is compared by itself now, which also tells three holes turned over apart. RED
+  ['1', '1', '1'], GREEN 84 stable and 48 weekly; approved. T1 to T4b are ready to merge as PR #236 (L42); T5 to T7 follow
+  in their own PRs.
