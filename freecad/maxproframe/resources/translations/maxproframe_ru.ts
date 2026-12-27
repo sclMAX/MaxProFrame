@@ -2064,6 +2064,22 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Вырез / Отверстие: один из вырезов выходит за конец своего прямого участка или изгиба: проверьте количество и шаг.</translation>
     </message>
     <message>
+        <source>Cutout / Hole: the path of {} has other straights and bends now. Double-click the cutout, check where it is and press OK.</source>
+        <translation>Вырез / Отверстие: у траектории {} теперь другие прямые участки и изгибы. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the sketch cuts nothing of {}: check where it is.</source>
+        <translation>Вырез / Отверстие: эскиз ничего не вырезает из {}: проверьте, где он находится.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again.</source>
+        <translation>Отверстие: у траектории {} теперь другие прямые участки и изгибы. Выберите грань и вершину отверстия заново.</translation>
+    </message>
+    <message>
+        <source>Straights and bends of the bent piece when this was placed on it, from its end A</source>
+        <translation>Прямые участки и изгибы гнутой детали в момент размещения на ней, начиная с её конца A</translation>
+    </message>
+    <message>
         <source>Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.</source>
         <translation>Отверстие: одно из отверстий выходит за конец своего прямого участка или изгиба: проверьте смещения и массив.</translation>
     </message>
