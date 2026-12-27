@@ -279,3 +279,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L38 (2026-12-26): PR #240 (odd/tasks/rewritten-lists.md) merged to main as c7dc372 and into this branch: the bends are
   cells of the list like any other, bends_column is gone, and the sheet findings of L29 (B3, B4, F1) hold with its rule:
   their tests are enabled. 164 list tests OK on stable 1.1.4.
+- L39 (gentle-ai-verify on ba03d8f, T4; CI green, run 52023882165): 3519 random pairs, 0 disagreements with a superposition
+  of the solids; counts and lengths exact; 336 rewrites and 12606 cells of straight-only lists right; 400 pieces about 1 s.
+  Blocking: X1 the two hands of a long bent bar with a small hole share an ID (tolerance relative to the whole bar); X2 a
+  link whose object is gone stops the lists (also on origin/main). Follow-ups taken in the final pass: Folded Bars in
+  error, pieces never recomputed, trims and cutouts without their data, pattern copies named once each and lost copies,
+  corner holes that split a face, an empty shape under a cutout; and those of L37 and of the review of the merge
+  (lineage review-eb3f4e5f1bc56480, approved): a straight custom profile without its section, one sheet for both lists.
+  Native review of T3e (lineage review-ae2509465a6b2ea0): open, its reviewers passed the 120 s first-output bound twice.
