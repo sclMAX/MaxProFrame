@@ -66,8 +66,11 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   approved), and the fixes of L49
 - T5b [S7] (same PR) End Miter with a bent piece as body and as boundary, at its straight ends. route=worker; commit=bf91e66, 6752fc1
   and the fixes of L52
-- T6 [S8] (own PR) trims, Extend Cut and Notch with a bent body or a bent target; trimmed bent pieces in the lists.
-  route=tbd; commit=
+- T6a [S8, S4] (branch feat/bent-trims, own PR) Extend / Cut with a bent piece as the body, at its straight ends: the plane
+  is one more cut of the end bar (as the miters of T5b); its Length, angles, Ends mark, IDs and describe. route=worker;
+  commit=
+- T6b [S8] (same PR) a bent piece as the target of Extend / Cut and Notch (flat faces of straight runs and the flat sides of
+  a bend), and as the body of Notch. route=worker; commit=
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
   neutral axis; the curved inner and outer faces later. route=tbd; commit=
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
@@ -376,3 +379,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   feat/bent-holes (its bent_axis, carry and locate, 2d86e93, are the shared base for T6), E2 in feat/error-popups. Every
   branch adds its own texts to the .ts files; the .qm files are built again on a rebase. T6 stays here: a trim of a bent
   piece must leave its own Length, which T7's cutouts read.
+- L54 (2026-12-27): the user approved merging PR #241 and then PR #243, each with a green CI. T6 starts from 75c3468 plus
+  2d86e93 (cherry-pick -x). Following L42 ("No por ahora: pedir un tramo recto"), a trim that would leave an end of a bent
+  piece in a bend is refused with both lengths, as bevels and miters are.
