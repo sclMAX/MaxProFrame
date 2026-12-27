@@ -22,7 +22,7 @@ Order: Specs, Tasks, Log.
 - E2 [S4, S5] pop-ups that only inform follow the same rule, tool by tool. Branch feat/error-popups, own PR.
   - E2a [S4, S5] the shared helper in error_messages.py and the three pop-ups of Create Profile. route=worker; commit=see git log "E2a"
   - E2b [S4, S5] the library manager and the profile editor, after E2a. route=worker; commit=see git log "E2b"
-  - E2c translations and CHANGELOG, once, after rebasing on the merge of PR #241. route=parent; commit=
+  - E2c translations and CHANGELOG, once, after rebasing on the merge of PR #241. route=parent; commit=see git log "E2c"
 - E3 [S6] Create Profile keeps working after an OK that failed. Branch fix/create-profile-after-failed-ok, own PR.
   route=inline; commit=see git log "E3"
 
@@ -73,3 +73,5 @@ Order: Specs, Tasks, Log.
 - L15 (E3) RED 19 tests with 5 failures and 5 errors. GREEN on the 27 modules that use the panel: 276 tests on the weekly;
   on stable 275, and the one left was a race of the test helper notified(), also on main: a slow OK leaves the Report view
   text posted behind its timer. Reproduced with a delay, fixed in the helper.
+- L16 (E2c) The six texts of L11 are out of both catalogs, nothing on main used them; no new texts. The CHANGELOG has a line
+  for E2 and one for E3. E3 is merged (PR #247). The catalogs keep many older unused texts, out of this scope.
