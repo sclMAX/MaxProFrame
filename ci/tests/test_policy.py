@@ -1317,6 +1317,17 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]", trigger)
         self.assertIn("    branches:\n      - main", trigger)
 
+    def test_docs_job_counts_match_the_matrices(self):
+        """docs/ci.md states the jobs of a ready pull request and of a push to main."""
+        docs = (REPO_ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
+        ready = self._targets_outputs(event="pull_request", draft="false")
+        shards, gates = len(ready["matrix"]), len(ready["gates"])
+        # `targets`, `format` and `policy` are the other three; `targets` ends before the shards start.
+        self.assertIn(f"A ready pull request has {shards + 3 + gates} jobs: {shards} shards", docs)
+        self.assertIn(f"At most {shards + 2} of them run at the same time", docs)
+        pushed = len(self._targets_outputs(event="push")["matrix"])
+        self.assertIn(f"ask for {pushed + 2} at the same time ({pushed} shards", docs)
+
     def test_workflow_single_shard_target_keeps_one_job(self):
         stable = dict(load_targets()["stable"], shards=1)
         outputs = self._targets_outputs({"stable": stable})
