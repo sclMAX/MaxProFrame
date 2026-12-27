@@ -23,7 +23,7 @@ from freecad.maxproframe._utils import (
     resolve_object,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
-from freecad.maxproframe.profile import bent_path, cut_normals, cut_slope, section_shift
+from freecad.maxproframe.profile import EndCuts, bent_path, cut_normals, cut_slope, section_shift
 from freecad.maxproframe.section_outline import build_section_face
 from freecad.maxproframe.trimmed_profile import BentMember, face_normal, in_frame_of
 from freecad.maxproframe.version import __version__ as ff_version
@@ -40,6 +40,8 @@ BEND_TOLERANCE = 0.05
 # 6e-4 mm and 9e-5.
 CUT_DISTANCE = 0.05
 CUT_VOLUME_TOLERANCE = 1e-3
+# The same of what a Notch takes off: that of one pipe into another one differs by 1.4e-3 as the piece is turned.
+NOTCH_VOLUME_TOLERANCE = 5e-3
 # A bent profile has one of these properties, or the other.
 BEND_NAMES = {"BendRadius", "BendRadii"}
 # What the section of a profile is built from.
@@ -313,15 +315,11 @@ def same_measures(a, b):
 
 
 def bent_profile(obj):
-    """The bent profile the piece ``obj`` is, or is made from by cutouts, drill holes, End Miters and Extend / Cuts
-    only; else None.
-
-    A Notch of a bent profile is not told as bent yet (curved profiles T6b).
-    """
+    """The bent profile the piece ``obj`` is, or is made from by cutouts, drill holes and trims; else None."""
     if not (is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj)):
         return None
-    *cuts, profile = piece_stack(obj)
-    if not is_profile(profile) or any(is_trimmedbody(piece) and piece.TrimmedProfileType == "Notch" for piece in cuts):
+    *_, profile = piece_stack(obj)
+    if not is_profile(profile):
         return None
     return profile if BEND_NAMES.intersection(profile.PropertiesList) else None
 
@@ -449,8 +447,10 @@ class Reading:
     about its path from the plane of each bend to that of the next one (0: a U, 180: an S); ``section``: the outline as
     it sits in the first bend, X to its center and Y along its axis; ``cuts``: the planes of the
     near end and those of the far one, each as the mm it goes further per mm across the section, as it sits there
-    (x + iy; 0 for a square cut), and the mm it is past the first one on the neutral axis; ``axes``: to the center of
-    that bend, along its axis and ahead, where it starts, in the coordinates of the container of the piece.
+    (x + iy; 0 for a square cut), and the mm it is past the first one on the neutral axis; ``notches``: the _moments of
+    what is missing at the near end and at the far one up to those planes, where no plane tells it, from the neutral
+    axis there; ``axes``: to the center of that bend, along its axis and ahead, where it starts, in the coordinates of
+    the container of the piece.
     """
 
     lengths: list
@@ -458,6 +458,7 @@ class Reading:
     twists: list
     section: tuple
     cuts: tuple
+    notches: tuple
     axes: tuple
 
 
@@ -519,15 +520,33 @@ def bent_shape(obj):
 
 
 def bent_cuts(obj):
-    """[(slope, past)] (profile._bar_maker) of the planes that cut each end, A and B, of the bent piece ``obj`` before it
-    is bent: its bevel, or what its trims leave."""
+    """What cuts each end, A and B, of the bent piece ``obj`` before it is bent, its bevel or what its trims leave: the
+    planes [(slope, past)] (profile.EndCuts), and the solids of _notched_end where a Notch leaves more than planes."""
     profile = bent_profile(obj)
-    cuts = [[(cut_slope(normal), 0.0)] for normal in cut_normals(profile)]
-    if is_trimmedbody(obj):
-        member = BentMember(obj)
+    cuts = [([(cut_slope(normal), 0.0)], []) for normal in cut_normals(profile)]
+    trim = next(filter(is_trimmedbody, piece_stack(obj)), None)  # Also under drill holes.
+    if trim is not None:
+        member = BentMember(trim)
         for at in member.miters:
-            cuts[at] = _end_planes(member.end_bar(at), 1 if at else -1)
+            bar, way = member.end_bar(at), 1 if at else -1
+            planes = _end_planes(bar, way)
+            cuts[at] = _notched_end(member, at, bar, planes) if member.miters[at].notches else (planes, [])
     return cuts
+
+
+def _notched_end(member, at, bar, planes):
+    """(planes, solids) of the notched end ``at`` of the BentMember ``member``, whose end_bar is ``bar``: its ``planes``
+    alone when they leave that solid, else a square cut at its tip and the solids missing up to it. Both are told by the
+    solid that is left, however it was made."""
+
+    def cut(planes):
+        return member.end_bar(at, {at: EndCuts(tuple(planes), True)})
+
+    if planes and math.isclose(cut(planes).Volume, bar.Volume, rel_tol=SHAPE_TOLERANCE):
+        return planes, []
+    box = bar.optimalBoundingBox(False)
+    tip = [(0j, box.ZMax if at else -box.ZMin)]
+    return tip, cut(tip).cut(bar).Solids
 
 
 def _end_planes(bar, way):
@@ -673,11 +692,13 @@ def _read_bends(obj, runs, bends, cuts, outline, area, middle, center):
     # The cuts are about the path: the bar goes from one to the other on its neutral axis, wherever the path is.
     shift = section_shift(obj)
     center = complex(shift.x, shift.y) + middle + mirrored(center - middle)
-    ends = []
-    for end, planes in zip((0, -1), cuts):
+    ends, notched = [], []
+    for end, (planes, solids) in zip((0, -1), cuts):
         far = [past + (slope.conjugate() * center).real for slope, past in planes]
         straights[end] += min(far)
         ends.append([(slope, past - min(far)) for (slope, _), past in zip(planes, far)])
+        out = 1 if end else -1
+        notched.append((solids, App.Vector(center.real, center.imag, out * min(far)), App.Vector(0, 0, out)))
 
     def reading(way, inward, axes):
         turn = cmath.rect(1, -math.radians(inward))
@@ -692,7 +713,12 @@ def _read_bends(obj, runs, bends, cuts, outline, area, middle, center):
         lengths = [*straights[::way], *radii, *developed, sum(straights) + sum(developed)]
         section = _placed(outline, lambda point: across(mirrored(point)))
         cuts = tuple([(across(slope), past) for slope, past in planes] for planes in ends[::way])
-        return Reading(lengths, list(angles), twists, section, cuts, axes)
+        # As ``across`` turns the points of a section, and out of the bar.
+        places = [App.Vector(turn.real, -turn.imag, 0), App.Vector(turn.imag, turn.real, 0) * way]
+        notches = tuple(
+            [_moments(solid, tip, (*places, out)) for solid in solids] for solids, tip, out in notched[::way]
+        )
+        return Reading(lengths, list(angles), twists, section, cuts, notches, axes)
 
     return BentShape(bends, area, (reading(1, inwards[0], axes[0][0]), reading(-1, inwards[-1], axes[-1][1])))
 
@@ -732,6 +758,7 @@ def bend_matches(a, b):
         and near(ours.angles, theirs.angles)
         and all(abs(_turn(x - y)) < BEND_TOLERANCE for x, y in zip(ours.twists, theirs.twists))
         and all(map(same_planes, ours.cuts, theirs.cuts))
+        and all(_same_solids(*pair, NOTCH_VOLUME_TOLERANCE) for pair in zip(ours.notches, theirs.notches))
         and same_outline(ours.section, theirs.section)
     ]
 
@@ -744,10 +771,19 @@ def same_bends(a, b):
     return a is None and b is None
 
 
+def _moments(solid, origin, axes):
+    """(volume, center from ``origin``, mm; second moments by volume about its own center, mm2) of ``solid`` on ``axes``."""
+    pairs = itertools.combinations_with_replacement(axes, 2)
+    return (
+        solid.Volume,
+        [(solid.CenterOfMass - origin).dot(axis) for axis in axes],
+        [first.dot(solid.MatrixOfInertia.multVec(second)) / solid.Volume for first, second in pairs],
+    )
+
+
 def cut_moments(obj, bends):
     """What the cutouts and drill holes of the bent piece ``obj``, of ``bent_shape`` ``bends``, take off, read from each
-    end of the piece: [(volume, center from that of the bare piece, mm; second moments by volume about its own center,
-    mm2)] of each solid. None when they take nothing off.
+    end of the piece: the _moments of each solid from the center of the bare piece. None when they take nothing off.
 
     On the axes of the first bend and, turned end for end, on those of the last one: a piece and its mirror image have
     different ones. Measured on the solids taken off, not as the bare piece less the finished one: a small hole is lost
@@ -758,18 +794,7 @@ def cut_moments(obj, bends):
     solids = profile.Shape.cut(in_frame_of(profile, obj, obj.Shape)).Solids
     if not solids:
         return None
-    pairs = list(itertools.combinations_with_replacement(range(3), 2))
-    return [
-        [
-            (
-                solid.Volume,
-                [(solid.CenterOfMass - middle).dot(axis) for axis in axes],
-                [axes[i].dot(solid.MatrixOfInertia.multVec(axes[j])) / solid.Volume for i, j in pairs],
-            )
-            for solid in solids
-        ]
-        for axes in (reading.axes for reading in bends.readings)
-    ]
+    return [[_moments(solid, middle, reading.axes) for solid in solids] for reading in bends.readings]
 
 
 def same_cuts(a, b, ways):
@@ -779,8 +804,9 @@ def same_cuts(a, b, ways):
     return any(_same_solids(a[0], b[way]) for way in ways)
 
 
-def _same_solids(ours, theirs):
-    """Whether each solid of one reading of ``cut_moments`` is one of the other: the same volume, place and way it sits.
+def _same_solids(ours, theirs, volume_tolerance=CUT_VOLUME_TOLERANCE):
+    """Whether each solid of one reading of ``cut_moments`` is one of the other: the same volume (within the share
+    ``volume_tolerance``), place and way it sits.
 
     One by one: cuts far apart would hide in their common moments how each one sits.
     """
@@ -794,7 +820,7 @@ def _same_solids(ours, theirs):
         reach = 2 * CUT_DISTANCE * math.sqrt(max(map(abs, second)))
         for other in left:
             if (
-                math.isclose(volume, other[0], rel_tol=CUT_VOLUME_TOLERANCE)
+                math.isclose(volume, other[0], rel_tol=volume_tolerance)
                 and near(center, other[1], CUT_DISTANCE)
                 and near(second, other[2], reach)
             ):

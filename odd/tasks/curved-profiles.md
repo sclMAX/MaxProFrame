@@ -442,3 +442,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.5 (2026-12-27, the user's OK to merge the work on bent pieces, given to the Orquestador: "ok pare mergear todo"):
   PR #246 goes in with T7a to T7c, its docs and its CHANGELOG entry, once green; T7d follows in a branch and PR of its
   own. main merged twice (a9457c8 with #241, ee1a69b): 173 tests of miters and holes on stable and weekly on the first.
+- L61 (T6c, gentle-ai-worker): a Notch of a bent body cuts its end run as a straight bar; the solid it takes off is kept in
+  the hidden property BentNotches, beside BentMiters, in the frame of its end, and later trims, the lists and copies read
+  it. The end whose straight run the target crosses is notched; KeepEnd chooses when both are crossed. A notch that leaves
+  only flat cuts is the same piece as those cuts; what notches take off is compared within 0.5 % of volume (the same
+  notch of a pipe differed by 0.14 % when turned). 22 new tests, RED on the code before; GREEN on stable and weekly, with
+  918 tests of its neighbours. Left: a hole on a notched pipe is still compared within 0.1 %; still refused: an arc alone,
+  a loop into itself, a closed path, an end in a bend, a Link.

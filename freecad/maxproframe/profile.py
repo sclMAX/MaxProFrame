@@ -1,5 +1,6 @@
 import cmath
 import math
+from typing import NamedTuple
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -392,12 +393,32 @@ def _reach_across(section, slope):
     return turned.optimalBoundingBox(False).XMax * abs(slope)
 
 
+class EndCuts(NamedTuple):
+    """What the trims of a bent piece leave of the straight bar at one of its ends (_bar_maker).
+
+    ``planes`` ((slope, past), ...): cuts past the end by ``past`` mm on the path and by ``slope`` (cut_slope) across the
+    section. ``extended``: the bar goes on to them, and its bevel there is not cut. ``notches``: the solids that Notches
+    take off it, Z 0 at the end.
+    """
+
+    planes: tuple = ()
+    extended: bool = False
+    notches: tuple = ()
+
+
+def cut_too_deep(obj, name, depth, straight):
+    """Why the end ``name`` of the bent profile ``obj``, with ``straight`` mm of straight, takes no cut of ``depth`` mm."""
+    return translate(
+        "MaxProFrame",
+        "{}: the cut at end {} goes {} mm into the piece, which has {} mm of straight there: "
+        "an end is cut on a straight run only, make it longer",
+    ).format(obj.Label, name, f"{depth:g}", f"{straight:g}")
+
+
 def _bar_maker(section, turns, size, corner, miters=None):
     """bar(low, high, *ends): ``section`` along a straight bar, Z ``low`` to ``high``, with the cuts of ``ends`` (0: A,
-    1: B): the bevels ``turns`` (as _bevel_box takes them, with ``size`` and ``corner``), and the ``miters``.
-
-    These are {end: ([(slope, past)], extended)}: planes past the end by ``past`` mm on the path and by ``slope``
-    (cut_slope) across the section. ``extended``: the bar goes on to them, and its bevel there is not cut.
+    1: B): the bevels ``turns`` (as _bevel_box takes them, with ``size`` and ``corner``), and the ``miters``, {end:
+    EndCuts}.
     """
     miters, box = miters or {}, section.BoundBox
     radius = math.hypot(max(abs(box.XMin), abs(box.XMax)), max(abs(box.YMin), abs(box.YMax)))
@@ -405,14 +426,14 @@ def _bar_maker(section, turns, size, corner, miters=None):
     def bar(low, high, *ends):
         at, more = (low, high), [0, 0]
         for end in ends:
-            planes, extended = miters.get(end, ((), False))
+            planes, extended, _ = miters.get(end, EndCuts())
             far = [past + abs(slope) * radius for slope, past in planes] if extended else []
             more[end] = size / 4 + max([0, *far])
         solid = section.copy()
         solid.translate(vec(0, 0, low - more[0]))
         whole = solid = solid.extrude(vec(0, 0, high - low + sum(more)))
         for end in ends:
-            planes, extended = miters.get(end, ((), False))
+            planes, extended, notches = miters.get(end, EndCuts())
             if not extended:
                 solid = solid.cut(_bevel_box(turns[end], end, at[end], size, corner))
             way = 1 if end else -1
@@ -422,6 +443,9 @@ def _bar_maker(section, turns, size, corner, miters=None):
                 kept = vec(slope.real, slope.imag, -way).normalize()
                 plane = MiterPlane(vec(0, 0, at[end] + way * past), kept, None, None)
                 solid = solid.cut(plane.removal_volume(whole))
+            for notch in notches:
+                if solid.Solids:
+                    solid = solid.cut(notch.translated(vec(0, 0, at[end])))
         return solid
 
     return bar
@@ -1646,9 +1670,10 @@ class Profile:
         """(solid, taped length) of the bent profile ``obj`` with its ends cut by ``miters`` (_bar_maker), the solid in
         the coordinates of its container. ValueError as _bent_shape. Sets nothing."""
         section, runs, closed = self.bent_parts(obj)
-        solid, _, _, taped = self._bent_shape(obj, section, runs, closed, self.end_bar(obj, section, miters), miters)
+        bar = self.end_bar(obj, section, miters)
+        solid, developed, _, taped = self._bent_shape(obj, section, runs, closed, bar, miters)
         solid.transformShape(obj.Placement.toMatrix(), True)
-        return solid, taped
+        return solid, developed if taped is None else taped
 
     def _bent_shape(self, obj, section, runs, closed, bar, miters=None):
         """(solid, developed length, bends, taped length) of ``section`` swept along ``runs`` (bent_path, in the frame
@@ -1736,20 +1761,14 @@ class Profile:
         """
         beveled = {}
         for index, (name, end, normal) in enumerate(zip("AB", ends, cut_normals(obj))):
-            planes, extended = miters.get(index, ((), False))
+            planes, extended, notches = miters.get(index, EndCuts())
             for slope, past in planes:
                 depth = _reach_across(section, slope) - past
                 # A square cut as long as the straight run leaves the end in the bend.
                 if depth > end.straight + (EDGE_EPSILON if abs(slope) > SQUARE_CUT else -EDGE_EPSILON):
-                    raise ValueError(
-                        translate(
-                            "MaxProFrame",
-                            "{}: the cut at end {} goes {} mm into the piece, which has {} mm of straight there: "
-                            "an end is cut on a straight run only, make it longer",
-                        ).format(obj.Label, name, f"{depth:g}", f"{end.straight:g}")
-                    )
+                    raise ValueError(cut_too_deep(obj, name, depth, end.straight))
             tilt = 0 if extended else math.hypot(normal.x, normal.y)
-            if tilt < SQUARE_CUT and not planes:
+            if tilt < SQUARE_CUT and not planes and not notches:
                 continue
             if closed:
                 raise ValueError(

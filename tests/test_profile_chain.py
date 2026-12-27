@@ -16,7 +16,6 @@ from freecad.maxproframe import (
     create_extend_cut_tool,
     create_extruded_cutout_tool,
     create_interlock_tool,
-    create_notch_tool,
     folded_chain,
     profile_chain,
     profile_factory,
@@ -1188,7 +1187,6 @@ class TestToolsRefuseAChain(ChainCase):
         chain_face = self.face_across_x(chain, 0)
         sketch, top = self.sketch(()), self.top_face(chain)
         cuts = {
-            "notch body": lambda: create_notch_tool.make_notch_profile(chain, post),
             "cutout": lambda: create_extruded_cutout_tool.make_extruded_cutout(sketch, (chain, [top])),
             "cutout sketch": lambda: create_extruded_cutout_tool.make_cutout_sketch(chain, top),
             "tabs crossbar": lambda: tab_interlock.make_tab_interlock(chain, top, post, post_face),
@@ -1208,19 +1206,16 @@ class TestToolsRefuseAChain(ChainCase):
         self.assertIn(self.message, obj.getStatusString())
 
     def test_cuts_of_a_profile_that_becomes_a_chain_fail_their_recompute(self):
-        """A trim or a cutout made on one edge, whose profile then gets more: its recompute refuses, uncut or not."""
+        """A cutout made on one edge, whose profile then gets more: its recompute refuses, uncut or not."""
         sketch = self.chain.Target[0]
         (straight,) = profile_factory.make_profile([(sketch, ["Edge1"])], **TUBE)
         self.doc.recompute()
-        trims = [create_notch_tool.make_notch_profile(straight, self.post)]
         top = self.top_face(straight)
         cutout = create_extruded_cutout_tool.make_extruded_cutout(self.sketch(()), (straight, [top]))
         self.message = f"{straight.Label} {REFUSED}"
         straight.Target = (sketch, ["Edge3", "Edge2", "Edge1"])
         straight.AttachmentSupport = [(sketch, "Edge3")]
-        for obj in (*trims, cutout):
-            with self.subTest(piece=obj.Label):
-                self.assert_recompute_refuses(obj)
+        self.assert_recompute_refuses(cutout)
 
     def test_a_cutout_leaves_its_sketch_where_it_was(self):
         part = self.doc.addObject("App::Part", "Part")
@@ -1239,7 +1234,7 @@ class TestToolsRefuseAChain(ChainCase):
         self.doc.removeObject(self.chain.Target[0].Name)
         self.assertFalse(self.chain.Target)
         with self.assertRaises(ValueError) as caught:
-            create_notch_tool.make_notch_profile(self.chain, self.post)
+            create_extruded_cutout_tool.make_cutout_sketch(self.chain, self.top_face(self.chain))
         self.assertEqual(str(caught.exception), self.message)
         self.assertEqual(describe(self.chain)["reason"], REASON)
 
@@ -1266,12 +1261,6 @@ class TestToolsRefuseAChain(ChainCase):
         with self.assertRaises(ValueError) as caught:
             profile_pattern.offset_axes(self.chain)
         self.assertEqual(str(caught.exception), self.message)
-
-    def test_panels_say_it(self):
-        panel = create_notch_tool.NotchTaskPanel()
-        self.addCleanup(panel.reject)
-        self.assertEqual(panel._add_profile(self.chain), [self.message])
-        self.assertEqual((panel.profiles, panel.target), ([], None))
 
     def test_the_interlock_panel_says_it(self):
         panel = create_interlock_tool.InterlockTaskPanel()

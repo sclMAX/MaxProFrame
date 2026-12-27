@@ -10,7 +10,7 @@ import math
 import FreeCAD as App
 import Part
 
-from freecad.maxproframe._utils import is_profile, is_trimmedbody, sets_its_length
+from freecad.maxproframe._utils import is_profile, is_trimmedbody, piece_stack, sets_its_length
 from freecad.maxproframe.populate_ids import bent_cuts, bent_profile, profile_source
 from freecad.maxproframe.trimmed_profile import face_normal, in_frame_of
 
@@ -121,16 +121,18 @@ def cut_ends(obj):
     """
     bent = bent_profile(obj)
     if bent is not None:
-        piece = obj if is_trimmedbody(obj) else bent
-        gone = is_trimmedbody(obj) and not obj.TrimmingBoundary  # What it is trimmed to: it is in error.
+        piece = next(filter(is_trimmedbody, piece_stack(obj)), bent)
+        gone = is_trimmedbody(piece) and not piece.TrimmingBoundary  # What it is trimmed to: it is in error.
         try:
             # In error, its cuts may be those refused.
-            cuts = bent_cuts(obj) if bent.isValid() and obj.isValid() and not gone else ()
+            cuts = bent_cuts(obj) if not gone and all(part.isValid() for part in (bent, piece, obj)) else ()
         except (ValueError, RuntimeError, Part.OCCError):  # One of its trims was never recomputed.
             cuts = ()
-        if [len(planes) for planes in cuts] != [1, 1]:
+        if [(len(planes), len(notched)) for planes, notched in cuts] != [(1, 0), (1, 0)]:
             return piece.CuttingAngleA, piece.CuttingAngleB, ""
-        normals = [App.Vector(-slope.real, -slope.imag, way).normalize() for ((slope, _),), way in zip(cuts, (-1, 1))]
+        normals = [
+            App.Vector(-slope.real, -slope.imag, way).normalize() for (((slope, _),), _), way in zip(cuts, (-1, 1))
+        ]
         return _texts(bent, normals, bent.ProfileWidth, bent.ProfileHeight)
     if sets_its_length(obj) and obj.baseObject:
         return cut_ends(obj.baseObject[0])

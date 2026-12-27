@@ -21,7 +21,6 @@ from freecad.maxproframe._utils import get_profile_from_trimmedbody
 from freecad.maxproframe.bent_axis import bent_axis
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_extend_cut_profile
-from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.describe import describe
 from freecad.maxproframe.drill_hole import make_drill_hole
@@ -68,7 +67,7 @@ class TrimCase(MiterCase):
         self.doc.recompute()
         return bent, welded
 
-    def assert_end_of_straight(self, whole, end, rest):
+    def assert_end_of_straight(self, whole, end, rest, places=6):
         """``whole`` is the trimmed straight piece ``end``, or each of a tuple, and the untouched pieces ``rest``: it has
         all the faces of its profile but those at that end."""
         ends = end if isinstance(end, tuple) else (end,)
@@ -82,7 +81,7 @@ class TrimCase(MiterCase):
                 gaps = [get_profile_from_trimmedbody(end).Shape.distToShape(vertex)[0] for end in ends]
                 self.assertLess(min(gaps), 1e-4)
         total = sum(piece.Shape.Volume for piece in (*ends, *rest))
-        self.assertAlmostEqual(whole.Shape.Volume / total, 1, places=6)
+        self.assertAlmostEqual(whole.Shape.Volume / total, 1, places=places)
 
 
 class TestSameCutAsAStraight(TrimCase):
@@ -337,16 +336,11 @@ class TestRefused(TrimCase):
         )
 
     def test_still_refused(self):
-        """An arc alone, and a Notch of what is trimmed."""
-        bent, arc, post = self.bent(FLAT), self.bent([(300, 90, 0)]), self.bar(Z * 0, Z * 300)
-        trim = self.trim(bent, self.wall_at(bent, 0, -30))
-        for call, piece in (
-            (lambda: make_extend_cut_profile(arc, (post, ())), arc),
-            (lambda: make_notch_profile(trim, post), bent),
-        ):
-            with self.assertRaises(ValueError) as caught:
-                call()
-            self.assertEqual(str(caught.exception), f"{piece.Label} {REFUSED}")
+        """An arc alone."""
+        arc, post = self.bent([(300, 90, 0)]), self.bar(Z * 0, Z * 300)
+        with self.assertRaises(ValueError) as caught:
+            make_extend_cut_profile(arc, (post, ()))
+        self.assertEqual(str(caught.exception), f"{arc.Label} {REFUSED}")
 
 
 class TestStacked(TrimCase):
@@ -598,6 +592,38 @@ class TestHoleOverATrim(TrimCase):
         self.assertEqual((trim.getStatusString(), hole.getStatusString()), ("Valid", "Valid"))
         self.assertAlmostEqual(self.plug(trim, hole).x - first.x, 10, places=4)
         self.assertEqual(hole.Length, trim.Length)
+
+    def test_the_lists_tell_the_oblique_cut_under_it(self):
+        """The angles and the ID are those of the trim, not of the profile; also with one hole over another one."""
+        holes = []
+        for sign in (1, -1):
+            for tool in ("Extend Cut", "End Miter"):
+                bent = self.bent(FLAT, SHARP)
+                end, ahead = self.tips(bent)[0]
+                side = ahead.cross(Z) * sign
+                if tool == "Extend Cut":
+                    trim = self.trim(bent, self.wall(end, ahead + side))
+                else:
+                    trim = self.miter(bent, self.bar(end, end + side * 300, SHARP))
+                first = self.hole(trim)
+                holes.append(self.hole(first))
+                for piece in (trim, first, holes[-1]):
+                    self.assertEqual(cut_ends(piece), ("45.0 <40", "0.0", "|_/"), (tool, sign, piece.Label))
+        ids = self.number(*holes)
+        self.assertEqual([[a == b for b in ids] for a in ids], [[i // 2 == j // 2 for j in range(4)] for i in range(4)])
+        bom, _ = self.lists(*holes)
+        self.assertEqual([row[2:] for row in self.rows(bom, 3, "BEFGH")], [["45.0 <40", "0.0", "|_/"]] * 2)
+        # In error, or without what it is trimmed to, it keeps its last angles.
+        kept = trim.CuttingAngleA, trim.CuttingAngleB, ""
+        trim.MiterGap = 600
+        self.doc.recompute()
+        self.assertFalse(trim.isValid())
+        self.assertEqual(cut_ends(holes[-1]), kept)
+        trim.MiterGap = 0
+        self.doc.recompute()
+        self.assertEqual(cut_ends(holes[-1]), ("45.0 <40", "0.0", "|_/"))
+        trim.TrimmingBoundary = []
+        self.assertEqual(cut_ends(holes[-1]), kept)
 
 
 if __name__ == "__main__":

@@ -206,11 +206,17 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   a flat face. A Notch cuts as into the straight or bent run it meets, its gap all around the section along the path; of
   a body that goes from one leg to another, what is between them stays. A gap that reaches the axis of a bend, or closes
   the space between two legs, is an error.
+- Notch takes the same pieces as the body as Extend / Cut does, and refuses the same ones, and a bent piece into itself.
+  Each end is taken along its own straight run: the one whose run the target crosses is notched; of both or neither, the
+  one nearest the target, then end A. `KeepEnd` (`"Start"` for end A, `"End"` for end B) chooses while the target
+  crosses both: the legs of a U into one beam take one Notch over the other, `"End"` and `"Start"`. No other run is cut.
+  In error, with the last shape kept: an end in a bend, a closed path, a notch that reaches past the straight run of its
+  end (the message gives both lengths) and a target that meets the piece away from those runs. A target that does not
+  meet it leaves it uncut, with a warning. What was said above of a trim over another cut holds for a notch under it.
 - `make_drill_hole` takes a bent piece, over one arc or several edges, on its flat faces: the sides of a straight run
   and the flat sides of a bend (see [Holes and cutouts](#holes-and-cutouts)).
-- Notch as the body, the pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several
-  edges, itself or a Link to it: "... is a bent piece: this tool does
-  not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile
+- The pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several edges, itself
+  or a Link to it: "... is a bent piece: this tool does not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile
   is bent. A Cutout without a pattern works on the flat faces of a profile on one arc, straight in from its sketch; it
   refuses its curved faces, a sketch out of line with the face, and a piece over several edges. Folded Bar takes
   straight profiles only. Profile Pattern between faces refuses a piece over several edges, and moves one on an arc only

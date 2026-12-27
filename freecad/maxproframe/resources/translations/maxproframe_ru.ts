@@ -280,6 +280,10 @@
         <translation>{}: рез на конце {} не доходит до цели: {}, сделанный раньше, укоротил этот конец: измените или удалите его</translation>
     </message>
     <message>
+        <source>{}: {} does not meet the straight run of its end {}, which has {} mm: a notch is made on a straight run only, make it longer</source>
+        <translation>{}: {} не пересекает прямой участок конца {} длиной {} мм: вырез делается только на прямом участке, удлините его</translation>
+    </message>
+    <message>
         <source>{} is a bent piece: this tool does not follow its bends yet.</source>
         <translation>{} — гнутая деталь: этот инструмент пока не следует её изгибам.</translation>
     </message>

@@ -144,8 +144,9 @@ def trimmed_body_problem(fp, obj):
 
 
 def _bent_body_problem(obj, joint):
-    """Why a ``joint`` cannot trim ``obj`` for being bent; None when it can: Extend Cut takes its straight ends."""
-    return miter_problem(obj) if joint == "Extend Cut" else bent_problem(obj)
+    """Why a ``joint`` cannot trim ``obj`` for being bent; None when it can: Extend Cut and Notch take its straight
+    ends."""
+    return bent_problem(obj) if joint == "End Miter" else miter_problem(obj)
 
 
 def make_target_joint(
@@ -161,9 +162,9 @@ def make_target_joint(
     default the active document); the target Name is looked up in the document of the body. ``target`` is (object or
     its Name, face names): one face ("Face3", ("Face3",), or a path such as "Box.Face3" into a Part or link), or none
     (()) for a whole profile. ``joint``: one of JOINTS. ValueError, before anything is made, for a Name in no object,
-    a body that is no profile, a bent target of an End Miter, a bent body an Extend Cut cannot take (one over a single
-    arc, or with holes or cutouts) or of another joint, a sub-element that is no face of the target or an unknown joint
-    (the message names the valid ones). No transaction, no recompute.
+    a body that is no profile, a bent target of an End Miter, a bent body an Extend Cut or a Notch cannot take (one over
+    a single arc, or with holes or cutouts; a Notch into itself) or of an End Miter, a sub-element that is no face of
+    the target or an unknown joint (the message names the valid ones). No transaction, no recompute.
     """
     body = resolve_object(body, doc)
     problem = piece_problem(None, body) or _bent_body_problem(body, joint)
@@ -173,6 +174,9 @@ def make_target_joint(
     target_obj = resolve_object(target_obj, body.Document)
     if joint == "End Miter":
         refuse_bent(target_obj)
+    problem = miter_problem(body, target_obj.getLinkedObject(True)) if joint == "Notch" else None
+    if problem is not None:
+        raise ValueError(problem)
     faces = [faces] if isinstance(faces, str) else list(faces)
     target = (target_obj, [check_subelement(target_obj, face, "Face") for face in faces])
     check_choice(joint, JOINTS, "joint")
