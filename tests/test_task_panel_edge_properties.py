@@ -227,7 +227,7 @@ class TestTaskPanelEdgeProperties(unittest.TestCase):
         button = panel.advanced_button
         placement = form.groupBox_4
         group = button.parentWidget()
-        header = group.layout().itemAt(0).layout()
+        header = next(filter(None, (group.layout().itemAt(i).layout() for i in range(group.layout().count()))))
         placement = form
         lines = [
             header.itemAt(i).widget()

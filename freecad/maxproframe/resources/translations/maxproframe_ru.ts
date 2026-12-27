@@ -280,6 +280,18 @@
         <translation>{} — гнутая деталь: этот инструмент пока не следует её изгибам.</translation>
     </message>
     <message>
+        <source>{name}: the section reaches the axis of the bend at {edge}: the radius is {radius} mm and the section reaches just as far toward the center. Make the radius larger or move the section away from the center.</source>
+        <translation>{name}: сечение достигает оси изгиба на {edge}: радиус равен {radius} мм, и профиль доходит точно до центра. Увеличьте радиус или сместите профиль наружу.</translation>
+    </message>
+    <message>
+        <source>{name}: the section reaches the axis of the bend at {edge}: the radius is {radius} mm and the section reaches {reach} mm toward the center. Make the radius larger or move the section away from the center.</source>
+        <translation>{name}: сечение достигает оси изгиба на {edge}: радиус равен {radius} мм, а профиль доходит до {reach} мм в сторону центра. Увеличьте радиус или сместите профиль наружу.</translation>
+    </message>
+    <message>
+        <source>{} more in error</source>
+        <translation>Ещё с ошибкой: {}</translation>
+    </message>
+    <message>
         <source>Pending changes</source>
         <translation>Ожидающие изменения</translation>
     </message>

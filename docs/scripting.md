@@ -180,7 +180,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   closed one is opened, `MapPathParameter` is changed, or `AttachmentOffset` moves the piece along its path; also when a
   bevel is set at an end that finishes in a bend, at one whose straight run (`OffsetA`/`OffsetB` included) is shorter
   than the cut, or on a closed path. Other bevels are cut as on a straight profile along that run. Legs that
-  only touch are valid. The two ends of a loop with one sharp corner may overlap at that corner.
+  only touch are valid. The two ends of a loop with one sharp corner may overlap at that corner. The text for a section
+  that reaches the axis gives the radius and the reach of the section, and is in the language of FreeCAD.
 - End Miter takes a piece bent over several edges, as the body and as a boundary, at its ends that finish in a straight
   run at least as long as the cut; a boundary that meets both ends is given once. It refuses the other ends, a closed
   path, a loop with itself, a profile over one arc, a Link to a bent piece and one with holes or cutouts.

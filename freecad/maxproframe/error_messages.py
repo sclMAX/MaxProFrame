@@ -1,0 +1,69 @@
+"""The errors of the pieces as the user reads them: the text, and the area of a panel it is shown in.
+
+While a panel is open it shows the errors of its pieces until they are corrected. With none open nothing is needed:
+FreeCAD itself notifies the pieces a recompute leaves in error, all in one box, each with its status string, and writes
+them to the Report view (odd/tasks/error-messages.md).
+"""
+
+import Part
+
+from freecad.maxproframe.ff_tools import translate
+
+# Failures a panel shows, one line each; the rest are counted.
+MAX_SHOWN = 3
+
+
+def _lines(objects):
+    lines = []
+    for obj in objects:
+        if not obj.isValid():
+            status = obj.getStatusString()
+            # The errors of a bent profile name it themselves.
+            lines.append(status if status.startswith(f"{obj.Label}: ") else f"{obj.Label}: {status}")
+    return lines
+
+
+def failures(objects):
+    """One line per object that failed to recompute, with FreeCAD's reason; "" when all are valid."""
+    return "\n".join(_lines(objects))
+
+
+def show_failures(label, objects):
+    """Show in ``label`` why ``objects`` failed to recompute, the first MAX_SHOWN of them; hide it when all are valid."""
+    lines = _lines(objects)
+    more = len(lines) - MAX_SHOWN
+    if more > 0:
+        lines[MAX_SHOWN:] = [translate("MaxProFrame", "{} more in error").format(more)]
+    label.setText("\n".join(lines))
+    label.setVisible(bool(lines))
+
+
+def _millimeters(value):
+    return f"{value:.1f}".removesuffix(".0")
+
+
+def axis_reached(name, edge, run, section):
+    """Why ``section``, at the start of the bend ``run`` (profile_chain.Run) over ``edge``, cannot follow it: it reaches
+    the axis. The radius and how far the section reaches are both measured from the path line toward that axis."""
+    outward = run.start - run.center
+    outward -= run.axis * outward.dot(run.axis)
+    radius = outward.Length
+    # A line past the whole section, parallel to the axis: its distance tells where the section ends on that side.
+    size = section.BoundBox.DiagonalLength + (section.BoundBox.Center - run.start).Length
+    foot = run.start - outward * (size / radius)
+    line = Part.makeLine(foot - run.axis * size, foot + run.axis * size)
+    reach = size - section.distToShape(line)[0]
+    radius, reach = _millimeters(radius), _millimeters(reach)
+    if radius == reach:
+        text = translate(
+            "MaxProFrame",
+            "{name}: the section reaches the axis of the bend at {edge}: the radius is {radius} mm and the section "
+            "reaches just as far toward the center. Make the radius larger or move the section away from the center.",
+        )
+    else:
+        text = translate(
+            "MaxProFrame",
+            "{name}: the section reaches the axis of the bend at {edge}: the radius is {radius} mm and the section "
+            "reaches {reach} mm toward the center. Make the radius larger or move the section away from the center.",
+        )
+    return text.format(name=name, edge=edge, radius=radius, reach=reach)
