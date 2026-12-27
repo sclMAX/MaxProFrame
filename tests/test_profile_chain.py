@@ -17,7 +17,6 @@ from freecad.maxproframe import (
     create_extruded_cutout_tool,
     create_interlock_tool,
     create_notch_tool,
-    drill_hole,
     folded_chain,
     profile_chain,
     profile_factory,
@@ -420,7 +419,7 @@ class TestRefusedSections(ChainCase):
             profile.Price,
             tuple(profile.BendRadii),
             tuple(profile.BendAngles),
-            profile.Shape.Volume,
+            round(profile.Shape.Volume, 6),  # Its last digits change from one reading to the next on Windows.
         )
 
     def test_a_section_that_reaches_the_axis_of_a_bend_is_refused(self):
@@ -1193,7 +1192,6 @@ class TestToolsRefuseAChain(ChainCase):
             "extend target": lambda: create_extend_cut_tool.make_extend_cut_profile(post, (chain, chain_face)),
             "notch body": lambda: create_notch_tool.make_notch_profile(chain, post),
             "notch target": lambda: create_notch_tool.make_notch_profile(post, chain),
-            "drill": lambda: drill_hole.make_drill_hole((chain, self.top_face(chain)), "Vertex1"),
             "cutout": lambda: create_extruded_cutout_tool.make_extruded_cutout(sketch, (chain, [top])),
             "cutout sketch": lambda: create_extruded_cutout_tool.make_cutout_sketch(chain, top),
             "tabs crossbar": lambda: tab_interlock.make_tab_interlock(chain, top, post, post_face),
@@ -1213,7 +1211,7 @@ class TestToolsRefuseAChain(ChainCase):
         self.assertIn(self.message, obj.getStatusString())
 
     def test_cuts_of_a_profile_that_becomes_a_chain_fail_their_recompute(self):
-        """A trim or a hole made on one edge, whose profile then gets more: its recompute refuses, uncut or not."""
+        """A trim or a cutout made on one edge, whose profile then gets more: its recompute refuses, uncut or not."""
         sketch = self.chain.Target[0]
         (straight,) = profile_factory.make_profile([(sketch, ["Edge1"])], **TUBE)
         self.doc.recompute()
@@ -1223,18 +1221,11 @@ class TestToolsRefuseAChain(ChainCase):
             create_extend_cut_tool.make_extend_cut_profile(straight, (self.post, self.face_across_x(self.post, 80))),
         ]
         top = self.top_face(straight)
-        face = straight.Shape.getElement(top)
-        vertex = next(
-            f"Vertex{index}"
-            for index, vertex in enumerate(straight.Shape.Vertexes, 1)
-            if vertex.isSame(face.Vertexes[0])
-        )
-        hole = drill_hole.make_drill_hole((straight, top), vertex)
         cutout = create_extruded_cutout_tool.make_extruded_cutout(self.sketch(()), (straight, [top]))
         self.message = f"{straight.Label} {REFUSED}"
         straight.Target = (sketch, ["Edge3", "Edge2", "Edge1"])
         straight.AttachmentSupport = [(sketch, "Edge3")]
-        for obj in (*trims, hole, cutout):
+        for obj in (*trims, cutout):
             with self.subTest(piece=obj.Label):
                 self.assert_recompute_refuses(obj)
 

@@ -1092,7 +1092,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
                 "sha256": "4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d",
                 "timeout": 600,
                 "blocking": False,
-                "shards": 3,
+                "shards": 5,
                 "platform": "windows",
                 "pull_request": False,
                 "expected_freecad": ["1", "1", "4"],
@@ -1192,7 +1192,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         self.assertNotRegex(self.content, r"weekly-\d{4}\.\d{2}\.\d{2}")
         self.assertNotIn("releases/download", self.content)
 
-    def _targets_outputs(self, targets_json=None, event="push"):
+    def _targets_outputs(self, targets_json=None, event="push", draft=""):
         """Run the targets job script against TARGETS_JSON and return its GITHUB_OUTPUT lines as a dict."""
         script = self.content.split("python3 - <<'PY' >> \"$GITHUB_OUTPUT\"\n", 1)[1].split("\n          PY\n", 1)[0]
         script = "\n".join(line[10:] for line in script.splitlines())
@@ -1203,7 +1203,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
             done = subprocess.run(
                 [sys.executable, "-I", "-c", script],
                 cwd=tmp,
-                env=dict(os.environ, GITHUB_EVENT_NAME=event),
+                env=dict(os.environ, GITHUB_EVENT_NAME=event, PR_DRAFT=draft),
                 capture_output=True,
                 text=True,
                 timeout=60,
@@ -1248,8 +1248,24 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         self.assertIn({"target": "windows", "blocking": False}, pushed["gates"])
         self.assertEqual(
             [(e["shard"], e["runner"]) for e in pushed["matrix"] if e["target"] == "windows"],
-            [(1, "windows-latest"), (2, "windows-latest"), (3, "windows-latest")],
+            [(shard, "windows-latest") for shard in range(1, 6)],
         )
+
+    def test_workflow_draft_pull_requests_run_only_the_blocking_target(self):
+        """A draft runs stable alone; a ready PR runs weekly too, and other events have no draft state."""
+        draft = self._targets_outputs(event="pull_request", draft="true")
+        self.assertEqual(draft["matrix"], self._expected_matrix(["stable"]))
+        self.assertEqual(draft["gates"], [{"target": "stable", "blocking": True}])
+        ready = self._targets_outputs(event="pull_request", draft="false")
+        self.assertEqual(ready["matrix"], self._expected_matrix(["stable", "weekly"]))
+        self.assertEqual([gate["target"] for gate in ready["gates"]], ["stable", "weekly"])
+        self.assertIn("PR_DRAFT: ${{ github.event.pull_request.draft }}\n", self._job("targets"))
+
+    def test_workflow_runs_again_when_a_draft_is_marked_ready(self):
+        """`types` replaces GitHub's defaults (opened, synchronize, reopened), so they are listed too."""
+        trigger = self.content.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
+        self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]", trigger)
+        self.assertIn("    branches:\n      - main", trigger)
 
     def test_workflow_single_shard_target_keeps_one_job(self):
         stable = dict(load_targets()["stable"], shards=1)
@@ -1283,20 +1299,21 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
     def test_workflow_gate_waits_for_every_shard_and_always_reports(self):
         """A skipped required check counts as passed, so the gate must run even when shards fail."""
         gate = self._job("native")
-        self.assertIn("    needs: [targets, test]\n", gate)
+        self.assertIn("    needs: [targets, test, policy]\n", gate)
         self.assertIn("    if: always()\n", gate)
         self.assertIn("matrix: ${{ fromJSON(needs.targets.outputs.gates) }}", gate)
         self.assertIn("fail-fast: false", gate)
         self.assertIn("SHARDS_RESULT: ${{ needs.test.result }}", gate)
+        self.assertIn("POLICY_RESULT: ${{ needs.policy.result }}", gate)
         self.assertIn("BLOCKING: ${{ matrix.blocking }}", gate)
         self.assertNotIn("continue-on-error:", gate)
         self.assertNotIn("uses:", gate)
 
-    def _gate(self, blocking, result):
+    def _gate(self, blocking, result, policy="success"):
         gate = self._job("native")
         script = gate.split("        run: |\n", 1)[1]
         script = "\n".join(line[10:] for line in script.splitlines())
-        env = dict(os.environ, TARGET="stable", BLOCKING=blocking, SHARDS_RESULT=result)
+        env = dict(os.environ, TARGET="stable", BLOCKING=blocking, SHARDS_RESULT=result, POLICY_RESULT=policy)
         return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=60)
 
     def test_workflow_gate_fails_only_for_a_blocking_target(self):
@@ -1319,6 +1336,31 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
                     self.assertIn("is informative", done.stdout)
                 self.assertIn(f"'{result}'", done.stdout)
 
+    def test_workflow_gate_blocks_unless_the_policy_tests_passed(self):
+        """The policy job is not a required check: the blocking gate fails when it failed, was cancelled or skipped."""
+        for blocking, policy, code in (
+            ("true", "failure", 1),
+            ("true", "cancelled", 1),
+            ("true", "skipped", 1),
+            ("true", "", 1),
+            ("false", "failure", 0),
+        ):
+            with self.subTest(blocking=blocking, policy=policy):
+                done = self._gate(blocking, "success", policy)
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                if code:
+                    self.assertIn(f"CI policy tests with '{policy}'", done.stdout)
+
+    def test_workflow_runs_the_policy_tests_once_in_their_own_linux_job(self):
+        command = "python3 -m unittest discover -s ci/tests -p 'test_*.py' -v"
+        self.assertEqual(self.content.count("unittest discover -s ci/tests"), 1)
+        policy = self._job("policy")
+        self.assertIn(command, policy)
+        self.assertIn("    runs-on: ubuntu-24.04\n", policy)
+        self.assertIn("python-version: '3.11'", policy)
+        for key in ("if:", "needs:", "strategy:", "continue-on-error:"):
+            self.assertNotIn(key, policy)
+
     def _step(self, name):
         return self.content.split(f"- name: {name}\n", 1)[1].split("- name:", 1)[0]
 
@@ -1330,7 +1372,6 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
     def test_workflow_linux_only_steps_are_conditional(self):
         """apt, AppImage and gdb steps keep their commands and only run on Linux runners (S3)."""
         for name in (
-            "Run host CI policy regression tests",
             "Install minimal headless dependencies",
             "Restore cached FreeCAD AppImage",
             "Download and verify FreeCAD AppImage",
@@ -1410,8 +1451,8 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
     def test_workflow_pins_official_node24_actions_with_full_shas(self):
         """Workflow must pin official Node 24 actions (checkout v7.0.1, setup-python v7.0.0, upload-artifact v7.0.2, cache v6.1.0) using full SHAs."""
         expected_actions = {
-            "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1": 3,
-            "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0": 2,
+            "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1": 4,
+            "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0": 3,
             "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2": 3,
         }
         for action_ref, count in expected_actions.items():
@@ -1436,7 +1477,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
 
         # Verify all uses: references in workflow use a 40-character hex SHA
         uses_lines = [line.strip() for line in self.content.splitlines() if line.strip().startswith("uses:")]
-        self.assertEqual(len(uses_lines), 10, f"Expected exactly 10 uses steps, found {len(uses_lines)}")
+        self.assertEqual(len(uses_lines), 12, f"Expected exactly 12 uses steps, found {len(uses_lines)}")
         sha_pattern = re.compile(r"^uses:\s+actions/[a-zA-Z0-9_-]+@([0-9a-f]{40})\s+#\s+v[0-9.]+$")
         for line in uses_lines:
             self.assertRegex(
@@ -1521,7 +1562,7 @@ class TestDocumentationPolicy(unittest.TestCase):
         self.assertIn("`pull_request`", content)
         self.assertIn("`platform`", content)
         self.assertIn("--target windows", content)
-        self.assertIn("--shard 1/3", content)
+        self.assertIn("--shard 1/5", content)
         self.assertIn("bin\\FreeCAD.exe", content)
         self.assertIn("taskkill /T /F", content)
         self.assertIn("APPDATA", content)

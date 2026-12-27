@@ -98,6 +98,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | — / any | Placed | recompute with `ReferenceName != "<face>/<vertex>"` | face must be planar, else `Drill Hole: <face> of <body> is not planar.` | `DrillHole.reference` (writes `ReferencePoint`, `ReferenceNormal`, `ReferenceName`, `ReferenceAnchor`, `ReferenceSide`) |
 | Placed | Placed | recompute | `_resolve_vertex`: named vertex within 0.001 mm of the snapshot, else the nearest vertex within 0.001 mm. Then `_follow_along`: the outermost vertex on the line along the profile at the stored `ReferenceSide` | `reference`, `_snapshot`, `_resolve_face` |
+| Placed on a bent piece | Placed, or in error | recompute | the same, within the run `ReferenceRun`; in error when that run is gone, its side is curved or a hole is past its end | `_bent_reference`, `bent_centers` |
 | Placed | Lost | recompute | no vertex and no slid vertex, or no face on the snapshot plane. The hole is drilled at the snapshot point | `reference`, `_warn` (also a Report view warning `<Label>: The reference vertex changed: check the hole.`) |
 | Lost | Placed | recompute, or a new pick in the panel | as in the first two rows | `reference`, `_warn("")` |
 

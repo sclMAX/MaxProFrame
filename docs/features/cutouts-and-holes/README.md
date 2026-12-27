@@ -101,7 +101,7 @@ flowchart TB
 | `cut_tools` | Builds the cutting solid for each cut type. `One wall` measures the wall under each region (`one_wall_depth`, `_material_along`). | `extruded_cutout.py:cut_tools`, `one_wall_depth`, `wall_thickness` |
 | `DrillHoleCommand` / `DrillHoleTaskPanel` | Face and marker picks, offsets, diameter, pattern, cut type. Live preview inside `Create Drill Hole` / `Edit Drill Hole`. **Apply and continue** while creating. Draws the markers as a Coin overlay and hit-tests clicks on them. | `create_drill_hole_tool.py:DrillHoleTaskPanel` |
 | `make_drill_hole` | `Part::FeaturePython` named `<Name>_Dh` with `Part::AttachExtensionPython`, placed in the container of the piece. | `drill_hole.py:make_drill_hole` |
-| `DrillHole` | Subclass of `ExtrudedCutout` without a sketch. Reference snapshot and its resolution, hole centers, grid pattern, `execute`. | `freecad/maxproframe/drill_hole.py:DrillHole` |
+| `DrillHole` | Subclass of `ExtrudedCutout` without a sketch. Reference snapshot and its resolution, hole centers, grid pattern, `execute`. On a bent piece the run of the face is laid out as a straight bar and the holes are carried back. | `freecad/maxproframe/drill_hole.py:DrillHole`, `freecad/maxproframe/bent_axis.py:BentAxis` |
 | `ViewProviderExtrudedCutout` / `ViewProviderDrillHole` | Claim and hide the base (and the sketch of a cutout). On delete they show it again, unless a Folded Bar folds it (`release_piece`). Icons `cutout-hole.svg` and `drill-hole.svg`. | `extruded_cutout.py:ViewProviderExtrudedCutout`, `drill_hole.py:ViewProviderDrillHole` |
 | `RecomputeGate` | Holds clicks, previews and buttons that arrive while the Drill Hole panel recomputes. Documented in [recompute and observers](../recompute-and-observers/README.md). | `freecad/maxproframe/recompute_gate.py:RecomputeGate` |
 
@@ -127,7 +127,7 @@ holes, and also for the Interlock pieces of [joints](../joints/README.md) (`tab_
   material, `ApproxWeight`, `Price`, and its local Z gives the "along" direction: `profile_path_direction`,
   `drill_hole.py:_profile_axis`, `profile.py:section_shift`), [cuts](../cuts/README.md) (a cutout can sit on a trim,
   and `CuttingAngleA/B` come from the trims under it: `_utils.py:readable_trimmed_cutting_angles`; the panels
-  reuse `create_extend_cut_tool.py:trimmed_body_problem`, `_selected_items`, `show_panel` and
+  reuse `create_extend_cut_tool.py:piece_problem`, `_selected_items`, `show_panel` and
   `create_end_miter_tool.py:_failures`), [folded bars](../folded-bars/README.md) (`folded_bar.py:segment_at`,
   `bar_tips`, `release_piece`, `straight_part_message`), [recompute and observers](../recompute-and-observers/README.md)
   (`RecomputeGate`, `observers.py:PIECE_LINKS`, which has a Folded Bar fold a new cutout or drill hole),
