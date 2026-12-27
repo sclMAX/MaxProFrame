@@ -2,6 +2,7 @@
 
 import math
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -273,6 +274,30 @@ class TestCreateProfileOk(ErrorCase):
                 Gui.Control.closeDialog()
                 Gui.Selection.clearSelection()
                 self.assertEqual(self.state(), self.before)
+
+    def test_it_is_scrolled_into_sight(self):
+        """The panel is taller than most screens, and the text is below the part it opens with."""
+        window = Gui.getMainWindow()
+        size, shown = window.size(), window.isVisible()
+        self.addCleanup(lambda: (window.resize(size), window.setVisible(shown)))
+        window.resize(1200, 700)
+        window.show()
+        panel, button = self.open()
+        label = panel.label_errors
+        area = label.parentWidget()
+        while not isinstance(area, QtWidgets.QScrollArea):
+            area = area.parentWidget()
+        deadline = time.monotonic() + 10
+        while not area.verticalScrollBar().maximum() and time.monotonic() < deadline:
+            notified()  # Its event loop lays the panel out, sooner or later.
+        self.assertGreater(area.verticalScrollBar().maximum(), 0)
+
+        button.click()
+        notified()
+
+        top = label.mapTo(area.viewport(), QtCore.QPoint(0, 0)).y()
+        self.assertGreaterEqual(top, 0)
+        self.assertLessEqual(top + label.height(), area.viewport().height())
 
     def failing_ok(self, panel, button, reason, deferred):
         """Click OK on a profile that fails with ``reason``; the notifications it adds."""

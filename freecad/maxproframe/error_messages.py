@@ -10,6 +10,7 @@ the user must decide or could lose.
 
 import FreeCAD as App
 import Part
+from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.ff_tools import translate
 
@@ -52,6 +53,26 @@ def tell(text, label=None):
     App.Console.PrintMessage(f"{text}\n")
     label.setText(text)
     label.show()
+    _bring_into_sight(label)
+
+
+def _bring_into_sight(label):
+    """Scroll the panel to ``label``, or make its dialog tall enough: Qt does neither when a text appears."""
+    area = label.parentWidget()
+    while area is not None and not isinstance(area, QtWidgets.QScrollArea):
+        area = area.parentWidget()
+    if area is None:
+        window = label.window()
+        layout = window.layout()
+        if layout is not None:
+            window.resize(window.width(), max(window.height(), layout.totalHeightForWidth(window.width())))
+        return
+    # Once the panel is laid out with the text; a child of the label, which may be gone by then.
+    timer = QtCore.QTimer(label)
+    timer.setSingleShot(True)
+    timer.timeout.connect(lambda: area.ensureWidgetVisible(label))
+    timer.timeout.connect(timer.deleteLater)
+    timer.start(0)
 
 
 def _millimeters(value):

@@ -343,6 +343,8 @@ class TestReview(ToldCase):
         review.le_code.setText("")
         empty = "No se pudo agregar la sección: Introduzca un código de tamaño no vacío."
         self.assert_told(errors, review.btn_add.click, empty)
+        for field in (review.le_code, review.le_description):
+            self.assertGreaterEqual(field.height(), field.minimumSizeHint().height())
 
         for corrected in (
             lambda: review.le_code.setText(" "),
@@ -386,6 +388,8 @@ class TestEditor(ToldCase):
             modal.code.setText("")
             text = translate("MaxProFrame", "Enter a non-empty size code.")
             self.assert_told(errors, modal.accept, text)
+            for field in (modal.code, modal.description, modal.weight):
+                self.assertGreaterEqual(field.height(), field.minimumSizeHint().height())
             for field, value in ((modal.code, " "), (modal.description, "new"), (modal.weight, "3")):
                 field.setText(value)
                 self.assertTrue(errors.isHidden())

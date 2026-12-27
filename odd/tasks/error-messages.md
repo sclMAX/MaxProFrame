@@ -25,6 +25,8 @@ Order: Specs, Tasks, Log.
   - E2c translations and CHANGELOG, once, after rebasing on the merge of PR #241. route=parent; commit=see git log "E2c"
 - E3 [S6] Create Profile keeps working after an OK that failed. Branch fix/create-profile-after-failed-ok, own PR.
   route=inline; commit=see git log "E3"
+- E4 [S1] the texts are in sight on a real window. Branch fix/error-text-in-sight, own PR. route=inline; commit=see git log
+  "E4"
 
 ## Log
 - L1 (user, 2026-12-27): "El mensaje de error sale solo en la consola? o los mostramos en otro lado tambien?" and "Si
@@ -75,3 +77,10 @@ Order: Specs, Tasks, Log.
   text posted behind its timer. Reproduced with a delay, fixed in the helper.
 - L16 (E2c) The six texts of L11 are out of both catalogs, nothing on main used them; no new texts. The CHANGELOG has a line
   for E2 and one for E3. E3 is merged (PR #247). The catalogs keep many older unused texts, out of this scope.
+- L17 (E4, asked by the Orquestador session: look at the messages in a real window). FreeCAD 1.1.4 and the weekly in a
+  virtual KWin, dark in Spanish and light in English, screenshots looked at. Two defects the offscreen tests did not see:
+  the text of Create Profile was below the part of the panel in sight (819 px in a panel that shows 274), so OK seemed to do
+  nothing; in the section review the text squeezed the fields and cut the code. Fixed in tell(): it scrolls the panel or
+  makes the dialog taller. RED 2 failures, GREEN 128 tests on stable, 31 of the changed modules on the weekly. Right as
+  they were: the notification, the status line (also with a text of two lines) and the profile editor. Left as it is: the
+  status line has no color of its own for errors, by its earlier design.
