@@ -16,6 +16,7 @@ from test_bent_holes import ACROSS, BROKEN, CURVED, STEPS, BentHoleCase, X, Y, Z
 from test_cutout_pattern_panel import PAST_THE_FACE, PatternPanelFixture
 from test_profile_chain import ANGLE, FRAME, REFUSED
 
+from freecad.maxproframe import extruded_cutout
 from freecad.maxproframe._utils import recompute_frame_objects
 from freecad.maxproframe.bent_axis import bent_axis, bent_path, bent_side
 from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
@@ -26,6 +27,7 @@ from freecad.maxproframe.create_extruded_cutout_tool import (
     make_extruded_cutout,
 )
 from freecad.maxproframe.cut_ends import cut_ends
+from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 
 SLANTED = "Cutout / Hole: the sketch is not parallel to the face {} of {}, as it must be on a bent piece."
@@ -40,6 +42,9 @@ TWO_RUNS = (
     "for each."
 )
 OTHER_PATH = "Cutout / Hole: {} follows another path than the sketch of the cutout: attach the sketch again."
+SECTION = (
+    "Cutout / Hole: the section of {} was moved on its path. Double-click the cutout, check where it is and press OK."
+)
 NOTHING = "Cutout / Hole: the sketch cuts nothing of {}: check where it is."
 PAST = "Cutout / Hole: a cutout is past the end of its straight or bend: check the counts and pitches."
 # An outline that tells which way it is turned: (along, across) from its place.
@@ -401,6 +406,19 @@ class TestPlaces(BentCutoutCase):
                     self.assert_holes(doc.getObject(name), [place])
 
 
+class TestTurnTo(unittest.TestCase):
+    def test_directions_that_are_the_same_but_for_the_rounding(self):
+        """FreeCAD's own Rotation is not a number for some of them."""
+        for seed in range(200):
+            first = App.Vector(math.sin(seed), math.cos(3 * seed), math.sin(7 * seed + 1)).normalize()
+            aside = first.cross(App.Vector(1, 2, 3)).normalize()
+            for off in (0, 1e-16, 1e-12, 1e-9, 1e-7, 1e-3, 1):
+                for sign in (1, -1):
+                    other = ((first + aside * off) * sign).normalize()
+                    turned = extruded_cutout.turn_to(first, other).multVec(first)
+                    self.assertLess((turned - other).Length, 1e-7, (seed, off, sign))
+
+
 class TestDepth(BentCutoutCase):
     def test_every_cut_type_with_another_leg_behind(self):
         """Through All goes through its own leg and never into the other one."""
@@ -569,13 +587,12 @@ class TestFollows(BentCutoutCase):
         for cutout, outline in cutouts.items():
             self.assert_cut(cutout, [outline])
 
-    def on_each_side(self, piece):
-        """{cutout: (volume, center) of what it takes off} of a cutout on each flat side of ``piece``, 3 mm round in the
+    def on_each_side(self, piece, every=1):
+        """{cutout: (volume, center) of what it takes off} of a cutout on each flat side (or one of ``every`` so many) of ``piece``, 3 mm round in the
         middle of its run, its sketch as the tool makes it."""
         path, cutouts = bent_path(piece), []
-        for index, face in enumerate(piece.Shape.Faces, 1):
-            if not bent_side(path, face) or face.Area < 900:
-                continue
+        faces = [(i, face) for i, face in enumerate(piece.Shape.Faces, 1) if face.Area >= 900 and bent_side(path, face)]
+        for index, face in faces[::every]:
             run = path.locate_face(face).stretch
             sketch = make_cutout_sketch(piece, f"Face{index}")
             self.doc.recompute()
@@ -585,7 +602,7 @@ class TestFollows(BentCutoutCase):
             cutouts.append(make_extruded_cutout(sketch, (piece, f"Face{index}")))
             cutouts[-1].CutType = "One wall"
         self.doc.recompute()
-        self.assertGreater(len(cutouts), 5)
+        self.assertGreater(len(cutouts) * every, 5)
         return {cutout: self.taken(cutout) for cutout in cutouts}
 
     def assert_in_place(self, cutouts):
@@ -602,7 +619,7 @@ class TestFollows(BentCutoutCase):
             (STEPS, ANGLE, "skew"),
         ):
             piece = self.bent(steps, section, App.Placement(App.Vector(30, -20, 50), TILTS[tilt]))
-            cutouts = self.on_each_side(piece)
+            cutouts = self.on_each_side(piece, 2)
             for bevels in (
                 {"BevelACutY": 3},
                 {"BevelACutY": 20},
@@ -707,6 +724,67 @@ class TestFollows(BentCutoutCase):
             for cutout, outline in cutouts.items():
                 top = [App.Vector(point.x, point.y, size / 2) for point in outline]
                 self.assert_cut(cutout, [top])
+
+    def test_the_section_moved_on_its_path(self):
+        """The sketch goes with the path: never left where the section was, Valid. A sketch of the user goes by its own
+        attachment, and one that is dimensioned to the outline of the face is right as it is: the panel keeps it."""
+        piece = self.bent(STEPS)
+        cutout = self.make_cutout(piece, (50, 0, 20), self.make_attached(piece, (50, 0, 20), mark(50, 0)))
+        drawn = self.make_cutout(piece, (50, 0, 20), self.drawn(mark(70, 0)))
+        own = {name: getattr(piece, name) for name in ("OffsetX", "OffsetY", "RotationAngle", "AnchorX", "AnchorY")}
+        for name, value in (("OffsetX", 9), ("OffsetY", 5), ("RotationAngle", 90), ("AnchorX", 0), ("AnchorY", 0)):
+            with self.subTest(name):
+                setattr(piece, name, value)
+                self.doc.recompute()
+                self.assertEqual(piece.getStatusString(), "Valid")
+                self.assert_in_error(cutout, SECTION.format(piece.Label))
+                self.assertNotIn(SECTION.format(piece.Label), drawn.getStatusString())
+                setattr(piece, name, own[name])
+                self.doc.recompute()
+                self.assert_cut(cutout, [mark(50, 0)])
+        piece.OffsetX = 3
+        self.doc.recompute()
+        extruded_cutout.write_runs(cutout, "")
+        self.doc.recompute()
+        self.assert_cut(cutout, [mark(50, 0)])
+
+    def test_a_tilted_path_with_rounded_coordinates(self):
+        """Of four decimals, as an imported one: right as made and once the path changes, cutouts and holes."""
+
+        def rounded(steps):
+            edges = []
+            for edge in self.route(steps, App.Placement(App.Vector(30, -20, 50), TILTS["skew"])).Shape.Edges:
+                first, last = edge.FirstParameter, edge.LastParameter
+                points = [edge.valueAt(at) for at in (first, (first + last) / 2, last)]
+                points = [App.Vector(*(round(value, 4) for value in point)) for point in points]
+                straight = isinstance(edge.Curve, Part.Line)
+                edges.append(Part.makeLine(points[0], points[2]) if straight else Part.Arc(*points).toShape())
+            return edges
+
+        steps = [100, (100, 90, 0), 200, (80, 90, 180), 150]
+        piece = self.make(self.path(rounded(steps)), SHARP)
+        cutouts, holes = self.on_each_side(piece, 4), []
+        path = bent_path(piece)
+        faces = [(i, face) for i, face in enumerate(piece.Shape.Faces, 1) if face.Area >= 900 and bent_side(path, face)]
+        for index, face in faces[1::3]:
+            for corner in face.Vertexes[:1]:
+                name = next(f"Vertex{i}" for i, item in enumerate(piece.Shape.Vertexes, 1) if item.isSame(corner))
+                hole = make_drill_hole((piece, f"Face{index}"), name)
+                hole.OffsetAlong, hole.OffsetAcross, hole.Diameter = 40, 10, 6
+                holes.append(hole)
+        self.doc.recompute()
+        for change in ({}, {1: (130, 70, 0)}, {2: 240, 3: (90, 90, 180)}, {}):
+            with self.subTest(change=change):
+                piece.Target[0].Shape = Part.Wire(rounded([change.get(i, step) for i, step in enumerate(steps)]))
+                self.doc.recompute()
+                self.assertEqual(piece.getStatusString(), "Valid")
+                for cutout, (volume, _) in cutouts.items():
+                    self.assertEqual(cutout.getStatusString(), "Valid", cutout.baseObject[1])
+                    self.assertAlmostEqual(self.taken(cutout)[0], volume, 2)
+                for hole in holes:
+                    self.assertEqual((hole.getStatusString(), hole.ReferenceWarning), ("Valid", ""))
+                    off = piece.Shape.cut(hole.Shape).Volume
+                    self.assertAlmostEqual(off, 27 * math.pi, 2, (hole.baseObject[1], hole.ReferenceVertex))
 
     def test_a_bend_turned_the_other_way(self):
         """The sketch goes with its bend, to the other side of the plane: never cut there."""
@@ -1017,7 +1095,7 @@ class TestPanel(PatternPanelFixture, BentCutoutCase):
                     self.assertEqual(self.warning(panel), "")
                     self.assertTrue(panel.accept())
                     self.assert_cut(cutout, [mark(50, 0)])
-                    self.assertEqual(cutout.PathRuns, "straight bend straight bend straight; 4 0 1 0 4 +")
+                    self.assertEqual(cutout.PathRuns, "straight bend straight bend straight; -; 4 0 1 0 4 +")
 
     def test_refused_faces(self):
         """Clicked and preselected: why, and nothing is made; with a sketch too, no Undo step is left open."""

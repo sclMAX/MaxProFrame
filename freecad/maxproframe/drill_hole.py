@@ -26,7 +26,7 @@ from freecad.maxproframe._utils import (
     name_and_label,
     resolve_object,
 )
-from freecad.maxproframe.bent_axis import ALONG_TOLERANCE, bent_face_problem, bent_path, not_a_side
+from freecad.maxproframe.bent_axis import PLACED_TOLERANCE, bent_face_problem, bent_path, not_a_side
 from freecad.maxproframe.extruded_cutout import (
     REFERENCE_TOLERANCE,
     ExtrudedCutout,
@@ -680,8 +680,8 @@ class DrillHole(ExtrudedCutout):
 
     def _bent_reference(self, fp, path):
         """(run, vertex point, face normal, extents, face or None) of a hole on a piece bent along ``path``, laid out
-        with the run it is in (Stretch.lay), as ``reference`` gives them on a straight one. ``extents``: the face, or
-        all there is of the piece in the run without one.
+        with the run it is in (Stretch.lay), as ``reference`` gives them on a straight one, and the face as it is or
+        None. ``extents``: the face, or all there is of the piece in the run without one.
 
         The snapshot is that of the layout and the run is kept with it, ReferenceRun; a hole made on a straight bar has
         its snapshot local to the profile, which is the layout of the first run.
@@ -704,14 +704,14 @@ class DrillHole(ExtrudedCutout):
             self._take(fp, name, vertex, normal, anchor, _side(vertex, laid, LAID_AXIS))
             _set_reference_run(fp, path.stretches.index(run))
             keep_runs(fp, path)
-            return run, vertex, normal, laid, laid
+            return run, vertex, normal, laid, laid, face
         if runs_changed(fp, path, True):
             raise _other_runs(piece)
         run = path.stretches[getattr(fp, "ReferenceRun", 0)]
         point, normal = fp.ReferencePoint + anchor - fp.ReferenceAnchor, App.Vector(fp.ReferenceNormal)
         outward = run.frame.Rotation.multVec(normal)
-        across = abs(normal.dot(LAID_AXIS)) > ALONG_TOLERANCE
-        if across or (run.run.bent and run.run.axis.cross(outward).Length > ALONG_TOLERANCE):
+        across = abs(normal.dot(LAID_AXIS)) > PLACED_TOLERANCE
+        if across or (run.run.bent and run.run.axis.cross(outward).Length > PLACED_TOLERANCE):
             raise FrameForgeException(not_a_side(piece, face_name, not across))
         place = run.place(point)
         face = _resolve_face(shape, face_name, outward, place, lambda found: path.lay_face(run, found) is not None)
@@ -726,7 +726,7 @@ class DrillHole(ExtrudedCutout):
         around = laid or path.lay_face(run, shape)
         if around is None:  # A trim left nothing of the run.
             raise _run_gone()
-        return run, (vertex if vertex is not None else point), normal, around, laid
+        return run, (vertex if vertex is not None else point), normal, around, laid, face
 
     def _warn(self, fp, warning):
         if warning:
@@ -751,8 +751,8 @@ class DrillHole(ExtrudedCutout):
 
         As ``centers``, along the neutral axis within the run of the face: FrameForgeException for a hole past its end.
         """
-        run, vertex, normal, extents, face = self._bent_reference(fp, path)
-        laid = _hole_centers(fp, vertex, normal, LAID_AXIS, extents.CenterOfMass, face)
+        run, vertex, normal, extents, laid_face, face = self._bent_reference(fp, path)
+        laid = _hole_centers(fp, vertex, normal, LAID_AXIS, extents.CenterOfMass, laid_face)
         ends = [end.Point.z for end in extents.Vertexes]
         low, high = min(ends) - END_TOLERANCE, max(ends) + END_TOLERANCE
         if not all(low <= center.z <= high for center in laid):
@@ -762,8 +762,12 @@ class DrillHole(ExtrudedCutout):
                     "Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.",
                 )
             )
-        centers = [run.place(center) for center in laid]
-        return run.frame.Rotation.multVec(normal), centers, bent_depth(path, normal, laid[0])
+        centers, outward = [run.place(center) for center in laid], run.frame.Rotation.multVec(normal)
+        if face is not None:
+            # On the face itself: a path with rounded coordinates carries it a hair off, where no wall starts.
+            outward = face.normalAt(0, 0)
+            centers = [center + outward * (face.CenterOfMass - center).dot(outward) for center in centers]
+        return outward, centers, bent_depth(path, normal, laid[0])
 
     def execute(self, fp):
         """Drill the holes when the object is recomputed."""

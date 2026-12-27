@@ -10,13 +10,15 @@ import Part
 
 from freecad.maxproframe._utils import get_profile_from_trimmedbody, piece_stack
 from freecad.maxproframe.ff_tools import translate
-from freecad.maxproframe.profile_chain import Run, is_bent, parallel, refuse_bent
+from freecad.maxproframe.profile_chain import JOIN_KINK, Run, is_bent, parallel, refuse_bent
 
 # What a face of a bent piece is (Located.kind): the flat side of a straight run, that of a bend (square to its axis),
 # a flat face that cuts the path (an end, square, beveled or trimmed), or a curved one.
 STRAIGHT_SIDE, BEND_SIDE, END, CURVED = "straight side", "bend side", "end", "curved"
 # Sine of the angle below which a flat face goes along a run.
 ALONG_TOLERANCE = 1e-6
+# The same for what is placed on the piece, not one of its faces: the edges of its path may be as far from tangent.
+PLACED_TOLERANCE = math.sin(JOIN_KINK)
 # Two runs are as near to a point when their distances to it (mm) differ by less.
 NEAR_TOLERANCE = 1e-6
 # Distance (mm) from a run within which a point is in it.
@@ -90,7 +92,7 @@ class Stretch:
     def goes_along(self, normal):
         """Whether a plane that looks along ``normal`` goes along the run: square to the axis of a bend."""
         run = self.run
-        return (run.axis.cross(normal).Length if run.bent else abs(run.ahead.dot(normal))) < ALONG_TOLERANCE
+        return (run.axis.cross(normal).Length if run.bent else abs(run.ahead.dot(normal))) < PLACED_TOLERANCE
 
     def lay(self, point):
         """``point`` with the run laid out as a straight bar along Z: its place in the section, in the frame of the
