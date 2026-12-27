@@ -63,6 +63,8 @@ MISSING_ELEMENT_PREFIX = "?"
 LAID_AXIS = App.Vector(0, 0, 1)
 # Distance (mm) a hole may be past the end of its run on a bent piece: rounding.
 END_TOLERANCE = 1e-6
+# Holes that drill nothing a warning gives the place of; it counts the rest.
+IDLE_LISTED = 3
 
 
 def bent_face_vertices(path, piece, face_name):
@@ -475,24 +477,33 @@ def _run_gone():
     )
 
 
-def _drills_nothing(fp, idle):
-    """The error of ``fp`` when its holes ``idle``, by their place in the pattern, take nothing off its piece."""
-    positions, label = pattern_positions(*_pattern(fp)), fp.baseObject[0].Label
-    if len(positions) == 1:
-        return FrameForgeException(
-            translate(
-                "MaxProFrame",
-                "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.",
-            ).format(label)
-        )
-    along, across = positions[idle[0]]
-    return FrameForgeException(
-        translate(
+def _drills_nothing(piece, holes):
+    """The error of a drill hole when none of its ``holes``, how many it makes, takes anything off ``piece``."""
+    if holes == 1:
+        message = translate(
+            "MaxProFrame", "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again."
+        ).format(piece.Label)
+    else:
+        message = translate(
+            "MaxProFrame", "Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern."
+        ).format(holes, piece.Label)
+    return FrameForgeException(message)
+
+
+def _idle_warning(fp, idle):
+    """The warning of ``fp`` when only its holes ``idle``, by their place in the pattern, take nothing off its piece."""
+    positions = pattern_positions(*_pattern(fp))
+    # Plus 0.0: no "-0".
+    places = ", ".join("({:g}, {:g})".format(*(value + 0.0 for value in positions[at])) for at in idle[:IDLE_LISTED])
+    counts = fp.baseObject[0].Label, len(idle), len(positions), places
+    if len(idle) > IDLE_LISTED:
+        return translate(
             "MaxProFrame",
-            "Drill Hole: {} of the {} holes drill nothing of {}, the first one {} mm along and {} mm across from the "
-            "point: check the offsets and the pattern.",
-        ).format(len(idle), len(positions), label, f"{along:g}", f"{across:g}")
-    )
+            "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.",
+        ).format(*counts, len(idle) - IDLE_LISTED)
+    return translate(
+        "MaxProFrame", "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm."
+    ).format(*counts)
 
 
 def _builds_on(obj, base):
@@ -576,7 +587,10 @@ class DrillHole(ExtrudedCutout):
             "App::PropertyString",
             "ReferenceWarning",
             "DrillHole",
-            translate("MaxProFrame", "Set when the reference vertex is gone and the hole kept its place"),
+            translate(
+                "MaxProFrame",
+                "Set when the reference vertex is gone and the hole kept its place, or some of its holes drill nothing",
+            ),
         )
         obj.setEditorMode("ReferenceWarning", 1)
         _add_center_properties(obj)
@@ -749,7 +763,8 @@ class DrillHole(ExtrudedCutout):
         return run, (vertex if vertex is not None else point), normal, around, laid
 
     def _warn(self, fp, warning):
-        if warning:
+        """Keep ``warning``, "" for none, in ``fp``; the Report view gets it once, until it changes."""
+        if warning and warning not in fp.ReferenceWarning.split("\n"):
             App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
         if fp.ReferenceWarning != warning:
             fp.ReferenceWarning = warning
@@ -790,6 +805,8 @@ class DrillHole(ExtrudedCutout):
         if fp.baseObject is None or not fp.baseObject[1]:
             raise FrameForgeException(translate("MaxProFrame", "Drill Hole: no face to drill."))
         path = bent_path(fp.baseObject[0], FrameForgeException)
+        # One line each: that of the reference and that of the holes.
+        warned = fp.ReferenceWarning.split("\n")
         for child in get_childrens_from_extrudedcutout(fp.baseObject[0]):
             hide(child)
         cut_type, depth = fp.CutType, fp.ExtrusionLength.Value
@@ -808,11 +825,14 @@ class DrillHole(ExtrudedCutout):
         # Cut the way a cutout is, so both sit where their base is.
         drilled = shape.cut(Part.Compound(solids)) if solids else shape
         if cuts_nothing(shape, drilled):
-            idle = range(len(tools))
-        else:
-            idle = idle_tools(shape, tools) if len(tools) > 1 else []
+            raise _drills_nothing(fp.baseObject[0], len(tools))
+        idle = idle_tools(shape, tools) if len(tools) > 1 else []
         if idle:
-            raise _drills_nothing(fp, idle)
+            warning = _idle_warning(fp, idle)
+            if warning not in warned:
+                App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
+            # After the one of the reference, set above.
+            fp.ReferenceWarning = f"{fp.ReferenceWarning}\n{warning}".lstrip()
         fp.Shape = drilled
         self._update_structure_data(fp)
 

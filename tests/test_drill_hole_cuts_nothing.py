@@ -1,5 +1,6 @@
-"""A drill hole that cuts nothing is in error and says what to check, told hole by hole also in a pattern, on straight and
-bent pieces (curved profiles T7, L-T7.11). What a hole cuts is measured on the solid."""
+"""A drill hole that cuts nothing is in error and says what to check; a pattern with some holes that cut nothing is Valid
+and warns which ones, on straight and bent pieces (curved profiles T7, L-T7.11, L-T7.14). What a hole cuts is measured on
+the solid."""
 
 import math
 import os
@@ -10,6 +11,7 @@ from unittest import mock
 
 import FreeCAD as App
 import Part
+from PySide import QtWidgets
 from test_bent_bevels import SHARP
 from test_bent_holes import NOTHING, STEPS, WARNING, BentHoleCase, X, Y, Z, on_bend
 from test_drill_hole_folded_bar import DrillHoleFoldedBarFixture
@@ -20,10 +22,9 @@ from freecad.maxproframe import extruded_cutout
 from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
 from freecad.maxproframe.drill_hole import make_drill_hole
 
-SOME = (
-    "Drill Hole: {} of the {} holes drill nothing of {}, the first one {} mm along and {} mm across from the point: "
-    "check the offsets and the pattern."
-)
+SOME = "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm."
+MORE = "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more."
+NONE = "Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern."
 # What a hole of 10 mm takes off a wall of 3 mm.
 PLUG = math.pi * 5**2 * 3
 # The middle of the top of a bar of 40 x 40 x 3 along X from the origin, 300 long, and its corner there.
@@ -40,10 +41,14 @@ class NothingCase(BentHoleCase):
         self.assertEqual(hole.getStatusString(), "Valid")
         self.assertAlmostEqual(taken(hole), volume, places=places)
 
-    def assert_some(self, hole, *values):
-        """In error: ``values`` are how many of how many holes, and where the first one is."""
-        count, total, along, across = values
-        self.assert_in_error(hole, SOME.format(count, total, hole.baseObject[0].Label, along, across))
+    def assert_some(self, hole, volume, *values):
+        """Valid, taking ``volume`` off, with the warning of ``values``: how many of how many holes, and the places."""
+        self.assert_takes(hole, volume)
+        self.assertEqual(hole.ReferenceWarning, SOME.format(hole.baseObject[0].Label, *values))
+
+    def assert_none(self, hole, holes):
+        self.assert_in_error(hole, NONE.format(holes, hole.baseObject[0].Label))
+        self.assertEqual(hole.ReferenceWarning, "")
 
     def set(self, hole, **values):
         for name, value in values.items():
@@ -109,6 +114,9 @@ class TestOneHole(NothingCase):
         sliver = 25 * math.acos(0.9) - 4.5 * math.sqrt(25 - 4.5**2)
         self.assert_takes(self.drill(bar, TOP, START, 304.5, 20, CutType="Through All"), sliver * 6)
         self.assertGreater(taken(self.drill(bar, TOP, START, 150, 0)), PLUG / 2)
+        row = self.drill(bar, TOP, START, 240, 20, AlongForwardCount=1, AlongForwardPitch=60)
+        self.assert_takes(row, 1.5 * PLUG)
+        self.assertEqual(row.ReferenceWarning, "")
         self.assert_takes(self.drill(self.mitered(), (100, 500, 20), (0, 480, 20), 300, 20), PLUG / 2)
 
     def test_over_an_older_hole(self):
@@ -137,50 +145,90 @@ class TestOneHole(NothingCase):
 
 class TestPattern(NothingCase):
     def test_some_of_a_straight_piece(self):
-        """How many, and where the first one is from the point; the shape stays as it was until all of them drill."""
+        """Valid, with a warning that says how many and where, until all of them drill."""
         bar = self.straight(300)
         older = self.drill(bar, TOP, START, 150, 20, Diameter=20)
-        mitered = self.mitered()
-        for name, base, on, corner, along, across, pattern, values in (
-            ("end", bar, TOP, START, 150, 20, {"AlongForwardCount": 5, "AlongForwardPitch": 60}, (3, 6, 180, 0)),
-            ("start", bar, TOP, START, 34, 20, {"AlongBackwardCount": 2, "AlongBackwardPitch": 36.5}, (1, 3, -73, 0)),
-            ("edge", bar, TOP, START, 150, 20, {"AcrossForwardCount": 2, "AcrossForwardPitch": 15}, (1, 3, 0, 30)),
-            (
-                "grid",
-                bar,
-                TOP,
-                START,
-                150,
-                10,
-                {
-                    "AlongForwardCount": 3,
-                    "AlongForwardPitch": 60,
-                    "AcrossForwardCount": 1,
-                    "AcrossForwardPitch": 20,
-                },
-                (2, 8, 180, 0),
-            ),
-            ("all", bar, TOP, START, 310, 20, {"AlongForwardCount": 1, "AlongForwardPitch": 20}, (2, 2, 0, 0)),
-            ("hole", older, (5, 0, 20), START, 100, 20, {"AlongForwardCount": 2}, (1, 3, 50, 0)),
+        top, on_miter = (TOP, START), ((100, 500, 20), (0, 480, 20))
+        ahead, back = {"AlongForwardCount": 5, "AlongForwardPitch": 60}, {"AlongBackwardCount": 2}
+        edge = {"AcrossForwardCount": 2, "AcrossForwardPitch": 15}
+        for name, base, at, along, pattern, volume, values in (
+            ("end", bar, top, 150, ahead, 3 * PLUG, (3, 6, "(180, 0), (240, 0), (300, 0)")),
+            ("start", bar, top, 34, {**back, "AlongBackwardPitch": 40.5}, PLUG, (2, 3, "(-81, 0), (-40.5, 0)")),
+            ("edge", bar, top, 150, edge, None, (1, 3, "(0, 30)")),  # The second one is on the edge of the hollow.
+            ("hole", older, ((5, 0, 20), START), 100, {"AlongForwardCount": 2}, 2 * PLUG, (1, 3, "(50, 0)")),
             (
                 "miter",
-                mitered,
-                (100, 500, 20),
-                (0, 480, 20),
+                self.mitered(),
+                on_miter,
                 200,
-                20,
-                {"AlongForwardCount": 3, "AlongForwardPitch": 40},
-                (1, 4, 120, 0),
+                {**ahead, "AlongForwardCount": 3},
+                None,
+                (2, 4, "(120, 0), (180, 0)"),
             ),
         ):
             with self.subTest(name):
-                hole = self.drill(base, on, corner, 50, 20)
-                before = hole.Shape.Volume
-                self.set(hole, OffsetAlong=along, OffsetAcross=across, **pattern)
-                self.assert_some(hole, *values)
-                self.assertAlmostEqual(hole.Shape.Volume, before, places=6)
-                self.set(hole, OffsetAlong=50, OffsetAcross=20, **{key: 0 for key in pattern if key.endswith("Count")})
+                hole = self.drill(base, *at, 50, 20)
+                self.set(hole, OffsetAlong=along, **pattern)
+                self.assertGreater(taken(hole), PLUG - 1)
+                self.assert_some(hole, taken(hole) if volume is None else volume, *values)
+                self.set(hole, OffsetAlong=50, **{key: 0 for key in pattern if key.endswith("Count")})
                 self.assert_takes(hole, PLUG)
+                self.assertEqual(hole.ReferenceWarning, "")
+
+    def test_more_than_three(self):
+        """The places of the first three, and how many more."""
+        bar = self.straight(300)
+        grid = {"AlongForwardCount": 4, "AlongForwardPitch": 60, "AcrossForwardCount": 1, "AcrossForwardPitch": 20}
+        hole = self.drill(bar, TOP, START, 150, 10, **grid)
+        self.assertEqual(hole.getStatusString(), "Valid")
+        self.assertEqual(hole.ReferenceWarning, MORE.format(bar.Label, 4, 10, "(180, 0), (240, 0), (180, 20)", 1))
+
+    def test_none_of_them(self):
+        """In error, without places, with the shape it had and without the warning it had when some of them drilled."""
+        bar = self.straight(300)
+        hole = self.drill(bar, TOP, START, 290, 20, AlongForwardCount=1, AlongForwardPitch=20)
+        for depth in ("One wall", "Through All"):
+            with self.subTest(depth=depth):
+                self.set(hole, OffsetAlong=290, CutType=depth)
+                volume = PLUG * (1 if depth == "One wall" else 2)
+                self.assert_some(hole, volume, 1, 2, "(20, 0)")
+                self.set(hole, OffsetAlong=310)
+                self.assert_none(hole, 2)
+                self.assertAlmostEqual(taken(hole), volume, places=3)
+
+    def test_the_report_view_gets_it_once_per_change(self):
+        """Not again at a recompute that warns the same, also with the reference warning beside it; and it does when the
+        new text is part of the one before."""
+        bar = self.straight(300)
+        hole = self.drill(bar, TOP, START, 150, 20, AlongForwardCount=2, AlongForwardPitch=80)
+
+        def one(place):
+            return SOME.format(bar.Label, 1, 3, place)
+
+        first, second = one("(160, 0)"), one("(180, 0)")
+        self.assertEqual(hole.ReferenceWarning, first)
+        longer = f"{WARNING} again {second} and more"
+        lines = []
+        with mock.patch.object(App.Console, "PrintWarning", side_effect=lines.append):
+
+            def check(obj, values, printed, warning):
+                with self.subTest(values=values, printed=printed):
+                    lines.clear()
+                    hole.touch()
+                    self.set(obj, **values)
+                    self.assertEqual(lines, [f"{hole.Label}: {text}\n" for text in printed])
+                    self.assertEqual(hole.ReferenceWarning, warning)
+
+            check(hole, {}, [], first)
+            check(hole, {"AlongForwardPitch": 90}, [second], second)
+            check(hole, {}, [], second)
+            check(hole, {"AlongForwardCount": 0}, [], "")
+            check(hole, {"AlongForwardCount": 2}, [second], second)
+            check(hole, {"ReferenceWarning": longer}, [second], second)
+            check(bar, {"ProfileWidth": 50}, [WARNING], f"{WARNING}\n{second}")
+            check(bar, {"ProfileWidth": 50}, [], f"{WARNING}\n{second}")
+            check(hole, {"ReferenceWarning": longer}, [WARNING, second], f"{WARNING}\n{second}")
+            check(bar, {"ProfileWidth": 40}, [], second)
 
     def test_all_the_way_through_a_tube(self):
         """The far wall is enough; where that is gone too, it is not."""
@@ -188,17 +236,18 @@ class TestPattern(NothingCase):
         hole = self.drill(older, (5, 0, 20), START, 100, 20, CutType="Through All", AlongForwardCount=2)
         self.assert_takes(hole, 5 * PLUG)
         self.set(older, CutType="Through All")
-        self.assert_some(hole, 1, 3, 50, 0)
+        self.assert_some(hole, 4 * PLUG, 1, 3, "(50, 0)")
 
     def test_holes_over_each_other(self):
         """Each drills what the others do: none of them is told off."""
         bar = self.straight(300)
         same = self.drill(bar, TOP, START, 50, 20, AlongForwardCount=2, AlongForwardPitch=0)
         self.assert_takes(same, PLUG)
+        self.assertEqual(same.ReferenceWarning, "")
         row = self.drill(bar, TOP, START, 50, 20, AlongForwardCount=4, AlongForwardPitch=3)
         self.assertGreater(taken(row), PLUG + 4 * 3 * 9 * 3)
         self.set(row, OffsetAlong=296)
-        self.assert_some(row, 2, 5, 9, 0)
+        self.assert_some(row, taken(row), 2, 5, "(9, 0), (12, 0)")
 
     def test_an_open_section(self):
         """An angle of 30 x 40 x 4: off its leg there is nothing behind, whatever the depth."""
@@ -211,7 +260,7 @@ class TestPattern(NothingCase):
                     hole = self.drill(angle, on, corner, along, across, way, CutType=depth, Diameter=6)
                     self.assert_takes(hole, math.pi * 9 * 4)
                     self.set(hole, AcrossBackwardCount=1, AcrossBackwardPitch=14)
-                    self.assert_some(hole, 1, 2, 0, -14)
+                    self.assert_some(hole, math.pi * 9 * 4, 1, 2, "(0, -14)")
 
     def test_on_a_bent_piece(self):
         piece = self.bent(STEPS)
@@ -223,16 +272,16 @@ class TestPattern(NothingCase):
                 hole = self.drill(piece, on, corner, 50, 20)
                 self.assert_holes(hole, [place])
                 self.set(hole, AcrossForwardCount=2, AcrossForwardPitch=15)
-                self.assert_some(hole, 1, 3, 0, 30)
-                self.assertAlmostEqual(taken(hole), PLUG, places=3)
+                self.assertGreater(taken(hole), PLUG)
+                self.assert_some(hole, taken(hole), 1, 3, "(0, 30)")
                 self.set(hole, AcrossForwardCount=0)
                 self.assert_holes(hole, [place])
 
 
 class TestSaved(NothingCase):
     def test_a_document_saved_before(self):
-        """Nothing changes as it opens. Recomputed, the holes that cut nothing are in error, with their shape; those that
-        drill are as they were."""
+        """Nothing changes as it opens. Recomputed, a hole that cuts nothing is in error, with its shape; the others are as
+        they were, with a warning when some of a pattern cut nothing."""
         bar = self.straight(300)
         pattern = {"AlongForwardCount": 3, "AlongForwardPitch": 60}
         with mock.patch.object(extruded_cutout, "NO_CUT", -1.0):  # As they were made before: Valid.
@@ -255,18 +304,40 @@ class TestSaved(NothingCase):
             hole.touch()
         doc.recompute()
         self.assert_in_error(alone, NOTHING.format(alone.baseObject[0].Label))
-        self.assert_some(some, 1, 4, 180, 0)
+        self.assert_some(some, 3 * PLUG, 1, 4, "(180, 0)")
         self.assertEqual([hole.getStatusString() for hole in (fine, half)], ["Valid"] * 2)
+        self.assertEqual([hole.ReferenceWarning for hole in (alone, fine, half)], [""] * 3)
         self.assertEqual([self.state(hole) for hole in holes], before)
         alone.OffsetAlong, some.AlongForwardCount = 290, 2
         doc.recompute()
         self.assert_takes(alone, PLUG)
         self.assert_takes(some, 3 * PLUG)
 
+    def test_the_warnings_of_a_saved_document(self):
+        """Both are kept, and a recompute after opening it does not tell them again."""
+        bar = self.straight(300)
+        hole = self.drill(bar, TOP, START, 150, 20, AlongForwardCount=2, AlongForwardPitch=80)
+        self.set(bar, ProfileWidth=50)
+        both = f"{WARNING}\n{SOME.format(bar.Label, 1, 3, '(160, 0)')}"
+        self.assertEqual(hole.ReferenceWarning, both)
+        folder = tempfile.mkdtemp(prefix="holes_nothing_")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "holes.FCStd")
+        self.doc.saveCopy(path)
+        doc = App.openDocument(path)
+        self.addCleanup(App.closeDocument, doc.Name)
+        hole = doc.getObject(hole.Name)
+        self.assertEqual(hole.ReferenceWarning, both)
+        hole.touch()
+        with mock.patch.object(App.Console, "PrintWarning") as printed:
+            doc.recompute()
+        printed.assert_not_called()
+        self.assertEqual((hole.getStatusString(), hole.ReferenceWarning), ("Valid", both))
+
     def state(self, hole):
         points = [tuple(round(value, 6) for value in vertex.Point) for vertex in hole.Shape.Vertexes]
         areas = [round(face.Area, 6) for face in hole.Shape.Faces]
-        return points, areas, hole.Length.Value, hole.ReferenceWarning, hole.CuttingAngleA, hole.CuttingAngleB
+        return points, areas, hole.Length.Value, hole.CuttingAngleA, hole.CuttingAngleB
 
 
 class TestPanel(DrillHolePanelFixture):
@@ -277,7 +348,7 @@ class TestPanel(DrillHolePanelFixture):
         body, panel, hole, before = self.previewed_panel()
         for along, forward, message in (
             (410, 0, NOTHING.format(body.Label)),
-            (300, 2, SOME.format(1, 3, body.Label, 120, 0)),
+            (410, 2, NONE.format(3, body.Label)),
         ):
             with self.subTest(forward=forward):
                 self.set_values(panel, along=along)
@@ -293,6 +364,38 @@ class TestPanel(DrillHolePanelFixture):
         self.assertTrue(panel.accept())
         self.assertEqual(self.preview(before).getStatusString(), "Valid")
         self.assertEqual(self.doc.UndoCount, 1)
+
+    def test_a_pattern_with_some_that_drill_nothing(self):
+        """The warning is shown and goes with the preview, without a message box, and OK makes the hole; it is there as
+        the hole is opened again, and gone once all of them drill."""
+        body, panel, hole, before = self.previewed_panel(along=300)
+        one, two = (SOME.format(body.Label, *values) for values in ((1, 3, "(120, 0)"), (2, 4, "(120, 0), (180, 0)")))
+
+        def shown(panel):
+            self.wait()
+            label = panel.form.warning_label
+            self.assertEqual((label.isHidden(), self.message(panel)), (not label.text(), ""))
+            widgets = QtWidgets.QApplication.topLevelWidgets()
+            self.assertFalse([box for box in widgets if isinstance(box, QtWidgets.QMessageBox) and box.isVisible()])
+            return label.text()
+
+        for forward, text in ((0, ""), (2, one), (3, two), (1, ""), (3, two)):
+            with self.subTest(forward=forward):
+                self.set_pattern(panel, along_forward=(forward, 60))
+                self.assertEqual(shown(panel), text)
+        self.assertTrue(panel.accept())
+        self.assertEqual((self.preview(before), hole.getStatusString()), (hole, "Valid"))
+        self.assertEqual((hole.ReferenceWarning, self.doc.UndoCount), (two, 1))
+        self.doc.clearUndos()
+        panel = self.edit(hole)
+        self.assertEqual(shown(panel), two)
+        self.assertTrue(panel.accept())
+        self.assertEqual((hole.ReferenceWarning, self.doc.UndoCount), (two, 0))
+        panel = self.edit(hole)
+        self.set_values(panel, along=100)
+        self.assertEqual(shown(panel), "")
+        self.assertTrue(panel.accept())
+        self.assertEqual((hole.ReferenceWarning, hole.getStatusString()), ("", "Valid"))
 
     def test_one_in_error_opened_again(self):
         body, hole = self.existing()
