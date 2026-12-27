@@ -1070,7 +1070,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
 
     def test_defines_exactly_the_pinned_targets_with_all_fields(self):
         targets = load_targets()
-        self.assertEqual(list(targets), ["stable", "weekly", "windows"])
+        self.assertEqual(list(targets), ["stable", "26.3", "weekly", "windows"])
         for name, entry in targets.items():
             self.assertEqual(set(entry), self.KEYS, name)
             self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
@@ -1098,6 +1098,24 @@ class TestTargetsFilePolicy(unittest.TestCase):
         self.assertEqual((stable["timeout"], stable["blocking"], stable["shards"]), (720, True, 6))
         self.assertEqual((stable["expected_freecad"], stable["expected_python"]), (["1", "1", "4"], [3, 11]))
         self.assertEqual((stable["platform"], stable["pull_request"]), ("linux", True))
+
+    def test_26_3_pin_is_the_final_release_and_informative(self):
+        """The sha256 is the digest GitHub publishes for the asset of the release 26.3."""
+        self.assertEqual(
+            load_targets()["26.3"],
+            {
+                "label": "FreeCAD 26.3",
+                "url": "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Linux-x86_64.AppImage",
+                "sha256": "e2028091b1e4168ce75f62f49e9a6694932f7865911a712efed1368ee96c39b2",
+                "timeout": 720,
+                "blocking": False,
+                "shards": 4,
+                "platform": "linux",
+                "pull_request": True,
+                "expected_freecad": ["26", "3", "0"],
+                "expected_python": [3, 13],
+            },
+        )
 
     def test_weekly_is_pinned_to_one_tag_and_informative(self):
         weekly = load_targets()["weekly"]
@@ -1269,8 +1287,8 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
     def test_workflow_pull_requests_skip_targets_marked_off_pull_requests(self):
         """S2: Windows runs on push to main and workflow_dispatch, never on pull requests (shards nor gate)."""
         outputs = self._targets_outputs(event="pull_request")
-        self.assertEqual(outputs["matrix"], self._expected_matrix(["stable", "weekly"]))
-        self.assertEqual([gate["target"] for gate in outputs["gates"]], ["stable", "weekly"])
+        self.assertEqual(outputs["matrix"], self._expected_matrix(["stable", "26.3", "weekly"]))
+        self.assertEqual([gate["target"] for gate in outputs["gates"]], ["stable", "26.3", "weekly"])
         self.assertNotIn("windows", json.dumps(outputs))
         pushed = self._targets_outputs(event="push")
         self.assertIn({"target": "windows", "blocking": False}, pushed["gates"])
@@ -1279,14 +1297,18 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
             [(shard, "windows-latest") for shard in range(1, 6)],
         )
 
-    def test_workflow_draft_pull_requests_run_only_the_blocking_target(self):
-        """A draft runs stable alone; a ready PR runs weekly too, and other events have no draft state."""
-        draft = self._targets_outputs(event="pull_request", draft="true")
-        self.assertEqual(draft["matrix"], self._expected_matrix(["stable"]))
-        self.assertEqual(draft["gates"], [{"target": "stable", "blocking": True}])
+    def test_workflow_draft_pull_requests_run_only_stable(self):
+        """A draft runs stable alone, also when another target blocks; a ready PR runs every Linux target."""
+        targets = load_targets()
+        for blocking in (False, True):
+            with self.subTest(blocking=blocking):
+                changed = dict(targets, **{"26.3": dict(targets["26.3"], blocking=blocking)})
+                draft = self._targets_outputs(changed, event="pull_request", draft="true")
+                self.assertEqual(draft["matrix"], self._expected_matrix(["stable"]))
+                self.assertEqual(draft["gates"], [{"target": "stable", "blocking": True}])
         ready = self._targets_outputs(event="pull_request", draft="false")
-        self.assertEqual(ready["matrix"], self._expected_matrix(["stable", "weekly"]))
-        self.assertEqual([gate["target"] for gate in ready["gates"]], ["stable", "weekly"])
+        self.assertEqual(ready["matrix"], self._expected_matrix(["stable", "26.3", "weekly"]))
+        self.assertEqual([gate["target"] for gate in ready["gates"]], ["stable", "26.3", "weekly"])
         self.assertIn("PR_DRAFT: ${{ github.event.pull_request.draft }}\n", self._job("targets"))
 
     def test_workflow_runs_again_when_a_draft_is_marked_ready(self):
