@@ -396,6 +396,26 @@ class TestItFollows(MiterCase):
         self.doc.recompute()
         self.assertAlmostEqual(miter.Shape.Volume, cut[1], places=3)
 
+    def test_a_miter_whose_boundary_was_deleted_is_not_told_as_square(self):
+        """It keeps its cut: the lists show that angle and an ID of its own, and a miter over it does not undo it."""
+        plain, bent = self.bent(SPACE), self.bent(SPACE)
+        first, second = self.posts(bent)
+        lower = self.miter(bent, first)
+        upper = self.miter(lower, second)
+        angles, volumes = cut_ends(lower)[:2], [piece.Shape.Volume for piece in (lower, upper)]
+        self.assertNotEqual(angles, ("0.0", "0.0"))
+        self.doc.removeObject(first.Name)
+        self.doc.recompute()
+        upper.touch()
+        self.doc.recompute()
+        self.assertEqual(cut_ends(lower)[:2], (lower.CuttingAngleA, lower.CuttingAngleB))
+        self.assertNotEqual(cut_ends(lower)[:2], ("0.0", "0.0"))
+        self.assertEqual(len(set(self.number(plain, lower))), 2)
+        for piece, volume in zip((lower, upper), volumes):
+            self.assertAlmostEqual(piece.Shape.Volume, volume, places=3)
+        self.assertFalse(upper.isValid())
+        self.assertIn("what it is trimmed to is gone", upper.getStatusString())
+
 
 class TestPanel(MiterCase):
     def test_joints_preview_and_edit(self):

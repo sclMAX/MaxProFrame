@@ -365,9 +365,12 @@ class BentMember(Member):
 
 def bent_miters(piece):
     """The miters of the End Miters ``piece`` is made of over a bent profile, as Profile.mitered takes them:
-    {end (0: A, 1: B): ([(slope, past)], extended)}."""
+    {end (0: A, 1: B): ([(slope, past)], extended)}. MiterError when what one was mitered against is gone: it keeps its
+    cut, which nothing tells any more."""
     if not is_trimmedbody(piece):
         return {}
+    if not piece.TrimmingBoundary:
+        raise MiterError(f"{piece.Label}: what it is trimmed to is gone")
     member = BentMember(piece.TrimmedBody)
     found = dict(member.miters)
     for plane in piece.Proxy.miter_planes(piece, member):

@@ -122,7 +122,10 @@ def cut_ends(obj):
     bent = bent_profile(obj)
     if bent is not None:
         piece = obj if is_trimmedbody(obj) else bent
-        cuts = bent_cuts(obj) if bent.isValid() and obj.isValid() else ()  # Else its cuts may be those refused.
+        try:
+            cuts = bent_cuts(obj) if bent.isValid() and obj.isValid() else ()  # Else its cuts may be those refused.
+        except (ValueError, RuntimeError, Part.OCCError):  # What it is mitered against is gone or in error.
+            cuts = ()
         if [len(planes) for planes in cuts] != [1, 1]:
             return piece.CuttingAngleA, piece.CuttingAngleB, ""
         normals = [App.Vector(-slope.real, -slope.imag, way).normalize() for ((slope, _),), way in zip(cuts, (-1, 1))]
