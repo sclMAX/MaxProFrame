@@ -419,7 +419,7 @@ class TestRefusedSections(ChainCase):
             profile.Price,
             tuple(profile.BendRadii),
             tuple(profile.BendAngles),
-            profile.Shape.Volume,
+            round(profile.Shape.Volume, 6),  # Its last digits change from one reading to the next on Windows.
         )
 
     def test_a_section_that_reaches_the_axis_of_a_bend_is_refused(self):
