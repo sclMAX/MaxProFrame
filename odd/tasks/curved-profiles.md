@@ -436,7 +436,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.6 (T7a to T7c merged as 288ed39, PR #246). T7d: a cutout is cut straight in from the flat side its sketch is parallel
   to; its pattern goes along the run the sketch is in, by the length on the neutral axis, and turns with a bend; forward is
   toward end A, as on a straight profile. A copy with its middle past the end of the run is an error, as a hole is. The
-  sketch the tool makes is attached by TangentPlane to the face and its corner toward end A: FlatFace goes by end A of the
+  sketch the tool makes is attached by TangentPlane to the face and its corner toward end A (to the path since L-T7.9): FlatFace goes by end A of the
   piece and leaves a face of another run. Found on weekly: the repeated faces of a chain got random names at every
   recompute, so a sketch or cutout lost its face once the path changed; profile._by_order drops them, agreed with Curvas,
   and a file saved with those names keeps every cut in its place. 442 tests on stable and weekly, 32 of cutouts after the
@@ -457,3 +457,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   (side_changed); a pattern of a sketch with shapes in two runs carried one of them wrong: refused. Also a Link to a bent
   piece is refused with its message again. Left, as on straight pieces: a path that becomes vertical turns the section and
   what is attached to it; a Profile Pattern along an edge of a bent piece may take a parallel edge after a path change.
+- L-T7.9 (second pass of gentle-ai-verify, on 41841c8): one more blocking finding. The sketch the tool made was attached to
+  a corner of the piece, which a bevel or a miter at end A moves or numbers again: some cutouts slid or went to another
+  run, Valid. It is attached now to the path edge of the bend next to its face (FrenetTN, the bending plane whatever the
+  tilt), so nothing cut at the ends moves it, and the cut starts at its face whatever the size of the section; the run and
+  the way of the sketch are kept with the side of the face. A hole that would drill nothing of a bent piece is an error.
+  Holes of main on weekly, asked by the Orquestador: with a bevel set or taken away they slid up to 110 mm along their
+  leg, Valid; fixed apart by profile._by_order in PR #257 (74dbce6).

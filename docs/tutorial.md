@@ -395,9 +395,9 @@ To change the cut type, the depth or the pattern, double-click the cutout: the s
 - The sketch is cut straight in from the face, where you drew it, and must be parallel to it.
 - The pattern goes along the straight run or the bend the sketch is in, its pitch measured on the axis through the section's centroid, and each cutout turns with the bend. All the shapes of the sketch must be in that one run or bend. A cutout with its middle past the end of that run or bend is an error: the pattern does not go on into the next one.
 - **Through All** cuts the walls of its own run or bend, not another leg of the piece behind it. **Distance** does not have that limit.
-- When the path changes its lengths, radii or angles, the sketch the command makes stays on its face. A sketch of your own goes where its attachment takes it.
+- When the path changes its lengths, radii or angles, the sketch the command makes stays on its face, at the same distance from the end of the bend next to it; a bevel, a miter or a trim of the ends does not move it. A sketch of your own goes where its attachment takes it.
 - When lines or arcs are added to the path or taken away from it, also when a straight profile becomes a piece of several edges, the cutout is in error: double-click it, check where it is now, and press **OK** to leave it there.
-- So it is if FreeCAD gives its face to another side of the piece. A bevel set after the cutout leaves it where it is, except at an end drawn as several lines in a row, where it may ask for this check.
+- So it is if FreeCAD gives its face to another side of the piece, as a bevel may do at an end drawn as several lines in a row, or if its sketch goes to another straight or bend.
 - A sketch that cuts nothing of the piece is an error too.
 
 ### With your own sketch
