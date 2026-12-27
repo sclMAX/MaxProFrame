@@ -1,8 +1,8 @@
 """Tools that follow one straight axis on a profile bent over one arc (curved profiles T4b: S7, S8, S9).
 
-They refuse it as they refuse a bent piece over several edges, until T5, T6 and T7 bring them back. Drill Hole takes its
-flat sides (test_bent_holes.py), its panel not yet. What is right on an arc as it is stays: a cutout straight into a flat
-face, a pattern by count and pitch, and every tool on the straight pieces of a welded path.
+They refuse it as they refuse a bent piece over several edges, until T5, T6 and T7 bring them back. Drill Hole and its
+panel take its flat sides (test_bent_holes.py, test_bent_holes_panel.py). What is right on an arc as it is stays: a
+cutout straight into a flat face, a pattern by count and pitch, and every tool on the straight pieces of a welded path.
 """
 
 import math
@@ -182,7 +182,8 @@ class TestNothingIsMade(BentToolCase):
         self.assertEqual((usable, joints, errors), (miter.members[1:], [], [self.message]))
         drill = create_drill_hole_tool.DrillHoleTaskPanel()
         self.addCleanup(drill.reject)
-        self.assertEqual(drill._pick(self.bent, top), (False, [self.message]))
+        self.assertEqual(drill._pick(self.bent, top), (True, []))
+        self.assertEqual(drill.face, (self.bent, top))
         interlock = create_interlock_tool.InterlockTaskPanel()
         self.addCleanup(interlock.reject)
         for piece in (self.bent, self.post):

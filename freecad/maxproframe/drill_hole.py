@@ -102,11 +102,10 @@ def bent_face_problem(path, piece, face_name):
     return _not_a_side(piece, face_name, kind == CURVED) if kind in (CURVED, END) else None
 
 
-def bent_face_run(path, piece, face_name, vertex_name):
-    """The run (bent_axis.Stretch) of ``path`` a hole on the face ``face_name`` of the bent ``piece`` is in when placed
-    from ``vertex_name``: that of the middle of the face when it has the vertex, else another one the face goes along.
-
-    ValueError for a face that is no flat side and for a vertex off the plane of the face or in none of its runs.
+def bent_face_vertices(path, piece, face_name):
+    """{vertex name: run (bent_axis.Stretch) of ``path``} of the vertices a hole on the face ``face_name`` of the bent
+    ``piece`` can be placed from, and the run it is in then: that of the middle of the face when it has the vertex, else
+    another one the face goes along. ValueError for a face that is no flat side.
     """
     problem = bent_face_problem(path, piece, face_name)
     if problem is not None:
@@ -118,6 +117,15 @@ def bent_face_run(path, piece, face_name, vertex_name):
             run = next((run for run in runs if path.holds(run, vertex.Point)), None)
             if run is not None:
                 found[f"Vertex{index}"] = run
+    return found
+
+
+def bent_face_run(path, piece, face_name, vertex_name):
+    """The run a hole on the face ``face_name`` of the bent ``piece`` is in when placed from ``vertex_name``.
+
+    ValueError for a face that is no flat side and for a vertex off the plane of the face or in none of its runs.
+    """
+    found = bent_face_vertices(path, piece, face_name)
     return found[check_choice(vertex_name, found, _vertex_of(piece, face_name))]
 
 
@@ -231,6 +239,15 @@ def offset_origin(face, vertex, along, across, center_along, center_across):
     if center_across:
         origin = origin + across * _middle_shift(face, vertex, across)
     return origin
+
+
+def bent_face_origin(path, run, face, vertex, center_along, center_across):
+    """As ``offset_origin`` for the point ``vertex`` of ``face``, in the ``run`` of a piece bent along ``path``: in the
+    middle of what of the face is in the run, along on the neutral axis."""
+    laid, vertex = path.lay_face(run, face), run.lay(vertex)
+    normal = run.frame.Rotation.inverted().multVec(face.normalAt(0, 0))
+    axes = _plane_axes(normal, LAID_AXIS, vertex, laid.CenterOfMass, center_along, center_across)
+    return run.place(offset_origin(laid, vertex, *axes, center_along, center_across))
 
 
 def _add_reference_anchor(obj, shift=None):
