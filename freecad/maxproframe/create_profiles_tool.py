@@ -17,7 +17,7 @@ from freecad.maxproframe._utils import is_circular_arc, is_profile_path
 from freecad.maxproframe.alignment_widget import AlignmentWidget
 from freecad.maxproframe.custom_profile_cards import custom_section_cache_key, render_custom_section_thumbnail
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
-from freecad.maxproframe.error_messages import show_failures
+from freecad.maxproframe.error_messages import show_failures, tell
 from freecad.maxproframe.expression_fields import length_field
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
@@ -1659,6 +1659,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         self._placed_in_part = False
         # Kept apart from its control: a deferred OK creates the profiles once the form is gone.
         self._one_piece = True
+        # The panel tells that there is nothing to make.
+        self._nothing_told = False
         super().__init__()
         # FreeCAD may close the dialog without OK or Cancel: the form is then deleted.
         self.form[0].destroyed.connect(self._form_gone)
@@ -2002,6 +2004,19 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def _panel_profiles(self):
         return [preview for preview in self._objects.values() if self._attached(preview)]
 
+    def _nothing_to_make(self):
+        return not (self._has_path_edges() or self.form_proxy.sb_length.value() > 0)
+
+    def _tell_nothing_to_make(self):
+        self._nothing_told = True
+        tell(translate("MaxProFrame", "Select Edges or set Length to create a profile"), self.label_errors)
+
+    def _show_failures(self):
+        if self._nothing_told and self._nothing_to_make():
+            return  # It stays until an edge or a length is given.
+        self._nothing_told = False
+        super()._show_failures()
+
     def slotRecomputedDocument(self, doc):
         # The panel observes the documents while it is open: a preview may be corrected, or undone, outside it.
         if not self._preview_closed:
@@ -2279,22 +2294,11 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
 
     def apply(self):
         self._flush_pending_removals()
-        has_sel = self._has_path_edges()
-        if has_sel or self.form_proxy.sb_length.value() > 0:
-            self.proceed()
-            return True
-        else:
-            App.Console.PrintMessage(translate("MaxProFrame", "Select Edges or set Length to create a profile\n"))
-
-            diag = QtGui.QMessageBox(
-                QtGui.QMessageBox.Warning,
-                translate("MaxProFrame", "Create Profile"),
-                translate("MaxProFrame", "Select Edges or set Length to create a profile"),
-            )
-            diag.setWindowModality(QtCore.Qt.ApplicationModal)
-            diag.exec_()
-
+        if self._nothing_to_make():
+            self._tell_nothing_to_make()
             return False
+        self.proceed()
+        return True
 
     def _needs_first_custom_import(self):
         try:
@@ -2335,20 +2339,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def accept(self, defer=None):
         self._prune_dead_previews()
         self._flush_pending_removals()
-        has_sel = self._has_path_edges()
-        if not (has_sel or self.form_proxy.sb_length.value() > 0):
-            App.Console.PrintMessage(
-                translate("MaxProFrame", "Not Accepting CreateProfile\nSelect Edges or set Length\n")
-            )
-
-            diag = QtGui.QMessageBox(
-                QtGui.QMessageBox.Warning,
-                translate("MaxProFrame", "Create Profile"),
-                translate("MaxProFrame", "Select Edges or set Length to create a profile"),
-            )
-            diag.setWindowModality(QtCore.Qt.ApplicationModal)
-            diag.exec_()
-
+        if self._nothing_to_make():
+            self._tell_nothing_to_make()
             return False
 
         if getattr(self, "_accept_finalizing", False):
@@ -2432,17 +2424,9 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         except ReferenceError:
             raise
         except Exception as err:
-            App.Console.PrintError(f"Create Profile error: {err}\n")
-            try:
-                diag = QtGui.QMessageBox(
-                    QtGui.QMessageBox.Critical,
-                    "Create Profile",
-                    f"{translate('MaxProFrame', 'Failed to create profile')}: {err}",
-                )
-                diag.setWindowModality(QtCore.Qt.ApplicationModal)
-                diag.exec_()
-            except Exception:
-                pass
+            # FreeCAD has already closed the panel of a deferred OK; otherwise it keeps it open.
+            label = self.label_errors if self._saved_form_proxy is None else None
+            tell(f"{translate('MaxProFrame', 'Failed to create profile')}: {err}", label)
 
             if target_doc is not None and (not hasattr(App, "listDocuments") or target_doc.Name in App.listDocuments()):
                 try:

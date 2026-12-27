@@ -3,6 +3,7 @@ title: Error catalog
 owner: sclMAX
 sources:
   - freecad/maxproframe/frameforge_exceptions.py
+  - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/miter_geometry.py
   - freecad/maxproframe/trimmed_profile.py
   - freecad/maxproframe/folded_chain.py
@@ -30,7 +31,7 @@ status: current
 # Error catalog
 
 MaxProFrame has no error codes. An error is an exception class plus a translated message, and what the user sees
-depends on where it is caught. This page lists the classes, the five ways errors reach the user, and the main messages
+depends on where it is caught. This page lists the classes, the ways errors reach the user, and the main messages
 by area. The exact text of every message is in the source (and in the `.ts` catalogs); the tables quote the main ones.
 
 ## Exception classes
@@ -57,7 +58,9 @@ do not catch it. `extruded_cutout.py:ExtrudedCutout.execute` and `create_extrude
 |---|---|---|
 | Object in error | An exception in a FeaturePython `execute` leaves the object invalid; FreeCAD shows it in the tree and its status string holds the message. Panels read it back with `obj.isValid()` and `obj.getStatusString()` (`create_end_miter_tool.py:_failures`: "A miter that fails to recompute does not raise: its status tells"). | `MiterError` in `TrimmedProfile.execute` |
 | Panel message, OK disabled | Task panels collect problems and show them in the panel; OK stays disabled until they are fixed. | `create_folded_bar_tool.py` `_check` / `problems`; `create_interlock_tool.py` `_refusal`; `populate_ids_tool.py:_show_message` |
-| Modal dialog | `QMessageBox` with a title such as "Error", "Warning", "Import DXF", "Security Warning". | `library_manager_dialog.py` (about 40 call sites), `create_profiles_tool.py`, `custom_profile_editor.py` |
+| Text in the open panel | `error_messages.py:tell` with a label: shown there and written once to the Report view, without a notification. | `create_profiles_tool.py` (`label_errors`) |
+| FreeCAD notification | `error_messages.py:tell` without a label, when no panel is open: `App.Console.PrintError` notifies and writes to the Report view. | `create_profiles_tool.py:CreateProfileTaskPanel._finalize_accept`, once OK has closed the panel |
+| Modal dialog | `QMessageBox` with a title such as "Error", "Warning", "Import DXF", "Security Warning". | `library_manager_dialog.py` (about 40 call sites), `custom_profile_editor.py` |
 | Report view | `App.Console.PrintError` / `PrintWarning`. | `parametric_line.py:ParametricLine.execute`, `trimmed_profile.py`, `folded_bar.py` |
 | Status bar | `show_status`, 10 s (`STATUS_TIMEOUT_MS = 10000`). | `create_edit_balloons_tool.py:apply_in_transaction` |
 
@@ -80,7 +83,7 @@ document as it was (`create_profiles_tool.py:CreateProfileTaskPanel.accept` call
 
 | Message | Raised in | Cause | What the user sees | Recoverable |
 |---|---|---|---|---|
-| `Failed to create profile: <error>` | `create_profiles_tool.py:CreateProfileTaskPanel.accept` | Any exception while creating profiles. | Critical dialog "Create Profile" and `Create Profile error: …` in the Report view; the transaction is aborted and imported sketches of the session are removed. | yes |
+| `Failed to create profile: <error>` | `create_profiles_tool.py:CreateProfileTaskPanel.accept` | Any exception while creating profiles. | The text in the panel while it is open, else a FreeCAD notification; once in the Report view. The transaction is aborted and imported sketches of the session are removed. | yes |
 | `RadiusLarge …`, `RadiusSmall … cannot exceed Thickness …`, `Unknown V-Slot H/W`, `LipLength property missing for C profile` | `profile.py` (section builders) | Profile parameters out of range or unknown size. | Profile in error after recompute. | yes, fix the property |
 | `<label>: its CustomProfile link could not be turned into a global one.` | `_utils.py:restore_custom_profile_link` | A document saved with a local `CustomProfile` link could not be migrated on open. | Report view warning; the document still opens. | yes |
 

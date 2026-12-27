@@ -21,6 +21,7 @@ import Part
 import test_create_profile_confirm_gui as confirm_gui
 import test_custom_profile_cards as cards
 from PySide import QtWidgets
+from test_error_messages import notified
 
 from freecad.maxproframe import section_asset_guard
 from freecad.maxproframe.create_profiles_tool import CreateProfileTaskPanel
@@ -211,9 +212,9 @@ class CreateProfileOkTest(unittest.TestCase):
             ok_button.click()
             fixture._pump_events(300)
 
-        title, message = fixture.recorded_modals[-1]
-        self.assertIn("Create Profile", title)
-        self.assertEqual(message, f"Failed to create profile: {cannot_be_read(os.path.basename(asset_path))}")
+        self.assertEqual(fixture.recorded_modals, [])
+        text = f"Failed to create profile: {cannot_be_read(os.path.basename(asset_path))}"
+        self.assertEqual([message.strip() for message in notified()].count(text), 1)
         self.assertEqual([obj.Name for obj in doc.Objects], objects)
         self.assertEqual(set(App.listDocuments()), documents)
 
