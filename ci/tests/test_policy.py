@@ -1248,7 +1248,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         self.assertIn({"target": "windows", "blocking": False}, pushed["gates"])
         self.assertEqual(
             [(e["shard"], e["runner"]) for e in pushed["matrix"] if e["target"] == "windows"],
-            [(1, "windows-latest"), (2, "windows-latest"), (3, "windows-latest")],
+            [(shard, "windows-latest") for shard in range(1, 6)],
         )
 
     def test_workflow_single_shard_target_keeps_one_job(self):
@@ -1521,7 +1521,7 @@ class TestDocumentationPolicy(unittest.TestCase):
         self.assertIn("`pull_request`", content)
         self.assertIn("`platform`", content)
         self.assertIn("--target windows", content)
-        self.assertIn("--shard 1/3", content)
+        self.assertIn("--shard 1/5", content)
         self.assertIn("bin\\FreeCAD.exe", content)
         self.assertIn("taskkill /T /F", content)
         self.assertIn("APPDATA", content)
