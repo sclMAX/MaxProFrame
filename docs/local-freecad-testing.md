@@ -74,7 +74,7 @@ shard has its own machine. Work with the two speeds:
    a change to other docs only runs nothing. `--test` can also be given several times to run a hand-picked list;
    a test named twice runs once.
 2. **Run the full suite on CI.** Push the branch and open a draft pull request: every push runs the whole suite on
-   stable and weekly. Run it locally only when CI cannot.
+   stable. Marking it ready for review runs it on weekly too. Run it locally only when CI cannot.
 
 Every run writes `durations.json` to its reports directory (each test's seconds, setUp and tearDown included, and
 each module's total with its class fixtures) and ends `tests.log` with the 15 slowest tests and the 10 slowest
