@@ -71,7 +71,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   neutral axis; the curved inner and outer faces later. route=tbd; commit=
   T7 is done by its own session, for the Orquestador, on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
   - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=2d86e93 [x]
-  - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=
+  - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=2eecc86 [x]
   - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=
   - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46). commit=
   - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
@@ -378,3 +378,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   legs of a U are told apart; where the ends of a loop meet, a face square to a leg there is an end. A trimmed piece may
   have one flat face over several runs (removeSplitter): the picked point tells the run. 13 tests on stable and weekly,
   RED before (nothing to import); positions by hand, every vertex there and back in 5 tilts and 4 sections.
+- L-T7.2 (T7b): the run of the face is laid out as a straight bar (Stretch.lay) and Drill Hole works there as on one;
+  straight profiles keep their own path. The hole remembers its run by its order from end A (ReferenceRun). Readings of
+  the parent, not words of the user: a hole with its center past the end of its run is an error; Through All goes
+  through its own run only. Found on the way: length_along_normal refuses a mitered bent piece and gives a beveled one
+  its length without the bevel, so what cuts a bent piece takes the Length it has (extruded_cutout.cut_length). GREEN
+  on stable and weekly: 354 tests of the worker, 288 of the parent. Left: a face cut in two by a slot counts as two, so a
+  pattern across it is refused; Distance is not limited to the run; runs added or taken away before the hole may put it on
+  another of the same kind. Docs (T7e): offsets go from the vertex picked, at a mitered end too, not from end A.
