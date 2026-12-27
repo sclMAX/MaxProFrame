@@ -171,8 +171,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   end A) whatever the tilt of the sketch and always on the same side of it: `offset_x` moves it in that plane and `offset_y` along the axis of the bend,
   and `rotation` turns it from there. `BendRoll` tells how far that is from the upright section a straight profile has;
   with `one_piece=False` each piece has the section the one bent piece has there, so the ends match at the joints and
-  the lengths add up to the same total; `BendEdge` lists the edges of that path. A piece no longer joined to a bend of it
-  becomes a profile on its own, and the Report view says so. An expression of your own on `AttachmentOffset` is kept, with a warning when it
+  the lengths add up to the same total; `BendEdge` lists the edges of that path. A piece not joined to a bend of it
+  is a profile on its own until it is joined again, and the Report view says so; retargeted to another path, for good. An expression of your own on `AttachmentOffset` is kept, with a warning when it
   leaves the section off that plane.
 - The recompute of a bent profile fails, naming it and the cause, and leaves its shape, length and weight as they were,
   when the section reaches the axis of a bend, the path crosses or overlaps itself, the path is broken or gone or a

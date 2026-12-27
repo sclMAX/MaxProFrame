@@ -53,7 +53,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   T3c)
 - T3c [S4, S10, S11] review advisories of T3a (L18) and the verifier's findings. route=worker; commit=0be6350 (review approved; verify and CI pending)
 - T3d [S3, S4, S10] advisories of L23, the verifier's findings on T3c, and L24. route=worker; commit=24e207e (review approved, CI green; verify: open findings, T3e)
-- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=d879214 (review, verify and CI pending)
+- T3e [S3, S4, S10] findings of L32 and advisories of L31. route=worker; commit=d879214 (CI green) + (L40 commit; CI pending)
 - T3b [S3, S10, S11] Create Profile panel: mode option (default one piece), chains in previews, edge list and
   messages, edit panel, translations. route=worker after T3a; commit=9a5197a (CI green; review with T3c)
 - T4 [S4] cut list, BOM and piece table: developed length, bend radius and angle columns; best-fit nesting groups.
@@ -287,3 +287,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   corner holes that split a face, an empty shape under a cutout; and those of L37 and of the review of the merge
   (lineage review-eb3f4e5f1bc56480, approved): a straight custom profile without its section, one sheet for both lists.
   Native review of T3e (lineage review-ae2509465a6b2ea0): open, its reviewers passed the 120 s first-output bound twice.
+- L40 (gentle-ai-verify on ba03d8f, T3e): W1, W3 to W6 gone; both modes give the same pieces (93 random paths, 0.0 mm);
+  overlaps deeper than 0.023 mm never accepted in 1463 placements at the limit; straight-only (726 records) and level arcs
+  (190) unchanged; 249 of 252 tool and tilt cases right. Blocking, fixed by the parent: a bar cut to a face of a welded
+  straight went through it after a re-tilt, because the trim remembers the face in FreeCAD's upright frame; _path_frame
+  now has the BendRoll. Also fixed: a piece whose joint breaks keeps BendEdge and matches again once joined (it warns when
+  its section turns, once). RED on ba03d8f; GREEN 207 curved and 338 trim, notch and miter tests. Left: 0.1 mm at a free
+  end with sides flush within 0.001 mm; an attachment expression of the user warns at every recompute; a retargeted
+  piece keeps MapReversed.

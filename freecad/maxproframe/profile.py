@@ -198,13 +198,19 @@ def _welded_up(obj):
     return carried_up(edges, target[1][0], obj.MapReversed, lambda axis: _upward(obj, axis))
 
 
-def _leave_path(obj):
-    """Make ``obj`` a profile like any other: the path it was to be welded into is none of its own any more."""
-    if hasattr(obj, "BendEdge"):
+def _leave_path(obj, roll):
+    """``obj`` is not joined to a bend of the path it was made for (BendEdge): it is a profile on its own, turned by
+    ``roll``. It keeps the path while its edge is one of it, to match it once joined again."""
+    path = getattr(obj, "BendEdge", None)
+    if not path:
+        return
+    left = path[0] != obj.Target[0] or obj.Target[1][0] not in path[1]
+    if left:
         obj.removeProperty("BendEdge")
+    if left or roll != getattr(obj, "BendRoll", 0.0):
         App.Console.PrintWarning(
-            f"{obj.Label}: its edge is not joined to the bends it was made to match any more: its section is that of a "
-            "profile on its own.\n"
+            f"{obj.Label}: its edge is not joined to the bends it was made to match: its section is that of a profile on "
+            "its own.\n"
         )
 
 
@@ -1481,9 +1487,9 @@ class Profile:
             except Exception:
                 obj.Placement = pl
                 raise
-            _set_roll(obj, roll)
             if welded is None:
-                _leave_path(obj)
+                _leave_path(obj, roll)
+            _set_roll(obj, roll)
             obj.ProfileLength = developed
             obj.ApproxWeight = obj.LinearWeight * developed / 1000
             obj.Price = obj.UnitPrice * developed / 1000
@@ -1550,10 +1556,10 @@ class Profile:
 
         if not bent:
             _set_bend(obj, {})
-            if edge is not None:  # Else its path is gone: it stays as it was.
+            if is_profile_path(edge):  # Else its path is gone: it stays as it was.
                 roll, up = 0.0, _welded_up(obj)
                 if up is None:
-                    _leave_path(obj)
+                    _leave_path(obj, roll)
                 else:
                     obj.positionBySupport()
                     roll, _ = bending_roll(obj, up)

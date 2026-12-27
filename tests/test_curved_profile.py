@@ -1064,7 +1064,7 @@ class TestWeldedPieces(unittest.TestCase):
             self.doc.recompute()
         told = [str(call) for call in warn.call_args_list if profiles[0].Label in str(call)]
         self.assertEqual(len(told), 1, told)
-        self.assertNotIn("BendEdge", profiles[0].PropertiesList)
+        self.assertIn("BendEdge", profiles[0].PropertiesList)  # To match them once joined again.
         self.assertNotIn("BendRoll", profiles[0].PropertiesList)
         (alone,) = self.make(sketch, names=(edge,), **TestBendingPlane.KWARGS)
         straight = profiles[0].Shape.BoundBox
@@ -1183,7 +1183,6 @@ class TestWeldedPieces(unittest.TestCase):
         self.doc.recompute()
         # Upright, as a straight profile made now would be.
         self.assertNotIn("BendRoll", profiles[0].PropertiesList)
-        self.assertNotIn("BendEdge", profiles[0].PropertiesList)
         self.assertEqual(profiles[0].getStatusString(), "Valid")
         self.assertAlmostEqual(profiles[0].Length.Value, 300, places=4)
 
