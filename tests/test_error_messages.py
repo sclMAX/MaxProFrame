@@ -12,6 +12,7 @@ from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.create_profiles_tool import CreateProfileTaskPanel
 from freecad.maxproframe.edit_profile_tool import EditProfileTaskPanel
+from freecad.maxproframe.error_messages import tell
 from freecad.maxproframe.ff_tools import get_param_group
 from freecad.maxproframe.profile_factory import make_profile
 
@@ -255,3 +256,25 @@ class TestNotification(ErrorCase):
             text = REACHED.format(profile.Label, f"Edge{index}", 15, 20)
             self.assertEqual(profile.getStatusString(), text)
             self.assertEqual(sum(text in message for message in shown), 1, shown)
+
+    def reported(self, text):
+        """How many times the Report view has ``text``."""
+        views = Gui.getMainWindow().findChildren(QtWidgets.QTextEdit)
+        return sum(view.toPlainText().count(text) for view in views)
+
+    def test_without_a_panel_freecad_notifies_and_the_console_gets_it_once(self):
+        tell("Told without a panel")
+
+        self.assertEqual(sum("Told without a panel" in message for message in self.notified()), 1)
+        self.assertEqual(self.reported("Told without a panel"), 1)
+
+    def test_a_panel_shows_it_and_the_console_gets_it_once_without_a_notification(self):
+        label = QtWidgets.QLabel()
+        self.addCleanup(label.deleteLater)
+        label.hide()
+        tell("Told in a panel", label)
+
+        self.assertEqual(label.text(), "Told in a panel")
+        self.assertFalse(label.isHidden())
+        self.assertFalse(any("Told in a panel" in message for message in self.notified()))
+        self.assertEqual(self.reported("Told in a panel"), 1)
