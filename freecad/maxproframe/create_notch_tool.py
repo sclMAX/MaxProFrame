@@ -6,8 +6,8 @@ from freecad.maxproframe.create_extend_cut_tool import (
     ExtendCutTaskPanel,
     _selected_items,
     make_target_joint,
+    piece_problem,
     show_panel,
-    trimmed_body_problem,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, add_command, translate
 
@@ -57,7 +57,7 @@ class NotchTaskPanel(ExtendCutTaskPanel):
 
     def _target_faces(self, obj, subs):
         # The notch copies the whole target: a face or an edge only picks it.
-        return (), trimmed_body_problem(None, obj)
+        return (), piece_problem(None, obj)
 
     def _make(self, body, gap):
         return make_notch_profile(body, self.target[0], gap)

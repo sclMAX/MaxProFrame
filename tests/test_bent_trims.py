@@ -199,6 +199,7 @@ class TestWhichEnd(TrimCase):
         self.assertEqual((trim.KeepEnd, self.moved(trim)), ("Start", [1]))
         # The other end against the same wall; a third time there is no end left.
         self.assertEqual(panel._set_target(wall, ("Face1",)), [])
+        self.assertEqual(panel.keep_ends, {})
         self.assertTrue(panel.accept(), panel._error)
         both = next(obj for obj in self.doc.Objects if getattr(obj, "TrimmedBody", None) == trim)
         self.assertAlmostEqual(both.Length.Value, u.Length.Value - 80, places=4)
@@ -209,6 +210,37 @@ class TestWhichEnd(TrimCase):
         edit.form.sb_gap.setValue(10)
         self.assertTrue(edit.accept())
         self.assertAlmostEqual(both.Length.Value, u.Length.Value - 90, places=4)
+
+    def test_the_panel_cuts_each_end_once(self):
+        """R3-001: the end already cut against a target is not cut again, and Auto goes to the one that is left."""
+        keep_auto_preview(self, False)
+        u, bent = self.bent(U), self.bent(FLAT)
+        (a, ahead), (b, _) = self.tips(u)
+        side = (b - a).normalize()
+        beam = self.bar(a + ahead * 60 - side * 100, b + ahead * 60 + side * 100)
+        for target, piece, keeps in (
+            ((beam, ""), u, ["Auto", "Start"]),
+            ((self.wall_at(bent, 0, -30), "Face1"), bent, ["Auto"]),
+        ):
+            body, moved = piece, []
+            for keep in (*keeps, None):
+                panel = ExtendCutTaskPanel([(target[0], (target[1],)), (body, ("",))])
+                self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+                again = "" if keep else f"{piece.Label} is already cut against this target"
+                self.assertEqual(panel.form.message_label.text(), again)
+                if keep:
+                    self.assertTrue(panel.accept(), panel._error)
+                    body = next(obj for obj in self.doc.Objects if getattr(obj, "TrimmedBody", None) == body)
+                    moved.append(body.KeepEnd)
+            self.assertEqual(moved, keeps)
+            self.assertAlmostEqual(body.Length.Value, piece.Length.Value + (80 if piece is u else -30), places=4)
+        # As when the target is what is picked last.
+        first = self.trim(u, (beam, ()))
+        panel = ExtendCutTaskPanel()
+        self.addCleanup(panel.reject)
+        self.assertEqual(panel._add_profile(first), [])
+        self.assertEqual(panel._set_target(beam, ("",)), [])
+        self.assertEqual(panel.keep_ends, {first.Name: "Start"})
 
 
 class TestRefused(TrimCase):
@@ -266,15 +298,12 @@ class TestRefused(TrimCase):
         )
 
     def test_still_refused(self):
-        """An arc alone, a bent target, holes under it, and a Notch of what is trimmed."""
+        """An arc alone, and a Notch of what is trimmed."""
         bent, arc, post = self.bent(FLAT), self.bent([(300, 90, 0)]), self.bar(Z * 0, Z * 300)
         trim = self.trim(bent, self.wall_at(bent, 0, -30))
         for call, piece in (
             (lambda: make_extend_cut_profile(arc, (post, ())), arc),
-            (lambda: make_extend_cut_profile(post, (bent, ())), bent),
-            (lambda: make_extend_cut_profile(post, (trim, "Face1")), bent),
             (lambda: make_notch_profile(trim, post), bent),
-            (lambda: make_notch_profile(post, trim), bent),
         ):
             with self.assertRaises(ValueError) as caught:
                 call()
@@ -475,12 +504,11 @@ class TestItFollows(TrimCase):
         upper = make_end_miter_profile(lower, [self.bar(end, end + Z * 300)])
         upper.recompute()
         self.assertNotIn("0.0", cut_ends(upper)[:2])
-        angles = cut_ends(lower)[:2]
         self.doc.removeObject(lower.TrimmingBoundary[0][0].Name)
         self.doc.recompute()
         self.assertAlmostEqual(lower.Shape.Volume, volume, places=3)
         self.assertEqual(cut_ends(lower)[:2], (lower.CuttingAngleA, lower.CuttingAngleB))
-        self.assertIn("20.0", cut_ends(lower)[0] + angles[0])
+        self.assertEqual(cut_ends(lower)[:2], ("@ 20.0", "0.0"))
         self.assertIn(f"{lower.Label}: what it is trimmed to is gone", bent_shape(lower).reason)
 
 

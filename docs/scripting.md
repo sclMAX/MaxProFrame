@@ -187,7 +187,7 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   and at the other ones only when they are as close, or within half the diagonal of the smaller section. It refuses an
   end in a bend or on a shorter run, a closed path, a loop with itself, a profile over one arc, a Link to a bent piece
   and one with holes or cutouts.
-- Extend / Cut takes the same pieces as the body, cut or extended at one of those ends up to a straight target, and
+- Extend / Cut takes the same pieces as the body, cut or extended at one of those ends, and
   refuses the same ends and pieces; a cut that takes off all of the straight run is refused too. The end that moves is
   the nearest to the target plane measured along its own straight run; of two as near, the one nearest the target, then
   end A. `KeepEnd` is `"Start"` for end A and `"End"` for end B: it chooses while the plane crosses the lines of both
@@ -195,8 +195,16 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   `"End"` and `"Start"`). `Length` is the longest side of the bar before it is bent. A trim over another cut of the same
   end leaves what both leave; one that goes past the end of the path extends the end whole, without its bevel, its
   negative offset and the trims that stop outside the path, but does not give back what a trim under it cut into the piece.
-- Notch, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several
-  edges, as a body or as a target, and Extend / Cut refuses it as the target, itself or a Link to it: "... is a bent piece: this tool does
+- Extend / Cut and Notch take any bent piece as the target, over one arc too, itself, what is made from it or a Link to
+  it. A target face is a flat one: the side of a straight run or of a bend, or an end. The trim remembers it by its run
+  and its place there, not by its name: it follows the path, the section, the offsets and the placement, and is in error
+  when its run is gone or the face is curved ("... is not planar."). A whole target gives the first face the axis meets
+  from the end that stays, not one of the leg that end is in; a curved face of a bend before it is an error that asks for
+  a flat face. A Notch cuts as into the straight or bent run it meets, its gap all around the section along the path; of
+  a body that goes from one leg to another, what is between them stays. A gap that reaches the axis of a bend, or closes
+  the space between two legs, is an error.
+- Notch as the body, Drill Hole, the pattern of a Cutout and the Interlocks refuse a bent piece for now, over one arc or several
+  edges, itself or a Link to it: "... is a bent piece: this tool does
   not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile
   is bent. A Cutout without a pattern works on the flat faces of a profile on one arc, straight in from its sketch; it
   refuses its curved faces, a sketch out of line with the face, and a piece over several edges. Folded Bar takes

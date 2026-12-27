@@ -110,12 +110,12 @@ class TestNothingIsMade(BentToolCase):
         self.post = self.bar(150, 0, 150, 500)
 
     def test_trims(self):
-        """As the piece to trim and as what it is trimmed against, whole or by a face, itself or a Link to it."""
+        """As the piece to trim and, by End Miter, as what it is trimmed against, itself or a Link to it."""
         link = self.doc.addObject("App::Link", "Copy")
         link.LinkedObject = self.bent
         self.doc.recompute()
         miter, extend = create_end_miter_tool.make_end_miter_profile, create_extend_cut_tool.make_extend_cut_profile
-        notch, top = create_notch_tool.make_notch_profile, self.top(self.bent)
+        notch = create_notch_tool.make_notch_profile
         side = self.face(self.post, X, 170)
         calls = {
             "miter body": lambda: miter(self.bent, [self.post]),
@@ -123,13 +123,7 @@ class TestNothingIsMade(BentToolCase):
             "miter boundary face": lambda: miter(self.post, [(self.bent, "")]),
             "miter boundary link": lambda: miter(self.post, [link]),
             "extend body": lambda: extend(self.bent, (self.post, side)),
-            "extend target": lambda: extend(self.post, (self.bent, ())),
-            "extend target face": lambda: extend(self.post, (self.bent, top)),
-            "extend target link": lambda: extend(self.post, (link, top)),
             "notch body": lambda: notch(self.bent, self.post),
-            "notch target": lambda: notch(self.post, self.bent),
-            "notch target with a gap": lambda: notch(self.post, self.bent, 2.0),
-            "notch target link": lambda: notch(self.post, link),
         }
         for name, call in calls.items():
             with self.subTest(name):
@@ -165,17 +159,16 @@ class TestNothingIsMade(BentToolCase):
 
     def test_before_its_first_recompute_and_without_its_path(self):
         (new,) = profile_factory.make_profile([(self.sketch((self.curve,)), [])], **TUBE)
-        self.assert_refused(lambda: create_notch_tool.make_notch_profile(self.post, new), f"{new.Label} {REFUSED}")
+        self.assert_refused(lambda: create_notch_tool.make_notch_profile(new, self.post), f"{new.Label} {REFUSED}")
         self.doc.removeObject(self.bent.Target[0].Name)
-        self.assert_refused(lambda: create_notch_tool.make_notch_profile(self.post, self.bent))
+        self.assert_refused(lambda: create_notch_tool.make_notch_profile(self.bent, self.post))
 
     def test_the_panels_say_it(self):
         top = self.top(self.bent)
         for panel in (create_extend_cut_tool.ExtendCutTaskPanel(), create_notch_tool.NotchTaskPanel()):
             self.addCleanup(panel.reject)
             self.assertEqual(panel._add_profile(self.bent), [self.message])
-            self.assertEqual(panel._set_target(self.bent, (top,)), [self.message])
-            self.assertEqual((panel.profiles, panel.target), ([], None))
+            self.assertEqual(panel.profiles, [])
         miter = create_end_miter_tool.EndMiterTaskPanel()
         self.addCleanup(miter.reject)
         miter.members = [self.bent, self.bar(300, 0, 0, 0)]
@@ -218,7 +211,16 @@ class TestStraightThatIsBentLater(BentToolCase):
         self.bend(bar, self.curve)
         self.doc.recompute()
         self.assert_valid(bar)
+        # What it is a target of follows it: into its bend, or not at all when its face is a curved one now.
+        self.assert_valid(pieces["notch target"])
+        again = create_notch_tool.make_notch_profile(cross, bar)
+        self.doc.recompute()
+        self.assertAlmostEqual(pieces["notch target"].Shape.Volume, again.Shape.Volume, places=4)
+        self.assertNotAlmostEqual(again.Shape.Volume, volumes["notch target"], places=0)
+        self.assertIn(f"of {bar.Label} is not planar", pieces["extend target"].getStatusString())
         for name, obj in pieces.items():
+            if name.endswith("target"):
+                continue
             with self.subTest(name):
                 self.assert_in_error(obj)
         with self.subTest("a cutout over a trim in error, recomputed on its own"):

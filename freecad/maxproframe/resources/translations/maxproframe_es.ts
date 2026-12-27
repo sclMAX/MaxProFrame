@@ -1197,6 +1197,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Extend / Cut: the target face {} of {} is not planar.</source><translation>Extender / cortar: la cara destino {} de {} no es plana.</translation></message>
     <message><source>Extend / Cut: the target plane is parallel to the profile axis.</source><translation>Extender / cortar: el plano destino es paralelo al eje del perfil.</translation></message>
     <message><source>Extend / Cut: the profile axis crosses no face of {}.</source><translation>Extender / cortar: el eje del perfil no atraviesa ninguna cara de {}.</translation></message>
+    <message><source>Extend / Cut: the profile axis meets a curved face of {} first: select one of its flat faces.</source><translation>Extender / cortar: el eje del perfil se encuentra primero con una cara curva de {}: seleccioná una de sus caras planas.</translation></message>
     <message><source>Notch: the gap of {} mm cannot be applied to {}. {}</source><translation>Encastrar: la separación de {} mm no se puede aplicar a {}. {}</translation></message>
     <message><source>{}: its CustomProfile link could not be turned into a global one.
 </source><translation>{}: su vínculo CustomProfile no se pudo convertir en global.

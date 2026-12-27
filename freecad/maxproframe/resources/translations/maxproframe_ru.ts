@@ -1810,6 +1810,10 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Продлить / Обрезать: ось профиля не пересекает ни одной грани {}.</translation>
     </message>
     <message>
+        <source>Extend / Cut: the profile axis meets a curved face of {} first: select one of its flat faces.</source>
+        <translation>Продлить / Обрезать: ось профиля сначала встречает изогнутую грань {}: выберите одну из плоских граней этой детали.</translation>
+    </message>
+    <message>
         <source>Notch: the gap of {} mm cannot be applied to {}. {}</source>
         <translation>Вырез: зазор в {} мм невозможно применить к {}. {}</translation>
     </message>

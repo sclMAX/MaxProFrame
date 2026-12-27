@@ -17,7 +17,6 @@ from test_profile_chain import ANGLE, BEND, FRAME, REFUSED, TEARDROP, TUBE, line
 
 from freecad.maxproframe import profile_factory
 from freecad.maxproframe.create_end_miter_tool import EndMiterTaskPanel, make_end_miter_profile
-from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.describe import describe
@@ -239,17 +238,12 @@ class TestOnlyItsEnd(MiterCase):
             f"{frame.Label}: its path is closed: its two ends meet at one joint, where no cut can be made",
         )
 
-    def test_notch_and_a_bent_target_refuse_a_mitered_bent_piece(self):
+    def test_notch_refuses_a_mitered_bent_piece(self):
         bent = self.bent(FLAT)
         miter, post = self.miter(bent, self.posts(bent)[0]), self.bar(Z * 0, Z * 300)
-        for call, pairs in (
-            (make_notch_profile, ((miter, post), (post, miter))),
-            (lambda a, b: make_extend_cut_profile(a, (b, ())), ((post, miter),)),
-        ):
-            for pair in pairs:
-                with self.assertRaises(ValueError) as caught:
-                    call(*pair)
-                self.assertEqual(str(caught.exception), f"{bent.Label} {REFUSED}")
+        with self.assertRaises(ValueError) as caught:
+            make_notch_profile(miter, post)
+        self.assertEqual(str(caught.exception), f"{bent.Label} {REFUSED}")
 
 
 class TestLengthAndLists(MiterCase):

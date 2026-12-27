@@ -133,7 +133,7 @@ TOOLS = [
                     "type": "boolean",
                     "description": "Tangent straight edges and arcs as one bent tube, else one piece per edge to weld; "
                     "left out: the factory default (currently true). End Miter and Extend / Cut take a bent piece at "
-                    "its straight ends; Notch, and Extend / Cut to a bent target, refuse it for now.",
+                    "its straight ends, and Extend / Cut and Notch as the target; Notch refuses it as the body for now.",
                 },
             },
         },

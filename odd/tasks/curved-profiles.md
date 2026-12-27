@@ -69,8 +69,9 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T6a [S8, S4] (branch feat/bent-trims, own PR) Extend / Cut with a bent piece as the body, at its straight ends: the plane
   is one more cut of the end bar (as the miters of T5b); its Length, angles, Ends mark, IDs and describe. route=worker;
   commit=
-- T6b [S8] (same PR) a bent piece as the target of Extend / Cut and Notch (flat faces of straight runs and the flat sides of
-  a bend), and as the body of Notch. route=worker; commit=
+- T6b [S8] (branch feat/bent-targets, own PR) a bent piece as the target of Extend / Cut and Notch: flat faces of straight
+  runs, the flat sides of a bend and the ends. route=worker; commit=
+- T6c [S8, S4] a bent piece as the body of Notch, at its straight ends; after T6a's fixes. route=worker; commit=
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
   neutral axis; the curved inner and outer faces later. route=tbd; commit=
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
@@ -388,3 +389,12 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   end can end on it too (both legs of a U on one beam). A trim that goes past the path end leaves out the bevel there; one
   that only cuts keeps it. A square cut that takes all of the straight run is refused. 22 new tests, RED on the code before
   (the refusal); GREEN on stable and weekly, with 961 tests of its neighbours.
+- L56 (2026-12-27): the user confirmed here a general OK to merge the PRs of this work, on the merged commit: stable, weekly
+  and format green, native review approved when due, nothing blocking open; no version published. One PR per finished part.
+- L57 (T6b, gentle-ai-worker): BentTarget tells a face of a bent target by its run, its kind and its place there
+  (bent_axis.locate_face), not by its FreeCAD name, which the weekly gives at random to the repeated faces of a bent piece.
+  A whole target gives the face met first from the kept end; a curved face met first is an error. A bar from leg to leg
+  keeps its middle when notched. The gap of a Notch is the grown section swept along the runs. A single arc is taken as a
+  target too. Both legs of a U are cut to one beam without Flip (R3-001 of the review of T6a). 13 new tests, RED on the code
+  before; GREEN on stable and weekly, with 1006 tests of its neighbours. Seen on straight pieces too, not touched: a Notch
+  that does not reach its target loses its placement; its gap may be short on a pipe when larger than the wall.

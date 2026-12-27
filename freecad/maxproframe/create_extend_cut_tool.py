@@ -160,8 +160,8 @@ def make_target_joint(
     default the active document); the target Name is looked up in the document of the body. ``target`` is (object or
     its Name, face names): one face ("Face3", ("Face3",), or a path such as "Box.Face3" into a Part or link), or none
     (()) for a whole profile. ``joint``: one of JOINTS. ValueError, before anything is made, for a Name in no object,
-    a body that is no profile, a bent target, a bent body an Extend Cut cannot take (one over a single arc, or with holes
-    or cutouts) or of another joint, a sub-element that is no face of the target or an unknown joint
+    a body that is no profile, a bent target of an End Miter, a bent body an Extend Cut cannot take (one over a single
+    arc, or with holes or cutouts) or of another joint, a sub-element that is no face of the target or an unknown joint
     (the message names the valid ones). No transaction, no recompute.
     """
     body = resolve_object(body, doc)
@@ -170,7 +170,8 @@ def make_target_joint(
         raise ValueError(problem)
     target_obj, faces = target
     target_obj = resolve_object(target_obj, body.Document)
-    refuse_bent(target_obj)
+    if joint == "End Miter":
+        refuse_bent(target_obj)
     faces = [faces] if isinstance(faces, str) else list(faces)
     target = (target_obj, [check_subelement(target_obj, face, "Face") for face in faces])
     check_choice(joint, JOINTS, "joint")
@@ -202,19 +203,31 @@ def make_extend_cut_profile(
 
 
 def _already_cut(body, target, joint):
-    """Whether the trim chain of ``body`` already has a ``joint`` trim against ``target`` (object, face names).
+    """(whether the trim chain of ``body`` already has the ``joint`` trim against ``target`` (object, face names) a new
+    one would be, the KeepEnd the new one needs).
 
     A target is the same whatever face of it was picked, whole or as a trim built on it: the profile end
-    it cuts is the same. Both ends of a bent piece may be cut against one target.
+    it cuts is the same. Both ends of a bent piece may be cut against one target: when Auto would cut the same one
+    again, the other one is cut if it can end on it.
     """
-    obj, cuts = target[0], 0
+    obj, cuts = target[0], []
     for link in _trim_chain(body):
         if not is_trimmedbody(link) or getattr(link, "TrimmedProfileType", None) != joint:
             continue
         for boundary, _subs in getattr(link, "TrimmingBoundary", None) or ():
             if boundary is not None and _related(boundary, obj):
-                cuts += 1
-    return cuts > (1 if is_chain(_base_profile(body)) else 0)
+                cuts.append(link)
+    if not cuts or not is_chain(_base_profile(body)):
+        return bool(cuts), AUTO
+    try:
+        kept = [link.Proxy.kept_end(link)[0] for link in cuts]
+        # Its ends are those of the profile, whatever trims are under a trim.
+        start, choosable = cuts[0].Proxy.kept_end(cuts[0], (obj, tuple(target[1]) or ("",)), AUTO)
+    except Exception:  # The recompute of the trim says what is wrong.
+        return False, AUTO
+    if start not in kept:
+        return False, AUTO
+    return not choosable or (not start) in kept, END if start else START
 
 
 def _related(a, b):
@@ -504,7 +517,7 @@ class ExtendCutTaskPanel:
             if not is_flat_face(face):
                 return (), translate("MaxProFrame", "{}: {} is not a planar face").format(obj.Label, faces[0])
             return tuple(faces[:1]), None
-        return (), trimmed_body_problem(None, obj)
+        return (), piece_problem(None, obj)
 
     def _picks(self, obj, subs, point, target):
         """[(object, sub-element names, problem or None)] the pick of ``subs`` of ``obj`` at ``point`` stands for.
@@ -545,23 +558,25 @@ class ExtendCutTaskPanel:
     def _set_target(self, obj, subs):
         """Make ``obj``, with the faces _target_faces keeps, the target; return the problems."""
         faces, problem = self._target_faces(obj, subs)
-        problem = problem or bent_problem(obj)
         if problem is not None:
             return [problem]
         if any(_related(obj, profile) for profile in self.profiles):
             return [translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)]
+        keep_ends = {}
         for profile in self.profiles:
             problem = fold_problem(profile, obj)
             if problem is not None:
                 return [problem]
-            if self.edited is None and _already_cut(profile, (obj, faces), self.joint):
+            again, keep_ends[profile.Name] = _already_cut(profile, (obj, faces), self.joint)
+            if self.edited is None and again:
                 return [self._already_cut_message(profile)]
             problem = parallel_problem(profile, (obj, faces))
             if problem is not None:
                 return [problem]
-        if self.target is not None and self.target != (obj, faces):
-            # A side flipped for the old target means nothing for the new one: the profiles go back to Auto.
-            self.keep_ends = {}
+        if self.target != (obj, faces):
+            # A side flipped for the old target means nothing for the new one: the profiles go back to Auto, or to the
+            # end that is not cut against it yet.
+            self.keep_ends = {name: keep for name, keep in keep_ends.items() if keep != AUTO and self.edited is None}
         self.target = (obj, faces)
         return []
 
@@ -581,13 +596,16 @@ class ExtendCutTaskPanel:
         problem = fold_problem(obj, self.target[0]) if self.target is not None else None
         if problem is not None:
             return [problem]
-        if self.target is not None and _already_cut(obj, self.target, self.joint):
+        again, keep_end = _already_cut(obj, self.target, self.joint) if self.target is not None else (False, AUTO)
+        if again:
             return [self._already_cut_message(obj)]
         problem = parallel_problem(obj, self.target) if self.target is not None else None
         if problem is not None:
             return [problem]
         if obj not in self.profiles:
             self.profiles.append(obj)
+            if keep_end != AUTO:
+                self.keep_ends[obj.Name] = keep_end
         return []
 
     @staticmethod
