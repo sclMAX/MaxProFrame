@@ -8,11 +8,13 @@ import unittest
 import FreeCAD as App
 import Part
 from test_bent_bevels import SHARP
-from test_bent_holes import ACROSS, BROKEN, CURVED, GONE, PAST, STEPS, BentHoleCase, X, Y, Z, on_bend
+from test_bent_holes import ACROSS, BROKEN, CURVED, OTHER_RUNS, PAST, STEPS, BentHoleCase, X, Y, Z, on_bend
 from test_drill_hole_panel import NO_FACE, MidpointFixture
 
 QUARTER = 50 * math.pi  # Length of the bend of STEPS.
-SNAPSHOT = [f"Reference{name}" for name in ("Name", "Point", "Normal", "Anchor", "Side", "Run", "Vertex", "Warning")]
+SNAPSHOT = [
+    f"Reference{name}" for name in ("Name", "Point", "Normal", "Anchor", "Side", "Run", "Vertex", "Warning")
+] + ["PathRuns"]
 # Of the face of STEPS on its leg along X, on its bend and on its leg along Y: a point, and the places of its circles.
 LEG = (30, 5, 20), {
     "corner": [(0, -20, 20), (0, 20, 20), (100, -20, 20), (100, 20, 20)],
@@ -399,9 +401,9 @@ class TestEdit(BentPanelCase):
         for (name, pick), undo_mode in itertools.product(picks.items(), (1, 0)):
             with self.subTest(pick=name, undo_mode=undo_mode):
                 hole = self.hole()
-                hole.ReferenceRun = 9
+                hole.PathRuns = "bend straight"
                 self.doc.recompute()
-                self.assert_in_error(hole, GONE)
+                self.assert_in_error(hole, OTHER_RUNS.format(hole.baseObject[0].Label))
                 before = self.snapshot(hole)
                 names = hole.baseObject[0], hole.baseObject[1][0], hole.ReferenceVertex
                 panel = self.edit(hole, undo_mode)
@@ -411,7 +413,7 @@ class TestEdit(BentPanelCase):
                 self.assert_holes(hole, [turned(50, 111)])
                 self.assertTrue(panel.reject())
                 self.assertEqual(self.snapshot(hole), before)
-                self.assert_in_error(hole, GONE)
+                self.assert_in_error(hole, OTHER_RUNS.format(hole.baseObject[0].Label))
                 panel = self.edit(hole)
                 pick(panel, *names)
                 self.wait()
@@ -424,19 +426,19 @@ class TestEdit(BentPanelCase):
         piece = self.bent(STEPS)
         hole = self.drill(piece, LEG[0], (0, -20, 20), 30, 20)
         self.move(piece, [400])
-        self.assert_in_error(hole, GONE)
+        self.assert_in_error(hole, OTHER_RUNS.format(hole.baseObject[0].Label))
         face, vertex = self.face_at(piece, (200, 0, 20)), self.vertex_at(piece, (400, -20, 20))
         for same in (False, True):
             with self.subTest(same=same):
                 if same:
                     hole.baseObject, hole.ReferenceVertex = (piece, [face]), vertex
-                    hole.ReferenceName, hole.ReferenceRun = f"{face}/{vertex}", 2
+                    hole.ReferenceName, hole.PathRuns = f"{face}/{vertex}", "straight bend"
                     self.doc.recompute()
-                    self.assert_in_error(hole, GONE)
+                    self.assert_in_error(hole, OTHER_RUNS.format(hole.baseObject[0].Label))
                 panel = self.edit(hole)
                 panel.form.spin_diameter.setValue(8 if same else 9)
                 self.wait()
-                self.assertIn(GONE, self.message(panel))
+                self.assertIn(OTHER_RUNS.format(piece.Label), self.message(panel))
                 self.assertFalse(panel.accept())
                 self.click(piece, face)
                 self.click(piece, vertex)

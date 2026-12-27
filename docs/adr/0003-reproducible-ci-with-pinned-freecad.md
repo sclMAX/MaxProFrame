@@ -29,7 +29,7 @@ We will run CI as follows (quotes are the accepted rules):
 
 - **Pinned runtime:** "Base inicial: FreeCAD 1.1.4." / "Nuevas estables: soportadas después de validarlas." / "CI
   reproducible: versión exacta fijada, no `latest`." (S1). Today every target in `ci/targets.json` has an exact URL
-  and `sha256`; only `stable` (FreeCAD 1.1.4) is `blocking`.
+  and `sha256`; `stable` (FreeCAD 1.1.4) and `26.3` are `blocking`.
 - **Formatting:** "Black + isort, 120 columnas y versiones fijadas, exigiéndolo solo en archivos Python nuevos o
   modificados." (S2)
 - **Tests:** "Suite completa ante cambios de código, tests, recursos usados por la aplicación o configuración de
@@ -58,4 +58,4 @@ We will run CI as follows (quotes are the accepted rules):
 - **Bad:** releases are manual by rule (S6), which shaped how the release branch is built
   ([0008](0008-release-branch-built-by-a-local-tool.md)).
 - **Follow-ups:** later tasks added the weekly and Windows targets (informative, non-blocking), shards, and ruff and
-  bandit in the format job; [docs/ci.md](../ci.md) keeps the current state.
+  bandit in the format job, and FreeCAD 26.3 (blocking); [docs/ci.md](../ci.md) keeps the current state.

@@ -575,9 +575,8 @@ class TestEditedToAnotherTarget(TrimCase):
         post.Target[0].Shape = Part.makeLine((X + Y) * 900 - Z * 100, (X + Y) * 900 + Z * 100)
         self.doc.recompute()
         self.assertFalse(both.isValid())
-        self.try_edit(both, far)
-        if both.isValid():
-            self.assert_ends(both, (both.TrimmedBody, far, "Start"))
+        self.assertEqual(self.try_edit(both, far), "")
+        self.assert_ends(both, (both.TrimmedBody, far, "Start"))
 
 
 class TestTheEndCutIsKept(TrimCase):

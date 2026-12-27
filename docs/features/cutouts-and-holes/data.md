@@ -82,7 +82,7 @@ erDiagram
   base changes, FreeCAD may rename the face `?FaceN`. A drill hole strips the prefix and finds the face again from
   its plane (`drill_hole.py:MISSING_ELEMENT_PREFIX`, `_resolve_face`). A cutout fails with
   `Cutout / Hole: <body> no longer has the face <face>.` (`extruded_cutout.py:cut_face`).
-- **SKETCH**: in the guided flow it is `<Name>_Sketch`, attached `MapMode = "FlatFace"`, and the outline edges of the
+- **SKETCH**: in the guided flow it is `<Name>_Sketch`, attached `MapMode = "FlatFace"` (`"FrenetTN"` on a bent piece, by the path edge of the bend next to its face: `_attach_along`), and the outline edges of the
   face are added with `addExternal`, so they are construction geometry and never form a cut wire
   (`make_cutout_sketch`, `face_outline`). Only closed wires cut (`ExtrudedCutout.execute`: `wire.isClosed()`).
 - **REFERENCE_SNAPSHOT**: the vertex and face normal, stored local to the profile, so they move with it. See
@@ -135,6 +135,7 @@ the method with a no-op and adds its own set to the group `DrillHole` instead.
 | hole.ReferenceAnchor | Vector, read-only hidden | `profile.section_shift` when the snapshot was taken, so an anchor change moves the snapshot with the section | — | mm | `_add_reference_anchor`, `reference`, `onDocumentRestored` |
 | hole.ReferenceSide | Float, read-only hidden | End of the face the vertex was on, along the profile | `1`, `-1`, `0` (`_side`, within `REFERENCE_TOLERANCE` = 0.001 mm) | — | `_add_reference_side`, `reference`, `onDocumentRestored` |
 | hole.ReferenceRun | Integer, read-only hidden | Straight run or bend of a bent piece the reference is on, by its order from end A. `ReferencePoint` and `ReferenceNormal` are then those of that run laid out as a straight bar (`bent_axis.Stretch.lay`) | only on a hole made on a bent piece | — | `_set_reference_run`, `_bent_reference` |
+| hole.PathRuns, cutout.PathRuns | String, read-only hidden | Straights and bends of the path when the hole or cutout was placed, from end A: `straight bend straight`; on a cutout also how the section sits on the path (offsets, rotation, anchor and mirror, `-` for a sketch attached to something else) and its place, `; 0/0/0/Center/Center/0/0; 2 0 0 1 2 +`: the run of its face and the way it looks in the section, the run of its sketch and whether it looks out of the face. In error when they are others now | only on a bent piece | — | `write_runs`, `runs_changed`, `side_changed` |
 | hole.ReferenceWarning | String, read-only | Set when the vertex is gone and the hole kept its place | `""` or "The reference vertex changed: check the hole." | — | `DrillHole._warn` |
 | hole.Count / Pitch | legacy (1.5.0) | Holes from the point, `Pitch` apart | — | — | removed by `_migrate_count_pitch` on open |
 

@@ -194,7 +194,7 @@ To translate, open the catalog of your language in `freecad/maxproframe/resource
 
 | Platform | Status |
 |---|---|
-| Linux | Every change runs the full native test suite on the official FreeCAD 1.1.4 AppImage and on a pinned FreeCAD weekly build. |
+| Linux | Every change runs the full native test suite on the official FreeCAD 1.1.4 and 26.3 AppImages and on a pinned FreeCAD weekly build. |
 | Windows | Every commit on `main` runs the suite on the official FreeCAD 1.1.4 build; the results are informative while the remaining Windows issues are fixed. |
 | macOS | Expected to work, not tested automatically yet. |
 
