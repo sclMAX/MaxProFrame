@@ -17,7 +17,10 @@ Order: Specs, Tasks, Log.
 
 ## Tasks
 - E1 [S1, S2, S3, S5] the module, the Create Profile panel, the measures, the notification. route=worker; commit=see git log "E1"
-- E2 [S4, S5] pop-ups that only inform follow the same rule, tool by tool. route=tbd; commit=
+- E2 [S4, S5] pop-ups that only inform follow the same rule, tool by tool. Branch feat/error-popups, own PR.
+  - E2a [S4, S5] the shared helper in error_messages.py and the three pop-ups of Create Profile. route=worker; commit=
+  - E2b [S4, S5] the library manager and the profile editor, after E2a. route=worker; commit=
+  - E2c translations and CHANGELOG, once, after rebasing on the merge of PR #241. route=parent; commit=
 
 ## Log
 - L1 (user, 2026-12-27): "El mensaje de error sale solo en la consola? o los mostramos en otro lado tambien?" and "Si
@@ -35,3 +38,11 @@ Order: Specs, Tasks, Log.
   worker had put it at the end of the panel, out of sight when the panel scrolls. GREEN 142 panel and curved tests.
 - L6 Follow-up, also on main: test_task_panel_usability.test_container_switch... fails with a null shape when all
   test_create_profile* and test_task_panel* modules run in one FreeCAD; alone it passes, and the CI order does not show it.
+- L7 (user, 2026-12-27): "Quiero que revisces que estan haciendo otros agentes en el proyecto y te comuniques con ellos para
+  acelerar lo maximo posible el desarrollo, si es necesario crea mas agentes y dirigelos, entiendes la idea ?" E2 is taken
+  by the Orquestador session; Curvas keeps T5b and T6 of curved-profiles.
+- L8 (parent, E2 inventory by gentle-ai-explore; readings of S4, not words of the user): the pop-ups that only inform are in
+  Create Profile (create_profiles_tool.py:2289, :2344, :2437), the profile editor (custom_profile_editor.py:137) and the
+  library manager. The status line of the library manager is its panel. "Select a row" hints only inform. The two warnings
+  that an edit session was closed with its changes lost (library_manager_dialog.py:2652, :2664) stay pop-ups. Extend / Cut,
+  Notch, Drill Hole and Cutout have none to change.
