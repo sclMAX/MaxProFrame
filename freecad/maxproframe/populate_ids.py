@@ -313,16 +313,15 @@ def same_measures(a, b):
 
 
 def bent_profile(obj):
-    """The bent profile the piece ``obj`` is, or is made from by cutouts, drill holes and End Miters only; else None.
+    """The bent profile the piece ``obj`` is, or is made from by cutouts, drill holes, End Miters and Extend / Cuts
+    only; else None.
 
-    Another trim of a bent profile is not told as bent yet (curved profiles T6).
+    A Notch of a bent profile is not told as bent yet (curved profiles T6b).
     """
     if not (is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj)):
         return None
     *cuts, profile = piece_stack(obj)
-    if not is_profile(profile) or any(
-        is_trimmedbody(piece) and piece.TrimmedProfileType != "End Miter" for piece in cuts
-    ):
+    if not is_profile(profile) or any(is_trimmedbody(piece) and piece.TrimmedProfileType == "Notch" for piece in cuts):
         return None
     return profile if BEND_NAMES.intersection(profile.PropertiesList) else None
 
@@ -521,7 +520,7 @@ def bent_shape(obj):
 
 def bent_cuts(obj):
     """[(slope, past)] (profile._bar_maker) of the planes that cut each end, A and B, of the bent piece ``obj`` before it
-    is bent: its bevel, or what its End Miters leave."""
+    is bent: its bevel, or what its trims leave."""
     profile = bent_profile(obj)
     cuts = [[(cut_slope(normal), 0.0)] for normal in cut_normals(profile)]
     if is_trimmedbody(obj):

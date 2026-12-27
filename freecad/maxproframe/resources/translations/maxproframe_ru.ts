@@ -264,16 +264,16 @@
         <translation>Отдельные детали там, где рёбра почти соединяются или почти касательны: %s</translation>
     </message>
     <message>
-        <source>{}: its end {} finishes in a bend: a miter is cut on a straight run only, add one there</source>
-        <translation>{}: конец {} заканчивается изгибом: ус режется только на прямом участке, добавьте его там</translation>
+        <source>{}: its end {} finishes in a bend: an end is cut on a straight run only, add one there</source>
+        <translation>{}: конец {} заканчивается изгибом: конец режется только на прямом участке, добавьте его там</translation>
     </message>
     <message>
-        <source>{}: its path is closed: its two ends meet at one joint, where no miter can be cut</source>
-        <translation>{}: путь замкнут: его концы сходятся в одном стыке, где ус вырезать нельзя</translation>
+        <source>{}: its path is closed: its two ends meet at one joint, where no cut can be made</source>
+        <translation>{}: путь замкнут: его концы сходятся в одном стыке, где сделать рез нельзя</translation>
     </message>
     <message>
-        <source>{}: the miter at end {} goes {} mm into the piece, which has {} mm of straight there: a miter is cut on a straight run only, make it longer</source>
-        <translation>{}: ус на конце {} заходит в деталь на {} мм, а прямой участок там {} мм: ус режется только на прямом участке, удлините его</translation>
+        <source>{}: the cut at end {} goes {} mm into the piece, which has {} mm of straight there: an end is cut on a straight run only, make it longer</source>
+        <translation>{}: рез на конце {} заходит в деталь на {} мм, а прямой участок там {} мм: конец режется только на прямом участке, удлините его</translation>
     </message>
     <message>
         <source>{} is a bent piece: this tool does not follow its bends yet.</source>

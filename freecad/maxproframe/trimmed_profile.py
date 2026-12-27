@@ -1,3 +1,4 @@
+import math
 import os
 
 import BOPTools.SplitAPI
@@ -33,7 +34,8 @@ from freecad.maxproframe.miter_geometry import (
     real_stretch,
 )
 from freecad.maxproframe.miter_joints import meeting_pairs
-from freecad.maxproframe.profile_chain import is_bent, miter_problem, refuse_bent, refuse_chain
+from freecad.maxproframe.profile import _reach_across
+from freecad.maxproframe.profile_chain import bent_problem, is_bent, is_chain, miter_problem, refuse_bent, refuse_chain
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -67,7 +69,8 @@ _TARGET_FACES = {}
 # (document name, trim name) -> whether the piece a Notch kept at its last recompute reaches the axis start, so
 # reading its end (cut angles, describe) needs no second crossing test.
 _NOTCH_KEPT_START = {}
-# Hidden property of an End Miter of a bent piece: what its last recompute worked out (keep_bent_miters).
+# Hidden property of an End Miter or an Extend / Cut of a bent piece: what its last recompute worked out
+# (keep_bent_miters).
 BENT_MITERS = "BentMiters"
 
 
@@ -292,11 +295,12 @@ def _between(ends, origin, normal):
 
 
 class BentMember(Member):
-    """A bent piece for End Miter: each of its ends is that of a straight bar along the run it finishes in.
+    """A bent piece for End Miter and Extend / Cut: each of its ends is that of a straight bar along the run it
+    finishes in.
 
     ``edge``: the lines of those two runs, from end A to end B; the start of the member is end A. As for a straight
-    piece (real_stretch), an end that an End Miter moved is where the piece ``body`` ends now. ``miters``: those of
-    ``body`` (bent_miters).
+    piece (real_stretch), an end that a trim moved is where the piece ``body`` ends now. ``miters``: the cuts of the
+    trims of ``body`` (bent_miters).
     """
 
     def __init__(self, body):
@@ -324,7 +328,7 @@ class BentMember(Member):
         return bar(-straight if at else 0, 0 if at else straight, at)
 
     def _moved(self, at):
-        """Z of the end ``at`` in its frame: 0, or where the End Miters under this piece left it."""
+        """Z of the end ``at`` in its frame: 0, or where the trims under this piece left it."""
         if at not in self.miters:
             return 0
         way, axis = 1 if at else -1, App.Vector(0, 0, 1)
@@ -340,20 +344,24 @@ class BentMember(Member):
     def _end_frame(self, at_start):
         return *path_end(self.edge, at_start), None
 
+    def far_point(self, at_start):
+        inward, centroid = self.end(at_start)[1:]
+        return centroid + inward * self.ends[0 if at_start else 1].straight
+
     def check_end(self, at_start):
-        """MiterError when that end takes no miter."""
+        """MiterError when that end takes no miter nor trim."""
         name = "A" if at_start else "B"
         if self.closed:
             raise MiterError(
                 translate(
-                    "MaxProFrame", "{}: its path is closed: its two ends meet at one joint, where no miter can be cut"
+                    "MaxProFrame", "{}: its path is closed: its two ends meet at one joint, where no cut can be made"
                 ).format(self.profile.Label)
             )
         if not self.ends[0 if at_start else 1].edges:
             raise MiterError(
                 translate(
                     "MaxProFrame",
-                    "{}: its end {} finishes in a bend: a miter is cut on a straight run only, add one there",
+                    "{}: its end {} finishes in a bend: an end is cut on a straight run only, add one there",
                 ).format(self.profile.Label, name)
             )
 
@@ -364,10 +372,21 @@ class BentMember(Member):
         kept, origin = local.Rotation.multVec(plane.normal), local.multVec(plane.origin)
         return complex(kept.x, kept.y) / abs(kept.z), -kept.dot(origin) / abs(kept.z) - self._offset(at)
 
+    def go_on(self, at, cut, cuts):
+        """Whether ``cut`` (slope, past) is anywhere past the end ``at``, which then goes on to it, and those of the
+        ``cuts`` of the trims under it that are left: on a straight piece the section is added from the end on, over
+        all they took off past it; what they cut into the piece stays cut."""
+        end = (self.moved[at] if at else -self.moved[at]) - self._offset(at)
+        if _reach_across(self.section, -cut[0]) + cut[1] <= end + TOLERANCE:
+            return False, cuts
+        return True, [
+            (slope, past) for slope, past in cuts if _reach_across(self.section, slope) - past > MOVED_TOLERANCE - end
+        ]
+
 
 def bent_miters(piece):
-    """The miters of the End Miters ``piece`` is made of over a bent profile, as Profile.mitered takes them:
-    {end (0: A, 1: B): ([(slope, past)], extended)}.
+    """The cuts of the End Miters and the Extend / Cuts ``piece`` is made of over a bent profile, as Profile.mitered
+    takes them: {end (0: A, 1: B): ([(slope, past)], extended)}.
 
     Those of its last recompute, as a straight piece has its solid: worked out again, each piece would work out those of
     its boundaries, and theirs. MiterError when it was never recomputed.
@@ -375,7 +394,7 @@ def bent_miters(piece):
     if not is_trimmedbody(piece):
         return {}
     if BENT_MITERS not in piece.PropertiesList:
-        raise MiterError(f"{piece.Label}: its miter is not worked out yet, recompute it")
+        raise MiterError(f"{piece.Label}: its cut is not worked out yet, recompute it")
     found = {}
     for end, extended, x, y, past in zip(*[iter(getattr(piece, BENT_MITERS))] * 5):
         found.setdefault(int(end), ([], bool(extended)))[0].append((complex(x, y), past))
@@ -396,15 +415,30 @@ def keep_bent_miters(piece, miters):
 
 
 def work_out_bent_miters(piece):
-    """The bent_miters of the End Miter ``piece``, from those of its body and of its boundaries."""
-    member = BentMember(piece.TrimmedBody)
-    found = dict(member.miters)
-    for plane in piece.Proxy.miter_planes(piece, member):
-        plane = plane.shifted(piece.MiterGap.Value / 2.0)
-        if piece.MiterExtend:
-            plane.extension()  # Too far is an error, as for a straight piece.
-        planes, extended = found.get(0 if plane.at_start else 1, ([], False))
-        found[0 if plane.at_start else 1] = [*planes, member.cut(plane)], extended or piece.MiterExtend
+    """The bent_miters of the End Miter or Extend / Cut ``piece``, from those of its body and of its boundaries.
+
+    An Extend / Cut that goes past the end of the path leaves out the bevel there, as an End Miter that extends does;
+    one that only cuts keeps it.
+    """
+    body, trim = piece.TrimmedBody, piece.TrimmedProfileType == "Extend Cut"
+    found = bent_miters(body)
+    if trim:
+        # Its ends are those of the profile, whatever trims are under it, as for a straight piece.
+        member = BentMember(get_profile_from_trimmedbody(body))
+        planes, tool = [piece.Proxy.extend_cut_plane(piece, member)], translate("MaxProFrame", "Extend / Cut")
+    else:
+        member, tool = BentMember(body), "End Miter"
+        planes = [plane.shifted(piece.MiterGap.Value / 2.0) for plane in piece.Proxy.miter_planes(piece, member)]
+    cuts = [(0 if plane.at_start else 1, member.cut(plane)) for plane in planes]
+    if trim or piece.MiterExtend:
+        for plane, (at, cut) in zip(planes, cuts):
+            plane.extension(tool)  # Too far is an error, as for a straight piece.
+            under, extended = found.get(at, ([], False))
+            longer, under = member.go_on(at, cut, under)
+            found[at] = under, extended or longer or not trim
+    for at, cut in cuts:
+        under, extended = found.get(at, ([], False))
+        found[at] = [*under, cut], extended
     return found
 
 
@@ -558,22 +592,24 @@ class TrimmedProfile:
             return
         if len(fp.TrimmingBoundary) == 0:
             return
-        miter = fp.TrimmedProfileType == "End Miter"
-        for piece in (fp.TrimmedBody, *(target for target, _ in fp.TrimmingBoundary)):
-            if not miter:
-                refuse_bent(piece, MiterError)
-                continue
-            problem = miter_problem(piece, None if piece is fp.TrimmedBody else fp.TrimmedBody)
+        body, joint = fp.TrimmedBody, fp.TrimmedProfileType
+        for piece in (body, *(target for target, _ in fp.TrimmingBoundary)):
+            if joint == "End Miter" or joint == "Extend Cut" and piece is body:
+                problem = miter_problem(piece, None if piece is body else body)
+            else:
+                problem = bent_problem(piece)
             if problem is not None:
                 raise MiterError(problem)
         _TRIM_MOVES[(fp.Document.Name, fp.Name)] = _target_moves(fp)
 
-        profile = get_profile_from_trimmedbody(fp.TrimmedBody)
-        if miter and is_bent(profile):
+        profile = get_profile_from_trimmedbody(body)
+        if is_bent(profile):
             # Made again with its ends cut as those of straight bars: no other leg of the piece is touched.
             miters = work_out_bent_miters(fp)
             fp.Shape, length = profile.Proxy.mitered(profile, miters)
             keep_bent_miters(fp, miters)
+            if joint == "Extend Cut":
+                self._keep_target_face(fp)
             self._update_structure_data(fp, length)
             return
 
@@ -690,6 +726,11 @@ class TrimmedProfile:
         extension = plane.extension(tool=translate("MaxProFrame", "Extend / Cut"))
         if extension is not None:
             body_shape = body_shape.fuse(extension).removeSplitter()
+        self._keep_target_face(fp)
+        return body_shape, [plane.removal_volume(body_shape)]
+
+    def _keep_target_face(self, fp):
+        """Link the face the Extend Cut ``fp`` ends on by its name now, and remember it."""
         found = self.target_face(fp, fp.TrimmingBoundary[0])
         if found is not None:
             target, (sub, *_) = fp.TrimmingBoundary[0]
@@ -697,7 +738,6 @@ class TrimmedProfile:
             if sub != found[1]:
                 fp.TrimmingBoundary = [(target, (found[1],))]
         self._remember_target_face(fp, found)
-        return body_shape, [plane.removal_volume(body_shape)]
 
     def target_face(self, fp, boundary):
         """(face, face name, sure) of the target face of ``boundary`` (a TrimmingBoundary item of ``fp``), or None.
@@ -762,18 +802,23 @@ class TrimmedProfile:
             target = fp.TrimmingBoundary[0][0]
             _TARGET_FACES[key] = (target.Name, name, *_face_snapshot(target, face))
 
-    def extend_cut_plane(self, fp):
-        """Plane the moving end of an Extend Cut ends on, moved by the gap, its normal towards the kept end."""
-        member = self._miter_member(fp.TrimmedBody)
+    def extend_cut_plane(self, fp, member=None):
+        """Plane the moving end of an Extend Cut ends on, moved by the gap, its normal towards the kept end.
+
+        ``member``: that of the profile of the body (_cut_member), if known. MiterError when it is bent and that end
+        takes no cut.
+        """
+        member = member or self._cut_member(fp.TrimmedBody)
         far_start, origin, normal, _ = self._extend_cut_side(
             fp, member, fp.TrimmingBoundary[0], self._chosen_far_start(fp)
         )
-        far = member.end(far_start)[2]
-        if normal.dot(far - origin) < 0:
-            normal = -normal
         at_start = not far_start
+        if isinstance(member, BentMember):
+            member.check_end(at_start)
         _, inward, _ = member.end(at_start)
-        plane = MiterPlane(origin, normal, inward, member.section_at(at_start))
+        if normal.dot(inward) < 0:
+            normal = -normal
+        plane = MiterPlane(origin, normal, inward, member.section_at(at_start), at_start)
         return plane.shifted(fp.TrimGap.Value)
 
     def kept_end(self, fp, boundary=None, keep_end=None):
@@ -781,15 +826,15 @@ class TrimmedProfile:
 
         ``boundary`` (a TrimmingBoundary item) and ``keep_end`` stand for the values of ``fp`` when given.
         The target lets KeepEnd choose only while it crosses the profile between its ends: otherwise
-        one piece makes sense and the Auto rule keeps it.
+        one piece makes sense and the Auto rule keeps it. A bent piece: see _bent_cut_side.
         """
-        member = self._miter_member(fp.TrimmedBody)
         boundary = fp.TrimmingBoundary[0] if boundary is None else boundary
         chosen = self._chosen_far_start(fp) if keep_end is None else {START: True, END: False}.get(keep_end)
         if fp.TrimmedProfileType == "Extend Cut":
+            member = self._cut_member(fp.TrimmedBody)
             far_start, _, _, choosable = self._extend_cut_side(fp, member, boundary, chosen)
             return far_start, choosable
-        target = boundary[0]
+        member, target = self._miter_member(fp.TrimmedBody), boundary[0]
         target_shape = in_frame_of(fp.TrimmedBody, target, target.Shape)
         far_start = self._far_end_is_start(member, target, target_shape)
         choosable = self._target_crosses(member, target_shape)
@@ -833,7 +878,7 @@ class TrimmedProfile:
         target, subs = boundary
         found = self.target_face(fp, boundary)
         if found is not None:
-            face = in_frame_of(body, target, found[0])
+            target_shape = face = in_frame_of(body, target, found[0])
             point, plane_normal = face.CenterOfMass, face_normal(face)
 
             def plane_seen_from(far_start):
@@ -845,6 +890,8 @@ class TrimmedProfile:
             def plane_seen_from(far_start):
                 return self._crossed_face(member, target, far_start, target_shape)
 
+        if isinstance(member, BentMember):
+            return self._bent_cut_side(member, target_shape, plane_seen_from, chosen)
         ends = [member.end(at_start)[2] for at_start in (True, False)]
         axis = ends[1] - ends[0]
         axis.normalize()
@@ -866,6 +913,40 @@ class TrimmedProfile:
         if choosable and chosen == (not far_start):
             far_start, origin, normal = not far_start, other_origin, other_normal
         return far_start, origin, normal, choosable
+
+    @staticmethod
+    def _bent_cut_side(member, target_shape, plane_seen_from, chosen):
+        """What _extend_cut_side returns for the BentMember ``member``, each end taken along its own straight run.
+
+        The end nearest the plane along its run moves; of two as near, the one nearest the target, then end A. KeepEnd
+        can choose while the plane crosses the lines of both ends, as on a straight piece, and also when the other end
+        can end on the plane too: both legs of a U may look at one target.
+        """
+        planes, into, error = [None, None], [math.inf, math.inf], None
+        ends = [member.end(at_start)[1:] for at_start in (True, False)]
+        for index, (inward, centroid) in enumerate(ends):
+            try:
+                origin, normal = plane_seen_from(index == 1)
+                if abs(normal.dot(inward)) < TOLERANCE:
+                    raise MiterError(
+                        translate("MaxProFrame", "Extend / Cut: the target plane is parallel to the profile axis.")
+                    )
+            except MiterError as problem:
+                error = problem
+                continue
+            planes[index] = origin, normal
+            into[index] = (origin - centroid).dot(normal) / normal.dot(inward)
+        if planes == [None, None]:
+            raise error
+        far_start = abs(into[0]) > abs(into[1]) + MOVED_TOLERANCE
+        if abs(abs(into[0]) - abs(into[1])) <= MOVED_TOLERANCE:
+            gaps = [target_shape.distToShape(Part.Vertex(centroid))[0] for _, centroid in ends]
+            far_start = gaps[0] > gaps[1] + MOVED_TOLERANCE
+        other = 0 if far_start else 1
+        choosable = into[other] < member.ends[other].straight or 0 < min(into) and max(into) < math.inf
+        if choosable and chosen == (not far_start):
+            far_start = not far_start
+        return far_start, *planes[1 if far_start else 0], choosable
 
     def _target_crosses(self, member, target_shape):
         """Whether the part of ``target_shape`` in the path of the profile section lies strictly between its ends.
@@ -898,10 +979,7 @@ class TrimmedProfile:
 
     def _crossed_face(self, member, target, far_start, shape):
         """(point, normal) of the flat face of ``shape`` (of ``target``) the axis crosses first, seen from the far end."""
-        ends = [member.end(at_start)[2] for at_start in (True, False)]
-        far = ends[0] if far_start else ends[1]
-        axis = ends[1] - ends[0]
-        axis.normalize()
+        far, axis = member.far_point(not far_start), member.end(not far_start)[1]
         crossed = []
         for face in shape.Faces:
             if not is_flat_face(face):
@@ -943,6 +1021,11 @@ class TrimmedProfile:
         edge = target[0].getSubObject(target[1][0])
         profile = get_profile_from_trimmedbody(body)
         return Member(edge, profile.Shape, profile)
+
+    def _cut_member(self, body):
+        """The member of the profile of ``body`` for an Extend Cut: its path ends, whatever trims are under it."""
+        profile = get_profile_from_trimmedbody(body)
+        return BentMember(profile) if is_chain(profile) else self._miter_member(body)
 
     def _stretch_member(self, body):
         """The member of ``body`` along its real stretch: End Miter meets bodies where they end, trims included."""

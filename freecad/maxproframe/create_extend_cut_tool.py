@@ -40,7 +40,7 @@ from freecad.maxproframe.folded_bar import bar_chain, release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar, whole_bar_target_message
 from freecad.maxproframe.folded_chain import base_profile
 from freecad.maxproframe.miter_geometry import TOLERANCE
-from freecad.maxproframe.profile_chain import bent_problem, refuse_bent
+from freecad.maxproframe.profile_chain import bent_problem, is_chain, miter_problem, refuse_bent
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import (
@@ -142,6 +142,11 @@ def trimmed_body_problem(fp, obj):
     return piece_problem(fp, obj) or bent_problem(obj)
 
 
+def _bent_body_problem(obj, joint):
+    """Why a ``joint`` cannot trim ``obj`` for being bent; None when it can: Extend Cut takes its straight ends."""
+    return miter_problem(obj) if joint == "Extend Cut" else bent_problem(obj)
+
+
 def make_target_joint(
     body: "App.DocumentObject | str",
     target: "tuple",
@@ -155,11 +160,12 @@ def make_target_joint(
     default the active document); the target Name is looked up in the document of the body. ``target`` is (object or
     its Name, face names): one face ("Face3", ("Face3",), or a path such as "Box.Face3" into a Part or link), or none
     (()) for a whole profile. ``joint``: one of JOINTS. ValueError, before anything is made, for a Name in no object,
-    a body that is no profile, a bent body or target, a sub-element that is no face of the target or an unknown joint
+    a body that is no profile, a bent target, a bent body an Extend Cut cannot take (one over a single arc, or with holes
+    or cutouts) or of another joint, a sub-element that is no face of the target or an unknown joint
     (the message names the valid ones). No transaction, no recompute.
     """
     body = resolve_object(body, doc)
-    problem = trimmed_body_problem(None, body)
+    problem = piece_problem(None, body) or _bent_body_problem(body, joint)
     if problem is not None:
         raise ValueError(problem)
     target_obj, faces = target
@@ -199,16 +205,16 @@ def _already_cut(body, target, joint):
     """Whether the trim chain of ``body`` already has a ``joint`` trim against ``target`` (object, face names).
 
     A target is the same whatever face of it was picked, whole or as a trim built on it: the profile end
-    it cuts is the same.
+    it cuts is the same. Both ends of a bent piece may be cut against one target.
     """
-    obj = target[0]
+    obj, cuts = target[0], 0
     for link in _trim_chain(body):
         if not is_trimmedbody(link) or getattr(link, "TrimmedProfileType", None) != joint:
             continue
         for boundary, _subs in getattr(link, "TrimmingBoundary", None) or ():
             if boundary is not None and _related(boundary, obj):
-                return True
-    return False
+                cuts += 1
+    return cuts > (1 if is_chain(_base_profile(body)) else 0)
 
 
 def _related(a, b):
@@ -567,7 +573,7 @@ class ExtendCutTaskPanel:
         """List ``obj`` as a profile to extend or cut; return the problems."""
         if _base_profile(obj) is None:
             return [translate("MaxProFrame", "{} is not a profile").format(obj.Label)]
-        problem = bent_problem(obj)
+        problem = _bent_body_problem(obj, self.joint)
         if problem is not None:
             return [problem]
         if self.target is not None and _related(obj, self.target[0]):

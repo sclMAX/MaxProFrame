@@ -382,3 +382,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L54 (2026-12-27): the user approved merging PR #241 and then PR #243, each with a green CI. T6 starts from 75c3468 plus
   2d86e93 (cherry-pick -x). Following L42 ("No por ahora: pedir un tramo recto"), a trim that would leave an end of a bent
   piece in a bend is refused with both lengths, as bevels and miters are.
+- L55 (2026-12-27): PR #241 (a9457c8) and PR #243 (c425242) merged with a green CI. T6a (gentle-ai-worker): an Extend / Cut
+  of a bent body is one more plane of its end bar, by the path of the miters (BentMiters holds both). The end nearest the
+  plane along its own straight run moves; KeepEnd chooses while the plane crosses the lines of both ends, or when the other
+  end can end on it too (both legs of a U on one beam). A trim that goes past the path end leaves out the bevel there; one
+  that only cuts keeps it. A square cut that takes all of the straight run is refused. 22 new tests, RED on the code before
+  (the refusal); GREEN on stable and weekly, with 961 tests of its neighbours.

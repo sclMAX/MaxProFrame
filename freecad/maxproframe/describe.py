@@ -86,7 +86,8 @@ def describe(
       "count", "cut_type"}, from the profile up to this piece.
 
     Fields that cannot be read (no profile under the piece, no shape yet) are None, with a "reason". So are "axes",
-    "start", "end" and "path" of a bent piece, which has no one straight axis; its "ends" have its bevels.
+    "start", "end" and "path" of a bent piece, which has no one straight axis; its "ends" have its bevels
+    and trims.
 
     "subelement" holds "sub" (as given), "type" ("Face", "Edge" or "Vertex"), "center" (point; the point of a vertex)
     and, for an element of a piece, "nearest_end" ("A" or "B") and "owner" (the piece, a reference). A face adds
