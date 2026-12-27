@@ -284,6 +284,18 @@ class TestEditedToAnotherTarget(TrimCase):
         self.assertEqual(self.edit(over, (walls[1], ("Face1",))), message)
         self.assertEqual((over.TrimmingBoundary, self.cuts(over)), ([(walls[0], ("Face1",))], [1, 1]))
 
+    def test_it_never_moves_to_an_end_cut_against_another_target(self):
+        keep_auto_preview(self, False)
+        bent = self.bent(FLAT)
+        walls = [self.wall_at(bent, at, out) for at, out in ((0, 30), (1, 30), (1, 60))]
+        over = self.trim(self.trim(bent, walls[1]), walls[0])
+        panel = ExtendCutTaskPanel(edited=over)
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        panel.set_target(walls[2], ("Face1",))
+        self.assertFalse(panel.accept())
+        self.assertIn("parallel to the profile axis", panel.form.message_label.text())
+        self.assertEqual((over.TrimmingBoundary, self.cuts(over)), ([(walls[0], ("Face1",))], [1, 1]))
+
 
 class TestRefused(TrimCase):
     """Rule 3 (L42, L54)."""

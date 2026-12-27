@@ -253,7 +253,8 @@ def _edited_end(trim, target, keep_end):
                 return False, AUTO if auto else START if start else END
         except Exception:  # That end cannot be cut there.
             continue
-    return bool(against), AUTO
+    # Neither: it keeps its end, and the trim says why it cannot be cut there.
+    return bool(against), START if now else END
 
 
 def _related(a, b):
