@@ -493,3 +493,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   with 1e-6. They go now by what the joints of a path may have, and the distances by how far its runs are from square
   (BentAxis.slack), 1e-3 mm on an exact path. App.Rotation(a, b) in main, measured by Curvas: never not a number with the
   directions profile_chain.overlap, the trims and the miters give it (0 of 100000 to 160000): nothing to change there.
+- L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
+  544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
+  the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
