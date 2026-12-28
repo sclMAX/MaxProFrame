@@ -1622,6 +1622,10 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Пропущено ({:.1f}, {:.1f}, {:.1f}): в этой точке сходятся три или более профиля, и они не соединены «на ус» ({}).</translation>
     </message>
     <message>
+        <source>The section of {} has splines: its miters may come out with a wrong length. Draw the section with lines and arcs.</source>
+        <translation>Сечение «{}» содержит сплайны: длина профиля с соединением «на ус» может оказаться неверной. Начертите сечение отрезками и дугами.</translation>
+    </message>
+    <message>
         <source>Update automatically</source>
         <translation>Обновлять автоматически</translation>
     </message>
