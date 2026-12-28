@@ -43,6 +43,8 @@ ALONG_PATH = "FrenetTN"
 SIDE = "; "
 # Part of the volume of a piece below which a cut takes nothing off it: rounding.
 NO_CUT = 1e-9
+# Volume (mm3) below which a hole takes nothing off: the rounding of a boolean, however large the piece is.
+IDLE_VOLUME = 1e-5
 # Sample points per side of a sketch region where One wall measures the wall.
 WALL_SAMPLES = 5
 # Pitch of a new pattern side, cutouts a pattern side adds and cutouts a cutout makes at most.
@@ -562,6 +564,27 @@ def cut_tools(shape, faces, direction, cut_type, distance, center):
 def cuts_nothing(shape, cut):
     """Whether ``cut``, what a cut left of ``shape``, is all of it."""
     return shape.Volume - cut.Volume <= NO_CUT * shape.Volume
+
+
+def idle_tools(shape, tools):
+    """Indexes of ``tools``, what cut_tools gives for one face each, that cut nothing of ``shape``.
+
+    One boolean for all: it splits them where they overlap, so a tool has what it cuts also when another one cuts it.
+    """
+    owners = [(index, solid) for index, tool in enumerate(tools) if tool is not None for solid in tool.Solids]
+    solids = [solid for _, solid in owners] + shape.Solids
+    _, parts = solids[0].generalFuse(solids[1:])
+    # One it leaves whole has no parts: it is in the result itself, and in the piece when it is all inside.
+    parts = [part or [solid] for part, solid in zip(parts, solids)]
+    own = {}
+    for part in parts[len(owners) :]:
+        for piece in part:
+            own.setdefault(piece.hashCode(), []).append(piece)
+    cut = [0.0] * len(tools)
+    for (index, _), part in zip(owners, parts):
+        shared = (piece for piece in part if any(piece.isSame(other) for other in own.get(piece.hashCode(), [])))
+        cut[index] += sum(piece.Volume for piece in shared)
+    return [index for index, volume in enumerate(cut) if volume <= IDLE_VOLUME]
 
 
 def _uncut_shape(shape):
