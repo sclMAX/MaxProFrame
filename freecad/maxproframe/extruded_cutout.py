@@ -598,7 +598,15 @@ def idle_tools(shape, tools):
     for (index, _), part in zip(owners, parts):
         shared = (piece for piece in part if any(piece.isSame(other) for other in own.get(piece.hashCode(), [])))
         cut[index] += sum(piece.Volume for piece in shared)
-    return [index for index, volume in enumerate(cut) if volume <= IDLE_VOLUME]
+    return [index for index, volume in enumerate(cut) if volume <= IDLE_VOLUME and _takes_nothing(shape, tools[index])]
+
+
+def _takes_nothing(shape, tool):
+    """Whether ``tool`` alone takes nothing off ``shape``: with many that overlap the boolean may leave one whole that
+    cuts. False when either is not a valid solid, as those of a sketch that crosses itself: no boolean can tell."""
+    if tool is None or not shape.BoundBox.intersect(tool.BoundBox):
+        return True
+    return shape.isValid() and tool.isValid() and shape.common(tool).Volume <= IDLE_VOLUME
 
 
 def idle_text(few, more, piece, idle, places):

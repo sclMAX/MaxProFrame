@@ -612,3 +612,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   their own boolean cuts. They look like false warnings, cause not found; idle_tools is shared, so drill holes may have them.
   Limit, as before: a trim that shortens a straight piece by more may lose the name of the face (seen at 240 of 300 mm, not at
   270), and the cutout is then in error, "no longer has the face", not warned.
+- L-T7.29 (the false warnings of L-T7.28, found and fixed): idle_tools fuses all the tools with the piece in one boolean; with
+  copies that overlap or touch, OCC may leave one whole that cuts (2630 random patterns on a plate: 1; over cutouts of real
+  profiles: 2 in 264). Drill holes use it too, in main since #269: two holes of a pattern could be named, or in error,
+  wrongly. Now a tool is named only when its own boolean says so too, or when it is out of the box of the piece, which needs
+  none. Nothing is said over a piece or of a tool that is not a valid solid (a sketch that crosses itself).

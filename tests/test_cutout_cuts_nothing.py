@@ -21,6 +21,7 @@ from test_miter_finger_interlock import MiterFingersFixture
 from freecad.maxproframe import extruded_cutout
 from freecad.maxproframe._utils import is_extrudedcutout
 from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
+from freecad.maxproframe.extruded_cutout import idle_tools
 
 SOME = "Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm."
 MORE = "Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm, and {} more."
@@ -367,6 +368,35 @@ class TestPanel(PatternPanelFixture):
         self.assertEqual(self.shown(panel), NOTHING.format(body.Label))
         self.assertTrue(panel.accept())
         self.assertEqual((cutout.getStatusString(), warning(cutout)), ("Valid", NOTHING.format(body.Label)))
+
+
+class TestIdleTools(unittest.TestCase):
+    """What the warning, and the error of drill holes, are told from: a tool that cuts is never named."""
+
+    @staticmethod
+    def disks(places, depth, top=3):
+        """A tool of 50 mm of diameter down from ``top`` at each (x, y) of ``places``."""
+        return [Part.makeCylinder(25, depth, App.Vector(x, y, top), App.Vector(0, 0, -1)) for x, y in places]
+
+    def test_tools_that_overlap_over_older_cuts(self):
+        """The boolean of all of them leaves two that cut whole, 77.5 and 127.5."""
+        plate = Part.makeBox(300, 50, 3, App.Vector(0, -25, 0))
+        for older in self.disks(((102, 25), (127, 25)), 0.5):
+            plate = plate.cut(older)
+        places = [27.5 + offset for offset in (-40, -20, 0, 50, 100, 150, 200, 250, 300, 350, 400)]
+        tools = self.disks([(x, 0) for x in places], 1000)
+        self.assertEqual([places[index] for index in idle_tools(plate, tools)], [327.5, 377.5, 427.5])
+
+    def test_a_tool_that_crosses_itself_is_not_judged(self):
+        plate = Part.makeBox(300, 50, 3, App.Vector(0, -25, 0))
+        corners = ((90, -10), (110, 10), (110, -10), (90, 10), (90, -10))
+        crossed = Part.Face(Part.makePolygon([App.Vector(x, y, 3) for x, y in corners])).extrude(App.Vector(0, 0, -3))
+        away = Part.makeBox(5, 5, 5, App.Vector(400, 0, 0))
+        self.assertFalse(crossed.isValid())
+        self.assertEqual(idle_tools(plate, [crossed, away]), [1])
+        # Nor any over the piece one is.
+        inside = Part.makeBox(1, 1, 1, App.Vector(91, 0, 1))
+        self.assertEqual(idle_tools(crossed, [inside, away]), [1])
 
 
 if __name__ == "__main__":
