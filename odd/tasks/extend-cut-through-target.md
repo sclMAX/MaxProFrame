@@ -25,7 +25,8 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   how many are like that in v1.17.4.
 
 - S10 (user, 2026-12-28) A hole or a slot on the axis: "Que termine en la cara de afuera", as if it were not there, in saved
-  projects too. Whole targets only; a picked face, and the hollow of an open profile, stay as they are. With no outer face
+  projects too. Whole targets only: "siempre debe respetarse la cara que elijio el usuario", outside or
+  inside. The hollow of an open profile stays as it is. With no outer face
   for certain (a cut or mitered beam, a cutout that leaves no wall there), an error, no guess. Straight and bent bodies, with
   Auto, a chosen side and a gap.
 
@@ -105,4 +106,7 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   that touches the beam as it does without the hole. The 39 and 51 others: only trims to a target with openings change. Of those of v1.17.4, 75 were inside the
   beam; 56 were in error and are now right; 31 did not touch it, for a large gap or a thin bar, but were measured from the
   inner wall.
+- L17 (S10) Native review of 6572b745: a bent piece on Auto was in error when the line of its other end missed the beam. Fixed:
+  the missing wall still tells which end is the nearest, and only that end matters. Picked faces against 40 beams with
+  openings on the axis, every flat face, side and three gaps: 6138 cuts, 3688 Valid, no difference from main.
 
