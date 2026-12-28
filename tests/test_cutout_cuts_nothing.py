@@ -232,6 +232,13 @@ class TestPattern(CutoutCase):
         self.assertGreater(bar.Shape.Volume - same.Shape.Volume, PLUG)
         self.assertEqual(warning(same), "")
 
+    def test_a_check_that_fails_leaves_the_cut_as_it_is(self):
+        """What only looks for the warning never puts the cutout in error nor takes its shape away."""
+        cutout = self.on_top(self.straight(300), mark(20, 0))
+        with mock.patch.object(extruded_cutout, "idle_tools", side_effect=Part.OCCError("no result")):
+            self.pattern(cutout, forward=(2, 40))
+        self.assert_warns(cutout, "", 3 * PLUG)
+
     def test_the_booleans_it_takes(self):
         """None more for one that cuts without a pattern."""
         bar = self.straight(300)

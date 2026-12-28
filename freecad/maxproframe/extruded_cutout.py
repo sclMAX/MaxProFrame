@@ -927,14 +927,20 @@ class ExtrudedCutout:
             cut_shape = whole.cut(Part.Compound(solids)) if solids else whole
             uncut = cuts_nothing(whole, cut_shape)
             nothing = bent is not None and uncut
-            # What a small cutout takes off a large piece is lost in the rounding of its volume: told on the cutout then.
-            if bent is None and (uncut or len(tools) > 1):
-                warning = _idle_warning(fp.baseObject[0], idle_tools(whole, tools), offsets)
             if not nothing:
                 # Assigne la forme au FeaturePython
                 fp.Shape = cut_shape
 
                 self._update_structure_data(fp)
+            # What a small cutout takes off a large piece is lost in the rounding of its volume: told on the cutout then.
+            if bent is None and (uncut or len(tools) > 1):
+                try:
+                    # Swept along its own plane a sketch makes no solid that idle_tools could judge.
+                    flat = all(abs(face.normalAt(0, 0).dot(normal_vector)) < 1e-7 for face in copies[0])
+                    idle = range(len(tools)) if flat and uncut else idle_tools(whole, tools)
+                    warning = _idle_warning(fp.baseObject[0], idle, offsets)
+                except Part.OCCError:
+                    pass  # The cut is made: only its warning cannot be told.
 
         except FrameForgeException as e:
             App.Console.PrintError(f"Error: {e}\n")

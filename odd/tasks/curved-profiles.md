@@ -665,3 +665,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   profiles: 2 in 264). Drill holes use it too, in main since #269: two holes of a pattern could be named, or in error,
   wrongly. Now a tool is named only when its own boolean says so too, or when it is out of the box of the piece, which needs
   none. Nothing is said over a piece or of a tool that is not a valid solid (a sketch that crosses itself).
+- L-T7.30 (native review of 7735490, review-d805cfaef40e41e9, approved with two notes, and 728 tests on 26.3 and weekly with
+  one failure): the check of the warning runs once the shape is set, and one that fails leaves the cut as it is, without a
+  warning; a sketch swept along its own plane, whose tool is flat, is told again: from how it lies, and only when the cut
+  took nothing, since the booleans of OCC on a flat solid give any volume.
+- L-T7.31 (gentle-ai-verify of 7735490, before L-T7.30: nothing blocks). By points sampled in each copy and a boolean of its
+  own, 738 cutouts with 2575 copies on 1.1.4 and 26.3: 0 false, 0 missing. The same shape, length, angles and state as
+  main in 594; 4 documents of v1.17.4 with 68 cutouts right on both. Drill holes: one change against main, where main was
+  wrong ("none of the 14 holes drills", and 4 did). Pattern of 50: One wall 2.11 to 2.30 s, Through All 0.87 to 1.36 s.
