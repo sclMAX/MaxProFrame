@@ -28,7 +28,7 @@ PAST = "Drill Hole: a hole is past the end of its straight or bend: check the of
 OTHER_RUNS = (
     "Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again."
 )
-NOTHING = "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again."
+NOTHING = "Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex."
 BROKEN = "{} is in error."
 
 
@@ -512,7 +512,7 @@ class TestRefused(BentHoleCase):
         self.assertEqual(sorted(listed), sorted(on_leg))
 
     def test_a_hole_past_the_end_of_its_run(self):
-        """Its very end is still in it. A straight bar takes it as before."""
+        """Its very end is still in it. A straight bar takes it, with a warning."""
         piece = self.bent(STEPS)
         leg = self.drill(piece, (50, 0, 20), (0, -20, 20), 100, 20)
         self.assert_holes(leg, [(100, 0, 18.5)])
@@ -531,7 +531,8 @@ class TestRefused(BentHoleCase):
             self.assertEqual(hole.getStatusString(), "Valid")
         bar = self.straight(300)
         past = self.drill(bar, (150, 0, 20), (0, -20, 20), 250, 20, AlongForwardCount=2, AlongForwardPitch=40)
-        self.assert_holes(past, [(250, 0, 18.5), (290, 0, 18.5)])
+        warning = f"Holes that drill nothing of {bar.Label}: 1 of 3. Along and across from the point: (80, 0) mm."
+        self.assert_holes(past, [(250, 0, 18.5), (290, 0, 18.5)], warning=warning)
 
     def test_on_a_piece_in_error(self):
         """Its shape is the one it had before: the hole is not Valid on it, nor is a new one made."""

@@ -2088,8 +2088,20 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Вырез / Отверстие: {} следует другой траектории, чем эскиз выреза: прикрепите эскиз заново.</translation>
     </message>
     <message>
-        <source>Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.</source>
-        <translation>Отверстие: там нет материала {}, который можно сверлить: выберите грань и вершину заново.</translation>
+        <source>Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex.</source>
+        <translation>Отверстие: там нет материала {}, который можно сверлить: проверьте смещения, грань и вершину.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern.</source>
+        <translation>Отверстие: ни одно из отверстий ({}) ничего не сверлит в {}: проверьте смещения и массив.</translation>
+    </message>
+    <message>
+        <source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm.</source>
+        <translation>Отверстия, которые ничего не сверлят в {}: {} из {}. Вдоль и поперёк от точки: {} мм.</translation>
+    </message>
+    <message>
+        <source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.</source>
+        <translation>Отверстия, которые ничего не сверлят в {}: {} из {}. Вдоль и поперёк от точки: {} мм, и ещё {}.</translation>
     </message>
     <message>
         <source>Cutout / Hole: the pattern goes along one straight or bend, and the sketch has shapes in more than one: use a cutout for each.</source>
@@ -2164,8 +2176,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Грань и вершина, используемые в качестве опорных элементов</translation>
     </message>
     <message>
-        <source>Set when the reference vertex is gone and the hole kept its place</source>
-        <translation>Процесс завершается, когда опорная вершина исчезает, а отверстие сохраняет свое положение</translation>
+        <source>Set when the reference vertex is gone and the hole kept its place, or some of its holes drill nothing</source>
+        <translation>Заполняется, когда базовая вершина исчезла и отверстие сохранило своё место или когда часть отверстий ничего не сверлит</translation>
     </message>
     <message>
         <source>Pattern</source>

@@ -128,11 +128,15 @@ class TestDrillHoleReference(DrillHoleFixture):
 
     def test_a_hole_on_a_hole_warns_when_its_face_is_gone(self):
         body, first, obj = self.stacked_hole()
+        # All the way through, the first one still drills the bottom wall: it is not in error with its last shape.
+        first.CutType = "Through All"
         # The top face rises from z = 25 to z = 30: no face is left on the plane the hole was placed on.
         body.ProfileHeight = 60.0
         self.doc.recompute()
         self.assertTrue(obj.baseObject[1][0].startswith("?"), obj.baseObject[1])
+        self.assertEqual(first.getStatusString(), "Valid")
         self.assertNotIn("Invalid shape name", obj.getStatusString())
+        self.assertIn(f"Drill Hole: there is nothing of {first.Label} to drill there", obj.getStatusString())
         self.assertEqual(obj.ReferenceWarning, WARNING)
 
     def test_the_holes_follow_the_section_when_the_anchor_changes(self):

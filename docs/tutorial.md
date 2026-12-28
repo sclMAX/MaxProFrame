@@ -478,6 +478,13 @@ To change a drill hole, double-click it: the same panel opens with the stored va
 
 The hole remembers where its vertex was. When the profile changes and FreeCAD renumbers its vertices, the hole finds its vertex again and stays in place. When an end of the piece moves along the profile (a longer or shorter piece, an end offset, another **Extend / Cut**, or a frame resized from a spreadsheet), a hole measured from a corner of that end follows it and keeps its offsets: 22 mm from the end stays 22 mm. When the vertex is gone (for example the section changed size and no corner is left where it was), the hole keeps its place and its **Reference Warning** property, also shown in the panel, says "The reference vertex changed: check the hole." Double-click the hole and pick a point to place it again; the warning also clears when the vertex comes back.
 
+A hole that cuts nothing of the piece is told:
+- One hole alone, or a pattern in which none cuts, is in error: the message says to check the offsets, the face and the vertex, or the offsets and the pattern. Think of a hole typed past the end of the bar, one inside a larger hole, or one whose wall moved away as the section changed.
+- A pattern in which some holes cut and others do not (past the end of the bar, off its width, over a miter, a cut or another hole) stays valid, and a warning says how many cut nothing and where they are, along and across from the point: for example `Holes that drill nothing of Profile: 2 of 6. Along and across from the point: (180, 0), (240, 0) mm.` It is in the panel, in **Reference Warning** and once in the Report view, and it goes away when all of them cut.
+- A hole partly over an edge cuts what it covers, without a warning.
+
+A document of an earlier version opens as it was saved; its holes are checked when they are recomputed. No hole changes its place.
+
 **On a bent piece**, over one arc or over lines and arcs, holes go on the flat faces: the sides of its straight runs and the flat sides of its bends. Curved faces and the ends are refused, and the panel says why.
 - Each straight run and each bend is measured by itself: the nine circles are those of the run or bend you click.
 - **Offset along** and the pitch along follow the bend, measured on the axis through the section's centroid, the one its cut length is measured on. A hole near a bevel or a miter is measured from the corner you pick, where the cut leaves it.

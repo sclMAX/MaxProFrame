@@ -32,11 +32,11 @@ from freecad.maxproframe.extruded_cutout import (
     ExtrudedCutout,
     ViewProviderExtrudedCutout,
     _on_plane,
-    _uncut_shape,
     axis_positions,
     bent_depth,
     cut_tools,
     cuts_nothing,
+    idle_tools,
     keep_runs,
     restore_cut_length,
     runs_changed,
@@ -63,6 +63,8 @@ MISSING_ELEMENT_PREFIX = "?"
 LAID_AXIS = App.Vector(0, 0, 1)
 # Distance (mm) a hole may be past the end of its run on a bent piece: rounding.
 END_TOLERANCE = 1e-6
+# Holes that drill nothing a warning gives the place of; it counts the rest.
+IDLE_LISTED = 3
 
 
 def bent_face_vertices(path, piece, face_name):
@@ -477,6 +479,36 @@ def _run_gone():
     )
 
 
+def _drills_nothing(piece, holes):
+    """The error of a drill hole when none of its ``holes``, how many it makes, takes anything off ``piece``."""
+    if holes == 1:
+        message = translate(
+            "MaxProFrame",
+            "Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex.",
+        ).format(piece.Label)
+    else:
+        message = translate(
+            "MaxProFrame", "Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern."
+        ).format(holes, piece.Label)
+    return FrameForgeException(message)
+
+
+def _idle_warning(fp, idle):
+    """The warning of ``fp`` when only its holes ``idle``, by their place in the pattern, take nothing off its piece."""
+    positions = pattern_positions(*_pattern(fp))
+    # Plus 0.0: no "-0".
+    places = ", ".join("({:g}, {:g})".format(*(value + 0.0 for value in positions[at])) for at in idle[:IDLE_LISTED])
+    counts = fp.baseObject[0].Label, len(idle), len(positions), places
+    if len(idle) > IDLE_LISTED:
+        return translate(
+            "MaxProFrame",
+            "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.",
+        ).format(*counts, len(idle) - IDLE_LISTED)
+    return translate(
+        "MaxProFrame", "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm."
+    ).format(*counts)
+
+
 def _builds_on(obj, base):
     """Whether ``obj`` is a cutout or a trim made from ``base``."""
     if is_extrudedcutout(obj):
@@ -558,7 +590,10 @@ class DrillHole(ExtrudedCutout):
             "App::PropertyString",
             "ReferenceWarning",
             "DrillHole",
-            translate("MaxProFrame", "Set when the reference vertex is gone and the hole kept its place"),
+            translate(
+                "MaxProFrame",
+                "Set when the reference vertex is gone and the hole kept its place, or some of its holes drill nothing",
+            ),
         )
         obj.setEditorMode("ReferenceWarning", 1)
         _add_center_properties(obj)
@@ -733,7 +768,8 @@ class DrillHole(ExtrudedCutout):
         return run, (vertex if vertex is not None else point), normal, around, laid, face
 
     def _warn(self, fp, warning):
-        if warning:
+        """Keep ``warning``, "" for none, in ``fp``; the Report view gets it once, until it changes."""
+        if warning and warning not in fp.ReferenceWarning.split("\n"):
             App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
         if fp.ReferenceWarning != warning:
             fp.ReferenceWarning = warning
@@ -778,6 +814,8 @@ class DrillHole(ExtrudedCutout):
         if fp.baseObject is None or not fp.baseObject[1]:
             raise FrameForgeException(translate("MaxProFrame", "Drill Hole: no face to drill."))
         path = bent_path(fp.baseObject[0], FrameForgeException)
+        # One line each: that of the reference and that of the holes.
+        warned = fp.ReferenceWarning.split("\n")
         for child in get_childrens_from_extrudedcutout(fp.baseObject[0]):
             hide(child)
         cut_type, depth = fp.CutType, fp.ExtrusionLength.Value
@@ -791,16 +829,20 @@ class DrillHole(ExtrudedCutout):
         disks = [Part.Face(Part.Wire(Part.makeCircle(radius, center, normal))) for center in centers]
         shape = fp.baseObject[0].Shape
         middle = sum(centers, App.Vector()) * (1.0 / len(centers))
-        tools = cut_tools(shape, disks, -normal, cut_type, depth, middle)
+        tools = [cut_tools(shape, [disk], -normal, cut_type, depth, middle) for disk in disks]
+        solids = [solid for tool in tools if tool is not None for solid in tool.Solids]
         # Cut the way a cutout is, so both sit where their base is.
-        drilled = shape.cut(tools) if tools is not None else _uncut_shape(shape)
-        if path is not None and cuts_nothing(shape, drilled):
-            raise FrameForgeException(
-                translate(
-                    "MaxProFrame",
-                    "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.",
-                ).format(fp.baseObject[0].Label)
-            )
+        drilled = shape.cut(Part.Compound(solids)) if solids else shape
+        # What a small hole takes off a large piece is lost in the rounding of its volume: told on the hole then.
+        idle = idle_tools(shape, tools) if solids and (len(tools) > 1 or cuts_nothing(shape, drilled)) else []
+        if not solids or len(idle) == len(tools):
+            raise _drills_nothing(fp.baseObject[0], len(tools))
+        if idle:
+            warning = _idle_warning(fp, idle)
+            if warning not in warned:
+                App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
+            # After the one of the reference, set above.
+            fp.ReferenceWarning = f"{fp.ReferenceWarning}\n{warning}".lstrip()
         fp.Shape = drilled
         self._update_structure_data(fp)
 
