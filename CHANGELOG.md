@@ -2,7 +2,7 @@
 
 * Unreleased
 
-  - **Library Manager: deleting a library of your own could delete another one.** It happened only with libraries saved by old versions, as single `.json` files, after renaming those files by hand. The library you choose is now the one deleted.
+  - **Library Manager: deleting a library of your own could delete another one.** It happened only with libraries saved by old versions, as single `.json` files, after renaming those files by hand. The file name no longer counts: only the name of the library does.
 
 * v1.18.0 (2026-12-28)
 
