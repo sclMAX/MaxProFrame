@@ -273,7 +273,7 @@ class TestTheSideIsAskedAgain(TrimCase):
                         self.assertTrue(self.panel(trim).accept())
                         if keep == "Auto":  # The panel holds the end it shows.
                             self.assertNotEqual(trim.KeepEnd, "Auto")
-                            continue
+                            keep = trim.KeepEnd
                     else:
                         trim.KeepEnd = keep
                         trim.touch()
@@ -316,19 +316,26 @@ class TestTheSideIsAskedAgain(TrimCase):
     def test_auto_set_by_hand_on_a_bent_piece_goes_on_choosing(self):
         """Also undone and redone: what tells it from that of a straight piece is kept in the same step."""
         self.doc.UndoMode = 1
-        bent, trim, _ = self.trimmed((1, 1), App.Vector(), -30)
+        tube, trim, bent = self.born_straight("Auto")
+        self.bend(tube, bent)
+        self.assertTrue(self.panel(trim).accept())
+        wall, held = trim.TrimmingBoundary[0][0], trim.KeepEnd
         self.doc.openTransaction("auto")
         trim.KeepEnd = "Auto"
         self.doc.commitTransaction()
         self.doc.recompute()
-        for move in (None, self.doc.undo, self.doc.redo):
+        for move, keep in ((None, "Auto"), (self.doc.undo, held), (self.doc.redo, "Auto")):
             if move is not None:
                 move()
-            bent.touch()
-            trim.touch()
+                self.doc.recompute()
+            self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+        legs = set()
+        for lean in (6, -6):
+            wall.Placement = App.Placement(wall.Placement.Base, App.Rotation(App.Vector(0, 0, 1), lean))
             self.doc.recompute()
             self.assertEqual(trim.getStatusString(), "Valid")
-        self.assertEqual(trim.KeepEnd, "Auto")
+            legs.add(self.leg_cut(trim))
+        self.assertEqual(legs, {0, 1})
 
     def test_a_side_chosen_straight_brought_back_by_undo_asks(self):
         """End, then Auto, then bent; both undone and bent again: a U was cut at its other leg, Valid."""
