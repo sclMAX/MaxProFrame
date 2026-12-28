@@ -1794,6 +1794,10 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Удлинение / Обрезка: целевая плоскость параллельна оси профиля.</translation>
     </message>
     <message>
+        <source>{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side.</source>
+        <translation>{}: неясно, какую сторону оставить: при такой обрезке профиль проходил бы сквозь {}. Выберите сторону кнопкой «Обратная сторона».</translation>
+    </message>
+    <message>
         <source>Extend / Cut: the profile axis crosses no face of {}.</source>
         <translation>Продлить / Обрезать: ось профиля не пересекает ни одной грани {}.</translation>
     </message>

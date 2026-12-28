@@ -240,8 +240,8 @@ def _kept_ends(cuts):
     return kept - {None}
 
 
-def _unmade_trim(body, joint):
-    """What kept_end reads of a ``joint`` trim of ``body``, without making it."""
+def _unmade_trim(body, joint, gap=0.0):
+    """What kept_end and auto_goes_through read of a ``joint`` trim of ``body``, without making it."""
     return SimpleNamespace(
         Proxy=TrimmedProfile.__new__(TrimmedProfile),
         Document=body.Document,
@@ -249,6 +249,7 @@ def _unmade_trim(body, joint):
         TrimmedBody=body,
         TrimmedProfileType=joint,
         TrimmingBoundary=(),
+        TrimGap=SimpleNamespace(Value=gap),
     )
 
 
@@ -543,6 +544,8 @@ class ExtendCutTaskPanel:
         if edited is None:
             self._update_preview()
         else:
+            self._error = _failures([edited])  # Why it is in error, if it is.
+            self._show_messages()
             self._show_status()
         self._draw_highlights()
 
@@ -704,6 +707,14 @@ class ExtendCutTaskPanel:
         rows = sorted(self.form.profiles_list.row(item) for item in self.form.profiles_list.selectedItems())
         self._flip([self.profiles[row] for row in rows if row < len(self.profiles)])
 
+    def _auto_unclear(self, profile):
+        """Whether Auto is an error for ``profile`` that Flip side solves: its trim would go through the target."""
+        trim = _unmade_trim(profile, self.joint, self.form.sb_gap.value() if self.has_gap else 0.0)
+        try:
+            return self.joint == "Extend Cut" and trim.Proxy.auto_goes_through(trim, self._boundary())
+        except Exception:
+            return False  # Another error, told by the preview.
+
     def _flip_item(self, item):
         row = self.form.profiles_list.row(item)
         if 0 <= row < len(self.profiles):
@@ -719,10 +730,12 @@ class ExtendCutTaskPanel:
             # Which piece Auto keeps comes from the trims: build them even with Update automatically unchecked.
             self._update_preview(force=True)
         boundary = self._boundary()
+        # One profile that asks for its side leaves all of them without a preview.
+        unclear = any(self._auto_unclear(profile) for profile in self.profiles if profile.Name not in self.keep_ends)
         messages = []
         for profile in profiles:
             trim = self.edited if self.edited is not None else self._shown(profile)
-            if trim == profile and is_chain(_base_profile(profile)):
+            if trim == profile and (is_chain(_base_profile(profile)) or unclear):
                 # Auto may take an end that cannot be cut, which leaves no preview: the other one can still be chosen.
                 trim = _unmade_trim(profile, self.joint)
             elif not is_trimmedbody(trim):
@@ -750,7 +763,7 @@ class ExtendCutTaskPanel:
                     messages.append(self._already_cut_message(profile))
                 else:
                     self._held = flipped
-            elif (not kept_start) == auto_start:
+            elif (not kept_start) == auto_start and not self._auto_unclear(profile):
                 self.keep_ends.pop(profile.Name, None)
             else:
                 self.keep_ends[profile.Name] = START if not kept_start else END
