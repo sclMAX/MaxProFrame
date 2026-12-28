@@ -12,10 +12,12 @@ import gc
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
 import shiboken6
+from AttachmentEditor import TaskAttachmentEditor
 from PySide import QtCore, QtWidgets
 from test_error_messages import notified
 
@@ -92,7 +94,14 @@ class TestQtWrapperLifetime(unittest.TestCase):
         self.addCleanup(Gui.Control.closeDialog)
         Gui.Selection.clearSelection()
         Gui.Selection.addSelection(doc.addObject("App::FeaturePython", "Piece"))
-        LinkCommand().Activated()
+        panels = []
+        build = TaskAttachmentEditor.AttachmentEditorTaskPanel
+        with patch.object(
+            TaskAttachmentEditor, "AttachmentEditorTaskPanel", lambda link: panels.append(build(link)) or panels[0]
+        ):
+            LinkCommand().Activated()
+        # Only its own OK and Cancel stop the editor from watching the selection.
+        self.addCleanup(Gui.Selection.removeObserver, panels[0])
         self.assertTrue(Gui.Control.activeDialog())
 
         Gui.Control.closeDialog()
