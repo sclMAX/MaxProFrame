@@ -4,6 +4,7 @@
 
   - **End Miter warns about sections of your own drawn with splines.** Their miters may come out with a wrong length. The panel now says which profiles have one, and to draw the section with lines and arcs. The miters are created as before.
   - **Library Manager: deleting a library of your own could delete another one.** It happened only with libraries saved by old versions, as single `.json` files, after renaming those files by hand. The file name no longer counts: only the name of the library does.
+  - **BOM and cut list: the turned sides of a mitered frame of round tube are now in one row.** A side turned about its own axis had its angle written as `@ 45.0` instead of `45.0`, in a row of its own, and could share it with a piece whose ends lean the other way. Sides that are cut the same now share a row, and the **Ends** column shows how both ends lean. A tube whose two ends are cut in different planes keeps its marks. Make your BOM, cut list and Piece Table again to see it.
 
 * v1.18.0 (2026-12-28)
 

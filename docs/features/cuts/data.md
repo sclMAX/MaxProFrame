@@ -139,7 +139,9 @@ cut on both axes. With two or more cuts on one end, or none at all, `get_readabl
 table, `cut_ends.py:cut_ends` re-reads the angles from the finished solid; those of a bent piece come from the
 straight bar it is bent from, with its bevels and trims (`populate_ids.py:bent_cuts`). It returns e.g. `45.0 <80`, and the Ends
 symbols `\_/`, `/_/` or `|_/`. When an end is not one flat cut (a notch), it falls back to `CuttingAngleA/B` and
-gives no Ends symbol. So does a bent piece in error.
+gives no Ends symbol. So does a bent piece in error, and a straight round piece whose ends are cut in different planes
+(nothing in its angles would tell it from another such piece). How a straight round piece is turned about its axis does
+not count.
 
 ## Money rules
 

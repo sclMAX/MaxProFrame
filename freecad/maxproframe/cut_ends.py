@@ -55,9 +55,13 @@ def _section(source):
     return face.BoundBox.XLength, face.BoundBox.YLength, face.Area
 
 
-def _end_normal(shape, end, area):
-    """Outward normal of the one flat cut at ``end`` (-1 start, 1 end) of ``shape``, or None for any other end."""
-    box = shape.BoundBox
+def _is_round(source):
+    return getattr(source, "Family", None) in ROUND_FAMILIES
+
+
+def _end_normal(shape, box, end, area):
+    """Outward normal of the one flat cut at ``end`` (-1 start, 1 end) of ``shape``, whose bounding box is ``box``, or
+    None for any other end."""
     tolerance = max(1e-6 * box.ZLength, 1e-6)
     extreme = box.ZMin if end < 0 else box.ZMax
     faces = []
@@ -113,7 +117,8 @@ def cut_ends(obj):
     """(cut angle 1, cut angle 2, ends) of the piece ``obj``: a profile, a trim of it or a cutout.
 
     A piece whose ends are not each one flat cut (a notch, a cutout eating an end), or that cannot be read on its
-    profile (not made from a profile, no solid, no section), keeps its CuttingAngleA/B and gets no Ends symbol. A
+    profile (not made from a profile, no solid, no section), keeps its CuttingAngleA/B and gets no Ends symbol. So does
+    a straight round piece whose ends are cut in different planes; how it is turned about its axis does not count. A
     crossbar with tabs (``is_tab_piece``) has the ends of the piece under its tabs: they are cut with its end, which is
     then not one flat cut; so has a tube with the fingers of an End Miter corner (``is_finger_piece``): the ends of its
     End Miter. A bent piece has those of the straight bar it is bent from, cut with its bevels and trims before it is
@@ -145,15 +150,23 @@ def cut_ends(obj):
         return fallback
     width, height, area = section
     shape = _in_profile_frame(source, obj, obj.Shape)
-    normals = [_end_normal(shape, end, area) for end in (-1, 1)]
+    # The plain box of a cylinder with slanted cuts may reach past its ends, depending on how it is turned.
+    box = shape.optimalBoundingBox(False) if _is_round(source) else shape.BoundBox
+    normals = [_end_normal(shape, box, end, area) for end in (-1, 1)]
     if None in normals:
         return fallback
+    if _is_round(source):
+        # X and Y mean nothing on a round section: turn it until its most tilted cut looks along X.
+        tilted = min(normals, key=lambda normal: abs(normal.z))
+        turn = App.Rotation(App.Vector(0, 0, 1), -math.degrees(math.atan2(tilted.y, tilted.x)))
+        normals = [turn.multVec(normal) for normal in normals]
+        if any(_tilts(tilted)) and not _ends(*normals):
+            return fallback  # Cut in different planes: the angles alone would not tell it from other such pieces.
     return _texts(source, normals, width, height)
 
 
 def _texts(source, normals, width, height):
     """What cut_ends returns for the outward ``normals`` of both ends of a piece of the profile ``source``, whose
     section is ``width`` by ``height``."""
-    round_section = getattr(source, "Family", None) in ROUND_FAMILIES
-    angles = [_angle_text(normal, width, height, round_section) for normal in normals]
+    angles = [_angle_text(normal, width, height, _is_round(source)) for normal in normals]
     return angles[0], angles[1], _ends(*normals)
