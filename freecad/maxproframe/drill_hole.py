@@ -532,6 +532,11 @@ def _relabel(fp, left, base):
         fp.Label = f"{base.Label}_Dh"
 
 
+def _is_recomputing(obj):
+    """Whether ``obj`` is recomputed now, with its document or on its own."""
+    return obj.Document.Recomputing or "Recompute" in obj.State
+
+
 def _reference_name(face, vertex):
     """What ReferenceName says of a reference taken from ``face`` and ``vertex``."""
     return f"{face.removeprefix(MISSING_ELEMENT_PREFIX)}/{vertex}"
@@ -649,7 +654,7 @@ class DrillHole(ExtrudedCutout):
                 _show_unless_built_on(left, fp)
                 if fp.baseObject:
                     _relabel(fp, left, fp.baseObject[0])
-            elif left is not None and face and fp.Document.Recomputing and fp.baseObject[1]:
+            elif left is not None and face and fp.baseObject[1] and _is_recomputing(left):
                 self._face_renamed(fp, face)
 
     def _face_renamed(self, fp, left):

@@ -548,3 +548,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   other in error; over another hole of a bent piece 7 of 10 in error. As #257, for what comes from a boolean. FreeCAD
   renames while the document recomputes and the user does not: DrillHole.onChanged then keeps the reference and writes the
   new name in ReferenceName. Branch fix/hole-keeps-its-face.
+- L-T7.22 (native review of L-T7.21, review-45cc19484fd0937d, approved): of its three notes R3-003 was a real case: with the
+  pieces recomputed one by one the document does not say it recomputes; the piece under the hole does. Tests added for it,
+  for a cutout under the hole and for another length. Seen on the way, as before and not of holes: a cutout on a straight
+  profile loses its own face when a bevel is set and taken away, and is in error with its last shape.

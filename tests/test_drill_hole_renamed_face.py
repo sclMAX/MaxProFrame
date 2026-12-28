@@ -11,7 +11,9 @@ import FreeCAD as App
 import Part
 from test_bent_holes import STEPS, BentHoleCase, X, Y, Z, on_bend
 
+from freecad.maxproframe._utils import recompute_frame_objects
 from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
+from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
 
 # How far a bevel of 20 degrees takes a corner at 20 mm of the path.
 SLOPE = 20 * math.tan(math.radians(20))
@@ -19,7 +21,9 @@ SLOPE = 20 * math.tan(math.radians(20))
 
 class RenamedCase(BentHoleCase):
     def plug(self, hole):
-        self.assertEqual((hole.getStatusString(), hole.ReferenceWarning), ("Valid", ""))
+        # "Touched" when recomputed on its own.
+        self.assertIn(hole.getStatusString(), ("Valid", "Touched"))
+        self.assertEqual(hole.ReferenceWarning, "")
         (plug,) = hole.baseObject[0].Shape.cut(hole.Shape).Solids
         return plug.CenterOfMass
 
@@ -47,6 +51,18 @@ class RenamedCase(BentHoleCase):
             with self.subTest(base=hole.baseObject[0].Label, corner=corner):
                 self.assertLess((self.plug(hole) - was - moves.get(corner, App.Vector())).Length, 1e-4)
 
+    def cutout(self, bar):
+        """``bar`` with a slot through its top wall, about X = 200."""
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Slot")
+        sketch.Placement.Base = App.Vector(200, 0, 20)
+        corners = [App.Vector(x, y, 0) for x, y in ((-15, -4), (15, -4), (15, 4), (-15, 4))]
+        for start, end in zip(corners, corners[1:] + corners[:1]):
+            sketch.addGeometry(Part.LineSegment(start, end), False)
+        cutout = make_extruded_cutout(sketch, (bar, self.face_at(bar, (200, 0, 20))))
+        self.doc.recompute()
+        self.assertEqual(cutout.getStatusString(), "Valid")
+        return cutout
+
     def set(self, piece, **values):
         for name, value in values.items():
             setattr(piece, name, value)
@@ -59,11 +75,13 @@ class TestStraight(RenamedCase):
 
     def test_over_a_trim_and_over_another_hole(self):
         """At the far end from the bevel nothing moves; at the beveled end the corner takes its hole along."""
-        for base in ("trim", "hole", "hole over a trim"):
+        for base in ("trim", "hole", "hole over a trim", "cutout"):
             bar = self.straight(400)
             body = self.trimmed(bar)[0] if "trim" in base else bar
             if "hole" in base:
                 body = self.drill(body, (20, 0, 20), (0, -20, 20), 200, 20)
+            elif base == "cutout":
+                body = self.cutout(bar)
             holes = self.holes(body, self.CORNERS)
             for values, slides in (
                 ({"BevelACutY": 20}, 0),
@@ -75,8 +93,44 @@ class TestStraight(RenamedCase):
             ):
                 with self.subTest(base=base, values=values):
                     self.set(bar, **values)
+                    if base == "cutout" and not body.isValid():
+                        break  # It loses its own face with a bevel taken away: the piece keeps its last shape.
                     # One corner goes out, the other one in.
                     self.assert_follow(holes, {(0, y): App.Vector(slides * y / 20, 0, 0) for y in (-20, 20)})
+
+    def test_another_length(self):
+        """With a bevel at the end that moves: the far corners stay, and the hole with them."""
+        for base in ("trim", "hole", "cutout"):
+            bar = self.straight(400)
+            body = self.trimmed(bar)[0] if base == "trim" else self.cutout(bar)
+            if base == "hole":
+                body = self.drill(bar, (20, 0, 20), (0, -20, 20), 200, 20)
+            holes = self.holes(body, self.CORNERS)
+            for offset, bevel in ((60, 0), (60, 20), (-10, 20), (0, 0)):
+                with self.subTest(base=base, offset=offset, bevel=bevel):
+                    self.set(bar, OffsetA=offset, BevelACutY=bevel)
+                    if base == "cutout" and not body.isValid():
+                        self.assertNotEqual((offset, bevel), (60, 0))
+                        break
+                    self.assert_follow(holes, {})
+
+    def test_the_pieces_recomputed_one_by_one(self):
+        """As a script or a panel may, not the document."""
+        for base in ("trim", "hole"):
+            bar = self.straight(400)
+            body = self.trimmed(bar)[0]
+            if base == "hole":
+                body = self.drill(body, (20, 0, 20), (0, -20, 20), 200, 20)
+            holes = self.holes(body, self.CORNERS)
+            for bevel in (20, 0):
+                with self.subTest(base=base, bevel=bevel):
+                    bar.BevelACutY = bevel
+                    for piece in (bar, *([body.baseObject[0]] if base == "hole" else []), body, *holes):
+                        piece.recompute()
+                    self.assert_follow(holes, {})
+                    recompute_frame_objects(doc=self.doc)
+                    self.doc.recompute()
+                    self.assert_follow(holes, {})
 
     def test_the_target_of_the_trim_moves_too(self):
         bar = self.straight(400)
@@ -162,13 +216,7 @@ class TestBent(RenamedCase):
             ):
                 with self.subTest(older=name, values=values):
                     self.set(piece, **values)
-                    where = {corner: hole for hole, (corner, _) in holes.items()}
-                    moved = {}
-                    for corner in ((0, -20), (0, 20)):
-                        moved[corner] = self.plug(where[corner]) - holes[where[corner]][1]
-                        self.assertAlmostEqual(abs(moved[corner].x), slides, 4)
-                        self.assertAlmostEqual(moved[corner].y, 0, 4)
-                    self.assert_follow(holes, moved)
+                    self.assert_follow(holes, {(0, y): App.Vector(slides * y / 20, 0, 0) for y in (-20, 20)})
 
 
 if __name__ == "__main__":
