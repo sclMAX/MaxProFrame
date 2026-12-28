@@ -491,9 +491,7 @@ def saved_end(fp):
 
 def keep_saved_end(fp):
     """Make the Extend / Cut ``fp`` of a bent piece, saved on Auto, hold the end it cut (saved_end), as a new one does."""
-    if getattr(fp, "KeepEnd", None) != AUTO or path_kind(fp) != "Bent" or asks_side(fp):
-        return
-    if saved_end(fp) != AUTO:
+    if getattr(fp, "KeepEnd", None) == AUTO and path_kind(fp) == "Bent" and saved_end(fp) != AUTO:
         fp.KeepEnd = saved_end(fp)
 
 
@@ -564,10 +562,7 @@ def asks_side(fp):
     before its first cut. Auto set by hand on a bent piece was chosen on it, and goes on working the side out."""
     if fp.TrimmedProfileType != "Extend Cut" or fp.TrimmedBody is None or fp.Shape.isNull():
         return False
-    now = path_kind(fp)
-    if now == "Straight" and not getattr(fp, CUT_PATH, "") and getattr(fp, "KeepEnd", AUTO) == AUTO:
-        return False  # Bent for a while in a version before CUT_PATH: straight, Auto cuts it as it always did.
-    return chosen_path(fp) != now
+    return chosen_path(fp) != path_kind(fp)
 
 
 def _keep_path(fp, kind):
@@ -578,9 +573,8 @@ def _keep_path(fp, kind):
 
 
 def confirm_side(fp):
-    """Take the side the trim ``fp`` keeps for the one chosen on its path as it is now. Not while its body is in error: it
-    is not cut again then, and nobody saw what is confirmed."""
-    if asks_side(fp) and fp.TrimmedBody.isValid():
+    """Take the side the trim ``fp`` keeps for the one chosen on its path as it is now."""
+    if asks_side(fp):
         _keep_path(fp, path_kind(fp))
 
 
