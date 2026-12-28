@@ -475,22 +475,51 @@ class TestOpenings(TargetCase):
         behind = self.slot(self.beam(100), X, App.Vector(125, 0, 0), 30, 50)
         self.assertEqual(self.kept(self.extend_cut(self.profile(0, 50), behind)), (0, 75))
 
-    def test_a_bent_piece(self):
+    def bent(self, turn):
+        """A 40x40x3 tube with two straight ends of 200 mm: along X from the origin, and ``turn`` degrees from it."""
         path = self.doc.addObject("Sketcher::SketchObject", "Bent")
-        center = App.Vector(200, 100, 0)
-        bend = Part.ArcOfCircle(Part.Circle(center, App.Vector(0, 0, 1), 100), -math.pi / 2, 0)
-        lines = [((0, 0, 0), (200, 0, 0)), ((300, 100, 0), (300, 300, 0))]
-        first, last = (Part.LineSegment(*(App.Vector(*end) for end in ends)) for ends in lines)
-        path.addGeometry([first, bend, last], False)
+        center, angle = App.Vector(200, 100, 0), math.radians(turn)
+        bend = Part.ArcOfCircle(Part.Circle(center, App.Vector(0, 0, 1), 100), -math.pi / 2, angle - math.pi / 2)
+        way = App.Vector(math.cos(angle), math.sin(angle), 0)
+        start = center + App.Vector(math.sin(angle), -math.cos(angle), 0) * 100
+        ends = ((App.Vector(), App.Vector(200, 0, 0)), (start, start + way * 200))
+        path.addGeometry([Part.LineSegment(*ends[0]), bend, Part.LineSegment(*ends[1])], False)
         self.doc.recompute()
-        (bent,) = make_profile([(path, [])], family="Square Hollow", size="40x3.0")
+        (made,) = make_profile([(path, [])], family="Square Hollow", size="40x3.0")
         self.doc.recompute()
+        return made
+
+    def test_a_bent_piece(self):
+        bent = self.bent(90)
         for at, side, low in ((-60, 1, -35), (60, 1, 85)):
             with self.subTest(at=at):
                 target = self.slot(self.beam(at), X * side, App.Vector(at + 25 * side, 0, 0), 20, 20)
                 trim = self.extend_cut(bent, target)
                 self.assertEqual(trim.getStatusString(), "Valid")
                 self.assertEqual(self.kept(trim)[0], low)
+
+    def test_a_bent_piece_whose_other_end_misses_the_target(self):
+        """The line of the other end passes beyond the beam, or through a side without wall: that is no error of this one."""
+        for turn in (45, 60, 90, 135):
+            bent = self.bent(turn)
+            for at in (-60, 60, 120):
+                for y in (80, -80):
+                    with self.subTest(turn=turn, at=at, y=y):
+                        plain = self.beam(at)
+                        drilled = self.slot(plain, X, App.Vector(at + 25, y, 0), 20, 50)
+                        same, trim = self.extend_cut(bent, plain), self.extend_cut(bent, drilled)
+                        self.assertEqual((same.getStatusString(), trim.getStatusString()), ("Valid", "Valid"))
+                        self.assertAlmostEqual(trim.Shape.cut(same.Shape).Volume, 0, places=3)
+                        self.assertAlmostEqual(same.Shape.cut(trim.Shape).Volume, 0, places=3)
+
+    def test_the_end_wall_of_a_slot_as_wide_as_the_side(self):
+        """A thin leaning bar meets it inside the beam: that is no end of the beam."""
+        target = self.slot(self.beam(100), X * -1, App.Vector(75, 0, 0), 60, 50)
+        body = self.make_profile(self.make_sketch(((0, -23.2, 0), (60, 18.8, 0))), "Edge1", **CENTER)
+        body.ProfileWidth = body.ProfileHeight = 10
+        self.doc.recompute()
+        trim = self.extend_cut(body, target)
+        self.assertEqual(trim.getStatusString(), NO_FACE.format(target.Label))
 
     def test_a_hole_elsewhere_changes_nothing(self):
         target = self.slot(self.beam(100), X * -1, App.Vector(75, 80, 0), 20, 20)

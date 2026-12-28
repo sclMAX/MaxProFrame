@@ -496,7 +496,10 @@ def keep_saved_end(fp):
 
 
 class NoWallError(MiterError):
-    """An opening of the target took the side a piece would end on: the other end of the piece is no answer."""
+    """An opening of the target took the side a piece would end on: the other end of the piece is no answer. ``side``: its
+    (point, normal)."""
+
+    side = None
 
 
 def _flat_crossed(shape, far, axis):
@@ -582,8 +585,8 @@ def _same_plane(side, other):
 
 
 def _wall_around(shape, whole, side, crossing, along):
-    """Whether ``crossing``, on the plane of ``side``, is in an opening of that side of ``shape``: there is wall before and
-    after it ``along`` the profile, and some beside it. ``whole`` is the profile without openings."""
+    """Whether there is wall of ``side`` of ``shape`` before ``crossing``, after it ``along`` the profile, and beside it:
+    all three around an opening. ``crossing`` is on the plane of the side; ``whole`` is the profile without openings."""
 
     def faces_of(solid):
         return [face for face in solid.Faces if is_flat_face(face) and _on_plane(face, *side)]
@@ -599,7 +602,7 @@ def _wall_around(shape, whole, side, crossing, along):
     # The strip of the side the line crosses; by a rounded edge, beside it.
     strips = [sorted((v.Point - crossing).dot(across) for v in face.Vertexes) for face in faces_of(whole)]
     if not walls or not strips:
-        return False
+        return False, False, False
     low, high = min(((strip[0], strip[-1]) for strip in strips), key=lambda ends: max(ends[0], -ends[1], 0))
     edge = min(FACE_TOLERANCE * 10, (high - low) / 4)
     at = crossing + across * min(max(0, low + edge), high - edge)
@@ -607,9 +610,9 @@ def _wall_around(shape, whole, side, crossing, along):
     lengthwise = wall(at - along * reach, at + along * reach)
     beside = wall(crossing + across * low, crossing + across * high)
     return (
-        any(ends[0] < reach - FACE_TOLERANCE for ends in lengthwise)
-        and any(ends[-1] > reach + FACE_TOLERANCE for ends in lengthwise)
-        and any(ends[-1] - ends[0] > FACE_TOLERANCE for ends in beside)
+        any(ends[0] < reach - FACE_TOLERANCE for ends in lengthwise),
+        any(ends[-1] > reach + FACE_TOLERANCE for ends in lengthwise),
+        any(ends[-1] - ends[0] > FACE_TOLERANCE for ends in beside),
     )
 
 
@@ -1366,12 +1369,13 @@ class TrimmedProfile:
                     )
             except MiterError as problem:
                 missed[index] = problem
-                continue
-            planes[index] = origin, normal
+                if not isinstance(problem, NoWallError) or abs(problem.side[1].dot(inward)) < TOLERANCE:
+                    continue
+                # Without wall to end on, it still tells which end is the nearest.
+                origin, normal = problem.side
+            else:
+                planes[index] = origin, normal
             into[index] = (origin - centroid).dot(normal) / normal.dot(inward)
-        lost = next((problem for problem in missed if isinstance(problem, NoWallError)), None)
-        if chosen is None and lost is not None:
-            raise lost
         cut = 1 if chosen in (None, True) else 0
         if missed[cut] is not None and (chosen is not None or planes == [None, None]):
             raise missed[cut]
@@ -1383,7 +1387,10 @@ class TrimmedProfile:
         choosable = into[other] < member.ends[other].straight or 0 < min(into) and max(into) < math.inf
         if chosen == (not far_start):
             far_start, choosable = not far_start, True
-        return far_start, *planes[1 if far_start else 0], choosable
+        cut = 1 if far_start else 0
+        if planes[cut] is None:
+            raise missed[cut]
+        return far_start, *planes[cut], choosable
 
     def _target_crosses(self, member, target_shape):
         """Whether the part of ``target_shape`` in the path of the profile section lies strictly between its ends.
@@ -1450,12 +1457,18 @@ class TrimmedProfile:
         side = _first_side(whole, far, axis, _flat_crossed(whole, far, axis))
         if side is None or (found is not None and _same_plane(side, found)):
             return found
-        if _wall_around(shape, whole, side, far + axis * (side[1].dot(side[0] - far) / side[1].dot(axis)), along):
+        crossing = far + axis * (side[1].dot(side[0] - far) / side[1].dot(axis))
+        before, after, beside = _wall_around(shape, whole, side, crossing, along)
+        if before and after and beside:
             return side
-        # A wall seen from inside, or none; an end of the target is met as it is.
-        if found is None or abs(found[1].dot(along)) < TOLERANCE:
-            raise self._no_face(target, NoWallError)
-        return found
+        inside = found is not None and abs(found[1].dot(along)) < TOLERANCE
+        if not (before and after or inside):
+            # Past a cut end: the end is met as it is, or the target is missed.
+            if found is not None or not shape.slice(along, along.dot(crossing)):
+                return found
+        problem = self._no_face(target, NoWallError)
+        problem.side = side
+        raise problem
 
     def miter_planes(self, fp, member=None):
         """One miter plane per trimming boundary, from the real profile positions; after them, those of the boundaries
