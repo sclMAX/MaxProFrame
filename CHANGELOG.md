@@ -1,5 +1,9 @@
 ## Changelog
 
+* Unreleased
+
+  - **End Miter warns about sections of your own drawn with splines.** Their miters may come out with a wrong length. The panel now says which profiles have one, and to draw the section with lines and arcs. The miters are created as before.
+
 * v1.18.0 (2026-12-28)
 
   This version bends profiles along the arcs of a sketch, tells you in the panel why a piece cannot be made, and can be used from Python scripts and by AI agents. It also corrects cuts and holes that came out wrong without a warning. **Some of those corrections change projects you already have: read the first section before you update.**
