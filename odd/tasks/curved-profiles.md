@@ -694,6 +694,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   straight (30 for 170, in main too). The panel opens with the piece OK leaves, not with the last shape.
 - L75 (gentle-ai-verify on 84d658c, the one pass on the whole): cuts of main on bent pieces never ask nor change (17 kinds of document,
   and 76 saved cuts recomputed), born straight and bent later asks 480 of 480 times and can always be confirmed, straight pieces as in
-  main; 670 random steps without a difference. One case left, a wrong part that is Valid in main too: a piece cut while straight with
-  End, KeepEnd set to Auto, bent, both undone, bent again: the U is cut at its other leg without asking. Undo leaves the BentMiters
-  written by a recompute out of its step. To be decided by the Orquestador: a limit, or a third value of CutPath for Auto.
+  main; 670 random steps without a difference. One case left, a wrong part that is Valid in main too,
+  accepted as a limit by the Orquestador (2026-12-28). The exact sequence, with Undo on and the recompute after each step out of it:
+  1. a straight piece is cut with KeepEnd End; 2. KeepEnd is set to Auto, or Flip side pressed twice; 3. its path is made a U: Valid,
+  on Auto; 4. two Undo: it is straight, with End, and asks although it is as it was; 5. it is made a U again: Valid, cut at its other
+  leg, of the right length when the legs are equal. Cause: the recompute of step 3 writes BentMiters out of the undo step, and it
+  stays. Way out: look at the piece, and Flip side. A third value of CutPath for Auto would close it; not tried.
