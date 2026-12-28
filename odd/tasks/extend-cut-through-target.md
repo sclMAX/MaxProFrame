@@ -24,12 +24,18 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   stays in error. One that enters the hollow of an open profile stays Valid. A tube with sharp edges is not changed: count
   how many are like that in v1.17.4.
 
+- S10 (user, 2026-12-28) A hole or a slot on the axis: "Que termine en la cara de afuera", as if it were not there, in saved
+  projects too. Whole targets only; a picked face, and the hollow of an open profile, stay as they are. With no outer face
+  for certain (a cut or mitered beam, a cutout that leaves no wall there), an error, no guess. Straight and bent bodies, with
+  Auto, a chosen side and a gap.
+
 ## Tasks
 - T1 [S1-S5] route=inline; commit=see git log "extend-cut-through-target"
 - T2 [S6] branch feat/extend-cut-selects-unclear, own PR. route=inline; commit=see git log "S6"
 - T3 [S7, S8] branch fix/extend-cut-rounded-edge, own PR, after telling the Curvas session which functions it changes.
   route=inline; commit=see git log "S7"
 - T4 [S9] branch fix/extend-cut-rounded-inside, own PR. route=inline; commit=see git log "S9"
+- T5 [S10] branch feat/extend-cut-ignores-openings, own PR. route=inline; commit=see git log "S10"
 
 ## Log
 - L1 Found while checking bent trims: a bar from 0 to 400 against a whole 50 mm beam centred at 180 was valid from 0 to 205,
@@ -89,3 +95,14 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   larger than the wall. Rule: when the axis crosses no flat face, seen from the far end, which was the error before S7, a
   piece left inside a closed section gives that same error. Closed: no edge of the outline, taken as chords when it is
   curved, has material on both sides. Auto that asks for the side goes on asking.
+- L15 (S8) Curvas found 8 trims of the 39 documents that #283 changes by 3 mm: a 4 mm gap to a 3 mm flange. The new length is
+  right (4 mm of clearance, the same solid as with the near face picked). The 39 documents had not been compared again.
+- L16 (S10) Only targets with a cutout or a drill hole under their trims take the new path. The section of the profile without
+  openings gives the side; there must be wall before and after the opening along the beam, and some beside it. NoWallError
+  is not swallowed where the other end of the piece would be taken instead. Reference: the same cut against the beam
+  without its openings. 12 documents made with v1.17.4 (288 trims, openings of one or both sides, turned, leaning, rounded)
+  and 100 drilled beams of 12 more: 340 cuts, 297 the same solid, 12 the same error, 30 in error where no wall is left, 1
+  that touches the beam as it does without the hole. The 39 and 51 others: only trims to a target with openings change. Of those of v1.17.4, 75 were inside the
+  beam; 56 were in error and are now right; 31 did not touch it, for a large gap or a thin bar, but were measured from the
+  inner wall.
+

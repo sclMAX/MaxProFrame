@@ -492,6 +492,124 @@ def keep_saved_end(fp):
         fp.KeepEnd = saved_end(fp)
 
 
+class NoWallError(MiterError):
+    """An opening of the target took the side a piece would end on: the other end of the piece is no answer."""
+
+
+def _flat_crossed(shape, far, axis):
+    """(distance, point, normal) of the flat faces of ``shape`` that look at ``far``, crossed by the line from it along
+    ``axis``."""
+    crossed = []
+    for face in shape.Faces:
+        if not is_flat_face(face):
+            continue
+        point, normal = face.CenterOfMass, face_normal(face)
+        along = normal.dot(axis)
+        if abs(along) < TOLERANCE or normal.dot(far - point) <= 0:
+            continue
+        crossing = far + axis * (normal.dot(point - far) / along)
+        if face.isInside(crossing, CROSSING_TOLERANCE, True):
+            crossed.append(((crossing - far).Length, point, normal))
+    return crossed
+
+
+def _first_side(shape, far, axis, crossed):
+    """(point, normal) of the first of the faces ``crossed`` (_flat_crossed), or of the side beside the rounded edge of
+    ``shape`` the line enters by before it. None when there is neither."""
+    length, *plane = min(crossed, key=lambda item: item[0]) if crossed else (math.inf,)
+    found = _face_beside_round(shape, far, axis, length) or plane
+    return tuple(found) or None
+
+
+def _face_beside_round(shape, far, axis, length):
+    """(point, normal) of the flat face of ``shape`` a line from ``far`` along ``axis`` would cross if the rounded edge
+    it enters by, before ``length``, were sharp: of the sides it rounds, the last one whose plane it crosses. None
+    when it enters by no rounded edge. The wall of a hole is round too, but a line enters it from its hollow side.
+    """
+    entered, edge = length - CROSSING_TOLERANCE, None
+    for face in shape.Faces:
+        surface = face.Surface
+        if not isinstance(surface, Part.Cylinder):
+            continue
+        # Where the line first meets the cylinder, from outside it.
+        across = axis - surface.Axis * axis.dot(surface.Axis)
+        offset = far - surface.Center
+        offset = offset - surface.Axis * offset.dot(surface.Axis)
+        half, square = offset.dot(across), across.dot(across)
+        inside = half * half - square * (offset.dot(offset) - surface.Radius**2)
+        if square < TOLERANCE or inside <= 0:
+            continue
+        at = (-half - math.sqrt(inside)) / square
+        point = far + axis * at
+        if not 0 < at < entered or not face.isInside(point, CROSSING_TOLERANCE, True):
+            continue
+        if face.normalAt(*surface.parameter(point)).dot(axis) < 0:
+            entered, edge = at, face
+    if edge is None:
+        return None
+    # The sides the edge rounds are tangent to it: beside it there may also be the walls of a slot.
+    sides, surface = [], edge.Surface
+    for face in shape.Faces:
+        if is_flat_face(face):
+            point, normal = face.CenterOfMass, face_normal(face)
+            off = (point - surface.Center).dot(normal) - surface.Radius
+            if abs(normal.dot(surface.Axis)) < TOLERANCE and abs(off) < FACE_TOLERANCE:
+                sides.append((point, normal))
+    # A toe rounded from one side to its end, or a round between two parallel sides, has no sharp edge.
+    if all(normal.cross(sides[0][1]).Length < FACE_TOLERANCE for _, normal in sides):
+        return None
+    crossed = [
+        (normal.dot(point - far) / normal.dot(axis), point, normal)
+        for point, normal in sides
+        if normal.dot(axis) < -TOLERANCE
+    ]
+    return max(crossed, key=lambda item: item[0])[1:] if crossed else None
+
+
+def _has_openings(piece):
+    """Whether a cutout or a drill hole was made on ``piece``, under its trims too."""
+    while is_trimmedbody(piece):
+        piece = piece.TrimmedBody
+    return is_extrudedcutout(piece)
+
+
+def _same_plane(side, other):
+    """Whether two (point, normal) are of one plane, looking the same way."""
+    return side[1].isEqual(other[1], FACE_ANGLE_TOLERANCE) and abs((side[0] - other[0]).dot(side[1])) < FACE_TOLERANCE
+
+
+def _wall_around(shape, whole, side, crossing, along):
+    """Whether ``crossing``, on the plane of ``side``, is in an opening of that side of ``shape``: there is wall before and
+    after it ``along`` the profile, and some beside it. ``whole`` is the profile without openings."""
+
+    def faces_of(solid):
+        return [face for face in solid.Faces if is_flat_face(face) and _on_plane(face, *side)]
+
+    def wall(start, end):
+        """The parts of the line that are on the side of ``shape``, as (from, to) along it."""
+        way = (end - start).normalize()
+        line = Part.makeLine(start, end)
+        parts = [edge for face in walls for edge in line.common(face).Edges]
+        return [sorted((vertex.Point - start).dot(way) for vertex in edge.Vertexes) for edge in parts]
+
+    walls, across = faces_of(shape), side[1].cross(along).normalize()
+    # The strip of the side the line crosses; by a rounded edge, beside it.
+    strips = [sorted((v.Point - crossing).dot(across) for v in face.Vertexes) for face in faces_of(whole)]
+    if not walls or not strips:
+        return False
+    low, high = min(((strip[0], strip[-1]) for strip in strips), key=lambda ends: max(ends[0], -ends[1], 0))
+    edge = min(FACE_TOLERANCE * 10, (high - low) / 4)
+    at = crossing + across * min(max(0, low + edge), high - edge)
+    reach = shape.BoundBox.DiagonalLength + (crossing - shape.BoundBox.Center).Length
+    lengthwise = wall(at - along * reach, at + along * reach)
+    beside = wall(crossing + across * low, crossing + across * high)
+    return (
+        any(ends[0] < reach - FACE_TOLERANCE for ends in lengthwise)
+        and any(ends[-1] > reach + FACE_TOLERANCE for ends in lengthwise)
+        and any(ends[-1] - ends[0] > FACE_TOLERANCE for ends in beside)
+    )
+
+
 def _open_outline(section):
     """Whether the outline of the flat face ``section`` goes inward somewhere: it has points on both sides of one of its
     edges, taken as chords when they are curved."""
@@ -863,8 +981,8 @@ class TrimmedProfile:
         return bool(section.Faces) and _open_outline(section.Faces[0])
 
     @staticmethod
-    def _no_face(target):
-        return MiterError(
+    def _no_face(target, kind=MiterError):
+        return kind(
             translate("MaxProFrame", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
         )
 
@@ -1058,7 +1176,9 @@ class TrimmedProfile:
         at_start = not far_start
         _, inward, _ = member.end(at_start)
         try:
-            near, near_normal = self._crossed_face(member, target, far_start, shape)
+            near, near_normal = self._crossed_face(member, target, far_start, shape, fp.TrimmedBody)
+        except NoWallError:
+            raise
         except MiterError:
             # An opening on the axis, seen from here. The other side is a face the axis crosses, or that of a rounded edge
             # it enters by, crossed off the target: only then is a piece through the target looked for.
@@ -1124,7 +1244,7 @@ class TrimmedProfile:
             target_shape = in_frame_of(body, target, target.Shape)
 
             def plane_seen_from(far_start):
-                return self._crossed_face(member, target, far_start, target_shape)
+                return self._crossed_face(member, target, far_start, target_shape, body)
 
         if isinstance(member, BentMember):
             return self._bent_cut_side(member, target_shape, plane_seen_from, chosen)
@@ -1132,7 +1252,17 @@ class TrimmedProfile:
         axis = ends[1] - ends[0]
         axis.normalize()
         # A whole target gives the face seen from the end farthest from it.
-        origin, normal = plane_seen_from(subs and subs[0] or self._far_end_is_start(member, target, target_shape))
+        seen_from = None if found is not None else self._far_end_is_start(member, target, target_shape)
+        try:
+            origin, normal = plane_seen_from(seen_from)
+        except NoWallError:
+            # The end chosen may still have its own face.
+            if chosen is None or chosen == seen_from:
+                raise
+            origin, normal = plane_seen_from(chosen)
+            if not _between(ends, origin, normal):
+                raise
+            return chosen, origin, normal, True
         if abs(normal.dot(axis)) < TOLERANCE:
             raise MiterError(
                 translate("MaxProFrame", "Extend / Cut: the target plane is parallel to the profile axis.")
@@ -1143,6 +1273,13 @@ class TrimmedProfile:
         # Only a plane between the two ends leaves two pieces to choose from.
         try:
             other_origin, other_normal = plane_seen_from(not far_start)
+        except NoWallError:
+            # Good enough when the piece ends on the face already found, seen from its own end.
+            if not _between(ends, origin, normal):
+                return far_start, origin, normal, False
+            if (far_start if chosen is None else chosen) != seen_from:
+                raise
+            return seen_from, origin, normal, False
         except MiterError:
             other_origin = None
         choosable = other_origin is not None and _between(ends, other_origin, other_normal)
@@ -1178,6 +1315,9 @@ class TrimmedProfile:
                 continue
             planes[index] = origin, normal
             into[index] = (origin - centroid).dot(normal) / normal.dot(inward)
+        lost = next((problem for problem in missed if isinstance(problem, NoWallError)), None)
+        if chosen is None and lost is not None:
+            raise lost
         cut = 1 if chosen in (None, True) else 0
         if missed[cut] is not None and (chosen is not None or planes == [None, None]):
             raise missed[cut]
@@ -1222,76 +1362,46 @@ class TrimmedProfile:
 
     @staticmethod
     def _flat_crossed(member, far_start, shape):
-        """(distance, point, normal) of the flat faces of ``shape`` the axis crosses, seen from the far end."""
-        far, axis = member.far_point(not far_start), member.end(not far_start)[1]  # Towards the far end.
-        crossed = []
-        for face in shape.Faces:
-            if not is_flat_face(face):
-                continue
-            point, normal = face.CenterOfMass, face_normal(face)
-            along = normal.dot(axis)
-            # Only faces looking at the far end, crossed by the axis line, count.
-            if abs(along) < TOLERANCE or normal.dot(far - point) <= 0:
-                continue
-            crossing = far + axis * (normal.dot(point - far) / along)
-            if face.isInside(crossing, CROSSING_TOLERANCE, True):
-                crossed.append(((crossing - far).Length, point, normal))
-        return crossed
+        """_flat_crossed of ``shape``, seen from the far end of ``member``."""
+        return _flat_crossed(shape, member.far_point(not far_start), member.end(not far_start)[1] * -1.0)
 
-    def _crossed_face(self, member, target, far_start, shape):
-        """(point, normal) of the flat face of ``shape`` (of ``target``) the axis crosses first, seen from the far end."""
-        far, axis = member.far_point(not far_start), member.end(not far_start)[1]
-        crossed = self._flat_crossed(member, far_start, shape)
-        length, *plane = min(crossed, key=lambda item: item[0]) if crossed else (math.inf,)
-        found = self._face_beside_round(shape, far, axis * -1.0, length) or plane
-        if not found:
-            raise self._no_face(target)
-        return tuple(found)
-
-    @staticmethod
-    def _face_beside_round(shape, far, axis, length):
-        """(point, normal) of the flat face of ``shape`` a line from ``far`` along ``axis`` would cross if the rounded edge
-        it enters by, before ``length``, were sharp: of the sides it rounds, the last one whose plane it crosses. None
-        when it enters by no rounded edge. The wall of a hole is round too, but a line enters it from its hollow side.
+    def _crossed_face(self, member, target, far_start, shape, body):
+        """(point, normal) of the flat face of ``shape``, ``target`` seen from ``body``, the axis crosses first, seen from
+        the far end. An opening on the axis does not count: the face is then that of the side it is in (_opened_side).
         """
-        entered, edge = length - CROSSING_TOLERANCE, None
-        for face in shape.Faces:
-            surface = face.Surface
-            if not isinstance(surface, Part.Cylinder):
-                continue
-            # Where the line first meets the cylinder, from outside it.
-            across = axis - surface.Axis * axis.dot(surface.Axis)
-            offset = far - surface.Center
-            offset = offset - surface.Axis * offset.dot(surface.Axis)
-            half, square = offset.dot(across), across.dot(across)
-            inside = half * half - square * (offset.dot(offset) - surface.Radius**2)
-            if square < TOLERANCE or inside <= 0:
-                continue
-            at = (-half - math.sqrt(inside)) / square
-            point = far + axis * at
-            if not 0 < at < entered or not face.isInside(point, CROSSING_TOLERANCE, True):
-                continue
-            if face.normalAt(*surface.parameter(point)).dot(axis) < 0:
-                entered, edge = at, face
-        if edge is None:
-            return None
-        # The sides the edge rounds are tangent to it: beside it there may also be the walls of a slot.
-        sides, surface = [], edge.Surface
-        for face in shape.Faces:
-            if is_flat_face(face):
-                point, normal = face.CenterOfMass, face_normal(face)
-                off = (point - surface.Center).dot(normal) - surface.Radius
-                if abs(normal.dot(surface.Axis)) < TOLERANCE and abs(off) < FACE_TOLERANCE:
-                    sides.append((point, normal))
-        # A toe rounded from one side to its end, or a round between two parallel sides, has no sharp edge.
-        if all(normal.cross(sides[0][1]).Length < FACE_TOLERANCE for _, normal in sides):
-            return None
-        crossed = [
-            (normal.dot(point - far) / normal.dot(axis), point, normal)
-            for point, normal in sides
-            if normal.dot(axis) < -TOLERANCE
-        ]
-        return max(crossed, key=lambda item: item[0])[1:] if crossed else None
+        far, axis = member.far_point(not far_start), member.end(not far_start)[1] * -1.0  # Towards the target.
+        found = _first_side(shape, far, axis, self._flat_crossed(member, far_start, shape))
+        if _has_openings(target):
+            found = self._opened_side(target, shape, body, far, axis, found)
+        if found is None:
+            raise self._no_face(target)
+        return found
+
+    def _opened_side(self, target, shape, body, far, axis, found):
+        """What _crossed_face returns for a ``target`` with openings: ``found``, the face seen with them, or the side of its
+        profile the axis crosses before it, when it is an opening that lets the axis through. NoWallError when the axis
+        gets in where there is no wall: past a cut end, or an opening as wide as the side."""
+        try:
+            profile = self._miter_member(target)
+        except (MiterError, RuntimeError):
+            return found
+        section = in_frame_of(body, target, profile.section)
+        start, end = (in_frame_of(body, target, Part.Vertex(profile.end(way)[2])).Point for way in (True, False))
+        if not section.Faces:
+            return found
+        along = (end - start).normalize()
+        # The profile without openings nor ends: trims may have moved them.
+        reach = shape.BoundBox.DiagonalLength + (far - shape.BoundBox.Center).Length
+        whole = section.Faces[0].translated(along * -reach).extrude(along * 2 * reach)
+        side = _first_side(whole, far, axis, _flat_crossed(whole, far, axis))
+        if side is None or (found is not None and _same_plane(side, found)):
+            return found
+        if _wall_around(shape, whole, side, far + axis * (side[1].dot(side[0] - far) / side[1].dot(axis)), along):
+            return side
+        # A wall seen from inside, or none; an end of the target is met as it is.
+        if found is None or abs(found[1].dot(along)) < TOLERANCE:
+            raise self._no_face(target, NoWallError)
+        return found
 
     def miter_planes(self, fp, member=None):
         """One miter plane per trimming boundary, from the real profile positions; after them, those of the boundaries
