@@ -659,6 +659,10 @@ class TrimmedProfile:
             self._update_structure_data(fp, length)
             return
 
+        if getattr(fp, BENT_MITERS, ()):
+            # Bent until now: its one edge may run the other way, and the end held would be the other one.
+            keep_bent_miters(fp, {})
+            fp.KeepEnd = AUTO
         # One method per joint type: a new joint adds a method instead of growing a chain of cases.
         joint = getattr(self, JOINTS[fp.TrimmedProfileType])
         body_shape, cut_shapes = joint(fp, fp.TrimmedBody.Shape)
