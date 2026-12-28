@@ -157,10 +157,13 @@ class TestLibraryManager(unittest.TestCase):
             "Square": {"sizes": {}},
         }
         # First save with valid metadata
-        self.manager.save_user_library("BadDensityLib", {"_metadata": {"name": "BadDensityLib"}, "Square": {"sizes": {}}})
+        self.manager.save_user_library(
+            "BadDensityLib", {"_metadata": {"name": "BadDensityLib"}, "Square": {"sizes": {}}}
+        )
         # Directly inject corrupt density in file to test parsing resilience
         path = os.path.join(self.test_user_dir, "baddensitylib.json")
         import json
+
         with open(path, "w", encoding="utf-8") as f:
             json.dump(malformed_data, f)
 
@@ -217,6 +220,22 @@ class TestLibraryManager(unittest.TestCase):
 
         libs = self.manager.list_libraries()
         self.assertIsNone(next((lib for lib in libs if lib["name"] == "Temporal"), None))
+
+    def test_delete_takes_the_library_with_that_name_not_the_file(self):
+        # Files renamed by hand: foo.json holds "Bar", and "foo" is in another file.
+        paths = {}
+        for filename, name in (("foo.json", "Bar"), ("other.json", "foo")):
+            paths[name] = os.path.join(self.test_user_dir, filename)
+            with open(paths[name], "w", encoding="utf-8") as handle:
+                json.dump({"_metadata": {"name": name}}, handle)
+
+        self.assertTrue(self.manager.delete_user_library("foo"))
+        self.assertFalse(os.path.exists(paths["foo"]))
+        self.assertTrue(os.path.exists(paths["Bar"]))
+
+        with self.assertRaises(FileNotFoundError):
+            self.manager.delete_user_library("foo")
+        self.assertTrue(os.path.exists(paths["Bar"]))
 
     def test_delete_stock_library_forbidden(self):
         with self.assertRaises(ValueError):

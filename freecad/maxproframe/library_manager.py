@@ -1152,29 +1152,13 @@ class LibraryManager:
                 f"'{name}' is a registered folder library and cannot be deleted via delete_user_library. Use unregister_folder_library instead."
             )
 
-        target_name = name.strip().lower()
-        target_key = library_name_key(name)
-
-        # Find in user dir
-        if os.path.exists(self.user_dir):
-            for filename in os.listdir(self.user_dir):
-                if filename.endswith(".json"):
-                    filepath = os.path.join(self.user_dir, filename)
-                    lib_key = library_name_key(self._extract_library_name(filename, filepath))
-                    if lib_key == target_key or os.path.splitext(filename)[0].lower() == target_name:
-                        os.remove(filepath)
-                        return True
-
-        # Check if user tried to delete a stock library
-        if os.path.exists(self.stock_dir):
-            for filename in os.listdir(self.stock_dir):
-                if filename.endswith(".json"):
-                    filepath = os.path.join(self.stock_dir, filename)
-                    lib_key = library_name_key(self._extract_library_name(filename, filepath))
-                    if lib_key == target_key or os.path.splitext(filename)[0].lower() == target_name:
-                        raise ValueError(f"Cannot delete bundled stock library '{name}'.")
-
-        raise FileNotFoundError(f"Library '{name}' not found in user libraries.")
+        library = self._find_listed_library(name)
+        if library is None:
+            raise FileNotFoundError(f"Library '{name}' not found in user libraries.")
+        if not library["can_delete"]:
+            raise ValueError(f"Cannot delete bundled stock library '{name}'.")
+        os.remove(library["path"])
+        return True
 
     def export_library_zip(self, name_or_path, archive_path):
         """Export a registered custom folder; return the absolute ZIP path, never overwrite."""
