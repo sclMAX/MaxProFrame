@@ -503,11 +503,18 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   18.3 / 27.2 all equal, 18.8 / 33.6 equal but for the place of the hole. Round pipe with a hole in its bend: 131 / 177
   and 49.7 / 59.8.
   - A, done: measure only what a piece of the same family, material, size and bends is compared by. All different: 1.2 / 1.0
-    the tube and 1.0 / 0.9 the pipe; the rest as before. The rule does not change, so the IDs do not either.
+    the tube and 1.0 / 0.9 the pipe; the rest as before. Real cutouts on bent tubes, all different: 19.4 to 1.3 in 26.3
+    and 31.3 to 1.2 in 1.1.4. The rule does not change, so the IDs do not either.
   - B, discarded by the Orquestador: before the boolean, take as equal two finished pieces whose vertices and edges are
     within 0.0001 mm. All equal: 4.4 / 3.5 the tube and 17 / 19 the pipe; but 27.9 / 39.7 with the hole in another place, and
     a second rule to keep.
 - L-T7e.2 (gentle-ai-verify on c00d35a): the same groups, order and warnings as main on 2840 lists in 26.3. One difference,
   accepted by the Orquestador: OCC gives no shape for the boolean of some sound pieces (1 of 52 holes at random: diameter 1
   at a vertex of the face), and that stopped Populate IDs with "Null shape", without a name or an ID. Now it only does when
-  another piece matches that one. Next, in its own PR: name the piece, give it an ID of its own and go on.
+  another piece matches that one. After it, on branch fix/populate-ids-unmeasured: the piece is named once on the
+  console, with the reason, is of no group and has an ID of its own, and the others are grouped as if it was not there.
+  The BOM and the cut list do not measure cuts.
+- L-T7e.3 (gentle-ai-verify on b6e6688): OCC may also give a solid without volume (19 of 333 holes of 1 mm at a vertex, and
+  12 without a shape), which stopped the numbering with "float division by zero"; it is one more piece that cannot be
+  measured now. 1500 random lists right on 26.3 and 1.1.4. Left: for such holes OCC can also give an absurd solid (50014 mm3
+  for a hole of 1 mm), as before.
