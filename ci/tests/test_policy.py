@@ -1107,7 +1107,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
                 "label": "FreeCAD 26.3",
                 "url": "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Linux-x86_64.AppImage",
                 "sha256": "e2028091b1e4168ce75f62f49e9a6694932f7865911a712efed1368ee96c39b2",
-                "timeout": 720,
+                "timeout": 900,
                 "blocking": True,
                 "shards": 5,
                 "platform": "linux",
