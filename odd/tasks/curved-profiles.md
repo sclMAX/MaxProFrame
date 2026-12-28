@@ -516,6 +516,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   (IDLE_VOLUME, 1e-5 mm3). Two counts it doubted, One wall over older holes that overlap, are right: 7897 random holes on
   1.1.4 and 26.3, tubes, an angle and a UPE, mirrored too, over older holes and over each other, every cut type, each
   against a boolean of its own tool: 0 misjudged.
+- L-T7.20 (last pass of gentle-ai-verify, on 177a878, FreeCAD 26.3): 2700 objects of documents saved with v1.17.4, 7607
+  holes, and 588 on bent pieces, 1109 holes: no false error, no false warning, none missed, the right places named, no
+  difference in shape or length with main. Two false warnings or errors of the same check were found and fixed before
+  (L-T7.18, L-T7.19). 597 tests of the affected modules pass on 1.1.4, 26.3 and weekly.
 - L-T7e.1 (Populate IDs time, on b69870c; seconds for 400 pieces in 26.3 / 1.1.4). One cause: cut_moments, a boolean per
   bent piece with cuts, over 80% of the time. Straight pieces and bent ones without cuts take 0.6 to 2.4 s, and comparing
   each piece with all the groups about 1 s: nothing to change there. Bent tube with a hole: 16.6 / 27.9 all different,
