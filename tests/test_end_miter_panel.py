@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from miter_helpers import keep_auto_preview, use_language
 from PySide import QtCore, QtWidgets
 from test_end_miter_geometry import CENTER, CHAINED, MiterFixture
@@ -234,6 +235,28 @@ class TestEndMiterPanel(MiterFixture):
         self.assertEqual({trim.TrimmedBody.Name for trim in self.trims()}, {p2.Name, p4.Name})
         self.assertEqual(self.boundaries(self.trim_of(p2)), {p4.Name})
         self.assertEqual(self.boundaries(self.trim_of(p4)), {p2.Name})
+
+    def test_a_section_drawn_with_splines_is_warned_about_and_still_mitered(self):
+        _, members = self.profiles(CHAINED)
+        circle = Part.makeCircle(20)
+        for drawn, warned in ((circle, False), (circle.Curve.toBSpline(*circle.ParameterRange).toShape(), True)):
+            with self.subTest(spline=warned):
+                section = self.doc.addObject("Part::Feature", "Section")
+                section.Shape = Part.Wire([drawn])
+                members[0].CustomProfile = section
+                members[0].Family = "Custom Profile"
+                self.doc.recompute()
+                self.assertEqual(members[0].getStatusString(), "Valid")
+                message = self.open_panel(members).form.message_label.text()
+                warning = (
+                    f"The section of {members[0].Label} has splines: its miters may come out with a wrong length. "
+                    "Draw the section with lines and arcs."
+                )
+                self.assertEqual(message, "\n".join(["1 joint will be created."] + [warning] * warned))
+                self.panels[-1].reject()
+        panel = self.open_panel(members)
+        self.assertTrue(panel.accept())
+        self.assertEqual(len(self.trims()), 2)
 
     def test_extend_and_gap_values_are_applied(self):
         _, (p1, p2) = self.profiles(CHAINED)
