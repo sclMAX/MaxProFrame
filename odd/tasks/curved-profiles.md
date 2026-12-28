@@ -677,3 +677,13 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   a frame turned and the vertices of its line swapped in one recompute is an error, the document looks the same.
 - L76 (native review of L75): the object a path comes from is one it links to be drawn from, not one that only gives it a number by
   an expression, nor the direction of an extrusion: a post whose height a line used, turned, put the trim in error.
+- L77 (second gentle-ai-verify, on 9a20c33: NOT ready; third time of the family, so work stops here until a design is chosen). Wrong
+  Valid pieces on 1.1.4 and 26.3. B1 to B3 are right in main: B1 a binder or compound that links the container of the sketch (a
+  Part, a Body); B2 a compound, binder or fusion of several objects, one of them turned alone; B3 a line made from a Link to
+  something made from a sketch, and a sketch line held to external geometry whose source turned. B4, wrong in main too: a sketch
+  deleted and another one with its name drawn from the other end. B5, on 26.3 only and not isolated: several undos without a
+  recompute between them. Cause of B1 to B3: FreeCAD does not say which object an edge was drawn from, and guessing it
+  (`_path_origin`) turns a whole path into a reversed one. Right: sketch, Draft, Part line, Link, Parametric Line, copies, panel,
+  saved documents. Tests: report of the verifier, class TestFramesOfWhatIsLinked. Proposed: tell a reversed path only when it is
+  drawn by the object itself (sketch without external geometry, Draft line or wire, Part line); any other path as in main, by the
+  name of its end, without a guess and without a new error.
