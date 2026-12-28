@@ -857,13 +857,21 @@ class TrimmedProfile:
         name, target = _profile_of(fp.TrimmedBody).Label, bent.target.Label
         if len(pieces) < 2:
             raise MiterError(self._does_nothing(name))
-        ends = [bent.leg_of(member.end(at_start)[2]) for at_start in (True, False)]
+        points = [member.end(at_start)[2] for at_start in (True, False)]
+        ends = [bent.leg_of(point) for point in points]
         inside = bool(bent.leg_of(pieces[kept].CenterOfMass))
         if all(ends):
             # A stub may be in the run next to that of its end, as a bend.
             count = len(bent.axis.stretches)
             near = {(run + step) % count for leg in ends for run in leg for step in (-1, 0, 1)}
-            legs = [bent.leg_of(piece.CenterOfMass) for index, piece in enumerate(pieces) if index != kept]
+
+            def leg_of(center):
+                """That of what is taken off; with a gap its middle may be out of the leg, so much nearer its end."""
+                way = min((point - center for point in points), key=lambda way: way.Length)
+                gap = min(way.Length, fp.TrimGap.Value)
+                return bent.leg_of(center) or bent.leg_of(center + way * (gap / way.Length if gap else 0))
+
+            legs = [leg_of(piece.CenterOfMass) for index, piece in enumerate(pieces) if index != kept]
             if inside or not all(leg & near for leg in legs):
                 raise MiterError(
                     translate(

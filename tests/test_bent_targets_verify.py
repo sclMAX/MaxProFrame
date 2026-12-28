@@ -135,15 +135,30 @@ class TestEachLegKeepsItsCut(TargetCase):
         bent.AttachmentSupport = [(second, other.Target[1][0])]
         self.doc.recompute()
         self.assertEqual(bent.getStatusString(), "Valid")
-        if trim.isValid():
-            self.assertAlmostEqual(trim.Length.Value, length, places=4)
+        self.assertIn("is not planar", trim.getStatusString())
+        self.assertAlmostEqual(trim.Length.Value, length, places=4)
 
-    def test_a_bar_over_three_passes(self):  # B4: an error, or a piece between two passes
+    def test_a_bar_over_three_passes(self):  # B4
         bent = self.bent([300, (60, 180, 0), 300, (60, 180, 180), 300], SHARP)
         made = make_notch_profile(self.bar(V(150, 0, 0), V(150, 240, 0), ROD), bent)
+        self.assert_fails(made, "crosses more than two legs")
+
+    def test_a_notch_with_more_gap_than_its_ends_go_in(self):
+        """5 mm into each leg, 10 mm of gap: what is taken off is mostly out of the legs."""
+        made = make_notch_profile(self.bar(V(150, 15, 0), V(150, 305, 0), ROD), self.bent(WIDE, SHARP), 10.0)
         self.doc.recompute()
-        if made.isValid():
-            self.assertGreater(made.Length.Value, 79)
+        self.assertEqual(made.getStatusString(), "Valid")
+        self.assertAlmostEqual(made.Length.Value, 260, places=4)
+
+    def test_the_panel_tells_a_side_flipped_of_a_rung(self):
+        rung = self.bar(V(150, 0, 0), V(150, 320, 0), ROD)
+        bent = self.bent(WIDE, SHARP)
+        both = self.trim(self.trim(rung, (bent, ())), (bent, ()), keep="End")
+        for trim, flipped in ((both, True), (both.TrimmedBody, False)):
+            panel = ExtendCutTaskPanel(edited=trim)
+            self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+            self.assertEqual("flipped" in panel.form.profiles_list.item(0).text(), flipped)
+            panel.reject()
 
     def test_a_first_cut_made_before_one_leg_only(self):  # B5
         u = self.bent(U, SHARP)

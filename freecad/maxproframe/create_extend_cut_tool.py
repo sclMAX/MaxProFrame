@@ -750,7 +750,12 @@ class ExtendCutTaskPanel:
         """Whether the trim of ``profile`` cuts another end than Auto."""
         if self._held == AUTO or self.target is None:
             return profile.Name in self.keep_ends
-        return _auto_end(self.edited, self._boundary()) not in (AUTO, self._held)
+        if is_chain(_base_profile(profile)):
+            return _auto_end(self.edited, self._boundary()) not in (AUTO, self._held)
+        try:
+            return self.edited.Proxy.kept_end(self.edited, self._boundary(), AUTO)[0] != (self._held == START)
+        except Exception:  # The recompute of the trim says what is wrong.
+            return False
 
     def remove_selected(self):
         if self._gate.wait(self.remove_selected):

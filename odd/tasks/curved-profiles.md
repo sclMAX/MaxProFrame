@@ -518,3 +518,17 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
   544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
   the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
+- L63 (2026-12-27, PR #264, merged as 43a717a): an Extend / Cut of a bent piece moved to its other leg, Valid, when it was
+  edited to another beam or its target was turned; found by the second verifier of T6b, confirmed in main (#249) by the
+  session of E2. A first fix that took the other end by itself when its own could not reach was refused by a verifier with
+  six wrong pieces. Rule now: a trim holds the end it cuts (KeepEnd) from the moment it is made, also those saved on Auto
+  once opened, and only Flip side changes it; else an error. Last verifier: 774 moves of the target and 378 panel sessions
+  right, 93 saved documents without a change. Known limits, accepted by the user, both only in documents saved on Auto by
+  main and wrong there too: two trims of one end against one beam (the upper one stays on Auto), and one saved in error
+  over a trim changed since.
+- L64 (T6b, second gentle-ai-verify on 72f33c9 and its fixes): a trim that cannot do what it was made for is an error
+  (_check_end, _check_notch), told before its shape is set: the end finishes on the target at its gap, no other trim cuts
+  it there already, and the part a Notch keeps is out of the target. A bar across more than two legs is refused by Notch.
+  An end that is on its target already is taken. The face of a bent target goes by the source object of its path too:
+  another sketch is an error, a line deleted beside the path is not. FreeCAD renaming a face while objects are recomputed
+  one by one is no new choice of the user, for straight targets too. Native review approved, its four notes settled.
