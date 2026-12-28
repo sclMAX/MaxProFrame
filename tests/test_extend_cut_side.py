@@ -261,48 +261,31 @@ class TestPanel(SideCase):
         panel.form.sb_gap.setValue(value)
         panel._update_preview()
 
-    def test_a_selection_the_user_made_or_cleared_stays_whatever_asks(self):
+    def test_a_selection_is_never_changed(self):
         first, second = self.profile(0, 400), self.profile(0, 400)
         panel = ExtendCutTaskPanel([(self.beam(180), ("",)), (first, ("",)), (second, ("",))])
         self.addCleanup(lambda: panel._closed or panel.reject())
-        self.click_row(panel, 0)
+        both = [first.Label, second.Label]
+        for gap in (60, 300, 3):  # The one the panel made: no profile asks, another error, both ask.
+            self.gap(panel, gap)
+            self.assertEqual(self.rows(panel), both, gap)
         self.click_row(panel, 1)
-        for gap in (3, 60, 0):
+        for gap in (0, 60, 0):
             self.gap(panel, gap)
             self.assertEqual(self.rows(panel), [second.Label], gap)
-        # The two the panel had selected, now by hand.
-        self.click_row(panel, 0, QtCore.Qt.ControlModifier)
-        self.gap(panel, 60)
-        self.assertEqual(self.rows(panel), [first.Label, second.Label])
-        for row in (0, 1):
-            self.click_row(panel, row, QtCore.Qt.ControlModifier)
-        self.gap(panel, 0)
-        self.assertEqual(self.rows(panel), [])
 
-    def test_a_click_on_a_row_the_panel_selected_makes_it_of_the_user(self):
-        """Qt tells no change of the selection then."""
-        body = self.profile(0, 400)
-        panel = ExtendCutTaskPanel([(self.beam(180), ("",)), (body, ("",))])
+    def test_an_empty_selection_is_looked_at_again(self):
+        """After a change of the gap, and after a profile leaves the list."""
+        first, clear, second = self.profile(0, 400), self.profile(0, 500), self.profile(0, 400)
+        panel = ExtendCutTaskPanel([(self.beam(180), ("",)), *((body, ("",)) for body in (first, clear, second))])
         self.addCleanup(lambda: panel._closed or panel.reject())
-        self.assertEqual(self.rows(panel), [body.Label])
+        panel.form.profiles_list.clearSelection()
+        self.gap(panel, 3)
+        self.assertEqual(self.rows(panel), [first.Label, second.Label])
         self.click_row(panel, 0)
-        self.gap(panel, 60)
-        self.assertEqual(self.rows(panel), [body.Label])
-
-    def test_flip_side_is_off_again_when_no_profile_asks(self):
-        body, target = self.profile(0, 400), self.beam(180)
-        trim = self.extend_cut(self.profile(0, 400), target)
-        for panel_of in (
-            lambda: ExtendCutTaskPanel([(target, ("",)), (body, ("",))]),
-            lambda: ExtendCutTaskPanel(edited=trim),
-        ):
-            panel = panel_of()
-            self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
-            for gap, enabled in ((0, True), (60, False), (3, True), (300, False)):
-                with self.subTest(edited=panel.edited is not None, gap=gap):
-                    self.gap(panel, gap)
-                    self.assertEqual(panel.form.flip_button.isEnabled(), enabled)
-            panel.reject()
+        panel.form.remove_button.click()
+        panel._update_preview()
+        self.assertEqual(self.rows(panel), [second.Label])
 
     def test_ok_while_editing_selects_the_profile_that_asks(self):
         param, name = get_param_group(writable=True), ExtendCutTaskPanel.auto_preview_param
