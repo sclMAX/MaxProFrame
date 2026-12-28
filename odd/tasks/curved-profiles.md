@@ -589,3 +589,19 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   differences; the new values right on every face, hole and cutout measured. One blocker, the piece not recomputed, fixed in
   L-T7e.12 and checked with its cases on both. Left: a face of a ring of two half circles has no run, with the reason of
   several runs, though it is in one. Measured, a call takes about 0.1 s more with a subelement on a piece with 5 holes.
+- L71 (2026-12-28, user decision through the Orquestador: "si a todo"; design of the end a trim holds): KeepEnd stays, Auto, Start
+  or End, but what the trim holds is the TIP, kept in one hidden text property written only when KeepEnd is not Auto: the
+  KeepEnd it was worked out for; for each tip of the path its point, in the coordinates of the object of the path, the
+  identity of its edge (the geometry of a sketch, g5; none in a Draft wire) and which vertex of it. Which tip is which:
+  1. both points are there, as they were or swapped: the path runs as before, or the other way.
+  2. else the tip on the same edge and vertex by identity: it was moved (a line made longer).
+  3. else one tip alone on a kept point: that one.
+  4. else, only where edges have no identity and the path has the same number of them: the same way as before when it runs
+     within 90 degrees of it.
+  5. else an error that says the end is gone, last shape kept, and what was kept is NOT replaced: it recovers when the
+     path is back. For the tip that is cut; the other one may go.
+  When the path runs the other way KeepEnd is changed to the other name in that recompute: same tip cut. A KeepEnd other
+  than the one kept was changed by the user, by script or Flip side: the tips are taken anew, as with a new target. Trims
+  saved before: the tips are read from the saved path on opening, no shape changes; straight ones on Auto keep nothing and
+  go on choosing at each recompute. Measured on 1.1.4 and 26.3: a line deleted and drawn again has a new identity
+  (g2, g3); Reverse Wire and a line of Draft have none and swap their points.
