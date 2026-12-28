@@ -2,9 +2,11 @@
 E6): both are taller than most screens, with the messages at their end."""
 
 import time
+from unittest.mock import patch
 
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
+from shiboken6 import dump
 from test_drill_hole_geometry import UP
 from test_drill_hole_panel import DrillHolePanelFixture
 from test_error_messages import notified
@@ -79,6 +81,10 @@ class TestDrillHole(SightCase, DrillHolePanelFixture):
         label, count = panel.form.warning_label, panel.form.spin_across_forward_count
         self.show_dock(panel.form.message_label)
         panel.form.groupBox_pattern.setChecked(True)
+        # The application has no focus in a test run of FreeCAD 1.1, whose window is never active.
+        focus = patch.object(QtWidgets.QApplication, "focusWidget", staticmethod(lambda: count))
+        focus.start()
+        self.addCleanup(focus.stop)
         count.setFocus()
         count.setValue(3)  # Past the width of the face: they cut nothing.
 
@@ -86,6 +92,8 @@ class TestDrillHole(SightCase, DrillHolePanelFixture):
 
         area = self.area(count)
         self.assertTrue(self.in_sight(count), (area.viewport().height(), area.widget().height()))
+        # QWidget.focusWidget() gives the field to the wrapper of the window on FreeCAD 1.1: it was lost with it.
+        self.assertNotIn("QMainWindow", dump(count))
 
     def test_the_warning_a_panel_opens_with(self):
         body = self.tube()

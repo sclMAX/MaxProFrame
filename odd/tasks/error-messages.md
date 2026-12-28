@@ -109,4 +109,8 @@ Order: Specs, Tasks, Log.
 - L21 (E6, gentle-ai-verify on 2384d46) Blocking, fixed with its test: Drill Hole did not scroll to a warning it opened with,
   because only the error was looked at when the panel is shown. Left, not blocking: on stable a retry of Extend / Cut
   renames the preview, so the same error counts as new and scrolls again; OK pressed again with the same error does not
-  scroll back to it; a hole in error opens its panel without a message, as before.
+  scroll back to it; a hole in error opens its panel without a message, as before; an old
+  message comes back into sight when Pattern is checked, until the user scrolls, as in Create Profile.
+- L22 (E6) CI of 37dd307, stable 5/6: "QSpinBox already deleted" with the panel open. A defect of the program, not of the
+  test: on 1.1.4 PySide makes what window().focusWidget() returns a child of the wrapper of the main window, and the field
+  is invalid once Python frees that wrapper. QApplication.focusWidget() does not. The test looks at the owner of the field.

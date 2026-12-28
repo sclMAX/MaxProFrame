@@ -110,7 +110,8 @@ class _Scroller(QtCore.QTimer):
             return
         self.area.ensureWidgetVisible(self.label)
         # Only a value being typed: FreeCAD gives the focus of a panel that opens to its first control.
-        field = self.area.window().focusWidget() if self.editing else None
+        # Not focusWidget() of the window: on FreeCAD 1.1 the field is lost with the wrapper of the window.
+        field = QtWidgets.QApplication.focusWidget() if self.editing else None
         if isinstance(field, QtWidgets.QAbstractSpinBox) and self.area.widget().isAncestorOf(field):
             self.area.ensureWidgetVisible(field)
 
