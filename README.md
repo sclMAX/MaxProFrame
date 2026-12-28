@@ -16,7 +16,7 @@ MaxProFrame is a FreeCAD workbench for structural frames, weldments and tube-las
 
 *A flat-pack armchair modeled with MaxProFrame: mitered sides and back, and a drilled seat with two slats of a custom section.*
 
-**[Install](#install)** · **[Your first frame](#your-first-frame)** · **[Tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md)** · **[What's new](https://github.com/sclMAX/MaxProFrame/releases)**
+**[Install](#install)** · **[Your first frame](#your-first-frame)** · **[Tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md)** · **[AI agents](#ask-an-ai-agent-for-it)** · **[What's new](https://github.com/sclMAX/MaxProFrame/releases)**
 
 ## From a sketch to the saw
 
@@ -91,7 +91,15 @@ Draw lines joined by arcs and get **one tube to bend**: the cut list gives its l
 
 Press **F1** in **Manage Profile Libraries** for its guide, in English and Spanish.
 
-### Automate it
+### Ask an AI agent for it
+
+MaxProFrame works with **[MaxFCAgent](https://github.com/sclMAX/MaxFCAgent)**, an add-on that puts an AI agent (Claude, Codex, Gemini and others) in a panel inside FreeCAD. Say what you need:
+
+> Make a 600 x 400 mm frame of 40x3 square tube with mitered corners, and its cut list.
+
+The agent picks profiles from your libraries, makes miters, notches and Extend / Cut joints, checks the lengths and writes the BOM and the cut list. What you get are normal MaxProFrame pieces that you can edit. MaxFCAgent is in beta and needs FreeCAD 26.3 or newer.
+
+### Automate it with Python
 
 Every modeling and list command is also a Python function, with or without the FreeCAD window. This makes a mitered 600 × 400 frame and its cut list:
 
@@ -119,7 +127,7 @@ make_bom_from_objects(miters, cut_list=True)
 doc.recompute()
 ```
 
-See the [scripting guide](https://github.com/sclMAX/MaxProFrame/blob/main/docs/scripting.md). AI agents can build frames too, through [MaxFCAgent](https://github.com/sclMAX/MaxFCAgent).
+See the [scripting guide](https://github.com/sclMAX/MaxProFrame/blob/main/docs/scripting.md).
 
 ## Good to know
 
