@@ -523,9 +523,12 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   session of E2. A first fix that took the other end by itself when its own could not reach was refused by a verifier with
   six wrong pieces. Rule now: a trim holds the end it cuts (KeepEnd) from the moment it is made, also those saved on Auto
   once opened, and only Flip side changes it; else an error. Last verifier: 774 moves of the target and 378 panel sessions
-  right, 93 saved documents without a change. Known limits, accepted by the user, both only in documents saved on Auto by
-  main and wrong there too: two trims of one end against one beam (the upper one stays on Auto), and one saved in error
-  over a trim changed since.
+  right, 93 saved documents without a change. Known limits, accepted by the user, only in documents saved on Auto by main
+  between #249 and #264 and wrong there too; no release has them, so no migration. F1: two trims on Auto of one leg of a U
+  up to the same beam, saved and opened: the upper one stays on Auto, and with the beam leaned 6 degrees it cuts the other
+  leg too, Valid (1714.2 mm for 1664.2). F2: the lower trim cuts B and the upper one, on Auto, cuts A; the target of the
+  upper one goes out of reach (error), the gap of the lower one changes, saved and opened; with a target back in front of B
+  it cuts B, Valid, and A loses its cut. Way out of both: delete the upper trim and make it again.
 - L64 (T6b, second gentle-ai-verify on 72f33c9 and its fixes): a trim that cannot do what it was made for is an error
   (_check_end, _check_notch), told before its shape is set: the end finishes on the target at its gap, no other trim cuts
   it there already, and the part a Notch keeps is out of the target. A bar across more than two legs is refused by Notch.
