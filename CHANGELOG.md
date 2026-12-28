@@ -32,7 +32,8 @@
   - **Drill Hole and Cutout / Hole** work on the flat faces of the straight lines and of the bends. Distances and patterns follow the bend.
   - **In the lists**: the length is that of the bar before bending, and a new last column, **Bends**, gives the radius and the angle of each bend. Populate IDs tells a left-hand piece from a right-hand one. Lists without bent pieces do not change.
   - **Not yet**: Notch and Interlock on a bent piece, Extend / Cut up to one, and Folded Bar. They tell you so.
-  - **Check the length of the cuts of a bent piece if you leave its path as one straight line**: they may keep the wrong part.
+  - **A cut asks for its side when a bent piece becomes straight, or a straight one is bent**: the Extend / Cut is in error and keeps its last shape until you check it. Edit it and press OK, press **Flip side**, or change its **KeepEnd**. If the path goes back to what it was, the cut recovers by itself.
+  - **Look at the cuts after drawing a line again from its other end, or reversing a wire**: a cut goes with the start or the end of the path, so it may move to the other end of the piece.
 
   **Panels and messages**
 
@@ -42,6 +43,7 @@
   - **Fewer windows to close**: one opens only when you have to decide something or changes were lost. Other messages are shown in the panel or as a FreeCAD notification.
   - **The orange messages can be read on dark themes.**
   - **Create Profile keeps working after an OK that failed.** The panel stayed open but did not react.
+  - **Changing the language right after closing the attachment editor of Attached Link no longer can crash FreeCAD.**
 
   **Holes and cuts**
 
@@ -75,6 +77,11 @@
     - `make_interlock` leaves the document as it was when it refuses its values.
     - `make_profile_pattern` makes the pattern in the document of the piece, and refuses a piece that is not in `doc`.
     - The functions of End Miter, Notch, Extend / Cut, Drill Hole, Interlock and Folded Corner refuse wrong values with `ValueError` and create nothing.
+
+  **Known limits**
+
+  - **Extend / Cut to a whole beam with a hole or a slot just where the profile meets it**: the piece may end inside the beam. Pick the outer face of the beam as the target instead.
+  - **Miters of your own sections drawn with splines** may give a wrong length: draw them with lines and arcs.
 
 * v1.17.5 (2026-12-28)
 

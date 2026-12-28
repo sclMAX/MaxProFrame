@@ -26,6 +26,9 @@ def support_of(profile):
 
 class FactoryCase(unittest.TestCase):
     def setUp(self):
+        # FreeCAD 1.1.4 keeps active a transaction an earlier test closed without a change; what this test changes would
+        # open it here.
+        App.closeActiveTransaction(True)
         self.doc = App.newDocument("ProfileFactoryTest")
         name = self.doc.Name
         self.addCleanup(lambda: App.closeDocument(name) if name in App.listDocuments() else None)
@@ -352,6 +355,14 @@ class TestMakeProfileErrors(FactoryCase):
         self.assertEqual(2, len(calls))
         self.assertEqual(before, [obj.Name for obj in self.doc.Objects])
         self.assertFalse(self.doc.HasPendingTransaction)
+
+    def test_a_transaction_an_earlier_test_closed_without_a_change_is_not_taken_for_one_of_make_profile(self):
+        """Nightly 52303196389: a failed Refresh Balloons ran just before test_no_transaction_is_left_open."""
+        self.doc.openTransaction("Nothing changed")
+        self.doc.abortTransaction()
+        case = type(self)("test_no_transaction_is_left_open")
+        result = case.run()
+        self.assertEqual(result.failures + result.errors, [])
 
     def test_no_transaction_is_left_open(self):
         factory().make_profile([(self.sketch, ["Edge1", "Edge2"])], "Square Hollow", "40x3.0")

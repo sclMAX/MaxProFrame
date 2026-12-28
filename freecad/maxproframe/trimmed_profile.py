@@ -73,6 +73,9 @@ _NOTCH_KEPT_START = {}
 # Hidden property of an End Miter or an Extend / Cut of a bent piece: what its last recompute worked out
 # (keep_bent_miters).
 BENT_MITERS = "BentMiters"
+# Hidden property of an Extend / Cut of a bent piece: whether the path was "Bent" or "Straight" when the side it keeps was
+# last chosen (path_kind). A recompute only writes the first one, the user the others: a path of the other kind asks again.
+CUT_PATH = "CutPath"
 # Hidden property of a trim: whether a beveled end of a straight piece it extends is left whole. Those saved before it
 # lack it and leave a slot where the bevel was, until the panel changes them: a hole or a cutout made on one stands on
 # its faces and vertices, which change with the slot.
@@ -488,8 +491,25 @@ def saved_end(fp):
 
 def keep_saved_end(fp):
     """Make the Extend / Cut ``fp`` of a bent piece, saved on Auto, hold the end it cut (saved_end), as a new one does."""
-    if getattr(fp, "KeepEnd", None) == AUTO and saved_end(fp) != AUTO:
+    if getattr(fp, "KeepEnd", None) != AUTO or path_kind(fp) != "Bent" or asks_side(fp):
+        return
+    if saved_end(fp) != AUTO:
         fp.KeepEnd = saved_end(fp)
+
+
+def _open_outline(section):
+    """Whether the outline of the flat face ``section`` goes inward somewhere: it has points on both sides of one of its
+    edges, taken as chords when they are curved."""
+    normal = section.normalAt(0, 0)
+    edges = [edge.discretize(2 if isinstance(edge.Curve, Part.Line) else 9) for edge in section.OuterWire.Edges]
+    points = [point for chords in edges for point in chords]
+    for chords in edges:
+        for start, end in zip(chords, chords[1:]):
+            aside = normal.cross(end - start).normalize()
+            off = [(point - start).dot(aside) for point in points]
+            if min(off) < -FACE_TOLERANCE and max(off) > FACE_TOLERANCE:
+                return True
+    return False
 
 
 def _merged(shape):
@@ -525,6 +545,43 @@ def leave_ends_whole(fp, whole=True):
         fp.addProperty("App::PropertyBool", WHOLE_ENDS, "TrimmedProfile", "", 0, True, True)
     if getattr(fp, WHOLE_ENDS) != whole:
         setattr(fp, WHOLE_ENDS, whole)
+
+
+def path_kind(fp):
+    """Whether the path of the piece the trim ``fp`` cuts is "Bent" or "Straight"."""
+    return "Bent" if is_bent(get_profile_from_trimmedbody(fp.TrimmedBody)) else "Straight"
+
+
+def chosen_path(fp):
+    """The kind of path the side of the Extend / Cut ``fp`` was last chosen on: CUT_PATH or, without it, whether it ever cut
+    a bent piece, which keeps BENT_MITERS at every recompute, also in the versions before CUT_PATH."""
+    return getattr(fp, CUT_PATH, "") or ("Bent" if BENT_MITERS in fp.PropertiesList else "Straight")
+
+
+def asks_side(fp):
+    """Whether the side the Extend / Cut ``fp`` keeps was chosen on a path of the other kind: KeepEnd names an end of the path
+    as it runs, which may be the other one now; and Auto may take the other leg of a piece bent since. Nothing was chosen
+    before its first cut. Auto set by hand on a bent piece was chosen on it, and goes on working the side out."""
+    if fp.TrimmedProfileType != "Extend Cut" or fp.TrimmedBody is None or fp.Shape.isNull():
+        return False
+    now = path_kind(fp)
+    if now == "Straight" and not getattr(fp, CUT_PATH, "") and getattr(fp, "KeepEnd", AUTO) == AUTO:
+        return False  # Bent for a while in a version before CUT_PATH: straight, Auto cuts it as it always did.
+    return chosen_path(fp) != now
+
+
+def _keep_path(fp, kind):
+    if CUT_PATH not in fp.PropertiesList:
+        fp.addProperty("App::PropertyString", CUT_PATH, "TrimmedProfile", "", 0, True, True)
+    if getattr(fp, CUT_PATH) != kind:
+        setattr(fp, CUT_PATH, kind)
+
+
+def confirm_side(fp):
+    """Take the side the trim ``fp`` keeps for the one chosen on its path as it is now. Not while its body is in error: it
+    is not cut again then, and nobody saw what is confirmed."""
+    if asks_side(fp) and fp.TrimmedBody.isValid():
+        _keep_path(fp, path_kind(fp))
 
 
 class TrimmedProfile:
@@ -653,7 +710,11 @@ class TrimmedProfile:
             if fp.TrimmedBody is not None and getattr(fp, "ViewObject", None) is None:
                 hide_trimmed_body(fp)
             return
-        if prop != "TrimmingBoundary" or doc is None or doc.Recomputing or doc.Restoring:
+        if doc is None or doc.Recomputing or doc.Restoring:
+            return
+        if prop == "KeepEnd" and not doc.Transacting:
+            confirm_side(fp)
+        if prop != "TrimmingBoundary":
             return
         # A target set by hand, by the panel or by Undo: its face is the one the link names now (Undo reads
         # it again once every shape is back). FreeCAD renaming a face, and the trim linking a face found
@@ -690,6 +751,16 @@ class TrimmedProfile:
         _TRIM_MOVES[(fp.Document.Name, fp.Name)] = _target_moves(fp)
 
         profile = get_profile_from_trimmedbody(body)
+        if asks_side(fp):
+            # Kept before anyone confirms it: Cancel and Undo then ask again.
+            _keep_path(fp, chosen_path(fp))
+            raise MiterError(
+                translate(
+                    "MaxProFrame",
+                    "{}: its path was bent and now is straight, or the other way round: edit this cut, check the side it "
+                    "keeps and press OK, or change it with Flip side",
+                ).format(profile.Label)
+            )
         if is_bent(profile):
             # Made again with its ends cut as those of straight bars: no other leg of the piece is touched.
             miters = work_out_bent_miters(fp)
@@ -697,6 +768,8 @@ class TrimmedProfile:
             keep_bent_miters(fp, miters)
             if joint == "Extend Cut":
                 self._keep_target_face(fp)
+                if not getattr(fp, CUT_PATH, ""):
+                    _keep_path(fp, "Bent")
             self._update_structure_data(fp, length)
             return
 
@@ -820,8 +893,38 @@ class TrimmedProfile:
         plane = self.extend_cut_plane(fp)
         body_shape = self._whole_end(fp, plane, body_shape, translate("MaxProFrame", "Extend / Cut"))
         body_shape, removed = self._up_to(plane, body_shape)
+        self._check_seen(fp, body_shape, removed)
         self._keep_target_face(fp)
         return body_shape, [removed]
+
+    def _check_seen(self, fp, body_shape, removed):
+        """Refuse a straight piece left inside a whole target whose flat faces its axis does not cross: a rounded edge gave
+        the plane, but an opening on the axis let the piece in. One in the hollow of an open profile may be there."""
+        target, subs = fp.TrimmingBoundary[0]
+        member = self._cut_member(fp.TrimmedBody)
+        if isinstance(member, BentMember) or (subs and subs[0]):
+            return
+        shape = in_frame_of(fp.TrimmedBody, target, target.Shape)
+        if self._flat_crossed(member, self._far_end_is_start(member, target, shape), shape) or self._is_open(target):
+            return
+        inside = body_shape.cut(removed).common(shape)
+        if not inside.isNull() and inside.Volume > CROSSING_TOLERANCE:
+            raise self._no_face(target)
+
+    def _is_open(self, target):
+        """Whether the profile ``target`` has a section with a hollow open to the outside. False for what is no straight
+        profile."""
+        try:
+            section = self._miter_member(target).section
+        except (MiterError, RuntimeError):
+            return False
+        return bool(section.Faces) and _open_outline(section.Faces[0])
+
+    @staticmethod
+    def _no_face(target):
+        return MiterError(
+            translate("MaxProFrame", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
+        )
 
     @staticmethod
     def _up_to(plane, body_shape):
@@ -1175,8 +1278,9 @@ class TrimmedProfile:
         start, end = (shape.distToShape(Part.Vertex(member.end(at_start)[2]))[0] for at_start in (True, False))
         return start >= end
 
-    def _crossed_face(self, member, target, far_start, shape):
-        """(point, normal) of the flat face of ``shape`` (of ``target``) the axis crosses first, seen from the far end."""
+    @staticmethod
+    def _flat_crossed(member, far_start, shape):
+        """(distance, point, normal) of the flat faces of ``shape`` the axis crosses, seen from the far end."""
         far, axis = member.far_point(not far_start), member.end(not far_start)[1]  # Towards the far end.
         crossed = []
         for face in shape.Faces:
@@ -1190,12 +1294,16 @@ class TrimmedProfile:
             crossing = far + axis * (normal.dot(point - far) / along)
             if face.isInside(crossing, CROSSING_TOLERANCE, True):
                 crossed.append(((crossing - far).Length, point, normal))
+        return crossed
+
+    def _crossed_face(self, member, target, far_start, shape):
+        """(point, normal) of the flat face of ``shape`` (of ``target``) the axis crosses first, seen from the far end."""
+        far, axis = member.far_point(not far_start), member.end(not far_start)[1]
+        crossed = self._flat_crossed(member, far_start, shape)
         length, *plane = min(crossed, key=lambda item: item[0]) if crossed else (math.inf,)
         found = self._face_beside_round(shape, far, axis * -1.0, length) or plane
         if not found:
-            raise MiterError(
-                translate("MaxProFrame", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
-            )
+            raise self._no_face(target)
         return tuple(found)
 
     @staticmethod
