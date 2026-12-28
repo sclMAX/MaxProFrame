@@ -43,6 +43,8 @@ ALONG_PATH = "FrenetTN"
 SIDE = "; "
 # Part of the volume of a piece below which a cut takes nothing off it: rounding.
 NO_CUT = 1e-9
+# Volume (mm3) below which a hole takes nothing off: the rounding of a boolean, however large the piece is.
+IDLE_VOLUME = 1e-5
 # Sample points per side of a sketch region where One wall measures the wall.
 WALL_SAMPLES = 5
 # Pitch of a new pattern side, cutouts a pattern side adds and cutouts a cutout makes at most.
@@ -565,7 +567,7 @@ def cuts_nothing(shape, cut):
 
 
 def idle_tools(shape, tools):
-    """Indexes of ``tools``, what cut_tools gives for one face each, that cut nothing of ``shape`` (cuts_nothing).
+    """Indexes of ``tools``, what cut_tools gives for one face each, that cut nothing of ``shape``.
 
     One boolean for all: it splits them where they overlap, so a tool has what it cuts also when another one cuts it.
     """
@@ -582,7 +584,7 @@ def idle_tools(shape, tools):
     for (index, _), part in zip(owners, parts):
         shared = (piece for piece in part if any(piece.isSame(other) for other in own.get(piece.hashCode(), [])))
         cut[index] += sum(piece.Volume for piece in shared)
-    return [index for index, volume in enumerate(cut) if volume <= NO_CUT * shape.Volume]
+    return [index for index, volume in enumerate(cut) if volume <= IDLE_VOLUME]
 
 
 def _uncut_shape(shape):

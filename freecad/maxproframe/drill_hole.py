@@ -833,9 +833,10 @@ class DrillHole(ExtrudedCutout):
         solids = [solid for tool in tools if tool is not None for solid in tool.Solids]
         # Cut the way a cutout is, so both sit where their base is.
         drilled = shape.cut(Part.Compound(solids)) if solids else shape
-        if cuts_nothing(shape, drilled):
+        # What a small hole takes off a large piece is lost in the rounding of its volume: told on the hole then.
+        idle = idle_tools(shape, tools) if solids and (len(tools) > 1 or cuts_nothing(shape, drilled)) else []
+        if not solids or len(idle) == len(tools):
             raise _drills_nothing(fp.baseObject[0], len(tools))
-        idle = idle_tools(shape, tools) if len(tools) > 1 else []
         if idle:
             warning = _idle_warning(fp, idle)
             if warning not in warned:

@@ -120,6 +120,19 @@ class TestOneHole(NothingCase):
         self.assertEqual(row.ReferenceWarning, "")
         self.assert_takes(self.drill(self.mitered(), (100, 500, 20), (0, 480, 20), 300, 20), PLUG / 2)
 
+    def test_a_small_hole_in_a_large_piece(self):
+        """What it takes off is less than the rounding of the volume of the piece: told on the hole itself."""
+        bar = self.straight(12000, {"family": "Flat Sections", "dims": {"width": 100.0, "height": 100.0}})
+        top = bar.Shape.BoundBox
+        on, corner = (6000, top.Center.y, top.ZMax), (0, top.YMin, top.ZMax)
+        for count in (0, 2):
+            hole = self.drill(bar, on, corner, 5000, 50, CutType="Distance", ExtrusionLength=0.1, Diameter=1)
+            self.set(hole, AlongForwardCount=count, AlongForwardPitch=5)
+            self.assertEqual((hole.getStatusString(), hole.ReferenceWarning), ("Valid", ""))
+            self.assertEqual(len(hole.Shape.Faces), len(bar.Shape.Faces) + 2 * (count + 1))
+            self.set(hole, OffsetAcross=-1, ExtrusionLength=50)
+            self.assertIn("Drill Hole: ", hole.getStatusString())
+
     def test_over_an_older_hole(self):
         """Over a larger one nothing of the wall is left; all the way through a tube, the far wall still is."""
         older = self.drill(self.straight(300), TOP, START, 150, 20, Diameter=20)
@@ -324,8 +337,8 @@ class TestSaved(NothingCase):
         they were, with a warning when some of a pattern cut nothing."""
         bar = self.straight(300)
         pattern = {"AlongForwardCount": 3, "AlongForwardPitch": 60}
-        with mock.patch.object(extruded_cutout, "NO_CUT", -1.0):  # As they were made before: Valid.
-            alone = self.drill(bar, TOP, START, 310, 20)
+        with mock.patch.multiple(extruded_cutout, NO_CUT=-1.0, IDLE_VOLUME=-1.0):  # As they were made before: Valid.
+            alone = self.drill(bar, TOP, START, 310, 20, CutType="Through All")
             some = self.drill(bar, TOP, START, 150, 20, **pattern)
         fine = self.drill(bar, TOP, START, 50, 20, **pattern)
         half = self.drill(bar, TOP, START, 300, 20, CutType="Through All")
@@ -350,7 +363,7 @@ class TestSaved(NothingCase):
         self.assertEqual([self.state(hole) for hole in holes], before)
         alone.OffsetAlong, some.AlongForwardCount = 290, 2
         doc.recompute()
-        self.assert_takes(alone, PLUG)
+        self.assert_takes(alone, 2 * PLUG)
         self.assert_takes(some, 3 * PLUG)
 
     def test_the_warnings_of_a_saved_document(self):
