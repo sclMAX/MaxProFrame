@@ -6,7 +6,9 @@ sources:
   - freecad/maxproframe/parametric_line_panel.py
   - freecad/maxproframe/parametric_line_drag.py
   - freecad/maxproframe/expression_fields.py
-verified: 0e7f30c
+  - freecad/maxproframe/_utils.py
+  - freecad/maxproframe/view_restore.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -26,15 +28,18 @@ sequenceDiagram
     autonumber
     actor U as User
     participant C as CreateParametricLineCommand
+    participant M as make_line_between_vertices
     participant Doc as Document
     participant L as ParametricLine
     U->>C: M, L with a selection
     alt another task dialog open
         C-->>U: Report view warning, nothing made
     else two vertices, not both of one sketch
-        C->>Doc: addObject Part::FeaturePython "ParametricLine"
-        C->>L: Vertex1, Vertex2 (Direction stays Vertex2)
-        C->>Doc: recompute
+        C->>M: the two vertices, active document
+        M->>M: _vertex checks both
+        M->>Doc: addObject Part::FeaturePython "ParametricLine"
+        M->>L: Vertex1, Vertex2 (Direction stays Vertex2)
+        M->>Doc: recompute
         Doc->>L: execute, segment between global points
     else any other selection
         C->>C: open the panel (next flow)
@@ -78,6 +83,18 @@ sequenceDiagram
 - A zero custom vector shows "The custom vector is zero: give X, Y or Z." in the panel, and `execute` empties those lines (`_update`, [states](states.md#shape-outcome-of-execute)).
 - When the only line is removed, its Length and Angle expressions are kept in `_expressions` and given to the next line added (`_remove`, `_add`).
 - **Apply and continue** does what OK does (`_update`, `_remember`, `commitTransaction`) and then copies the first line's expressions forward. It unbinds the Fx fields, empties `lines` and opens a new "Create Parametric Line" transaction (`apply_and_continue`). It is enabled only while `_can_drag()` holds (`_enable_apply`).
+
+## Create from a script
+
+`parametric_line.py:make_line_from_vertex` and `make_line_between_vertices` work with or without the GUI, in `doc` or, by default, in the active document. They open no transaction. Each argument is checked before anything is made; a wrong one raises `ValueError`, not translated.
+
+| Argument | Accepted | Refused | Code |
+|---|---|---|---|
+| vertex | (object, or its Name or Label in `doc`; `"VertexN"`, or a list or tuple of that one name, the form `Vertex1` reads back) | an object that is not found, a list of no name or of several, a vertex the shape does not have. An object with no shape yet is accepted without a check | `_vertex`, `_utils.py:resolve_object`, `check_subelement` |
+| `direction` | an axis of `AXES`, `"Custom"`, `"Angle"` | any other, `"Vertex2"` too | `_utils.py:check_choice` |
+| `plane` | one of `PLANES`, or `None` (`XY` is kept) | any other | `check_choice` |
+
+`make_line_between_vertices` always recomputes the document. `make_line_from_vertex` does unless `recompute=False`, which is what the panel passes. `length`, `custom` and `angle` are not checked ([states, finding 6](states.md#findings)).
 
 ## Drag to set direction and length
 
@@ -153,7 +170,7 @@ sequenceDiagram
     participant L as ParametricLine
     participant Src as Vertex source
     Doc->>L: onDocumentRestored
-    L->>L: _migrate_local_links, _add_direction_properties
+    L->>L: _migrate_local_links, _add_direction_properties, restore_view
     Doc->>L: execute
     L->>Src: _global_vertex(Vertex1)
     alt direction mode with zero vector or Length not above 0

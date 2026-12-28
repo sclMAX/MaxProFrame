@@ -8,7 +8,7 @@ sources:
   - freecad/maxproframe/custom_section_geometry.py
   - odd/tasks/portable-custom-libraries.md
   - odd/tasks/profile-library-manager.md
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 

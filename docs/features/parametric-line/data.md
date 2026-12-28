@@ -6,13 +6,14 @@ sources:
   - freecad/maxproframe/parametric_line_panel.py
   - freecad/maxproframe/parametric_line_drag.py
   - freecad/maxproframe/create_profiles_tool.py
-verified: 0e7f30c
+  - freecad/maxproframe/view_restore.py
+verified: 8c47f7fd
 status: current
 ---
 
 # Parametric line — data model
 
-A line is stored in the `.FCStd` document as one `Part::FeaturePython` object named `ParametricLine`, with a `ParametricLine` proxy (`parametric_line.py:make_line_from_vertex`, `CreateParametricLineCommand.make_parametric_line`). The feature has no database. What is persisted is the object's properties, its shape, and the view provider state, which is only `{"name": <object name>}` (`ParametricLineViewProvider.__getstate__`).
+A line is stored in the `.FCStd` document as one `Part::FeaturePython` object named `ParametricLine`, with a `ParametricLine` proxy (`parametric_line.py:make_line_from_vertex`, `make_line_between_vertices`). The feature has no database. What is persisted is the object's properties, its shape, and the view provider state, which is only `{"name": <object name>}` (`ParametricLineViewProvider.__getstate__`).
 
 The tables below are hand-built from the `addProperty` calls in `parametric_line.py:_add_vertex_properties`, `_add_direction_properties` and `_migrate_local_links` (decision S6 of the docs plan: no generator exists).
 
@@ -50,8 +51,8 @@ Group `ParametricLine` for every property.
 
 | Entity.field | Type | Meaning | Valid values | Units / precision | Written by |
 |---|---|---|---|---|---|
-| ParametricLine.Vertex1 | `App::PropertyLinkSubGlobal` | Start of the line | `(object, ["VertexN"])` that resolves (see above) | — | `make_parametric_line`, `make_line_from_vertex`; re-added by `_migrate_local_links` |
-| ParametricLine.Vertex2 | `App::PropertyLinkSubGlobal` | End of the line when `Direction = "Vertex2"`; unused (empty) for lines from a vertex | as Vertex1 | — | `make_parametric_line`; re-added by `_migrate_local_links` |
+| ParametricLine.Vertex1 | `App::PropertyLinkSubGlobal` | Start of the line | `(object, ["VertexN"])` that resolves (see above) | — | `make_line_between_vertices`, `make_line_from_vertex`; re-added by `_migrate_local_links` |
+| ParametricLine.Vertex2 | `App::PropertyLinkSubGlobal` | End of the line when `Direction = "Vertex2"`; unused (empty) for lines from a vertex | as Vertex1 | — | `make_line_between_vertices`; re-added by `_migrate_local_links` |
 | ParametricLine.Direction | `App::PropertyEnumeration` | How the end is found: join the vertices, or run from Vertex1 along an axis, a custom vector or an angle in a plane | `Vertex2`, `+X`, `-X`, `+Y`, `-Y`, `+Z`, `-Z`, `Custom`, `Angle` (`DIRECTIONS`, in this order). The panel offers all except `Vertex2` | — | `_add_direction_properties` (adds it, value `Vertex2`), `make_line_from_vertex`, `ParametricLineTaskPanel._update`, property editor |
 | ParametricLine.CustomDirection | `App::PropertyVector` | Global direction when `Custom`; only its direction counts | non-zero vector (a zero vector empties the shape). Panel fields: −1e6 to 1e6, 3 decimals (`VECTOR_LIMIT`) | — (normalized) | `_add_direction_properties` (default `(0, 0, -1)`), `make_line_from_vertex`, `_update` |
 | ParametricLine.Plane | `App::PropertyEnumeration` | Global plane of `Angle` | `XY`, `XZ`, `YZ` (`PLANES`) | — | `_add_direction_properties` (first item `XY`), `make_line_from_vertex`, `_update`, drag (`_set_fields`) |
@@ -61,10 +62,11 @@ Group `ParametricLine` for every property.
 
 ## Migrations on restore
 
-`ParametricLine.onDocumentRestored` runs two steps in order:
+`ParametricLine.onDocumentRestored` runs three steps in order:
 
 1. `_migrate_local_links`. A `Vertex1` or `Vertex2` stored with another link type is unlinked, removed, re-added as `App::PropertyLinkSubGlobal`, and given its old value back. The code unlinks before removing because otherwise "deleting obj then crashes FreeCAD" (comment in `_migrate_local_links`).
 2. `_add_direction_properties`. A line saved before direction modes existed gets `Direction = "Vertex2"` and keeps joining its vertices. An older enumeration list is replaced by `DIRECTIONS` and the value is kept by name, so new directions only go last ("a saved line keeps the index of its direction"). Missing `CustomDirection`, `Plane`, `Angle` and `Length` are added with their defaults. The edit panel also calls it on the line it opens (`ParametricLineTaskPanel.__init__`).
+3. `restore_view`. A line saved without the GUI gets its `ParametricLineViewProvider`, and is shown or hidden as the file saves it ([view restore](../recompute-and-observers/states.md#view-of-an-object-opened-in-the-gui)).
 
 ## Preferences
 

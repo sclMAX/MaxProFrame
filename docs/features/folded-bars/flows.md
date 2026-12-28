@@ -6,10 +6,14 @@ sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/folded_bar_ends.py
   - freecad/maxproframe/folded_chain.py
+  - freecad/maxproframe/folded_corner.py
   - freecad/maxproframe/folded_geometry.py
   - freecad/maxproframe/unfolded_geometry.py
   - freecad/maxproframe/observers.py
-verified: 0e7f30c
+  - freecad/maxproframe/profile_chain.py
+  - freecad/maxproframe/error_messages.py
+  - freecad/maxproframe/_utils.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -18,6 +22,11 @@ status: current
 Every panel flow runs inside one document transaction: "Create Folded Bar" or "Edit Folded Bar"
 (`FoldedBarTaskPanel._open_transaction`). OK commits it and Cancel aborts it. Messages are quoted from the code; how
 each kind reaches the user is in [errors](../../operations/errors.md).
+
+The panel shows its messages in one label at its bottom: the problems, then the recompute error of the preview, then why
+the last click was not taken (`_show_messages`). A recompute error starts with the label of the bar
+(`error_messages.py:failures`). The label is not coloured nor scrolled into sight. With no panel open, FreeCAD itself
+notifies the bars a recompute leaves in error (`error_messages.py` module docstring).
 
 ## Create a folded bar from a chain
 
@@ -91,7 +100,11 @@ sequenceDiagram
     participant FC as folded_chain
     participant UG as unfolded_geometry
     participant FG as folded_geometry
-    D->>O: slotBeforeRecomputeDocument (document marked)
+    alt GUI, or FreeCAD 26.3
+        D->>O: slotBeforeRecomputeDocument (document marked)
+    else FreeCAD 1.1.4 without the GUI
+        D->>O: slotRecomputedObject, first object computed (document marked)
+    end
     O->>D: follow_new_pieces: set_segments(bar, bar_tips(bar))
     D->>B: execute(bar)
     B->>FC: bar_chain: build_chain(tips, open corner pair)
@@ -108,7 +121,9 @@ sequenceDiagram
 ```
 
 `follow_new_pieces` catches its own exceptions per bar and prints "MaxProFrame: {bar} does not follow its pieces:
-{error}". The observer keeps a document marked when `follow` fails (`observers.PieceFollower` docstring). The last
+{error}". The observer keeps a document marked when `follow` fails (`observers.PieceFollower` docstring). Without the GUI
+on FreeCAD 1.1.4, a bar computed before the relink is computed again when the recompute ends: see
+[states](states.md#following-without-the-gui). The last
 `unfold` result is cached on the proxy for the Unfolded Bar (`FoldedBar.unfolded`).
 
 ## Edit a folded bar
@@ -209,18 +224,41 @@ makes another Unfolded Bar; the command does not reuse an existing one (`make_un
 
 ## A cut tool on a tube of the bar
 
-Drill Hole, Cutout, End Miter, Extend Cut and Interlock resolve a click on the bar with `segment_at` (see
+Drill Hole, Cutout, End Miter, Extend Cut, Notch and Interlock resolve a click on the bar with `segment_at` (see
 [cuts flows](../cuts/flows.md) and [joints](../joints/README.md) for the tools themselves):
 
 1. The clicked point must lie on exactly one planar face of one tube tip, parallel to the clicked face. Otherwise the
    tool shows "Click a straight part of the folded bar." (`straight_part_message`). With `nearest=True` (End Miter,
-   the profiles of an Extend Cut) the nearest tip is taken instead.
+   Notch, the profiles of an Extend Cut) the nearest tip is taken instead.
 2. A whole bar picked with no face stands for its free-end tubes (`folded_bar_ends.free_end_tubes`). A closed one
    stands for none. As an Extend Cut target it is refused: "Click a face of the folded bar."
 3. The new piece is built on the tube, not on the bar. At the next recompute `NewPieceObserver` relinks the bar to
-   it (recompute flow above).
+   it (recompute flow above). A trim, hole or cutout a script makes on a tube is followed the same way.
 4. A tool that removes a preview piece outside an aborted transaction first calls `release_piece`, so the bar never
    links a removed object.
+
+## Checks of the make_ functions
+
+The factories need no GUI and open no transaction. How to call them is in
+[scripting](../../scripting.md#folded-bars-and-interlocks). An object is given as itself, its Name or its unique Label
+(`_utils.py:resolve_object`).
+
+| Function | Refused with `ValueError`, nothing made | Not refused: what stays in the document |
+|---|---|---|
+| `folded_bar.py:make_folded_bar` (recomputes) | no piece ("A Folded Bar needs tube pieces: none given."); a piece that is not found; a wrong number of corner settings, when the pieces chain (`_per_corner`) | pieces that do not chain, a bent one included: a bar in error without corners. Settings that do not unfold: a bar in error with its corners |
+| `folded_bar.py:make_unfolded_bar` (recomputes) | anything but a Folded Bar ("{} is not a Folded Bar.") | a bar that does not unfold: an Unfolded Bar in error |
+| `folded_corner.py:make_folded_corner` (does not recompute) | an object that is not found; an unknown joint (`_utils.py:check_choice`) | the corner is made but no bar links it: the caller adds it to `Corners`, as `update_corners` does |
+
+- **Unknown joint in `make_folded_bar`.** The joint is checked by `make_folded_corner`, after the bar was added. The
+  `ValueError` then leaves in the document the bar, linked to its pieces and without `Corners`, and the corners made
+  before the wrong one.
+- **`open_corner` that does not suit the pieces**, for example on an open chain: `build_chain` refuses it, so the bar is
+  made without corners. The recompute builds the chain without the pair, and the bar reports "The corner between {} and
+  {} has no Folded Corner object." instead of what was wrong with the pair.
+- **Not checked:** a tube that another bar already folds, and cuts at a folded corner. Only the panels refuse them.
+
+> Inferred: these three points come from reading `make_folded_bar`, `update_corners` and `bar_chain`; they were not
+> reproduced.
 
 ## Failure catalogue
 
@@ -230,7 +268,8 @@ Drill Hole, Cutout, End Miter, Extend Cut and Interlock resolve a click on the b
 | Not a profile / duplicate | "{} is not a profile." / "{} is selected more than once." | `build_chain` | same |
 | Family | "{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded." | `_check_tubes` | same |
 | Size or material | "{} is not the same tube as {}: {} instead of {}." | `_check_tubes` | same |
-| Path | "{} has no path to fold." / "{} follows a curved path: only straight profiles can be folded." | `_path_edge` | same |
+| Path | "{} has no path to fold." / "{} follows a curved path: only straight profiles can be folded." (a profile over one arc) | `_path_edge` | same |
+| Bent piece | "{} is a bent piece: this tool does not follow its bends yet." (a profile over several path edges) | `_path_edge` (`profile_chain.refuse_chain`) | same |
 | Topology | "More than two of the selected profiles meet at one point." / "The selected profiles do not form one chain: {} meets none of the others." / "The selected profiles do not form one chain." | `_meeting_points`, `build_chain` | same |
 | Corner geometry | "{} and {} are in line: there is nothing to fold." / "{1} turns back on {0}: a corner can fold less than 180 degrees." / "… bends across a corner of the tube: its walls must be parallel to the bend." / "{1} does not continue {0} across the fold: give both the same anchor, offsets and rotation." | `folded_chain._corner` | same |
 | Open corner | "Only a closed frame has an open corner: …" / "{} and {} do not meet at a corner." / "The open corner must be at one end of the first selected profile ({})." | `build_chain` | same |
@@ -245,6 +284,9 @@ Drill Hole, Cutout, End Miter, Extend Cut and Interlock resolve a click on the b
 | Solid | "{} does not fold into one solid: change its bend settings." / "{} does not fold into a valid solid: check the cuts on its tubes (…)." | `FoldedBar.execute`, `_sound` | bar in error |
 | Extend refusals | "{} is another Folded Bar: a tube folds into one bar only." / "{} is a closed frame: it takes no more tubes." / "{} is folded by {}: a tube folds into one bar only." / "{} meets neither end of the bar." | `_extend`, `add_member` | panel notice |
 | Stock length | "{}: its developed length ({:.1f} mm) is longer than the stock length of the cut list ({:.1f} mm)." | `warn_if_longer_than_stock` | Report view warning |
+
+While a bar is edited, "{} meets neither end of the bar." is also what a clicked tube gets when `build_chain` refuses it
+for another reason, such as a bent piece or another size: `_extend` tries both ends and drops the `ChainError`.
 
 There are no retries. A refused state stays until the user changes the pieces or the settings; the next recompute
 or panel refresh checks again.

@@ -5,11 +5,17 @@ sources:
   - freecad/maxproframe/interlock.py
   - freecad/maxproframe/interlock_geometry.py
   - freecad/maxproframe/tab_interlock.py
+  - freecad/maxproframe/tab_geometry.py
   - freecad/maxproframe/miter_finger_interlock.py
+  - freecad/maxproframe/miter_finger_geometry.py
+  - freecad/maxproframe/create_interlock_tool.py
+  - freecad/maxproframe/interlock_highlight.py
+  - freecad/maxproframe/unfolded_geometry.py
+  - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/extruded_cutout.py
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/_utils.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -66,7 +72,8 @@ erDiagram
   what it links".
 - **PROFILE**: `PieceA` and `PieceB` always link the tube profiles at the bottom of each stack
   (`folded_chain.base_profile`). The `interlock.py` docstring says that keeps the link when a trim, cutout or drill hole
-  is later made on one of the tubes. See [profiles](../profiles/README.md).
+  is later made on one of the tubes. Both must be straight: a [bent piece](../profiles/README.md#bent-pieces) is refused
+  (`tab_interlock.refuse_bent_tubes`).
 - **PIECE_UNDER** is the newest piece of the tube when the Interlock was made (`profile_pattern.newest_piece` in
   `tab_interlock._located` and `miter_finger_interlock._located`). Its face is remembered as a plane local to the
   profile (see [Face snapshots](#face-snapshots)).
@@ -85,7 +92,7 @@ erDiagram
 | `MaxProFrameVersion` | `App::PropertyString` | Version that created the object | read-only (editor mode 1) | — | `Interlock.add_properties` |
 | `PieceA` | `App::PropertyLink` | Folded corner: the tube before the corner in chain order. Miter corner: the tube of the first face given, which owns the first finger. Tabs: the crossbar. | a profile (`base_profile`) | — | `make_interlock`, `make_miter_fingers`, `make_tab_interlock` |
 | `PieceB` | `App::PropertyLink` | The other tube (Tabs: the rail) | a profile | — | same |
-| `Kind` | `App::PropertyEnumeration` | Shape of the interlock | `Fingers`, `Tabs` (`interlock_geometry.KINDS`); set to `Fingers` when first added. Read-only only on a miter-corner Interlock. | — | `Interlock.add_properties`, `make_tab_interlock`, `make_miter_fingers`; the enumeration list is reset in `onDocumentRestored` |
+| `Kind` | `App::PropertyEnumeration` | Shape of the interlock | `Fingers`, `Tabs` (`interlock_geometry.KINDS`); set to `Fingers` when first added. Read-only only on a miter-corner Interlock. | — | `Interlock.add_properties`, `make_interlock` (from its `values`), `make_tab_interlock`, `make_miter_fingers`; the enumeration list is reset in `onDocumentRestored` |
 | `AtEndMiter` | `App::PropertyBool` | Marks Fingers at an End Miter corner | `True`; read-only and hidden; present only on such Interlocks | — | `add_miter_properties` |
 | `FaceA`, `FaceB` | `App::PropertyLinkSubGlobal` | Piece under each tube's fingers and its inner wall face | read-only; miter corner only | — | `make_miter_fingers`; renamed by `tab_interlock._name_faces` |
 | `PointA`, `NormalA`, `AnchorA`, `PointB`, `NormalB`, `AnchorB` | `App::PropertyVector` | Face plane and section anchor shift when picked, local to the profile | read-only and hidden; miter corner only | mm | `make_miter_fingers` (`face_snapshot`) |
@@ -121,8 +128,8 @@ unknown `Kind` raises `ValueError`. A Tabs Interlock saved before `Length` exist
 
 These are `Part::FeaturePython` objects whose proxy subclasses `extruded_cutout.ExtrudedCutout`, so they carry every
 cutout property (`ExtrudedCutout.__init__`: `PID`, profile data, `Width`, `Height`, `Length`, `Cutout`,
-`CuttingAngleA`, `CuttingAngleB`, …). `Sketch`, `ExtrusionLength` and `CutType` are hidden, and no pattern properties
-are added (`tab_interlock._InterlockPiece.__init__`, `add_pattern_properties`). The common properties are documented in
+`CuttingAngleA`, `CuttingAngleB`, …). `Sketch`, `ExtrusionLength` and `CutType` are hidden, and neither the pattern
+properties nor `CutoutWarning` are added (`tab_interlock._InterlockPiece.__init__`, `add_pattern_properties`). The common properties are documented in
 [cutouts and holes](../cutouts-and-holes/README.md). This feature adds or overrides:
 
 | Property | Type | Meaning | Valid values | Units | Written by |
@@ -150,6 +157,8 @@ the new shape. The `_detach_faces` docstring says this avoids FreeCAD's "missing
 
 - `Interlock.dumps` and `loads` return None, so the proxy saves no state. `interlock.EDIT_PANEL` is a module global
   set when `create_interlock_tool` is imported.
+- A document saved without the GUI holds no view providers. When it opens in the GUI, `Interlock.onDocumentRestored`
+  gives the Interlock and its pieces theirs (`view_restore.py:restore_view`, `VIEW_PROVIDERS`).
 - The highlight overlay is a Coin `SoAnnotation` in the scene graph. It is no document object and nothing is saved
   (`interlock_highlight.py` docstring, `InterlockOverlay.show`).
 - The panel's remembered settings are user parameters (see [config](../../operations/config.md)).

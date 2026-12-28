@@ -7,8 +7,10 @@ sources:
   - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/unfolded_geometry.py
   - freecad/maxproframe/create_folded_bar_tool.py
+  - freecad/maxproframe/profile_chain.py
+  - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/_utils.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -35,7 +37,7 @@ erDiagram
     FOLDED_CORNER }o--|| PROFILE : "PieceB"
     INTERLOCK }o--|| PROFILE : "PieceA, PieceB"
     PIECE }o--|| PROFILE : "piece_stack (trims, cutouts, holes)"
-    PROFILE }o--|| PATH_EDGE : "Target (straight line)"
+    PROFILE }o--|| PATH_EDGE : "Target (one straight line)"
     UNFOLDED_BAR }o--|| FOLDED_BAR : "FoldedBar (global link)"
     FOLDED_BAR {
         linklist Segments
@@ -55,7 +57,8 @@ erDiagram
 ```
 
 - A tube folds into one bar only. The panel refuses a piece another bar folds (`folding_bar`,
-  `FoldedBarTaskPanel.add_member`, `_extend`). The data model itself does not forbid two bars linking one tube.
+  `FoldedBarTaskPanel.add_member`, `_extend`). The data model itself does not forbid two bars linking one tube, and
+  `make_folded_bar` does not check it.
 - A Folded Corner is identified by the **names** of its two profiles, in either order (`folded_corner.corner_key`).
   Trims, cutouts and holes made later on a tube therefore keep the corner. The same key matches an Interlock
   (`interlock.py:interlock_key`).
@@ -78,7 +81,7 @@ the tube size across the bent wall (`folded_chain.Corner.depth`), *θ* the bend 
 |---|---|---|---|---|---|
 | MaxProFrameVersion | String | Version that created the object | — | — | `add_properties` (`version.__version__`) |
 | PID | String, read-only | Piece ID shown in the BOM | — | — | `populate_ids.py` ([output](../output/README.md)) |
-| Segments | LinkList, read-only | Pieces folded, in chain order from the start | ≥ 2 pieces of foldable tubes (`build_chain`) | — | `set_segments` (from `make_folded_bar`, the panel preview, `follow_new_pieces`, `FoldedBar._follow_tips`); `release_piece`; `_restore_edited` |
+| Segments | LinkList, read-only | Pieces folded, in chain order from the start | ≥ 2 pieces of foldable straight tubes (`build_chain`) | — | `set_segments` (from `make_folded_bar`, the panel preview, `follow_new_pieces`, `FoldedBar._follow_tips`); `release_piece`; `_restore_edited` |
 | BaseTubes | LinkList, hidden | Tube (bottom of the piece stack) of each segment, same order. Lets a segment fall back to its tube when its piece is removed (`bar_tips`) | Same order as `Segments` | — | `set_segments`; `onDocumentRestored` fills it for old bars; `_restore_edited` |
 | Corners | LinkList | Folded Corner objects in chain order, then the open corner of a closed frame | One per folded corner, plus one `Open` when closed | — | `update_corners` (makes, reorders, removes); `_restore_edited` |
 | Interlocks | LinkList | Interlock objects on the corners | Each on a folded corner; at most one per corner (`corner_interlocks`) | — | `interlock.py:make_interlock` (appends) |
@@ -88,7 +91,10 @@ the tube size across the bent wall (`folded_chain.Corner.depth`), *θ* the bend 
 | Price | Float, read-only | `UnitPrice × DevelopedLength / 1000` | ≥ 0 | currency TBD (owner: sclMAX), as for [profiles](../profiles/data.md) | `_copy_profile` |
 | Shape | Part shape | Folded solid with real bend radii, in the bar's own frame | One sound solid (`_sound`) | — | `FoldedBar.execute` |
 
-The bar hides each segment tip on recompute (`execute`: `segment.tip.Visibility = False`). The delete handler shows
+The bar hides each segment tip on recompute, also without the GUI (`execute`: `segment.tip.Visibility = False`). When a
+document saved without the GUI opens in it, the bar, its corners and the Unfolded Bar get their view providers, and the
+pieces a bar folds stay hidden (`FoldedBar.onDocumentRestored`, `UnfoldedBar.onDocumentRestored`,
+`view_restore.py:restore_view`, `replaced`). The delete handler shows
 them again (`ViewProviderFoldedBar.onDelete`).
 
 ### FoldedCorner (`folded_corner.py:FoldedCorner.add_properties`)
@@ -110,7 +116,7 @@ when one corner is selected (`create_folded_bar_tool.py:EXPRESSION_PROPERTIES`, 
 | Clearance | Length | Gap between the notch flanks and around the key, half on each side; all of it on the relief arcs | Limited by the key and step checks | mm | property 0; panel 0.5 |
 | Key | Bool | Interlocking half-circle key in the notch | — | — | True |
 | KeyDiameter | Length | Key diameter | 0 = depth × 0.25 (`KEY_DIAMETER_RATIO`); must fit the notch (`check_key`) | mm | 0 |
-| Joint | Enumeration | How the inner wall is cut | `Miter`, `Stepped` (`unfolded_geometry.JOINTS`) | — | `Miter` |
+| Joint | Enumeration | How the inner wall is cut | `Miter`, `Stepped` (`unfolded_geometry.JOINTS`); `make_folded_corner` refuses another one | — | `Miter` |
 | StepDepth | Length | Depth of the step of a Stepped joint | 0 = max(t, `RadiusLarge`) (`automatic_step_depth`); else t ≤ value ≤ min(depth − relief top, depth/2), rounded down to 0.1 (`_check_step_depth`) | mm | 0 |
 | StepFlip | Bool | The segment after covers the step instead of the one before | Ignored by a Miter joint and with fingers (`_bends`: `step_flip=stepped and fingers is None and …`) | — | False |
 
@@ -151,7 +157,7 @@ remembered last values are listed in [config](../../operations/config.md) (`LAST
 
 | Constant | Value | Use | Code |
 |---|---|---|---|
-| `MEET_TOLERANCE` | 1e-4 mm | Path ends this close meet | `folded_chain.py` |
+| `MEET_TOLERANCE` | 1e-4 mm | Path ends this close meet | `profile_chain.py` (`meeting_points`) |
 | `CONTINUITY_TOLERANCE` | 1e-4 mm | Section shift across a fold still counts as continuous | `folded_chain.py` |
 | `PICK_TOLERANCE` | 1e-2 mm | A clicked point this close lies on a tube face | `folded_bar.py` |
 | `FIX_TOLERANCE` | 1e-3 mm | Largest tolerance the solid fix may use | `unfolded_geometry.py:sound_solid` |

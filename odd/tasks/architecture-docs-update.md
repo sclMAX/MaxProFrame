@@ -29,9 +29,9 @@ Bring the grounded documents under `docs/` in line with the code at `8c47f7fd` (
 - T3 S1-S6 features/cutouts-and-holes - batch A - commit: batch A
 - T4 S1-S6 features/output - batch A - commit: batch A
 - T5 S1-S6 features/libraries + security/threat-model - batch B - commit:
-- T6 S1-S6 features/joints + features/folded-bars - batch B - commit:
-- T7 S1-S6 features/recompute-and-observers + profile-pattern + parametric-line - batch B - commit:
-- T8 S1-S6 architecture/ + operations/ (except errors.md) + adr/ - batch B - commit:
+- T6 S1-S6 features/joints + features/folded-bars - batch B - commit: batch B (T6-T8)
+- T7 S1-S6 features/recompute-and-observers + profile-pattern + parametric-line - batch B - commit: batch B (T6-T8)
+- T8 S1-S6 architecture/ + operations/ (except errors.md) + adr/ - batch B - commit: batch B (T6-T8)
 - T9 S1-S6 operations/errors.md + scripting.md - batch C - commit:
 - T10 S1-S6 glossary.md + docs/README.md + docs-check clean - inline - commit:
 
@@ -57,3 +57,22 @@ Bring the grounded documents under `docs/` in line with the code at `8c47f7fd` (
   Reference snapshot, Offset along / across, Hole pattern. For T9: rows "no face to cut" (no panel warning on a straight
   piece) and "pattern makes <n> cutouts" (object in error, not a printed Error). Guides: tutorial Cutout `E, C` (code
   `M, H`); Cancel after Edit sketch also restores the pattern. Code findings: cutouts-and-holes/README.md#findings.
+- L7 Batch A committed 9c38b5f0; assess: passive, reviewDue false (non_executable_only), no review started.
+- L8 T6 joints + folded-bars done. Glossary for T10: new Follow at the first object; fix Path/path edge, Cut at a fold,
+  PieceFollower, Document mark, NewestPieceObserver, Chain/segment (vs a bent chain). For T9: row "{} is a bent piece:
+  this tool does not follow its bends yet."; "follows a curved path" only for a single arc; the make_* ValueErrors;
+  sources tab_interlock.py, tab_geometry.py, interlock_geometry.py, profile_chain.py; `_failures` is now
+  `error_messages.py:failures`; scripting.md on make_interlock ("raises before anything is created", "adds fingers or
+  tabs") contradicts the code. Code findings: folded-bars/states.md, joints/states.md, both flows.md.
+- L9 Batch B in progress: assess of the workspace says high risk (docs/security/threat-model.md, signal security), review
+  due. Plan: T5 (libraries + threat model) gets its own commit and review once settled; T6-T8 go in another commit.
+- L10 T7 recompute-and-observers + profile-pattern + parametric-line done. Glossary for T10: new View restore, Replaced
+  piece, Message helpers; fix NewestPieceObserver, PieceFollower, Document mark ("at the first object computed" on 1.1.4
+  headless), Document restore, Recompute MaxProFrame objects. For T9: the two view_restore.py messages, the bent piece
+  row, the argument errors of `_utils.py` (resolve_object, check_subelement, check_choice); scripting.md on `count` of
+  make_profile_pattern in Between faces. ADR 0007 holds.
+- L11 T8 architecture + operations + adr done; ADRs 0001-0005, 0007, 0008 hold. ADR 0006 contradicted for bent pieces:
+  left untouched (stale), a new ADR is needed. Glossary for T10: new Factory, AGENT_API / agent adapter, Affected tests,
+  Draft run, Hotfix branch; fix Gate job. Guides to report: docs/ci.md (`--timeout 180`, nightly.yml also reads timeout
+  and shards, "No automated commits"), README.md ("every change runs on ..."). CI finding: a PR that only edits
+  docs/scripting.md skips tests/test_scripting_doc.py; a hotfix branch gets no CI by itself.

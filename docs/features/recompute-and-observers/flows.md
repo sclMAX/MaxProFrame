@@ -4,6 +4,8 @@ owner: sclMAX
 sources:
   - freecad/maxproframe/recompute_gate.py
   - freecad/maxproframe/observers.py
+  - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/qt_lifetime.py
   - freecad/maxproframe/init_gui.py
   - freecad/maxproframe/utilities.py
@@ -11,7 +13,8 @@ sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/create_extend_cut_tool.py
   - freecad/maxproframe/create_end_miter_tool.py
-verified: 0e7f30c
+  - freecad/maxproframe/create_drill_hole_tool.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -85,7 +88,7 @@ sequenceDiagram
 ```
 
 - In the panels, a trim that fails to recompute does not raise; its status says so. The panel reads it back
-  (`create_extend_cut_tool.py:_rebuild_preview`, `_failures`) and discards the preview. The messages the user sees
+  (`create_extend_cut_tool.py:_rebuild_preview`, `error_messages.py:failures`) and discards the preview. The messages the user sees
   are in the [error catalog](../../operations/errors.md).
 - The stranded-queue case is [states finding 3](states.md#findings).
 
@@ -140,6 +143,71 @@ writes do not mark the document again. On FreeCAD 1.1.4 under `freecadcmd`, wher
 never fires, the follow runs at the first object the recompute computes; a bar computed before the relink is
 recomputed once when the recompute ends, then the objects using it ([states](states.md#piecefollower-document-mark-per-follower-per-document)). The GUI and FreeCAD 26.3 keep the
 before-recompute path.
+
+## A document built without the GUI opens in the GUI
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant F as FreeCAD
+    participant P as Proxy
+    participant R as view_restore
+    participant A as Document.xml
+    participant V as ViewObject
+    F->>F: restores the objects, and the views saved (none here)
+    F->>P: onDocumentRestored(obj)
+    P->>R: restore_view(obj, and the parts it answers for)
+    R->>V: read Proxy
+    alt it has its view provider
+        R-->>P: left as saved
+    else none
+        R->>A: saved_visibility (read once per file)
+        R->>R: replaced(obj)
+        R->>V: view provider of VIEW_PROVIDERS
+        R->>V: show the Parts and groups holding it
+        R->>V: Visibility, and the color of a profile
+        R->>V: claimChildren() hides what it nests
+    end
+    opt an error with this object
+        R-->>F: Report view error, next object
+    end
+```
+
+The cases and their results are in [states](states.md#view-of-an-object-opened-in-the-gui). `claimChildren` is called at
+once because it hides children, such as the sketch of a cutout: hidden after the document is open, they would touch the
+Part holding them (`view_restore.py:_restore`).
+
+## A panel shows a message
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Panel
+    participant E as error_messages
+    participant S as _Scroller
+    participant A as Scroll area
+    participant V as Report view
+    alt an action stopped, panel open
+        P->>E: tell(text, label)
+        E->>V: PrintMessage
+        E->>E: bring_into_sight(label)
+    else an action stopped, no panel left
+        P->>E: tell(text)
+        E->>V: PrintError, which FreeCAD notifies
+    else a new error or warning of the preview
+        P->>E: bring_into_sight(label, editing=True)
+    end
+    opt the label is in a scroll area
+        E->>S: follow(editing)
+        loop until the user scrolls or the text is hidden
+            A->>S: range changed: the panel is still laid out
+            S->>A: ensureWidgetVisible(label), then the field being typed
+        end
+    end
+```
+
+A label outside a scroll area makes its dialog taller instead (`error_messages.py:bring_into_sight`). There is one
+`_Scroller` per label, its child, reused for each text.
 
 ## Last document closes, or the workbench changes
 
@@ -209,6 +277,7 @@ sequenceDiagram
     participant D as ActiveDocument
     participant V as Report view
     U->>C: menu, toolbar or M, R
+    C->>C: recompute_frame_objects()
     loop every object in ActiveDocument.Objects
         alt profile, trim or cutout / drill hole
             C->>C: recurse into obj.OutList first
@@ -220,7 +289,8 @@ sequenceDiagram
     C->>V: "<Label> = <count>" per label
 ```
 
-Code: `utilities.py:RecomputeFrameForgeObjectsCommand.Activated`. The type tests are in `_utils.py`: `is_profile`
+Code: `utilities.py:RecomputeFrameForgeObjectsCommand.Activated`, which calls `_utils.py:recompute_frame_objects` and
+counts the labels of the list it returns. The type tests are in `_utils.py`: `is_profile`
 (`ProfileWidth`, `ProfileHeight`, `ProfileLength`), `is_trimmedbody` (`TrimmedBody`) and `is_extrudedcutout`
 (`baseObject`). The command is active while a document is open (`IsActive`).
 
@@ -230,6 +300,6 @@ Findings:
   shows how many times.
 - "ok" is printed whatever `obj.recompute()` returns. Nothing is caught, so an exception stops the walk.
 - No transaction, no gate, and no `doc.recompute()` (the call is commented out).
-  > Inferred: per-object `recompute()` does not emit the document's before-recompute signal, so the
-  > `PieceFollower` relinks (`slotBeforeRecomputeDocument`) do not run. Folded Bars, patterns, interlocks and
-  > parametric lines are not recomputed by this command. See [README open question 2](README.md#open-questions).
+  The recompute of one object follows no piece: the `PieceFollower` relinks wait for the next recompute of the document
+  (`observers.py:PieceFollower` docstring). Folded Bars, patterns, interlocks and parametric lines are not recomputed
+  by this command. See [README open question 2](README.md#open-questions).

@@ -9,8 +9,11 @@ sources:
   - freecad/maxproframe/unfolded_geometry.py
   - freecad/maxproframe/create_folded_bar_tool.py
   - freecad/maxproframe/create_extend_cut_tool.py
+  - freecad/maxproframe/create_end_miter_tool.py
+  - freecad/maxproframe/create_notch_tool.py
   - freecad/maxproframe/observers.py
-verified: 0e7f30c
+  - freecad/maxproframe/profile_chain.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -40,15 +43,30 @@ stateDiagram-v2
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
-| — | Folded / In error | Panel preview or OK | The panel only calls it when `_check` finds no problem. A script may call it with any selection: a `ChainError` then leaves the bar without corners, in error | `folded_bar.py:make_folded_bar` |
+| — | Folded / In error | Panel preview or OK | The panel only calls it when `_check` finds no problem. A script may call it with any pieces: a `ChainError` then leaves the bar without corners, in error (see [flows](flows.md#checks-of-the-make_-functions)) | `folded_bar.py:make_folded_bar` |
 | Folded | Document marked | A `PIECE_LINKS` change, an `OWN_LINKS` (`Segments`, `BaseTubes`) set by hand, removal, restore, undo or redo, a visibility change | The document holds a Folded Bar (`concerns`) | `observers.py:PieceFollower`, `folded_bar.py:NewPieceObserver` |
-| Document marked | Folded / In error | Next recompute of the document | `follow` runs before it; if it fails the document stays marked | `PieceFollower.slotBeforeRecomputeDocument`, `follow_new_pieces` |
-| Folded | In error | `execute` raises `ChainError` (`bar_chain`) or `UnfoldError` (`bar_settings`, `unfold`, "does not fold into one solid", `_sound`) | — | `FoldedBar.execute` |
+| Document marked | Folded / In error | Next recompute of the document | With the GUI, and on FreeCAD 26.3, `follow` runs before it. On FreeCAD 1.1.4 without the GUI it runs once the recompute has computed its first object: see [following without the GUI](#following-without-the-gui). If it fails the document stays marked | `PieceFollower.slotBeforeRecomputeDocument`, `slotRecomputedObject`, `follow_new_pieces` |
+| Folded | In error | `execute` raises `ChainError` (`bar_chain`; also when the path of a tube is now an arc or a chain) or `UnfoldError` (`bar_settings`, `unfold`, "does not fold into one solid", `_sound`) | — | `FoldedBar.execute` |
 | any | removed | Delete | `unsetupObject` (not on undo) removes corners and Interlocks no other bar links; `onDelete` shows the tips | `FoldedBar.unsetupObject`, `ViewProviderFoldedBar.onDelete` |
 
 `execute` also writes `Segments` and `BaseTubes` when the tips changed, and recomputes a touched tip first
 (`FoldedBar._follow_tips`). When the developed length exceeds `Stock Length` it only warns: the bar stays valid
 (`warn_if_longer_than_stock`).
+
+### Following without the GUI
+
+The result is the same as with the GUI: one recompute folds the new trim, cutout or hole, hides it and leaves nothing
+touched. A script does not need to call `follow_new_pieces` itself. On FreeCAD 1.1.4 under `freecadcmd` the way there
+differs (`observers.py:PieceFollower` docstring; the marks are in
+[recompute and observers](../recompute-and-observers/states.md#piecefollower-document-mark-per-follower-per-document)):
+
+- The bar is relinked after the first object of the recompute, usually the new piece, and recomputes later in that same
+  recompute.
+- A bar that recompute had already computed, or failed to compute, against the older piece is computed once more when it
+  ends, and then its Unfolded Bar (`PieceFollower._recompute_touched_followers`). If the bar fails again, its Unfolded
+  Bar stays touched.
+- The recompute of one object (`obj.recompute()`), or one that computes nothing, relinks nothing. The mark stays for the
+  next recompute.
 
 ## Folded Corner: role and joint
 
@@ -127,18 +145,20 @@ stateDiagram-v2
 
 | Transition | Trigger | Code |
 |---|---|---|
-| Tube or newer → newer | Next recompute after a piece is made: the bar links `newest_piece` of each tube | `follow_new_pieces`, `bar_tips`, `FoldedBar._follow_tips` |
+| Tube or newer → newer | Next recompute after a piece is made, with or without the GUI: the bar links `newest_piece` of each tube | `follow_new_pieces`, `bar_tips`, `FoldedBar._follow_tips` |
 | Newer → piece below | A tool removing a preview piece first gives it back | `release_piece` (End Miter, Extend Cut, Cutout, Drill Hole tools) |
 | Newer → tube | Piece removed without release; FreeCAD drops the link, `BaseTubes` still holds the order | `bar_tubes` |
 | any → dropped | Tube removed: it leaves both `Segments` and `BaseTubes` | `bar_tubes` |
 
 ## Findings
 
-1. **Cuts at a folded corner are not refused after the bar exists.** The panel refuses a trim of a segment against
-   the other segment of a folded corner (`_check`, `folded_chain.cuts_at_folds`), and so does Extend Cut
-   (`create_extend_cut_tool.py:fold_problem`). `FoldedBar.execute` does not call `cuts_at_folds`, and
-   `create_end_miter_tool.py` and `create_notch_tool.py` do not reference it. An End Miter or Notch made later at a
-   folded corner is therefore folded without a message.
+1. **Some cuts at a folded corner are not refused after the bar exists.** The Folded Bar panel refuses a trim of a
+   segment against the other segment of a folded corner (`_check`, `folded_chain.cuts_at_folds`). So does the Extend Cut
+   panel (`create_extend_cut_tool.py:fold_problem`), and the Notch panel, which is made from it
+   (`create_notch_tool.py:NotchTaskPanel`). `FoldedBar.execute` does not call `cuts_at_folds`,
+   `create_end_miter_tool.py` checks neither, and the factories (`make_end_miter_profile`, `make_target_joint` and those
+   built on it) do not either. An End Miter made later at a folded corner, or any trim a script makes there, is
+   therefore folded without a message.
    > Inferred: the fold then cuts away what the bend keeps (the `cuts_at_folds` docstring: "would cut what the fold
    > keeps").
 2. **The Unfolded Bar outlives its bar.** `FoldedBar.unsetupObject` removes corners and Interlocks only. With

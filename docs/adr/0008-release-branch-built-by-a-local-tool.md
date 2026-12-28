@@ -7,7 +7,7 @@ sources:
   - package.xml
   - odd/tasks/addons-220-review.md
   - odd/tasks/ci-policy.md
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 

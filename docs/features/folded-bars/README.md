@@ -9,9 +9,14 @@ sources:
   - freecad/maxproframe/folded_geometry.py
   - freecad/maxproframe/unfolded_geometry.py
   - freecad/maxproframe/create_folded_bar_tool.py
+  - freecad/maxproframe/create_extend_cut_tool.py
+  - freecad/maxproframe/observers.py
+  - freecad/maxproframe/profile_chain.py
+  - freecad/maxproframe/error_messages.py
+  - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/init_gui.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -37,13 +42,20 @@ Main use cases:
   click on another Folded Bar closes the panel and edits that bar with the listed tubes (`_extend`, `_extend_other`).
 - **Unfold.** Command `MaxProFrame_UnfoldBar` ("Unfold Bar"), active with exactly one Folded Bar selected, makes its
   Unfolded Bar labelled `<bar>_Unfolded` (`UnfoldBarCommand`, `folded_bar.py:make_unfolded_bar`).
-- **Cut the tubes of a bar.** Drill Hole, Cutout, End Miter, Extend Cut and Interlock work on a tube of the bar through
-  a click on it. The bar then folds the new piece (`folded_bar.segment_at`, `follow_new_pieces`).
+- **Cut the tubes of a bar.** Drill Hole, Cutout, End Miter, Extend Cut, Notch and Interlock work on a tube of the
+  bar through a click on it. The bar then folds the new piece (`folded_bar.segment_at`, `follow_new_pieces`).
+- **Do it from a script.** `make_folded_bar`, `make_unfolded_bar` and `make_folded_corner` work without the GUI. How to
+  call them is in [scripting](../../scripting.md#folded-bars-and-interlocks), and what they check in
+  [flows](flows.md#checks-of-the-make_-functions).
+
+The tubes must be straight. A [bent piece](../profiles/README.md#bent-pieces) does not fold: the panel refuses it, and a
+bar whose tube is bent later goes in error (`folded_chain.py:_path_edge`). The bends of a bar are its folded corners,
+not those of a bent piece.
 
 Both commands are in the "MaxProFrame Folded Miters" toolbar and the "Folded Miters" menu
 (`init_gui.py:toolbox_folded`). The design notes behind the code are in `odd/tasks/folded-miter.md`,
 `folded-corners.md`, `stepped-corners.md`, `tangent-hinge.md`, `extend-folded-bar.md`, `folded-bar-tools.md` and
-`pending-followups.md`. No user guide in `docs/*.md` covers this feature (see [Open questions](#open-questions)).
+`pending-followups.md`. The user guide is [docs/tutorial.md](../../tutorial.md#folded-miters), section "Folded miters".
 Terms such as *profile*, *path edge*, *anchor*, *End Miter* and *Extend / Cut* are defined in the
 [glossary](../../glossary.md); profiles are described in [profiles](../profiles/README.md) and trims in
 [cuts](../cuts/README.md).
@@ -108,8 +120,8 @@ flowchart TB
 | FoldedCorner | Shapeless `App::FeaturePython` holding the settings of one corner; the bar links it, so editing it recomputes the bar | `folded_corner.py:FoldedCorner` |
 | UnfoldedBar | Document object proxy: the straight solid of its bar at the document root | `folded_bar.py:UnfoldedBar` |
 | ViewProviderFoldedBar | Tree children (segments, corners, interlocks), double-click edit, shows the tips again on delete | `folded_bar.py:ViewProviderFoldedBar` |
-| NewPieceObserver | `PieceFollower` that relinks every bar to the newest piece of each of its tubes before the next recompute | `folded_bar.py:NewPieceObserver`, `ensure_observer` |
-| build_chain | Validates the selection (family, size, material, straight paths, meeting ends, foldable corners) and returns segments and corners; raises `ChainError` | `folded_chain.py:build_chain` |
+| NewPieceObserver | `PieceFollower` that relinks every bar to the newest piece of each of its tubes at the next recompute, with or without the GUI | `folded_bar.py:NewPieceObserver`, `ensure_observer` |
+| build_chain | Validates the selection (family, size, material, straight paths and no bent piece, meeting ends, foldable corners) and returns segments and corners; raises `ChainError` | `folded_chain.py:build_chain` |
 | unfold / check_settings | Checks every corner (radius, K-factor, step, fingers, key, tube lengths) and builds the straight solid; raises `UnfoldError` | `unfolded_geometry.py:unfold`, `check_settings` |
 | fold_bar | Bends the unfolded solid back into the frame | `folded_geometry.py:fold_bar` |
 | segment_at / release_piece / follow_new_pieces | Let the cut tools act on the tube under a click and keep the bar linked to the right piece | `folded_bar.py` |
@@ -132,7 +144,9 @@ flowchart TB
   - [Recompute and observers](../recompute-and-observers/README.md): `NewPieceObserver` is an `observers.PieceFollower`
     installed with `observers.ensure`. The panel does not use `recompute_gate.RecomputeGate`. It has its own wait queue
     (`FoldedBarTaskPanel._busy`, `_wait`, `_RecomputeEnd`).
-  - Helpers shared with End Miter: `create_end_miter_tool.py:_failures`, `_built_on`, `_ctrl_held`, `GAP_DELAY_MS`,
+  - Errors of the preview: `error_messages.py:failures` (imported as `_failures` through `create_end_miter_tool.py`).
+    Opening a document saved without the GUI: `view_restore.py:restore_view`.
+  - Helpers shared with End Miter: `create_end_miter_tool.py:_built_on`, `_ctrl_held`, `GAP_DELAY_MS`,
     `remove_overlay`, `scene_graph`. Expression binding: `expression_fields.py:bind`, `restore_expressions`.
   - Preferences: `Folded Bar Auto Preview`, the `Folded Corner …` last values and `Stock Length`. They are listed in
     [config](../../operations/config.md).
@@ -140,11 +154,12 @@ flowchart TB
   - [Output](../output/README.md): `create_bom.py` counts a Folded Bar as one piece (`DevelopedLength`, `PID`) and
     skips its segments and its Unfolded Bar (`_utils.py:folded_into_bar`, `is_unfoldedbar`). `populate_ids.py`
     groups identical bars like any piece, by family, material, size and the measures of the finished solid; only a
-    bar without a solid falls back to its developed length (`group_identical_profiles`, `shape_measures`).
+    bar without a solid falls back to its developed length (`group_identical_profiles`, `shape_measures`). A bar in error
+    is not compared: it is a group of its own (`bent_shape`, `PieceInError`).
   - [Cuts](../cuts/README.md) and [cutouts and holes](../cutouts-and-holes/README.md):
     `create_drill_hole_tool.py`, `create_extruded_cutout_tool.py`, `create_end_miter_tool.py` and
-    `create_extend_cut_tool.py` call `segment_at` and `release_piece`. Extend Cut refuses a cut at a folded corner
-    (`create_extend_cut_tool.py:fold_problem`).
+    `create_extend_cut_tool.py` call `segment_at` and `release_piece`. The Extend Cut panel, and the Notch panel made
+    from it, refuse a cut at a folded corner (`create_extend_cut_tool.py:fold_problem`).
   - [Joints](../joints/README.md): `create_interlock_tool.py` uses `segment_at`, `bar_chain` and `folding_bar`.
 
 Errors surface as panel messages (OK disabled) or as a bar in error after its recompute; the catalog is in
@@ -152,10 +167,11 @@ Errors surface as panel messages (OK disabled) or as a bar in error after its re
 
 ## Open questions
 
-- Is a user guide for Folded Bar and Unfold Bar planned? `docs/commands.md` and `docs/tutorial.md` do not mention them.
+- Should the bar refuse, on recompute, an End Miter made later at a folded corner, or any cut a script makes there?
+  Today only the Folded Bar, Extend Cut and Notch panels check it (see [states findings](states.md#findings)).
   TBD (owner: sclMAX)
-- Should the bar refuse, on recompute, an End Miter or Notch made later at a folded corner? Today only the panel and
-  Extend Cut check it (see [states findings](states.md#findings)). TBD (owner: sclMAX)
+- Should `make_folded_bar` refuse a tube that another bar already folds, as the panel does? See
+  [flows](flows.md#checks-of-the-make_-functions). TBD (owner: sclMAX)
 
 ## See also
 

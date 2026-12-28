@@ -7,8 +7,15 @@ sources:
   - freecad/maxproframe/tab_interlock.py
   - freecad/maxproframe/miter_finger_interlock.py
   - freecad/maxproframe/interlock_highlight.py
+  - freecad/maxproframe/interlock_geometry.py
+  - freecad/maxproframe/tab_geometry.py
+  - freecad/maxproframe/miter_finger_geometry.py
   - freecad/maxproframe/folded_bar.py
-verified: 0e7f30c
+  - freecad/maxproframe/unfolded_geometry.py
+  - freecad/maxproframe/profile_chain.py
+  - freecad/maxproframe/error_messages.py
+  - freecad/maxproframe/_utils.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -25,7 +32,10 @@ Every Interlock flow follows these rules:
   uses its own `_recomputing` flag, not `RecomputeGate`. See
   [recompute and observers](../recompute-and-observers/README.md).
 - **Refusals are messages, not exceptions.** `InterlockError` texts and the status of an invalid bar or piece show in
-  the panel's message label, and OK stays disabled (`problems`, `_show`). The texts are listed in
+  the panel's message label, in its first group, and OK stays disabled (`problems`, `_show`). Of several objects in
+  error the label shows the first one, as its status string, without its label (`_invalid`). It is not coloured nor
+  scrolled into sight: this panel uses no helper of `error_messages.py`. With no panel open, FreeCAD itself notifies
+  the pieces a recompute leaves in error (`error_messages.py` module docstring). The texts are listed in
   [errors](../../operations/errors.md).
 
 States referenced below are in [states](states.md).
@@ -49,7 +59,9 @@ sequenceDiagram
         P->>M: end_mitered (hint only)
     end
     P->>P: _deduce(first, second)
-    alt both inner walls of one folded corner, corner free
+    alt either clicked piece is bent
+        P-->>U: "... is a bent piece: this tool does not follow its bends yet.", OK disabled
+    else both inner walls of one folded corner, corner free
         P->>P: kind Fingers, (bar, piece_a, piece_b)
     else miter_order(first, second) has no error
         P->>M: miter_order
@@ -66,12 +78,14 @@ sequenceDiagram
 
 When the pair is refused, the refusal shown is chosen in this order (`_deduce`):
 
-1. The miter refusal, when either tube has an End Miter against the other (S7 in the code docstring).
-2. The refusal of the Tabs order whose crossbar does end on the rail face (`TabOrder.found`).
-3. The Fingers refusal, when both faces are on one Folded Bar, or one is on a bar and the other on no tube
+1. The bent-piece refusal (`profile_chain.bent_problem`), of the first face clicked, then of the second. It comes with
+   the second click: a bent piece clicked first is taken, and the panel asks for the other face (`clicked_face`).
+2. The miter refusal, when either tube has an End Miter against the other (S7 in the code docstring).
+3. The refusal of the Tabs order whose crossbar does end on the rail face (`TabOrder.found`).
+4. The Fingers refusal, when both faces are on one Folded Bar, or one is on a bar and the other on no tube
    (`_fingers_meant`).
-4. The `unmitered_corner` message for two tubes whose ends meet without End Miters.
-5. The refusal of the Tabs order as clicked.
+5. The `unmitered_corner` message for two tubes whose ends meet without End Miters.
+6. The refusal of the Tabs order as clicked.
 
 ## Create Fingers at a folded corner
 
@@ -116,7 +130,7 @@ sequenceDiagram
     participant G as miter_finger_geometry
     P->>D: openTransaction "Create Interlock"
     P->>M: make_miter_fingers(first, second, settings)
-    M->>M: _located (newest piece, flat face, snapshots)
+    M->>M: _located (straight tubes, newest piece, flat face, snapshots)
     M->>M: _check (twin, bar ends, both End Miters, equal gaps, fit)
     alt InterlockError
         M-->>P: raise
@@ -152,7 +166,7 @@ sequenceDiagram
     participant G as tab_geometry
     P->>D: openTransaction "Create Interlock"
     P->>T: make_tab_interlock(crossbar, rail, points, settings)
-    T->>T: _located, _check (twin, _joint, _check_bar_end, tab_geometry.check)
+    T->>T: _located (straight tubes), _check (twin, _joint, _check_bar_end, tab_geometry.check)
     alt InterlockError
         T-->>P: raise
         P->>D: abortTransaction, show the refusal
@@ -171,6 +185,35 @@ sequenceDiagram
 The crossbar end is the Extend Cut against the rail in the crossbar's stack, including its gap. Without one, it is
 the crossbar's end face nearest the rail face (`tab_interlock._end_plane`). The two pieces do not depend on each
 other: each reads the Interlock (`tab_interlock.py` docstring).
+
+## Checks of the make_ functions
+
+The three factories need no GUI, open no transaction and do not recompute. How to call them is in
+[scripting](../../scripting.md#folded-bars-and-interlocks). `InterlockError` is a `ValueError`
+(`interlock_geometry.py:InterlockError`).
+
+| Check | `interlock.py:make_interlock` | `tab_interlock.py:make_tab_interlock`, `miter_finger_interlock.py:make_miter_fingers` |
+|---|---|---|
+| Each object exists, given as an object, its Name or its unique Label (`_utils.py:resolve_object`) | `ValueError` | `ValueError` |
+| Names of the settings | `ValueError` for a name that is no property of the Interlock (`_check_values`) | `ValueError` for a name not in `TAB_PROPERTIES` or `FINGER_PROPERTIES` (`_unknown_settings`) |
+| Values of the settings | `ValueError` only for `Kind` and `Tip` (`_utils.py:check_choice`) | an unknown `Tip` is a `ValueError`; values that do not fit are an `InterlockError` (`FingerSettings.check`, `TabSettings.check`) |
+| The bar is a Folded Bar: "{} is not a Folded Bar." | `ValueError` | no bar argument; a piece may be a bar, and its face stands for the tube under the point (`_on_bar`) |
+| The sub-element exists on the piece (`_utils.py:check_subelement`) | no sub-element | `ValueError` with the valid range. An edge or a vertex exists: on a tube it gets the `InterlockError` of a face that is not flat, on a Folded Bar it stands for the face under its point |
+| Straight tubes | not checked | `InterlockError` (`refuse_bent_tubes`) |
+| The joint | not checked | `InterlockError`, as in the panel: twin, bar ends, End Miters, fit (`_check`) |
+
+What stays in the document after a refusal:
+
+- `make_tab_interlock` and `make_miter_fingers` make all these checks before they add anything, so nothing stays.
+- `make_interlock` adds the Interlock first, because its values are checked against its properties, and removes it when
+  `_check_values` refuses them. Nothing stays either.
+- What `make_interlock` does not check shows at the recompute: two pieces that meet at no folded corner of the bar, a
+  second Interlock on a corner, or fingers that do not fit put the bar in error (`folded_bar.py:corner_interlocks`).
+  The Interlock stays in the bar's `Interlocks`.
+- With `Kind="Tabs"`, `make_interlock` makes an Interlock with no faces and no pieces. The bar leaves it out
+  (`interlock.py:on_folded_corner`) and reports nothing.
+  > Inferred: a value of the wrong type (`Count="x"`) passes `_check_values` and fails in the later `setattr`, which is
+  > outside the `try`, so the Interlock would stay in the document, in no bar.
 
 ## Change settings, or edit an existing Interlock
 
@@ -251,19 +294,22 @@ sequenceDiagram
     participant I as Interlock
     participant Un as Piece under it
     D->>Pc: execute
+    Pc->>Un: hide it and the pieces under it
     Pc->>Pc: _detach_faces (unname linked faces)
-    Pc->>I: made, tab_faces or interlock_faces
+    Pc->>I: made: refuse_bent_tubes, then tab_faces or interlock_faces
     I->>Un: found_face on the remembered plane
-    alt face found and checks pass
+    alt tubes straight, face found and checks pass
         Pc->>Pc: Shape = joined or fused or cut
-    else face lost or check fails
+    else tube bent, face lost or check fails
         Pc->>Pc: Shape = shape under it
         Pc-->>D: InterlockError, piece in error
     end
     Pc->>Pc: _name_faces (link the faces of the new shape)
 ```
 
-A face lost gives "The interlock … lost the face of … it was made on." (`tab_faces`, `interlock_faces`).
+The pieces under are hidden also without the GUI (`_utils.py:hide`). A tube whose path is bent after the Interlock was
+made gives the bent-piece message, and the piece keeps the shape under it. A face lost gives "The interlock … lost the
+face of … it was made on." (`tab_faces`, `interlock_faces`).
 
 ## Highlight from the tree selection
 

@@ -5,13 +5,20 @@ sources:
   - package.xml
   - pyproject.toml
   - ci/targets.json
+  - ci/run_tests.py
+  - ci/crash_diagnosis.py
   - .github/workflows/**
   - freecad/maxproframe/drill_hole.py
   - freecad/maxproframe/extruded_cutout.py
   - freecad/maxproframe/profile_pattern.py
   - freecad/maxproframe/library_archive.py
+  - freecad/maxproframe/file_limits.py
+  - freecad/maxproframe/section_asset_guard.py
+  - freecad/maxproframe/parametric_line_panel.py
+  - freecad/maxproframe/agent_tools.py
+  - tests/test_headless_import.py
   - freecad/maxproframe/create_*_tool.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -30,7 +37,8 @@ latency, throughput) do not apply; the open targets are listed as `TBD (owner: s
 | FreeCAD development builds | Informative only: a pinned weekly | CI target `weekly`, `"blocking": false` | `ci/targets.json` `weekly` |
 | Windows | Informative only: FreeCAD 1.1.4 portable, push to `main` and dispatch only | CI target `windows`, `"blocking": false`, `"pull_request": false` | `ci/targets.json` `windows` |
 | macOS | Not tested automatically | — | `README.md` "Compatibility and testing" |
-| Linux | Blocking target | `ubuntu-24.04` runners | `ci.yml` |
+| Use without the GUI | The scripting modules import and run under `freecadcmd` | `tests/test_headless_import.py` (every module of `HEADLESS_MODULES`), in the native suite of each target | `ff_tools.py:add_command`, [scripting](../scripting.md) |
+| Linux | Blocking targets | `ubuntu-24.04` runners | `ci.yml` |
 | Languages | English, Spanish, Russian | `.qm` catalogs | `freecad/maxproframe/resources/translations/`, `README.md` "Languages" |
 | Document compatibility across add-on versions | TBD (owner: sclMAX) | — | — |
 
@@ -49,11 +57,13 @@ These are test-harness budgets, not product targets.
 | Native suite per shard, Windows | 900 s, 5 shards | `ci/targets.json` `windows` |
 | `ci/run_tests.py --timeout` default | 180 s | `ci/run_tests.py:main` |
 | Shard job (Linux / Windows) | 20 / 30 min | `ci.yml` job `test` `timeout-minutes` |
+| CI policy tests job | 10 min | `ci.yml` job `policy` |
 | Format job | 20 min | `ci.yml` job `format` |
 | `targets` and `native` gate jobs | 5 min each | `ci.yml` |
 | Nightly flakiness job | 355 min | `nightly.yml` job `flakiness` |
 | Weekly bump `detect` / `open-pr` | 20 / 10 min | `weekly-bump.yml` |
-| Failure report artifacts | kept 7 days | `ci.yml` `retention-days: 7` |
+| Diagnostic gdb rerun of a crashed test | 120 s; a seeded replay 1.5 times the run's timeout, at most 1800 s | `ci/crash_diagnosis.py:RERUN_TIMEOUT`, `seeded_timeout` |
+| Failure report and test duration artifacts | kept 7 days | `ci.yml`, `nightly.yml` `retention-days: 7` |
 
 ## Limits stated in code
 
@@ -65,9 +75,12 @@ These are test-harness budgets, not product targets.
 | Interlock count | at most 99 (`MAX_COUNT`); sizes at most 1000 mm (`MAX_SIZE`) | `create_interlock_tool.py` |
 | Folded corner radius, clearance, key | at most 1000 mm (`MAX_SIZE`) | `create_folded_bar_tool.py` |
 | Library ZIP | at most 4096 members, 64 MiB per member, 256 MiB expanded | `library_archive.py` `MAX_MEMBERS`, `MAX_MEMBER_BYTES`, `MAX_EXPANDED_BYTES` |
+| One library JSON file (`library.json`, registry, catalogs) or DXF file | at most 64 MiB (`MAX_FILE_BYTES`, the ZIP member limit), and only a regular file | `file_limits.py:read_bounded_bytes` |
+| Section asset `.FCStd` | the member, size and expansion limits of the library ZIP | `section_asset_guard.py:read_section_asset` |
+| Sizes one agent call of `find_profiles` returns | 50 unless `limit` says otherwise; `truncated` tells | `agent_tools.py:find_profiles` |
 | Field ranges in panels | offsets, depths and pitches at most 1e6 mm | `create_drill_hole_tool.py:MAX_OFFSET`, `create_extruded_cutout_tool.py:MAX_DEPTH`, `create_profile_pattern_tool.py:MAX_PITCH`, `parametric_line_panel.py:VECTOR_LIMIT` |
 
-The reasons for the ZIP limits are in the [threat model](../security/threat-model.md).
+The reasons for the ZIP, file and section asset limits are in the [threat model](../security/threat-model.md).
 
 ## Targets without a source
 
@@ -83,7 +96,8 @@ The reasons for the ZIP limits are in the [threat model](../security/threat-mode
 
 - Is there a performance target for recompute of a frame (number of profiles, time), or a model size the add-on
   should handle? (owner: sclMAX)
-- When FreeCAD 1.1.4 stops being the latest stable, does the minimum move with it, and how long are older FreeCAD
-  releases supported? (owner: sclMAX)
+- How long is FreeCAD 1.1.4 supported, now that it is not the only release CI requires? FreeCAD 26.3 became a second
+  blocking target and the minimum stayed at 1.1.4 (`ci/targets.json`, `package.xml` `<freecadmin>`), but nothing says
+  when it moves. (owner: sclMAX)
 - Must a document saved with a newer MaxProFrame open in an older one, or only the reverse? (owner: sclMAX)
 - Is macOS a supported platform or best effort? (owner: sclMAX)

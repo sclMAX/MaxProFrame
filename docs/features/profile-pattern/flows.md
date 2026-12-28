@@ -5,7 +5,10 @@ sources:
   - freecad/maxproframe/profile_pattern.py
   - freecad/maxproframe/create_profile_pattern_tool.py
   - freecad/maxproframe/observers.py
-verified: 0e7f30c
+  - freecad/maxproframe/_utils.py
+  - freecad/maxproframe/profile_chain.py
+  - freecad/maxproframe/error_messages.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -22,7 +25,7 @@ Panel rules (`create_profile_pattern_tool.py:ProfilePatternTaskPanel`):
   `_deferred` and run afterwards (`_update_preview`, `_defer`). The shared gate used by the cut panels is described in
   [recompute and observers](../recompute-and-observers/README.md).
 - **A failed recompute does not raise in the panel.** `_preview` catches the exception or reads
-  `create_end_miter_tool.py:_failures` into `_error`, shown under the fields; OK stays blocked while it is set.
+  `error_messages.py:failures` into `_error`, shown under the fields; OK stays blocked while it is set.
 
 ## Create a pattern
 
@@ -65,6 +68,27 @@ Rules from `_pick` and `_pick_piece`: a copy of a pattern is refused as piece, e
 not a copy of a pattern.", "Click the frame, not a copy of the pattern."); faces on the piece or its trim chain are
 refused ("The faces must not be on the piece: it moves between them."). In Between faces the preview waits until two
 faces are picked and the guards pass (`_preview`: "the preview stays as it was").
+
+The panel makes the pattern through the factory of the next section, so a refusal of the factory (an edge deleted since
+it was clicked) also shows as `_error`, and nothing is made.
+
+## Create a pattern from a script
+
+`profile_pattern.py:make_profile_pattern` works with or without the GUI. It opens no transaction and does not recompute:
+the copies are made by the caller's next recompute. The checks run in this order, before anything is made; each one that
+fails raises `ValueError`.
+
+| Argument | Accepted | Refused | Code |
+|---|---|---|---|
+| `piece` | an object, or its Name or Label in `doc` (default: the active document) | a name no object has, or a Label several objects share | `_utils.py:resolve_object` |
+| `doc` | the document of the piece, or none | another document than that of the piece | `make_profile_pattern` |
+| `edge` | (object or name, `"EdgeN"`); a path such as `"Box.Edge3"` into a Part or link | an edge that does not exist, an object without a shape yet | `resolve_object`, `_utils.py:check_subelement` |
+| `faces` | (object or name, `"FaceN"`) for each | the same as `edge` | `resolve_object`, `check_subelement` |
+| `mode`, `sense` | a value of `MODES`, `SENSES` | any other; the message lists the valid ones | `_utils.py:check_choice` |
+
+The pattern always goes in the document of the piece, and the names of the edge and the faces are looked up there, not in
+the active document. What is only found out at the recompute (a curved edge, faces that do not fit) leaves the pattern in
+error, with a message of the [list below](#error-messages).
 
 ## Edit a pattern from the panel
 
@@ -145,7 +169,7 @@ sequenceDiagram
     D->>O: slotChangedObject(PIECE_LINKS)
     O->>O: wait(doc)
     T->>D: recompute
-    D->>O: slotBeforeRecomputeDocument
+    D->>O: slotBeforeRecomputeDocument, or the first slotRecomputedObject
     O->>F: follow(doc)
     F->>D: copies LinkedObject = newest_piece, pattern.touch()
     alt follow raises
@@ -154,7 +178,8 @@ sequenceDiagram
     D->>D: recompute the new piece, then the pattern
 ```
 
-`newest_piece` walks `InList` through `drill_hole.py:_builds_on`; with several ends it keeps the visible one. A piece
+The second signal is the one of FreeCAD 1.1.4 without the GUI: a pattern that recompute had already computed is then
+computed once more at its end. `newest_piece` walks `InList` through `drill_hole.py:_builds_on`; with several ends it keeps the visible one. A piece
 removed later marks the document too (`slotDeletedObject`), and the copies go back to the piece. The shared marking
 rules are in [recompute and observers](../recompute-and-observers/README.md).
 
@@ -191,10 +216,14 @@ retried automatically: the next recompute after a fix clears it.
 | `Profile Pattern: {} has no straight edge where its edge {} was.` / `… no planar face where its face {} was.` | `_lost_error` | element not found after a resize |
 | `Profile Pattern: {} pieces of {} mm do not fit between the faces ({} mm).` | `between_faces_moves` | gap below `−MOVE_TOLERANCE` |
 | `Between faces moves the piece by the offsets of its profile, and {} has no path edge to offset from. Use Count and pitch.` | `between_faces_problem` | no attached profile (Folded Bar, free profile) |
+| `{} is a bent piece: this tool does not follow its bends yet.` | `between_faces_problem`, from `profile_chain.py:chain_problem` | Between faces with a piece over several edges |
+| `Between faces moves the piece by the offsets of its profile, and in the plane of its bend they would bend {} to another radius: click an edge along the axis of the bend, or use Count and pitch.` | `between_faces_problem` | a piece over one arc, and an edge not along the axis of the arc |
 | `Between faces moves the piece by the offsets of its profile, across the piece: click an edge across it, not along it, or use Count and pitch.` | `between_faces_problem` | edge along the profile |
 | `Between faces moves the piece by the offsets of its profile, and an expression sets {} of {}.` | `between_faces_problem` | expression on a needed offset |
-| `<Label>: <status>` | panel, `_failures` | any invalid object after the preview recompute |
+| `<Label>: <status>` | panel, `error_messages.py:failures` | any invalid object after the preview recompute |
 | `MaxProFrame: close the active task dialog before editing a pattern.` | `ViewProviderProfilePattern.setEdit` | Report view message, edit refused |
+| `The piece '<Name>' is in the document '<Name>', not in the given document '<Name>'.` | `make_profile_pattern` | a script gives a piece of another document; nothing is made |
+| `No object named or labelled '<name>' in document …`, `'<sub>' is not an edge of <object>. Valid: …`, `Unknown mode '<mode>'. Valid: …` | `_utils.py:resolve_object`, `check_subelement`, `check_choice` | a wrong argument of the factory, not translated; nothing is made |
 
 The panel also shows its pick hints (`_piece_hint`, `_edge_hint`, `_faces_hint`, `_faces_on_piece`) as messages, not
 errors. The system-wide catalog is [errors](../../operations/errors.md).

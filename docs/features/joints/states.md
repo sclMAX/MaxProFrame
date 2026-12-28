@@ -3,12 +3,15 @@ title: Joints — states
 owner: sclMAX
 sources:
   - freecad/maxproframe/interlock.py
+  - freecad/maxproframe/interlock_geometry.py
   - freecad/maxproframe/create_interlock_tool.py
   - freecad/maxproframe/tab_interlock.py
+  - freecad/maxproframe/tab_geometry.py
   - freecad/maxproframe/miter_finger_interlock.py
   - freecad/maxproframe/interlock_highlight.py
   - freecad/maxproframe/folded_bar.py
-verified: 0e7f30c
+  - freecad/maxproframe/profile_chain.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -38,14 +41,15 @@ stateDiagram-v2
 ```
 
 Each factory creates the object as Fingers and sets its final variant before it returns. No recompute runs in
-between.
+between. A script that calls a factory makes the same transitions, with the checks listed in
+[flows](flows.md#checks-of-the-make_-functions).
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
 | — | Fingers, no marker | object created | `Kind` not yet present | `interlock.py:Interlock.add_properties` |
 | Fingers | Fingers at a folded corner | panel picks two inner walls of one folded corner | the corner exists and has no Interlock (`_fingers_corner`) | `interlock.py:make_interlock` |
-| Fingers | Miter corner | panel picks two inner walls of an End Miter corner | `miter_order` finds no error: both End Miters, equal gaps, free bar ends, no twin, the fingers fit | `miter_finger_interlock.py:make_miter_fingers` |
-| Fingers | Tabs | panel picks a crossbar wall and a rail face | `tab_order` finds no error: a T joint, free bar end, no twin, the tabs fit | `tab_interlock.py:make_tab_interlock` |
+| Fingers | Miter corner | panel picks two inner walls of an End Miter corner | `miter_order` finds no error: straight tubes, both End Miters, equal gaps, free bar ends, no twin, the fingers fit | `miter_finger_interlock.py:make_miter_fingers` |
+| Fingers | Tabs | panel picks a crossbar wall and a rail face | `tab_order` finds no error: straight tubes, a T joint, free bar end, no twin, the tabs fit | `tab_interlock.py:make_tab_interlock` |
 | Tabs ↔ Fingers | each other | user edits `Kind` in the property editor | none; only `show_kind_properties` runs | `Interlock.onChanged` |
 | Miter corner | — | `Kind` edited | blocked in the editor: `Kind` is read-only | `interlock.py:add_miter_properties` |
 | any | removed | user deletes the Interlock (not by undo) | — | `Interlock.unsetupObject` removes the pieces |
@@ -86,7 +90,7 @@ stateDiagram-v2
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
 | No face / One face | One face | click, or a preselected face | not a click on no face or on a bend of a bar (`clicked_face`) | `InterlockTaskPanel._pick` |
-| One face | One face | second click refused | `_deduce` returns a refusal. The newest face starts the next pair, unless only the first face is a folded-corner inner wall. | `_pick` |
+| One face | One face | second click refused | `_deduce` returns a refusal, a bent piece first (`profile_chain.bent_problem`). The newest face starts the next pair, unless only the first face is a folded-corner inner wall. | `_pick` |
 | One face | Made | second click makes a kind | `_deduce`: folded corner, then miter corner, then Tabs | `_pick`, `_make` (`openTransaction "Create Interlock"`) |
 | Made | One face | `make_miter_fingers` or `make_tab_interlock` raises | `InterlockError` | `_make`: `abortTransaction`, keeps the last face |
 | Made / Editing | same | field changed | waits `GAP_DELAY_MS` (250 ms) while any document recomputes | `_changed`, `_apply`, `_retry` |
@@ -118,7 +122,7 @@ stateDiagram-v2
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
 | any | Shaped | recompute | `made(fp)` returns the joint shapes | `tab_interlock._InterlockPiece.execute`; `TabPiece.shaped`, `SlotPiece.shaped`, `FingerPiece.shaped` |
-| any | Refused | recompute | `made` raises (lost face: `tab_faces` or `interlock_faces`; `_check_bar_end`, `_check_bar_ends`, `_miters`, `_check_gaps`, the geometry checks). The `finally` block keeps `_uncut_shape(under.Shape)`. | `_InterlockPiece.execute` |
+| any | Refused | recompute | `made` raises (a tube that is now bent: `refuse_bent_tubes`; lost face: `tab_faces` or `interlock_faces`; `_check_bar_end`, `_check_bar_ends`, `_miters`, `_check_gaps`, the geometry checks). The `finally` block keeps `_uncut_shape(under.Shape)`. | `_InterlockPiece.execute` |
 | any | removed | the piece or its Interlock is deleted (not by undo) | the piece under it is still alive | `_InterlockPiece.unsetupObject`, `give_back` |
 
 > Inferred: the exception leaves `execute`, so FreeCAD marks the piece invalid with the message. The panel reads that

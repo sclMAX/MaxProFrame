@@ -5,7 +5,7 @@ sources:
   - freecad/maxproframe/parametric_line.py
   - freecad/maxproframe/parametric_line_panel.py
   - freecad/maxproframe/parametric_line_drag.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -17,7 +17,7 @@ No status field is stored. The states below come from the `Direction` enumeratio
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Vertex2: command with two vertices
+    [*] --> Vertex2: command or make_line_between_vertices
     [*] --> FromVertex: panel line, make_line_from_vertex
     state FromVertex {
         [*] --> Axis
@@ -34,7 +34,9 @@ stateDiagram-v2
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
-| — | Vertex2 | `Activated` with exactly two selected vertices | not both of one sketch; no other task dialog | `CreateParametricLineCommand.Activated`, `_same_sketch`, `make_parametric_line` |
+| — | Vertex2 | `Activated` with exactly two selected vertices | not both of one sketch; no other task dialog | `CreateParametricLineCommand.Activated`, `_same_sketch`, `make_line_between_vertices` |
+| — | Vertex2 | A script calls `make_line_between_vertices` | both vertices exist, else `ValueError` and no line. Two vertices of one sketch are accepted | `make_line_between_vertices`, `_vertex` |
+| — | Axis / Custom / Angle | A script calls `make_line_from_vertex` | the vertex exists, `direction` is not `Vertex2`, `plane` is one of `PLANES`, else `ValueError` and no line | `make_line_from_vertex`, `_vertex` |
 | — | Vertex2 | Document restore of a line saved without `Direction` | — | `_add_direction_properties` |
 | — | Axis / Custom / Angle | Panel creates a line per vertex | value from `remembered_values` (default `-Z`) | `ParametricLineTaskPanel.__init__`, `_add`, `make_line_from_vertex` |
 | Axis / Custom / Angle | any of them | Direction combo, or a drag: an axis of the plane when the snapped angle is 0, 90, 180 or −90, else `Angle` | panel open on the line | `_update`, `_set_fields`, `snapped_direction`, `AXIS_AT` |
@@ -116,10 +118,12 @@ A press taken by the drag sets `ViewDrag.click_taken`, so `addSelection` ignores
 
 1. **Broken vertices keep the old shape.** `execute` empties the shape for a zero vector or a non-positive length. When a vertex does not resolve it only prints `<label> broken !` and leaves `Shape` as it was, so the line still shows where it was last drawn. [errors.md](../../operations/errors.md) describes both behaviours.
 2. **The property editor can set `Vertex2` on a line from a vertex.** The panel offers no `Vertex2` (`_build_form`), but the enumeration allows it. Such a line has an empty `Vertex2`, so `execute` reports "broken" and keeps its old shape. From then on `setEdit` returns `None`, so the line no longer opens its panel.
-3. **The fast path opens no transaction of its own.** `make_parametric_line` calls `addObject` and `recompute` without `openTransaction`. The panel paths always open one.
+3. **The fast path opens no transaction of its own.** The command calls `make_line_between_vertices`, which uses `addObject` and `recompute` without `openTransaction` (its docstring: "No transaction"). The panel paths always open one.
    > Inferred: FreeCAD's command framework may wrap `AlterDoc` commands in an Undo step; this repository does not show it.
 4. **A dialog closed without OK or Cancel leaves its transaction open.** `_stop_picking` (on `destroyed`) neither commits nor aborts. A comment in `__init__` names this case ("FreeCAD may close the dialog without OK or Cancel: clicks then stop adding lines") and handles only the picking.
 5. **Plane buttons ignore the edge-on rule.** The squares and `P` use `usable_planes()`, but a plane button calls `start_drag(plane)` for any plane, including one seen edge-on.
+6. **The factories do not check the numbers.** `make_line_from_vertex` takes a `length` of 0 or less, or a zero `custom` vector. The line is made, and the recompute empties its shape and says so in the Report view, but the object stays valid (`execute` returns without an error).
+7. **A vertex of an object not computed yet is not checked.** `_vertex` leaves it to the recompute. A wrong name then makes a line that reports "broken" instead of a `ValueError`.
 
 ## Open questions
 

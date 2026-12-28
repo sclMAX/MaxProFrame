@@ -5,7 +5,9 @@ sources:
   - freecad/maxproframe/profile_pattern.py
   - freecad/maxproframe/create_profile_pattern_tool.py
   - freecad/maxproframe/observers.py
-verified: 0e7f30c
+  - freecad/maxproframe/profile_chain.py
+  - freecad/maxproframe/view_restore.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -33,7 +35,7 @@ stateDiagram-v2
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
-| — | Created | first preview of the panel, or a script | a piece and an edge are picked (`_wanted` not `None`) | `ProfilePatternTaskPanel._preview` → `make_profile_pattern` |
+| — | Created | first preview of the panel, or a script | panel: a piece and an edge are picked (`_wanted` not `None`); both: the references exist, or `ValueError` and nothing is made ([flows](flows.md#create-a-pattern-from-a-script)) | `ProfilePatternTaskPanel._preview` → `make_profile_pattern` |
 | Created / Placed / Failed | Placed | recompute | piece and edge set; element found; Between faces: piece fits and can move (see [flows](flows.md#recompute-place-the-copies)) | `ProfilePattern.execute`, `_place_copies` |
 | Created / Placed | Failed | recompute | any error of [the error list](flows.md#error-messages) | `ProfilePattern.execute` raises `ValueError`; the panel shows `_failures` |
 | Placed / Failed | deleted | user deletes the pattern | — | `ProfilePattern.unsetupObject` removes every copy; the piece stays |
@@ -66,8 +68,9 @@ stateDiagram-v2
 
 Any value can be set from the panel or the property editor. Guards on **Between faces**, from
 `between_faces_problem`: the piece's profile is a profile with `OffsetX` and an attachment (`MapMode` not
-`Deactivated`); the edge is across the profile's path (`abs(axis · direction) ≤ ACROSS_TOLERANCE`); no expression
-drives an offset the move needs. A Folded Bar fails the first guard
+`Deactivated`); the profile is not over several edges (`profile_chain.py:chain_problem`); over one arc, the edge is
+parallel to the axis of the arc; the edge is across the profile's path (`abs(axis · direction) ≤ ACROSS_TOLERANCE`); no
+expression drives an offset the move needs. A Folded Bar fails the first guard
 ([folded bars](../folded-bars/README.md)). The panel disables the Between faces item while the mode is Count and pitch
 and a guard fails (`_show_fields`). The property editor has no such guard: the next recompute fails instead.
 
@@ -91,14 +94,15 @@ stateDiagram-v2
 |---|---|---|---|---|
 | — | Linked | recompute needs more copies | `len(copies) < len(moves)` | `ProfilePattern._new_copy` (`add_link`, `place_in_container_of`, then `LinkedObject`) |
 | Linked | Linked | recompute | placement differs by more than `MOVE_TOLERANCE`; PID differs | `_place_copies`, then `purgeTouched` |
-| Linked | Relinked | before a recompute of a marked document | `LinkedObject != newest_piece(Piece)` | `follow_newest_pieces` (touches the pattern) |
+| Linked | Relinked | recompute of a marked document ([when](../recompute-and-observers/states.md#piecefollower-document-mark-per-follower-per-document)) | `LinkedObject != newest_piece(Piece)` | `follow_newest_pieces` (touches the pattern) |
 | Linked | Removed | `Count` / `Mode` / `Sense` changed outside recompute | document not `Restoring`, `Transacting` or `Recomputing` | `_drop_extra_copies` |
 | Linked | Removed | recompute needs fewer copies (any other cause) | — | `_place_copies`: out of its parent `Group`, then `removeObject` |
 | Linked | Removed | pattern deleted | — | `unsetupObject` |
 
 Visibility: hiding or showing the pattern does the same to its copies, except while the document is opened
 (`_show_copies_as`). A pattern saved hidden with a copy shown opens shown (`show_if_copies_shown`,
-`ViewProviderProfilePattern.finishRestoring`).
+`ViewProviderProfilePattern.finishRestoring`). A pattern saved without the GUI gets its view provider when it is
+opened, after that check ([view restore](../recompute-and-observers/states.md#view-of-an-object-opened-in-the-gui)).
 
 ## Remembered element (edge or face)
 
@@ -176,5 +180,16 @@ reference only; the pick releases it; `faces` needs two clicks (`_new_faces`). S
   > Inferred: per the `_drop_extra_copies` docstring, copies deleted by a recompute "would get a Delete step of their
   > own, and its Undo would bring them back without the pattern". An expression-driven `Count` decrease may hit that
   > path. Needs confirmation (owner: sclMAX).
+- **The factory checks less than the panel.** `make_profile_pattern` takes any object as the piece, without
+  `is_piece`. A curved edge is only refused at the recompute ("the direction must be a straight edge"), as are faces that
+  are not two planar ones, and only in Between faces.
+  > Inferred: an edge or face given as an object of another document is not refused either; only the document of the
+  > piece is checked. Not tried.
+- **The factory docstring counts one copy too many.** It says Between faces makes "`count` copies"; `count` includes the
+  original, so there are `count - 1` copies (`copies_needed`, `between_faces_moves`).
+- **A piece picked in another document.** The panel looks up a click in the document it was made in
+  (`ProfilePatternTaskPanel.addSelection`), and the pattern goes in the document of the piece, while the transaction and
+  the recompute are of the panel's document (`_open_transaction`, `_preview`).
+  > Inferred: such a pattern would be made outside the transaction and not recomputed. Not reproduced.
 - **Newest piece depends on visibility.** With two ends built on the piece, `newest_piece` keeps the visible one;
   with none or several visible it falls back to the piece itself.
