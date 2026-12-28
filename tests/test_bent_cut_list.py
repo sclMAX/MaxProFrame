@@ -33,7 +33,7 @@ WARNING = (
 )
 
 UNMEASURED = (
-    "{}: what its holes and cutouts take off could not be measured: it was not compared with the other pieces, and has "
+    "{}: what its holes and cutouts take off could not be measured (Null shape): it was not compared with the other pieces, and has "
     "an ID of its own.\n"
 )
 

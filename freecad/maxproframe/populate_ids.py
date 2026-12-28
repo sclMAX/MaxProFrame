@@ -492,14 +492,14 @@ def warn_if_in_error(obj, shape):
     )
 
 
-def warn_not_measured(obj):
-    """Name on the console the piece ``obj``, whose ``cut_moments`` failed."""
+def warn_not_measured(obj, error):
+    """Name on the console the piece ``obj``, whose ``cut_moments`` failed with ``error``."""
     App.Console.PrintWarning(
         translate(
             "MaxProFrame",
-            "{}: what its holes and cutouts take off could not be measured: it was not compared with the other pieces, "
-            "and has an ID of its own.\n",
-        ).format(obj.Label)
+            "{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other "
+            "pieces, and has an ID of its own.\n",
+        ).format(obj.Label, error)
     )
 
 
@@ -836,8 +836,8 @@ def group_identical_profiles(profiles):
         if piece not in measured:
             try:
                 measured[piece] = True, cut_moments(piece, shape)
-            except (ValueError, RuntimeError, Part.OCCError):  # OCC gives no shape for some sound pieces.
-                warn_not_measured(piece)
+            except (ValueError, RuntimeError, Part.OCCError) as error:  # OCC gives no shape for some sound pieces.
+                warn_not_measured(piece, error)
                 measured[piece] = False, None
         return measured[piece]
 

@@ -1383,9 +1383,9 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
 </source><translation>{}: esta pieza está en error ({}): su longitud, sus cortes y sus curvas acá son los de su último recálculo válido, o 0.
 </translation></message>
     <message>
-        <source>{}: what its holes and cutouts take off could not be measured: it was not compared with the other pieces, and has an ID of its own.
+        <source>{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.
 </source>
-        <translation>{}: no se pudo medir lo que quitan sus agujeros y calados: no se comparó con las demás piezas y tiene un ID propio.
+        <translation>{}: no se pudo medir lo que quitan sus agujeros y calados ({}): no se comparó con las demás piezas y tiene un ID propio.
 </translation>
     </message>
     <message><source>Create BOM</source><translation>Crear lista de materiales</translation></message>
