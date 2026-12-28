@@ -118,6 +118,21 @@ class TestWhatElseIsOnThePiece(BevelCase):
                 if on_it:
                     self.assertEqual(cutout.getStatusString(), "Valid")
 
+    def test_a_large_section_is_left_whole_once_its_other_end_is_trimmed(self):
+        """The rounding of a boolean grows with the section: an end nobody touched is not a changed one."""
+        for family, size, length in (("Rectangular Hollow", "350x250x10", 3000), ("IPE", "330", 3320)):
+            with self.subTest(size=size):
+                body = make_profile([(self.line((0, 0, 0), (length, 0, 0)), ["Edge1"])], family, size)[0]
+                body.BevelBCutY = 30
+                self.doc.recompute()
+                area = body.Shape.Volume / length  # The bevel turns about the axis.
+                ends = [length + 100, -100]  # End A, then the beveled end B.
+                if body.Placement.Base.x < length / 2:
+                    ends.reverse()
+                trim = self.cut_at(self.cut_at(body, ends[0]), ends[1])
+                self.assertAlmostEqual(trim.Shape.Volume, area * (length + 200), delta=5)
+                self.assertAlmostEqual(trim.Length.Value, length + 200, places=2)
+
     def test_a_saved_miter_with_a_cutout_on_it_keeps_its_slot_once_changed(self):
         miter = self.mitered(self.beveled(BevelBCutY=30), -75)
         whole = miter.Shape.Volume

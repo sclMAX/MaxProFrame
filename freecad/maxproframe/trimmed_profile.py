@@ -503,8 +503,9 @@ def _merged(shape):
 
 def _same_solid(a, b):
     """Whether ``a`` and ``b``, the end of a profile and that end once other tools worked on it, are the same. Told by
-    volume and center: a cut between two equal pipes may leave all of one."""
-    if abs(a.Volume - b.Volume) > CROSSING_TOLERANCE:
+    volume and center: a cut between two equal pipes may leave all of one. The rounding of the volume of a boolean grows
+    with it: up to 4e-9 of it was seen on large sections."""
+    if abs(a.Volume - b.Volume) > max(CROSSING_TOLERANCE, 2e-8 * a.Volume):
         return False
     centers = [sum((s.CenterOfMass * s.Volume for s in shape.Solids), App.Vector()) for shape in (a, b)]
     return (centers[0] - centers[1]).Length <= MOVED_TOLERANCE * max(a.Volume, 1)
@@ -512,9 +513,8 @@ def _same_solid(a, b):
 
 def ends_whole_once_changed(fp):
     """Whether the trim ``fp``, saved with WHOLE_ENDS or not, leaves its ends whole once a panel changes it: not one saved
-    before with a cutout on it, whose face would be lost with the slot. A drill hole keeps its place by itself."""
-    cutouts = (obj for obj in fp.InListRecursive if is_extrudedcutout(obj) and not hasattr(obj, "ReferenceVertex"))
-    return getattr(fp, WHOLE_ENDS, False) or not any(cutouts)
+    before with a cutout or a drill hole on it: the face or the corner it goes by may go with the slot."""
+    return getattr(fp, WHOLE_ENDS, False) or not any(map(is_extrudedcutout, fp.InListRecursive))
 
 
 def leave_ends_whole(fp, whole=True):

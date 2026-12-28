@@ -82,3 +82,9 @@ pipes cut one by the other may leave all of one, so an end was taken for changed
 (`ends_whole_once_changed`); drill holes keep their place by themselves since PR #274. Known: a short piece whose bevels overlap
 keeps the slot, as in main; a gap set by an expression with the preview off keeps it until the next change; a cutout made where
 the bevel had taken the wall is covered when the end is filled.
+
+Third gentle-ai-verify (734717d): one blocking fault, fixed. Sections of about 120 mm or more kept the slot, as in main, when the
+other end had been trimmed first: the limit for two equal volumes was absolute and the rounding grows with the volume, so it is
+relative now. A drill hole on a saved trim that went by a corner of the slot slid 87 mm without a warning once the panel changed
+the trim: under a drill hole the slot stays too. Not a regression, left: a round piece with lines on it gets another ID than an
+equal one without them.

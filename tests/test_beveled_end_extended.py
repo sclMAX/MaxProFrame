@@ -166,11 +166,23 @@ class TestSavedBefore(BevelCase):
             self.assertAlmostEqual(trim.Shape.Volume, whole - self.SLOT, places=2)
             self.assertEqual((hole.getStatusString(), self.taken(trim, hole)), ("Valid", place))
 
+    def test_the_panel_keeps_its_slot_under_a_hole(self):
+        """The corner the hole goes by may be one of the slot: gone, the hole would slide along the piece."""
+        keep_auto_preview(self, True)
+        trim, hole = self.saved(self.extended)
+        slot, place = trim.Shape.Volume, self.taken(trim, hole)
+        panel = ExtendCutTaskPanel(edited=trim)
+        panel.form.sb_gap.setValue(3)
+        self.assertTrue(panel.accept(), panel._error)
+        self.assertAlmostEqual(trim.Shape.Volume, slot - 3 * AREA, places=2)
+        self.assertEqual((hole.getStatusString(), self.taken(trim, hole)), ("Valid", place))
+
     def test_the_panel_leaves_it_whole_once_it_changes_it(self):
         keep_auto_preview(self, True)
         for undo in (1, 0):
             self.doc.UndoMode = undo
-            trim, _ = self.saved(self.extended)
+            trim, hole = self.saved(self.extended)
+            self.doc.removeObject(hole.Name)
             slot = trim.Shape.Volume
             for gap, close, volume in ((3, "reject", slot), (0, "accept", slot), (3, "accept", AREA * 472)):
                 panel = ExtendCutTaskPanel(edited=trim)
@@ -182,7 +194,8 @@ class TestSavedBefore(BevelCase):
                     self.assertAlmostEqual(trim.Shape.Volume, volume, places=2)
 
     def test_the_miter_panel_too(self):
-        trim, _ = self.saved(self.mitered)
+        trim, hole = self.saved(self.mitered)
+        self.doc.removeObject(hole.Name)
         slot = trim.Shape.Volume
         for gap, close, change in ((0, "accept", False), (4, "reject", False), (4, "accept", True)):
             panel = EndMiterTaskPanel(edited=trim)
