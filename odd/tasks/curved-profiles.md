@@ -620,3 +620,15 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   Left: a face set by an observer of the Shape of the very piece the hole links, while that piece is being recomputed, is
   still taken for a rename of FreeCAD (origin/main takes it as a pick). A document of v1.17.4 opens with its old names until
   the hole is recomputed: a pick before that of the corner with the old number is not seen.
+- L-T7.24 (373f4c9, main 388f0b3 merged: native review approved, review-ac7de3459591032e; 613 tests on each of 1.1.4, 26.3
+  and weekly; second gentle-ai-verify on 1.1.4 and 26.3). B1, B2 and B4 fixed; no fresh straight piece, sound document of
+  v1.17.4, bent piece, tube or tab that is right in main is wrong here, of what was run: 7 of 16 kinds of straight piece
+  and 7 of 10 of document (not a hole under a trim, nor most changes over a plain trim). Right in main only, left for the
+  user with the PR: a hole over a miter and another hole with an expression on ReferenceVertex that changes together with
+  the bevel (both fail at 20 and 10; at 0 main recovers and this stays in error); a script that sets only
+  ReferenceVertex in the very recompute that renames, to the number already stored; a hole in error for another reason (the
+  height of the profile changed), which main brings back with a bevel set and taken away. PR #274 stays a draft: the user decides.
+- L-T7.25 (26.3, main 388f0b3): holes and cutouts over the new straight Extend / Cut (#270) and over a trimmed bent piece,
+  with the target, the gap, KeepEnd (straight), bevels and offsets changed: none in a wrong place. A cutout of a straight
+  piece left outside it by the trim stays Valid and cuts nothing, without a warning, as before: for the user.
+  T6b (#259) and T6c (#275) are drafts: not checked.
