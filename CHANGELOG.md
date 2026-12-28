@@ -4,6 +4,7 @@
 
   - **End Miter warns about sections of your own drawn with splines.** Their miters may come out with a wrong length. The panel now says which profiles have one, and to draw the section with lines and arcs. The miters are created as before.
   - **Library Manager: deleting a library of your own could delete another one.** It happened only with libraries saved by old versions, as single `.json` files, after renaming those files by hand. The file name no longer counts: only the name of the library does.
+  - **Extend / Cut to a whole beam with a drill hole or a cutout where the profile meets it.** The profile went in through the opening and ended on the wall behind, inside the beam, without a warning. **This changes projects that have the case when they are recomputed**: the cut is now in error, keeping its shape until you edit it and pick the face to end on: the outer one, or the inner one if the profile does go in. Cuts to a picked face do not change.
 
 * v1.18.0 (2026-12-28)
 

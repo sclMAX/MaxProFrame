@@ -24,12 +24,17 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   stays in error. One that enters the hollow of an open profile stays Valid. A tube with sharp edges is not changed: count
   how many are like that in v1.17.4.
 
+- S10 (user, 2026-12-28) A drill hole or a cutout where the axis enters a whole target: an error that asks to pick the face,
+  in saved projects too. Chosen over ending on the outer face by itself (PR #299, more than 250 lines, not finished). "Siempre
+  debe respetarse la cara que elijio el usuario": a picked face is never refused for it.
+
 ## Tasks
 - T1 [S1-S5] route=inline; commit=see git log "extend-cut-through-target"
 - T2 [S6] branch feat/extend-cut-selects-unclear, own PR. route=inline; commit=see git log "S6"
 - T3 [S7, S8] branch fix/extend-cut-rounded-edge, own PR, after telling the Curvas session which functions it changes.
   route=inline; commit=see git log "S7"
 - T4 [S9] branch fix/extend-cut-rounded-inside, own PR. route=inline; commit=see git log "S9"
+- T5 [S10] branch fix/extend-cut-asks-face-at-opening, own PR, replaces #299. route=inline; commit=see git log "S10"
 
 ## Log
 - L1 Found while checking bent trims: a bar from 0 to 400 against a whole 50 mm beam centred at 180 was valid from 0 to 205,
@@ -89,3 +94,7 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   larger than the wall. Rule: when the axis crosses no flat face, seen from the far end, which was the error before S7, a
   piece left inside a closed section gives that same error. Closed: no edge of the outline, taken as chords when it is
   curved, has material on both sides. Auto that asks for the side goes on asking.
+- L15 (S10) The axis, from the far end to the face found, is compared on each cutout or drill hole under the target with the
+  piece it was made on: less material on the way means it went in by the opening. RED 6 failures on 1.1.4; 345 tests of the
+  affected modules pass on 1.1.4 and 26.3. The state and the
+  measures of the larger version are in feat/extend-cut-ignores-openings, L16 to L18 there.
