@@ -130,9 +130,7 @@ class TestTapeLength(TapeLengthFixture):
                     notch = make_notch_profile(longer, self.tube(rail, family="Pipe", width=90.0, height=90.0))
                     self.doc.recompute()
                     self.assertEqual(notch.getStatusString(), "Valid")
-                    # The end extended is whole (WholeEnds), and the line along the pipe too: it is read at the saddle.
-                    tips = notch.Shape.optimalBoundingBox(False).XLength
-                    self.assertTrue(tips - 5 < notch.Length.Value < tips + 1e-4, (notch.Length.Value, tips))
+                    self.assertAlmostEqual(notch.Length.Value, notch.Shape.optimalBoundingBox(False).XLength, places=4)
 
     def test_a_round_piece_beveled_any_way_is_tip_to_tip(self):
         """The line FreeCAD leaves along a cylinder is anywhere on it: its ends are not the tips."""
