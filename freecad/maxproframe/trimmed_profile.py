@@ -1,3 +1,4 @@
+import json
 import math
 import os
 
@@ -20,6 +21,7 @@ from freecad.maxproframe._utils import (
     restore_length,
 )
 from freecad.maxproframe.bent_axis import bent_ends
+from freecad.maxproframe.expression_fields import expression_of
 from freecad.maxproframe.ff_tools import ICONPATH, translate
 from freecad.maxproframe.miter_geometry import (
     MOVED_TOLERANCE,
@@ -35,7 +37,16 @@ from freecad.maxproframe.miter_geometry import (
 )
 from freecad.maxproframe.miter_joints import meeting_pairs
 from freecad.maxproframe.profile import _reach_across
-from freecad.maxproframe.profile_chain import bent_problem, is_bent, is_chain, miter_problem, refuse_bent, refuse_chain
+from freecad.maxproframe.profile_chain import (
+    _senses,
+    bent_problem,
+    chain_runs,
+    is_bent,
+    is_chain,
+    miter_problem,
+    refuse_bent,
+    refuse_chain,
+)
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -72,6 +83,12 @@ _NOTCH_KEPT_START = {}
 # Hidden property of an End Miter or an Extend / Cut of a bent piece: what its last recompute worked out
 # (keep_bent_miters).
 BENT_MITERS = "BentMiters"
+# Hidden property of an Extend / Cut or a Notch whose KeepEnd is Start or End: that KeepEnd and the path its last
+# recompute saw (path_tips), as JSON, to tell the tip it cuts when the path runs the other way.
+KEPT_TIPS = "KeptTips"
+# (document name, trim name) -> the KEPT_TIPS of a trim saved without them, read on opening: written then, they would
+# change the document. Its next recompute writes them.
+_SAVED_TIPS = {}
 
 
 def _container_placement(obj):
@@ -158,7 +175,7 @@ class TrimPlacementObserver:
                 trim.touch()
 
     def slotDeletedObject(self, obj):
-        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START, SECTIONS):
+        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START, _SAVED_TIPS, SECTIONS):
             kept.pop((obj.Document.Name, obj.Name), None)
 
     def slotUndoDocument(self, doc):
@@ -168,7 +185,7 @@ class TrimPlacementObserver:
         remember_target_faces(doc)
 
     def slotDeletedDocument(self, doc):
-        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START, SECTIONS):
+        for kept in (_TRIM_MOVES, _TARGET_FACES, _NOTCH_KEPT_START, _SAVED_TIPS, SECTIONS):
             for key in [key for key in kept if key[0] == doc.Name]:
                 del kept[key]
 
@@ -487,6 +504,124 @@ def keep_saved_end(fp):
         fp.KeepEnd = saved_end(fp)
 
 
+def path_tips(profile):
+    """What tells the two tips of the path of ``profile`` from each other, the start (end A when it is bent) first; None
+    when it has no path, or a closed one.
+
+    Of each tip, its point and the direction out of the path, in the coordinates of the object of the path without its
+    placement; the geometry of its edge, which FreeCAD names in a sketch only, whatever number the edge has; and
+    whether it is the first point of that edge.
+    """
+    source, names = getattr(profile, "Target", None) or (None, ())
+    if source is None or not any(names):
+        return None
+    edges, senses = [(name, source.getSubObject(name)) for name in names], [True]
+    if len(edges) > 1:
+        if chain_runs(edges, profile.MapReversed, profile.MapPathParameter == 0.5)[1]:
+            return None
+        senses = _senses(edges, profile.MapReversed)
+    tips = []
+    for (name, edge), first in ((edges[0], senses[0]), (edges[-1], not senses[-1])):
+        point, inward = path_end(edge, first)
+        holder, frame = source.getSubObject(name, 1), source.getSubObject(name, 3).inverse()
+        drawn, geometry = holder.getLinkedObject(True), None
+        if drawn.isDerivedFrom("Sketcher::SketchObject"):
+            # What follows the name of the geometry (g5;SKT;:H,E) changes with the other lines of the sketch.
+            geometry = drawn.Shape.getElementMappedName(name.rsplit(".", 1)[-1]).split(";")[0] or None
+        tips.append([[*frame.multVec(point)], [*frame.Rotation.multVec(-inward)], geometry, first])
+    return {"path": holder.Name, "edges": len(edges), "tips": tips}
+
+
+def _runs_as_before(before, now, cut):
+    """Whether the path ``now`` (path_tips) runs as ``before``, or the other way (False), told for its tip ``cut`` (0:
+    the start, 1: the end) of ``before``; None when that tip is gone or which one it is cannot be known."""
+    old, new = before["tips"], now["tips"]
+
+    def apart(a, b, what=0):
+        return (App.Vector(*a[what]) - App.Vector(*b[what])).Length
+
+    # The two tips of a loop with a sharp corner are at one point: there they are told by their directions.
+    loop = min(apart(*old), apart(*new)) <= MOVED_TOLERANCE
+
+    def on(a, b):
+        return apart(a, b) <= MOVED_TOLERANCE and not (loop and apart(a, b, 1) > MOVED_TOLERANCE)
+
+    kept = [(was, at) for was in (0, 1) for at in (0, 1) if on(old[was], new[at])]
+    if kept in ([(0, 0), (1, 1)], [(0, 1), (1, 0)]):
+        return kept[0] == (0, 0)
+    same_object, as_many, drawn = before["path"] == now["path"], before["edges"] == now["edges"], old[cut][2:]
+    told, by_point, clear = None, None, False
+    # The same end of the same edge was moved. Without geometries to tell it, the path runs about the same way.
+    if same_object and drawn[0] is None:
+        ways = [App.Vector(*end[0]) - App.Vector(*start[0]) for start, end in (old, new)]
+        if as_many and ways[0].dot(ways[1]) > 0:
+            told = True
+    elif same_object and drawn in (new[0][2:], new[1][2:]):
+        told = new[cut][2:] == drawn
+    # One tip where it was: the cut one, or the other one of a path of as many edges. It is clear when the path leaves
+    # it to the same side, else it may be that of the next edge; or when it is the same point of a line without geometries.
+    if len(kept) == 1 and (kept[0][0] == cut or as_many):
+        was, at = kept[0]
+        by_point = was == at
+        clear = App.Vector(*old[was][1]).dot(App.Vector(*new[at][1])) > TOLERANCE
+        clear = clear or (by_point and same_object and as_many and drawn[0] is None)
+    if told is None:
+        return by_point if clear else None
+    # A tip moved to where the other one was, or a new line with the name of a deleted one: it cannot be known.
+    return told if by_point in (None, told) else None
+
+
+def end_held(fp):
+    """(the KeepEnd of the piece the trim ``fp`` keeps as its path runs now, what to keep in KEPT_TIPS or None).
+
+    A path that runs the other way changes the name of the tip, not the tip. A KeepEnd that is not the one kept was
+    chosen since, for the path as it is. An expression that drives KeepEnd always names an end of the path as it runs.
+    MiterError when the tip it cuts is gone.
+    """
+    keep_end = getattr(fp, "KeepEnd", AUTO)
+    if keep_end == AUTO or expression_of(fp, "KeepEnd") is not None:
+        return keep_end, None
+    try:
+        profile = get_profile_from_trimmedbody(fp.TrimmedBody)
+        now = path_tips(profile)
+    except Exception:  # The recompute reports what is wrong with the path.
+        now = None
+    if now is None:
+        return keep_end, None
+    before = json.loads(_kept_tips(fp) or "{}")
+    if before.get("KeepEnd") == keep_end:
+        same = _runs_as_before(before, now, 1 if keep_end == START else 0)
+        if same is None:
+            raise MiterError(
+                translate(
+                    "MaxProFrame",
+                    "{}: the end this cut was made at is no longer in its path: put it back, or edit the cut and choose "
+                    "its end again",
+                ).format(profile.Label)
+            )
+        if not same:
+            keep_end = END if keep_end == START else START
+    return keep_end, json.dumps({"KeepEnd": keep_end, **now})
+
+
+def _kept_tips(fp):
+    return getattr(fp, KEPT_TIPS, "") or _SAVED_TIPS.get((fp.Document.Name, fp.Name), "")
+
+
+def _keep_tips(fp, kept):
+    if KEPT_TIPS not in fp.PropertiesList:
+        fp.addProperty("App::PropertyString", KEPT_TIPS, "TrimmedProfile", "", 0, True, True)
+    if getattr(fp, KEPT_TIPS) != kept:
+        setattr(fp, KEPT_TIPS, kept)
+
+
+def forget_tips(fp):
+    """Have the trim ``fp`` take the tip its KeepEnd names now, not the one it was made at."""
+    if _kept_tips(fp):
+        # Empty, those read on opening would count.
+        _keep_tips(fp, "{}" if (fp.Document.Name, fp.Name) in _SAVED_TIPS else "")
+
+
 class TrimmedProfile:
     def __init__(self, obj):
         ensure_observer()
@@ -631,6 +766,10 @@ class TrimmedProfile:
         # Opening never fails on it: the next recompute reports what is wrong with the target.
         take_target_face(fp)
         keep_saved_end(fp)
+        if not getattr(fp, KEPT_TIPS, "") and fp.TrimmedBody is not None:
+            kept = end_held(fp)[1]
+            if kept is not None:
+                _SAVED_TIPS[(fp.Document.Name, fp.Name)] = kept
         restore_view(fp)
 
     def execute(self, fp):
@@ -647,14 +786,32 @@ class TrimmedProfile:
             if problem is not None:
                 raise MiterError(problem)
         _TRIM_MOVES[(fp.Document.Name, fp.Name)] = _target_moves(fp)
+        if joint == "End Miter":
+            self._cut(fp)
+            return
+        chosen = getattr(fp, "KeepEnd", AUTO)
+        held, tips = end_held(fp)
+        if chosen == AUTO or expression_of(fp, "KeepEnd") is not None:
+            forget_tips(fp)
+        try:
+            if held != chosen:
+                fp.KeepEnd = held
+            self._cut(fp)
+        except Exception:
+            if held != chosen:
+                fp.KeepEnd = chosen
+            raise
+        if tips is not None:
+            _keep_tips(fp, tips)
 
-        profile = get_profile_from_trimmedbody(body)
+    def _cut(self, fp):
+        profile = get_profile_from_trimmedbody(fp.TrimmedBody)
         if is_bent(profile):
             # Made again with its ends cut as those of straight bars: no other leg of the piece is touched.
             miters = work_out_bent_miters(fp)
             fp.Shape, length = profile.Proxy.mitered(profile, miters)
             keep_bent_miters(fp, miters)
-            if joint == "Extend Cut":
+            if fp.TrimmedProfileType == "Extend Cut":
                 self._keep_target_face(fp)
             self._update_structure_data(fp, length)
             return

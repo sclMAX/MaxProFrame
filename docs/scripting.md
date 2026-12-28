@@ -235,6 +235,12 @@ create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
   `(object, ())` for the whole profile. `KeepEnd` (`"Start"`, `"End"`) then keeps that side of a target that crosses
   a straight body, up to the face that looks at it. With `"Auto"`, near the middle, a cut that would leave the body
   going through the target is in error at the recompute and asks for the side.
+- `KeepEnd` of an Extend / Cut or a Notch, once `"Start"` or `"End"`, holds the tip that is cut, not the name: when the
+  path runs the other way (a line drawn again from its other end, a reversed wire) the recompute changes it to the other
+  name and cuts the same tip. Set it to choose an end of the path as it runs then; set to `"Auto"` it holds nothing. When
+  the tip is gone, or which one it is cannot be known, the trim is in error, "<profile>: the end this cut was made at is
+  no longer in its path: put it back, or edit the cut and choose its end again", and keeps its last shape and `KeepEnd`
+  until the path is back or `KeepEnd` is set to another value. One driven by an expression is never changed.
 - `make_target_joint` makes any of the three, `joint` being `"Notch"`, `"End Miter"` or `"Extend Cut"`, with the
   `target` form of `make_extend_cut_profile`. The Notch and Extend / Cut Names are `<body>_Tr`.
 
