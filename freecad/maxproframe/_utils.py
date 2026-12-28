@@ -348,21 +348,21 @@ def longest_side(shape, axis):
 
 
 def _is_round(obj):
-    """Whether the section of ``obj`` is round outside: a pipe, a round bar or a section of the user's that is so."""
+    """Whether the section of ``obj`` has no straight side outside: a pipe, a round bar or such a section of the user's."""
     if getattr(obj, "Family", "") != "Custom Profile":
         return getattr(obj, "Family", "") in ROUND_FAMILIES
     wires = getattr(getattr(getattr(obj, "CustomProfile", None), "Shape", None), "Wires", None)
     if not wires:
         return False
     outline = max(wires, key=lambda wire: wire.BoundBox.DiagonalLength).Edges
-    if not all(isinstance(edge.Curve, Part.Circle) for edge in outline):
-        return False
-    first = outline[0].Curve
-    return all(
-        edge.Curve.Center.isEqual(first.Center, COLLINEAR_TOLERANCE)
-        and abs(edge.Curve.Radius - first.Radius) < COLLINEAR_TOLERANCE
-        for edge in outline
-    )
+    return not any(_is_straight(edge) for edge in outline)
+
+
+def _is_straight(edge):
+    """Whether ``edge`` is straight, also when it is drawn as a spline."""
+    if isinstance(edge.Curve, (Part.BSplineCurve, Part.BezierCurve)):
+        return edge.Length - (edge.Vertexes[-1].Point - edge.Vertexes[0].Point).Length < COLLINEAR_TOLERANCE
+    return isinstance(edge.Curve, Part.Line)
 
 
 def _tip_to_tip(shape, axis):

@@ -14,6 +14,7 @@ from test_cut_list import KERF, CutListFixture, cell
 from test_end_miter_geometry import CENTER
 from test_piece_table import PieceTableFixture
 
+from freecad.maxproframe._utils import longest_side
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.populate_ids import populate_ids
@@ -157,6 +158,58 @@ class TestTapeLength(TapeLengthFixture):
                     self.doc.recompute()
                     self.assertEqual(piece.getStatusString(), "Valid")
                     self.assertAlmostEqual(piece.Length.Value, PATH + 20.0, places=4)
+
+    def beveled_with(self, name, wires, bevel):
+        """A piece of 300 mm beveled 45 degrees at its end with the section drawn as ``wires``."""
+        section = self.doc.addObject("Part::Feature", "Section")
+        section.Shape = Part.makeCompound(wires)
+        piece = self.tube(self.make_sketch(ALONG_X), width=SIDE, height=SIDE, **{bevel: 45.0})
+        piece.CustomProfile = section
+        piece.Family = "Custom Profile"
+        self.doc.recompute()
+        self.assertEqual(piece.getStatusString(), "Valid", name)
+        return piece
+
+    def test_a_section_of_your_own_without_a_straight_side_is_tip_to_tip(self):
+        """The line FreeCAD leaves along it, where its outline starts or its curves meet, is no side of it."""
+        up = App.Vector(0, 0, 1)
+        circle = Part.Circle(App.Vector(), up, 20).toBSpline()
+        ellipse = Part.Ellipse(App.Vector(), 20, 10)
+        lens = [Part.Arc(App.Vector(-20, 0), App.Vector(0, y), App.Vector(20, 0)).toShape() for y in (8, -12)]
+        square = Part.makePolygon([App.Vector(x, y) for x, y in ((-5, -5), (5, -5), (5, 5), (-5, 5), (-5, -5))])
+        for name, wires, halves in (
+            ("circle as a spline", [Part.Wire(circle.toShape())], (20, 20)),
+            ("ellipse", [Part.Wire(ellipse.toShape())], (10, 20)),
+            ("ellipse as a spline", [Part.Wire(ellipse.toBSpline().toShape())], (10, 20)),
+            ("ellipse with a square bore", [Part.Wire(ellipse.toShape()), square], (10, 20)),
+            ("lens", [Part.Wire(Part.__sortEdges__(lens))], (None, 20)),
+        ):
+            for bevel, half in zip(("BevelBCutX", "BevelBCutY"), halves):
+                with self.subTest(section=name, bevel=bevel):
+                    piece = self.beveled_with(name, wires, bevel)
+                    self.assertAlmostEqual(piece.Length.Value, piece.Shape.optimalBoundingBox(False).XLength, places=4)
+                    if half:  # The bevel of a section drawn as a spline comes out up to 0.4 mm longer.
+                        self.assertAlmostEqual(piece.Length.Value, PATH + half, delta=0.4 if "spline" in name else 1e-4)
+
+    def test_a_section_of_your_own_with_a_straight_side_keeps_its_longest_side(self):
+        """Also one side, or drawn as a spline: that is what the tape measures."""
+        ends = (App.Vector(-15, 10), App.Vector(15, 10)), (App.Vector(15, -10), App.Vector(-15, -10))
+        rounds = [
+            Part.Arc(App.Vector(x, 10), App.Vector(x * 5 / 3, 0), App.Vector(x, -10)).toShape() for x in (-15, 15)
+        ]
+        lines = [Part.LineSegment(*pair) for pair in ends]
+        half = Part.Arc(App.Vector(-15, 10), App.Vector(0, -10), App.Vector(15, 10)).toShape()
+        for name, edges in (
+            ("slot", [line.toShape() for line in lines] + rounds),
+            ("slot with sides as splines", [line.toBSpline().toShape() for line in lines] + rounds),
+            ("one side", [lines[0].toShape(), half]),
+        ):
+            for bevel in ("BevelBCutX", "BevelBCutY"):
+                with self.subTest(section=name, bevel=bevel):
+                    piece = self.beveled_with(name, [Part.Wire(Part.__sortEdges__(edges))], bevel)
+                    side = longest_side(piece.Shape, App.Vector(1, 0, 0))
+                    self.assertAlmostEqual(piece.Length.Value, side, places=6)
+                    self.assertNotAlmostEqual(side, PATH, places=1)
 
     def test_a_mitered_round_section_of_your_own_is_tip_to_tip(self):
         section = self.doc.addObject("Part::Feature", "Section")
