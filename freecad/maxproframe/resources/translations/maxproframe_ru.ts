@@ -1802,8 +1802,12 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Продлить / Обрезать: ось профиля не пересекает ни одной грани {}.</translation>
     </message>
     <message>
-        <source>Extend / Cut: the profile axis meets a curved face of {} first: select one of its flat faces.</source>
-        <translation>Продлить / Обрезать: ось профиля сначала встречает изогнутую грань {}: выберите одну из плоских граней этой детали.</translation>
+        <source>Extend / Cut: {} is a bent piece: select one of its flat faces as the target</source>
+        <translation>Продлить / Обрезать: {} — гнутая деталь: выберите одну из её плоских граней как цель</translation>
+    </message>
+    <message>
+        <source>Notch: {} no longer cuts {} at the same end: put it back, or select it again as the target to cut the profile as it is now</source>
+        <translation>Вырез: {} больше не режет {} на том же конце: верните цель на место или выберите её снова, чтобы вырезать профиль как он есть сейчас</translation>
     </message>
     <message>
         <source>{}: its end does not finish on the target: check the target, the gap and the cuts made before this one</source>
@@ -2605,6 +2609,12 @@ All files and sketches on disk will be kept intact.</source>
         <source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
 </source>
         <translation>{}: эта деталь содержит ошибку ({}): её длина, резы и гибы здесь указаны по последнему успешному пересчёту или равны 0.
+</translation>
+    </message>
+    <message>
+        <source>{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.
+</source>
+        <translation>{}: не удалось измерить, что удаляют её отверстия и вырезы ({}): деталь не сравнивалась с другими и имеет собственный ID.
 </translation>
     </message>
     <message>

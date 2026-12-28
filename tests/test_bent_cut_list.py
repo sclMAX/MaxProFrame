@@ -11,6 +11,7 @@ from test_cut_list import LEGEND_MARKS, cell
 from test_profile_chain import ANGLE, BEND, FRAME, TUBE, ChainCase, line
 
 from freecad.maxproframe import cut_ends as cut_ends_module
+from freecad.maxproframe import populate_ids as populate_ids_module
 from freecad.maxproframe import profile_factory
 from freecad.maxproframe._utils import get_profiles_and_links_from_document
 from freecad.maxproframe.create_bom import bends_text, make_bom_from_objects
@@ -29,6 +30,11 @@ SPACE = [100, (100, 90, 0), 150, (200, 45, 90), 300]
 SPACE_BENDS = ["R100.0 90.0°", "R200.0 45.0°"]
 WARNING = (
     "{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.\n"
+)
+
+UNMEASURED = (
+    "{}: what its holes and cutouts take off could not be measured (Null shape): it was not compared with the other "
+    "pieces, and has an ID of its own.\n"
 )
 
 
@@ -566,6 +572,108 @@ class TestCutPieces(BentListCase):
         bom, cuts = self.lists(cut)
         self.assertEqual(self.rows(bom, 3, "BEFGHIJO"), [["1", "520.0", "45.0 <40", "0.0", "|_/", "Yes", "1", ""]])
         self.assertEqual(self.rows(cuts, 2, "CDEFGHI"), [["1", "520.0", "45.0 <40", "0.0", "|_/", "1", ""]])
+
+
+class TestWhatIsMeasured(BentListCase):
+    """What the cuts take off is measured with a boolean, 0.05 to 0.4 s per piece: only for the pieces it may tell
+    apart (T7e, L45)."""
+
+    def measured(self, *pieces):
+        """(the IDs of ``pieces``, the pieces whose cuts were measured to give them)."""
+        with mock.patch.object(populate_ids_module, "cut_moments", wraps=populate_ids_module.cut_moments) as measure:
+            ids = self.number(*pieces)
+        return ids, [call.args[0].Name for call in measure.call_args_list]
+
+    def drilled(self, length, along=0.0):
+        """A bent tube that starts with ``length`` mm straight, with a hole ``along`` mm further from its corner."""
+        hole = self.hole(self.bent([length, (100, 90, 0), 150]))
+        hole.OffsetAlong = hole.OffsetAlong.Value + along
+        self.doc.recompute()
+        return hole
+
+    def test_not_the_pieces_no_other_is_bent_as(self):
+        pieces = [self.drilled(length) for length in (100, 110, 120)]
+        self.assertEqual(self.measured(*pieces, self.bent([130, (100, 90, 0), 150])), (["1", "2", "3", "4"], []))
+
+    def test_each_of_the_others_once(self):
+        """Two equal ones, one with its hole elsewhere and one without a hole; another bent piece among them."""
+        pieces = [self.drilled(100), self.drilled(200), self.drilled(100), self.drilled(100, 5)]
+        ids, measured = self.measured(*pieces, self.bent([100, (100, 90, 0), 150]))
+        self.assertEqual(ids, ["1", "2", "1", "3", "4"])
+        self.assertEqual(sorted(measured), sorted(piece.Name for piece in (pieces[0], *pieces[2:])))
+
+    def test_the_first_of_a_group_is_the_one_compared(self):
+        """0.04 mm from each to the next: the tolerance is 0.05."""
+        self.assertEqual(self.number(*(self.drilled(200 + 0.04 * i) for i in range(4))), ["1", "1", "2", "2"])
+
+    def unmeasured(self, *failing):
+        """``cut_moments`` failing for the pieces ``failing``, as OCC does for some sound ones (L-T7e.2)."""
+        real = populate_ids_module.cut_moments
+
+        def measure(piece, bends):
+            if piece in failing:
+                raise ValueError("Null shape")
+            return real(piece, bends)
+
+        return mock.patch.object(populate_ids_module, "cut_moments", side_effect=measure)
+
+    def test_one_that_cannot_be_measured_is_named_once_and_is_of_no_group(self):
+        """Wherever it is in the list; the others are grouped as if it was not there."""
+        broken, *twins = [self.drilled(200) for _ in range(4)]
+        for pieces, ids in (((broken, *twins), "1222"), ((twins[0], broken, *twins[1:]), "1211")):
+            with (
+                self.subTest(ids=ids),
+                self.unmeasured(broken) as measure,
+                mock.patch.object(App.Console, "PrintWarning") as warning,
+            ):
+                self.assertEqual("".join(self.number(*pieces)), ids)
+                self.assertEqual([call.args[0] for call in measure.call_args_list].count(broken), 1)
+            warning.assert_called_once_with(UNMEASURED.format(broken.Label))
+
+    def test_two_that_cannot_be_measured_have_an_id_each(self):
+        twins = [self.drilled(200), self.drilled(200)]
+        with self.unmeasured(*twins), mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.number(*twins), ["1", "2"])
+        told = sorted(call.args[0] for call in warning.call_args_list)
+        self.assertEqual(told, [UNMEASURED.format(piece.Label) for piece in twins])
+
+    def test_one_with_no_other_like_it_needs_no_measure(self):
+        alone, other = self.drilled(100), self.drilled(200)
+        with self.unmeasured(alone), mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.number(alone, other), ["1", "2"])
+        warning.assert_not_called()
+
+    def test_small_holes_at_a_corner_of_the_face_never_stop_the_numbering(self):
+        """1 mm holes at a vertex: OCC gives no shape for what they take off, or a solid without volume (L-T7e.2)."""
+        cases = (
+            ("Null shape", [101.8708, (245.0379, 61.7937, 0), 197.0192], "Face12", "Vertex21"),
+            ("a solid without volume", [100, (100, 90, 0), 150], "Face12", "Vertex21"),
+            ("a solid without volume", [(500, 90, 0)], "Face15", "Vertex30"),
+        )
+        for reason, steps, face, vertex in cases:
+            with self.subTest(reason, bends=len(steps)):
+                twins = [make_drill_hole((self.bent(steps), face), vertex, doc=self.doc) for _ in range(2)]
+                for hole in twins:
+                    hole.Diameter = 1.0
+                other = self.bent(steps)
+                self.doc.recompute()
+                self.assertEqual([hole.getStatusString() for hole in twins], ["Valid"] * 2)
+                with mock.patch.object(App.Console, "PrintWarning") as warning:
+                    ids = self.number(other, *twins)
+                told = sorted(call.args[0] for call in warning.call_args_list)
+                if told:
+                    self.assertEqual(ids, ["1", "2", "3"])
+                    named = [UNMEASURED.format(hole.Label).replace("Null shape", reason) for hole in twins]
+                    self.assertEqual(told, sorted(named))
+                else:  # An OCC that measures them.
+                    self.assertEqual(ids, ["1", "2", "2"])
+
+    def test_one_in_error_with_no_other_like_it_is_still_named(self):
+        lost, sound = (self.cutout(self.bent([(radius, 90, 0)]), TestCutPieces.MIDDLE) for radius in (500, 500))
+        self.doc.removeObject(lost.Sketch.Name)
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.measured(lost, sound), (["1", "2"], []))
+        warning.assert_called_once_with(WARNING.format(lost.Label, f"{lost.Label}: its sketch is gone"))
 
 
 class TestSquareEnds(BentListCase):

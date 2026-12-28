@@ -401,7 +401,7 @@ class TestItFollows(NotchCase):
         side = (b - a).normalize()
         beam = self.bar(a - ahead * 40 - side * 100, b - ahead * 40 + side * 100, POST)
         body = u
-        for keep in ("Auto", "Start", None):
+        for keep in ("End", "Start", None):
             panel = NotchTaskPanel([(beam, ("",)), (body, ("",))])
             self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
             again = "" if keep else f"{u.Label} is already cut against this target"

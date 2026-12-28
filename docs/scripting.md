@@ -207,24 +207,27 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
 - Extend / Cut and Notch take any bent piece as the target, over one arc too, itself, what is made from it or a Link to
   it. A target face is a flat one: the side of a straight run or of a bend, or an end. The trim remembers it by its run
   and its place there, not by its name: it follows the path, the section, the offsets and the placement, and is in error
-  when its run is gone, as when the profile is put on other edges or on another sketch, or the face is curved ("... is not planar."). A bevel
+  when its run is gone, as when the profile is put on other edges or on another sketch, or the face is curved. A bevel
   added or removed at an end of the target together with a new section size may be that error too: pick the face again.
-  A whole target gives the first face the axis meets from the end that stays, not one of the leg that end is in; a
-  curved face of a bend before it is an error that asks for a flat face. A Notch cuts as into the straight or bent run
+  Extend / Cut takes it by one of those faces only: whole, it raises `ValueError`, "Extend / Cut: <target> is a bent
+  piece: select one of its flat faces as the target". That is the error of a trim whose face is gone or curved too, and
+  of one made while its target was straight. A straight bar holds the end it cut too (`KeepEnd`, set at the first recompute). The hidden property
+  `TargetPlace` keeps which face it is; setting `TrimmingBoundary` picks the face it names then. A Notch takes the whole
+  piece, and is in error when an end it cut is no longer cut, until the target is back or set again. It cuts as into the straight or bent run
   it meets, its gap all around the section along the path; of a body that goes from one leg to another, what is between
   them stays, and both ends are told as notched; across more than two legs it is an error. A gap that reaches the axis of a bend, or closes the space between two
   legs, is an error.
 - Notch takes the same pieces as the body as Extend / Cut does, and refuses the same ones, and a bent piece into
-  itself. Each end is taken along its own straight run: the one whose run the target crosses is notched; of both,
-  the one nearest the target, then end A. `KeepEnd` (`"Start"` for end A, `"End"` for end B) chooses while
-  the target crosses both: the legs of a U into one beam take one Notch over the other, `"End"` and `"Start"`. No
-  other run is cut. In error, with the last shape kept: an end in a bend, a closed path, a notch that reaches past the
-  straight run of its end (the message gives both lengths), a target that meets the piece away from those runs, and
-  one that does not meet it. What was said above of a trim over another cut holds for a notch under it.
+  itself. Each end is taken along its own straight run: the one whose run the target crosses is notched; of both, the
+  one nearest the target, then end A, or the other one when a Notch under it already cuts that one into the same target.
+  It holds that end as an Extend / Cut does (`KeepEnd`): a target that goes to the other end is an error, not another
+  cut. No other run is cut. In error too, with the last shape kept: an end in a bend, a closed path, a notch that
+  reaches past the straight run of its end (the message gives both lengths) and a target that does not meet that run.
+  What was said above of a trim over another cut holds for a notch under it.
 - With a bent piece as the body or the target, an Extend / Cut or a Notch that does not do what it is for is in error and
   keeps its last shape: its end does not finish on the target, gap included; another Extend / Cut under it already cuts
-  that end to that target (a second trim of a straight bar to a whole bent target needs the other `KeepEnd`); a
-  Notch leaves the piece as it was.
+  that end to that target; a Notch leaves the piece
+  as it was.
 - `make_drill_hole`, `make_cutout_sketch` and `make_extruded_cutout` take a bent piece, over one arc or several edges,
   on its flat faces: the sides of a straight run and the flat sides of a bend (see [Holes and cutouts](#holes-and-cutouts)).
 - The Interlocks refuse a bent piece for now, over one arc or several edges, itself or a Link to

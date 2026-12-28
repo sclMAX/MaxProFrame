@@ -1183,7 +1183,8 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Extend / Cut: the target face {} of {} is not planar.</source><translation>Extender / cortar: la cara destino {} de {} no es plana.</translation></message>
     <message><source>Extend / Cut: the target plane is parallel to the profile axis.</source><translation>Extender / cortar: el plano destino es paralelo al eje del perfil.</translation></message>
     <message><source>Extend / Cut: the profile axis crosses no face of {}.</source><translation>Extender / cortar: el eje del perfil no atraviesa ninguna cara de {}.</translation></message>
-    <message><source>Extend / Cut: the profile axis meets a curved face of {} first: select one of its flat faces.</source><translation>Extender / cortar: el eje del perfil se encuentra primero con una cara curva de {}: seleccioná una de sus caras planas.</translation></message>
+    <message><source>Extend / Cut: {} is a bent piece: select one of its flat faces as the target</source><translation>Extender / cortar: {} es una pieza curvada: seleccioná una de sus caras planas como destino</translation></message>
+    <message><source>Notch: {} no longer cuts {} at the same end: put it back, or select it again as the target to cut the profile as it is now</source><translation>Encastrar: {} ya no corta {} en el mismo extremo: volvé a ponerla donde estaba, o seleccionala de nuevo como destino para cortar el perfil como está ahora</translation></message>
     <message><source>{}: its end does not finish on the target: check the target, the gap and the cuts made before this one</source><translation>{}: su extremo no termina en el destino: revisá el destino, la separación y los cortes hechos antes de este</translation></message>
     <message><source>{}: {} already cuts that end to this target: choose the other end with Flip side, another target, or delete this cut</source><translation>{}: {} ya corta ese extremo contra este destino: elegí el otro extremo con Invertir lado u otro destino, o borrá este corte</translation></message>
     <message><source>{}: this cut leaves it as it was: check its target, its gap and the end it cuts</source><translation>{}: este corte lo deja como estaba: revisá su destino, su separación y el extremo que corta</translation></message>
@@ -1389,6 +1390,12 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
 </source><translation>{}: esta pieza está en error ({}): su longitud, sus cortes y sus curvas acá son los de su último recálculo válido, o 0.
 </translation></message>
+    <message>
+        <source>{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.
+</source>
+        <translation>{}: no se pudo medir lo que quitan sus agujeros y calados ({}): no se comparó con las demás piezas y tiene un ID propio.
+</translation>
+    </message>
     <message><source>Create BOM</source><translation>Crear lista de materiales</translation></message>
     <message><source>BOM</source><translation>Lista de materiales</translation></message>
     <message><source>BOM Name</source><translation>Nombre de la lista de materiales</translation></message>

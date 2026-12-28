@@ -80,7 +80,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=f768e1c [x]
   - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46), in branch feat/bent-cutouts.
     commit=b51149d and the commits after it [x]
-  - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
+  - T7e describe, docs and translations after T6. commit=
+    - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=c00d35a [x]
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
@@ -518,6 +519,27 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
   544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
   the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
+- L-T7e.1 (Populate IDs time, on b69870c; seconds for 400 pieces in 26.3 / 1.1.4). One cause: cut_moments, a boolean per
+  bent piece with cuts, over 80% of the time. Straight pieces and bent ones without cuts take 0.6 to 2.4 s, and comparing
+  each piece with all the groups about 1 s: nothing to change there. Bent tube with a hole: 16.6 / 27.9 all different,
+  18.3 / 27.2 all equal, 18.8 / 33.6 equal but for the place of the hole. Round pipe with a hole in its bend: 131 / 177
+  and 49.7 / 59.8.
+  - A, done: measure only what a piece of the same family, material, size and bends is compared by. All different: 1.2 / 1.0
+    the tube and 1.0 / 0.9 the pipe; the rest as before. Real cutouts on bent tubes, all different: 19.4 to 1.3 in 26.3
+    and 31.3 to 1.2 in 1.1.4. The rule does not change, so the IDs do not either.
+  - B, discarded by the Orquestador: before the boolean, take as equal two finished pieces whose vertices and edges are
+    within 0.0001 mm. All equal: 4.4 / 3.5 the tube and 17 / 19 the pipe; but 27.9 / 39.7 with the hole in another place, and
+    a second rule to keep.
+- L-T7e.2 (gentle-ai-verify on c00d35a): the same groups, order and warnings as main on 2840 lists in 26.3. One difference,
+  accepted by the Orquestador: OCC gives no shape for the boolean of some sound pieces (1 of 52 holes at random: diameter 1
+  at a vertex of the face), and that stopped Populate IDs with "Null shape", without a name or an ID. Now it only does when
+  another piece matches that one. After it, on branch fix/populate-ids-unmeasured: the piece is named once on the
+  console, with the reason, is of no group and has an ID of its own, and the others are grouped as if it was not there.
+  The BOM and the cut list do not measure cuts.
+- L-T7e.3 (gentle-ai-verify on b6e6688): OCC may also give a solid without volume (19 of 333 holes of 1 mm at a vertex, and
+  12 without a shape), which stopped the numbering with "float division by zero"; it is one more piece that cannot be
+  measured now. 1500 random lists right on 26.3 and 1.1.4. Left: for such holes OCC can also give an absurd solid (50014 mm3
+  for a hole of 1 mm), as before.
 - L63 (2026-12-27, PR #264, merged as 43a717a): an Extend / Cut of a bent piece moved to its other leg, Valid, when it was
   edited to another beam or its target was turned; found by the second verifier of T6b, confirmed in main (#249) by the
   session of E2. A first fix that took the other end by itself when its own could not reach was refused by a verifier with
@@ -535,6 +557,23 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   An end that is on its target already is taken. The face of a bent target goes by the source object of its path too:
   another sketch is an error, a line deleted beside the path is not. FreeCAD renaming a face while objects are recomputed
   one by one is no new choice of the user, for straight targets too. Native review approved, its four notes settled.
+- L65 (T6b, third gentle-ai-verify, on ff08816; stopped by the brake rule and decided with the Orquestador): 512 changes of
+  the target, 310 holes and cutouts over and under, 278 rounded paths and 345 records of straight pieces right, but two
+  wrong pieces stay Valid. B1: a straight bar to a WHOLE bent target jumps to the other leg when the legs move apart
+  (0 to 300 becomes 20 to 320), KeepEnd set or not; by a face it follows. B2: a trim in error because the run of its face is
+  gone is Valid on another face after redo, or saved and opened: the face remembered is not in the document. Decision:
+  Extend / Cut to a bent piece takes a flat face only, by panel and script; whole is refused with what to pick (main refuses
+  every bent target today; it can be widened later). What picked a face or a leg of a whole target goes away. The run and
+  place of the face are kept in a hidden property of the trim, as PathRuns: opened, undone or redone and not the same, it
+  is an error. Notch keeps the whole piece; B1 and B2 are tried there too, and refused where they happen. One more
+  verifier, on this only: if the family comes back, #259 stays a draft for the user.
+- L66 (T6b after L65, gentle-ai-worker): whole_bent_problem refuses a whole bent target of Extend / Cut; what chose a face
+  or a leg is gone and that code is main's again. TargetPlace, a hidden property of the trims to bent targets only, keeps the
+  object of the path, the run and place of the face, and the end cut: saved, undone and copied with the trim. A straight bar
+  to a leg's face could move to its other end too once the target passed its middle: it holds its end now. B1 and B2 did
+  happen in Notch, Valid: an end it had cut and no longer cuts is an error, until the target is back or picked again. RED 11
+  failures; GREEN 524 tests on stable and on 26.3. A Notch to a straight target that is bent later keeps no end until its
+  first recompute.
 - L61 (T6c, gentle-ai-worker): a Notch of a bent body cuts its end run as a straight bar; the solid it takes off is kept in
   the hidden property BentNotches, beside BentMiters, in the frame of its end, and later trims, the lists and copies read
   it. The end whose straight run the target crosses is notched; KeepEnd chooses when both are crossed. A notch that leaves
@@ -550,3 +589,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   apart in two solids. Left: IDs of notches that differ by less than 0.5 % in volume; a target that also crosses the bend
   beside the notch (documented); a second Notch by script on Auto repeats the same end; after undo of KeepEnd describe
   names the end of the last recompute until the next one.
+- L67 (T6c, joined with L65 and L66): a Notch of a bent body holds the end it cut (KeepEnd), as Extend / Cut does since #264:
+  its target gone to the other leg was a Valid piece notched there. By script a second one into the same target takes the
+  other leg. Found on the way, in main since #264: a trimmed bent piece left with one straight edge that runs the other way
+  kept a stub (30 mm for 170), Valid: once it is straight the trim chooses its end again.

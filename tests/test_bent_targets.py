@@ -42,6 +42,18 @@ class TargetCase(TrimCase):
         ]  # fmt: skip
         return name
 
+    def face_at(self, piece, at, way):
+        """The name of the flat face of ``piece`` that looks along ``way`` and is at the point ``at``."""
+        faces = [
+            (face.distToShape(Part.Vertex(at))[0], f"Face{i}", face) for i, face in enumerate(piece.Shape.Faces, 1)
+        ]
+        faces = [
+            (gap, name) for gap, name, face in faces if face.findPlane() and face.normalAt(0, 0).isEqual(way, 1e-6)
+        ]
+        gap, name = min(faces)
+        self.assertLess(gap, 1e-3)
+        return name
+
     def toward(self, center, normal, near=30, section=SHARP):
         """A bar that comes to ``center`` askew, against ``normal``, ``near`` mm short of it."""
         way = (normal + normal.cross(App.Vector(0.3, 0.2, 1)).normalize() * 0.3).normalize()
@@ -91,7 +103,7 @@ class TestAFace(TargetCase):
         bent = self.bent(FLAT)
         name = next(f"Face{i}" for i, f in enumerate(bent.Shape.Faces, 1) if f.Area > 500 and f.findPlane() is None)
         trim = make_extend_cut_profile(self.bar(Z * 300, Z * 400), (bent, name))
-        self.assert_fails(trim, f"the target face {name} of {bent.Label} is not planar")
+        self.assert_fails(trim, f"{bent.Label} is a bent piece: select one of its flat faces")
         panel = ExtendCutTaskPanel([(bent, (name,))])
         self.addCleanup(panel.reject)
         self.assertEqual(panel.form.message_label.text(), f"{bent.Label}: {name} is not a planar face")
@@ -179,7 +191,7 @@ class TestItFollows(TargetCase):
         name = pairs[0][0].TrimmingBoundary[0][1][0]
         for size, renamed in ((46, name), (50, f"Face{int(name[4:]) + 12}"), (54, f"?{name}")):
             # As FreeCAD names it: twelve faces later is the wall inside the tube there.
-            with mock.patch.object(trimmed_profile, "take_target_face"):
+            with mock.patch.object(trimmed_profile, "pick_target"):
                 pairs[0][0].TrimmingBoundary = [(bent, (renamed,))]
             for piece in (bent, *welded):
                 piece.ProfileWidth = piece.ProfileHeight = size
@@ -202,7 +214,7 @@ class TestItFollows(TargetCase):
                 if edges is names:
                     self.assertEqual(trim.getStatusString(), "Valid")
                 else:
-                    self.assert_fails(trim, f"of {bent.Label} is not planar")
+                    self.assert_fails(trim, f"{bent.Label} is a bent piece: select one of its flat faces")
                 self.assertAlmostEqual(trim.Shape.Volume, volume, places=3)
 
     def test_an_end_of_the_target_that_gets_or_loses_a_bevel(self):
@@ -225,7 +237,9 @@ class TestItFollows(TargetCase):
             for index, (trim, (normal, center)) in enumerate(zip(trims, sides())):
                 with self.subTest(bevel=bevel, width=width, side=index):
                     if both and not trim.isValid():
-                        self.assertIn(f"of {bent.Label} is not planar", trim.getStatusString())
+                        self.assertIn(
+                            f"{bent.Label} is a bent piece: select one of its flat faces", trim.getStatusString()
+                        )
                         continue
                     self.assertEqual(trim.getStatusString(), "Valid")
                     flat = [(face.CenterOfMass, face.normalAt(0, 0)) for face in trim.Shape.Faces if face.findPlane()]
@@ -272,61 +286,56 @@ class TestItFollows(TargetCase):
                 ):
                     self.follow(bent, edges)
                     for trim, length in list(zip(trims, lengths))[:gone]:
-                        self.assert_fails(trim, f"of {bent.Label} is not planar")
+                        self.assert_fails(trim, f"{bent.Label} is a bent piece: select one of its flat faces")
                     for trim, length in list(zip(trims, lengths))[gone:]:
                         self.assertEqual(trim.getStatusString(), "Valid")
                         self.assertAlmostEqual(trim.Length.Value, length, places=4)
 
 
 class TestAWholePiece(TargetCase):
-    def test_the_first_face_from_the_kept_end(self):
-        """A straight run, the flat side of a bend, and the two legs of a U, from outside, across and between them."""
+    def test_it_is_refused(self):
+        """Itself, over one arc, what is made from it and a Link to it; nothing is made. By its face, each one is taken."""
+        keep_auto_preview(self, False)
+        bent, arc = self.bent(FLAT, SHARP), self.bent([(300, 40, 0)], SHARP)
+        trim, link = self.trim(bent, self.wall_at(bent, 0, -30)), self.doc.addObject("App::Link", "Copy")
+        link.LinkedObject = bent
+        self.doc.recompute()
+        name, center, normal = self.side(bent, Z)
+        bar = self.toward(center, normal)
+        count = len(self.doc.Objects)
+        for target in (bent, arc, trim, link):
+            message = f"Extend / Cut: {target.Label} is a bent piece: select one of its flat faces as the target"
+            for faces in ((), "", ("",)):
+                with self.assertRaises(ValueError) as caught:
+                    make_extend_cut_profile(bar, (target, faces))
+                self.assertEqual(str(caught.exception), message)
+            panel = ExtendCutTaskPanel([(target, ("",)), (bar, ("",))])  # From the tree.
+            self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+            self.assertIn(message, panel.form.message_label.text())
+            self.assertIsNone(panel.target)
+            panel.addSelection(self.doc.Name, target, self.side(target, Z)[0], None)  # A click in the 3D view.
+            self.assertEqual(panel.target, (target, (self.side(target, Z)[0],)))
+            panel.reject()
+        self.assertEqual(len(self.doc.Objects), count)
+
+    def test_a_straight_target_that_is_bent_later(self):
+        """Linked whole, the trim is in error and keeps its shape; picked by a face, it is taken."""
+        keep_auto_preview(self, False)
         path = self.route(U)
-        bent, welded = self.modes(path, SHARP)
-        near, bend, far = welded[0], welded[1], welded[-1]
-        a, b = (piece.Shape.BoundBox.Center for piece in (near, far))
-        rib = self.side(bend, Z)[1]
-        way = (b - a).normalize()
-        self.assertGreater((b - a).Length, 150)
-        for name, start, end, piece in (
-            ("a run", a + Z * 200, a + Z * 40, near),
-            ("a bend", rib + Z * 200, rib + Z * 40, bend),
-            ("both legs", a - way * 300, b + way * 100, near),
-            ("both legs, the other way", b + way * 300, a - way * 100, far),
-            ("the leg behind is not met", a + way * 60, b - way * 30, far),
-            ("from leg to leg", a, b, far),
-            ("from leg to leg, the other way", b, a, near),
-        ):
-            with self.subTest(name):
-                bar = self.bar(start, end)
-                expected = self.trim(bar, (piece, self.side(piece, (start - end).normalize())[0]), 1.0, "Start")
-                self.same(self.trim(bar, (bent, ()), 1.0).Shape, expected.Shape)
-        bar = self.bar(a - way * 300, b + way * 100)
-        flipped = self.trim(bar, (bent, ()), keep="End")
-        self.same(flipped.Shape, self.trim(bar, (far, ()), keep="End").Shape)
-
-    def test_a_curved_face_in_the_way_is_refused(self):
-        """Not the leg behind the bend."""
-        bent = self.bent(U)
-        box = bent.Shape.BoundBox
-        middle = App.Vector(box.XMax - 60 + 60 * 0.6, 60 - 60 * 0.8, 0)
-        out = App.Vector(0.6, -0.8, 0)
-        trim = make_extend_cut_profile(self.bar(middle + out * 250, middle + out * 60), (bent, ()))
-        self.assert_fails(trim, f"the profile axis meets a curved face of {bent.Label} first: select one of its flat")
-
-    def test_from_a_bend_of_its_own_leg(self):
-        """R3-004: a bar whose kept end is in a bend, or where one starts, goes out through its curved side."""
-        bent, welded = self.modes(self.route(U), SHARP)
-        far = max(welded, key=lambda piece: piece.Shape.BoundBox.YMax)
-        for start, end in (
-            (App.Vector(150 + 60 * 0.6, 60 - 60 * 0.8, 0), App.Vector(100, 220, 0)),
-            (App.Vector(150, 0, 0), App.Vector(150, 220, 0)),
-            (App.Vector(150, 0, 0), App.Vector(150, 190, 0)),
-        ):
-            with self.subTest(start=tuple(start), end=tuple(end)):
-                bar = self.bar(start, end, {"family": "Round Bar", "dims": {"height": 12.0}})
-                expected = self.trim(bar, (far, self.side(far, -Y)[0]))
-                self.same(self.trim(bar, (bent, ())).Shape, expected.Shape)
+        bent, target = self.bent(U, SHARP), self.pieces(path, False, SHARP)[0]
+        center = target.Shape.BoundBox.Center
+        trim = self.trim(self.toward(center + Z * 20, Z), (target, ()))
+        self.assertNotIn(trimmed_profile.TARGET_PLACE, trim.PropertiesList)
+        volume = trim.Shape.Volume
+        target.Target, target.AttachmentSupport = (path, bent.Target[1]), [(path, bent.Target[1][0])]
+        self.assert_fails(trim, f"{target.Label} is a bent piece: select one of its flat faces as the target")
+        self.assertEqual(trim.Shape.Volume, volume)
+        panel = ExtendCutTaskPanel(edited=trim)
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        self.assertFalse(panel.accept())
+        panel.set_target(target, (self.face_at(target, center + Z * 20, Z),))
+        self.assertTrue(panel.accept(), panel._error)
+        self.assertEqual(trim.getStatusString(), "Valid")
 
     def test_an_arc_alone_a_link_and_a_moved_part(self):
         arc = self.bent([(300, 40, 0)], SHARP)
@@ -334,16 +343,13 @@ class TestAWholePiece(TargetCase):
         bar = self.toward(center, normal, -30)
         plain = self.trim(bar, (arc, name))
         self.assertAlmostEqual(plain.Shape.distToShape(arc.Shape)[0], 0, places=5)
-        self.same(self.trim(bar, (arc, ())).Shape, plain.Shape)
         self.assertAlmostEqual(self.notch(bar, arc, 2.0).Shape.distToShape(arc.Shape)[0], 2, places=5)
         link = self.doc.addObject("App::Link", "Copy")
         link.LinkedObject = arc
         link.Placement = App.Placement(Z * -15, App.Rotation()).multiply(arc.Placement)
         self.doc.recompute()
-        trims = [self.trim(bar, (link, face)) for face in (name, ())]
-        gap = self.notch(bar, link, 2.0)
-        for trim in trims:
-            self.assertGreater(abs(trim.Length.Value - plain.Length.Value), 14)
+        trim, gap = self.trim(bar, (link, name)), self.notch(bar, link, 2.0)
+        self.assertGreater(abs(trim.Length.Value - plain.Length.Value), 14)
         self.assertAlmostEqual(gap.Shape.distToShape(link.Shape)[0], 2, places=5)
         # One that no trim links yet, or they would go into the Part with it.
         arc, part = self.bent([(300, 40, 0)], SHARP), self.doc.addObject("App::Part", "Part")
@@ -352,8 +358,7 @@ class TestAWholePiece(TargetCase):
         part.Placement = App.Placement(Z * -15, App.Rotation())
         self.doc.recompute()
         inside = self.trim(bar, (arc, name))
-        self.same(inside.Shape, trims[0].Shape)
-        self.same(self.trim(bar, (arc, ())).Shape, trims[0].Shape)
+        self.same(inside.Shape, trim.Shape)
         self.same(self.notch(bar, arc, 2.0).Shape, gap.Shape)
 
 
@@ -422,38 +427,29 @@ class TestTools(TargetCase):
         self.assertTrue(panel.accept(), panel._error)
         (trim,) = [obj for obj in self.doc.Objects if getattr(obj, "TrimmedBody", None) == bar]
         self.same(trim.Shape, self.trim(bar, (bent, name)).Shape)
-        whole = ExtendCutTaskPanel([(bent, ("",))])
-        self.addCleanup(whole.reject)
-        self.assertEqual((whole.form.message_label.text(), whole.target), ("", (bent, ())))
         notch = NotchTaskPanel([(bent, (name,)), (bar, ("",))])
         self.addCleanup(lambda: notch._closed or notch.reject())
         self.assertEqual((notch.form.message_label.text(), notch.target), ("", (bent, ())))
 
     def test_the_panel_cuts_a_rung_to_both_legs(self):
-        """F1: of a straight piece too, the end cut is what counts, by the face of each leg or by the whole piece."""
+        """F1: each leg of the target by its face; one of them twice is refused."""
         keep_auto_preview(self, False)
         bent, welded = self.modes(self.route(U), SHARP)
         a, b = (welded[at].Shape.BoundBox.Center for at in (0, -1))
         names = [self.like(bent, *self.side(welded[at], way)[1:]) for at, way in ((0, b - a), (-1, a - b))]
-        length = (b - a).Length - 40
-        for picks in (names, ["", ""]):
-            with self.subTest(picks=picks):
-                body = rung = self.bar(a, b)
-                for pick in (*picks, None):
-                    panel = ExtendCutTaskPanel([(bent, (pick or picks[0],)), (body, ("",))])
-                    self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
-                    again = "" if pick is not None else f"{rung.Label} is already cut against this target"
-                    self.assertEqual(panel.form.message_label.text(), again)
-                    if pick is not None:
-                        self.assertTrue(panel.accept(), panel._error)
-                        body = next(obj for obj in self.doc.Objects if getattr(obj, "TrimmedBody", None) == body)
-                self.assertAlmostEqual(body.Length.Value, length, places=4)
-        # A bar through both legs: nothing is left past the first face for a second cut.
-        way = (b - a).normalize()
-        body = self.trim(self.bar(a - way * 300, b + way * 100), (bent, ()))
-        panel = ExtendCutTaskPanel([(bent, ("",)), (body, ("",))])
-        self.addCleanup(panel.reject)
-        self.assertIn("is already cut against this target", panel.form.message_label.text())
+        body = rung = self.bar(a, b)
+        for pick, again in (
+            (names[0], ""),
+            (names[1], ""),
+            (names[0], f"{rung.Label} is already cut against this target"),
+        ):
+            panel = ExtendCutTaskPanel([(bent, (pick,)), (body, ("",))])
+            self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+            self.assertEqual(panel.form.message_label.text(), again)
+            if not again:
+                self.assertTrue(panel.accept(), panel._error)
+                body = next(obj for obj in self.doc.Objects if getattr(obj, "TrimmedBody", None) == body)
+        self.assertAlmostEqual(body.Length.Value, (b - a).Length - 40, places=4)
 
     def test_the_work_grows_with_the_pieces(self):
         read = Profile.bent_parts

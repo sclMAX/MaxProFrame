@@ -19,8 +19,8 @@ Model welded frames from catalog profiles: a path sketch, one profile per edge, 
    Edges may be straight or open circular arcs. Straight edges and arcs joined tangent make one bent piece, a single
    profile over all of them; `"one_piece": false` makes one profile per edge instead, to weld. The result's `warnings`
    say where a sharp corner, a fork or edges that nearly join split a bent path. A bent piece
-   is mitered, notched, and extended or cut, at its straight ends, and is a target of `extend_cut` (a flat face, or the whole
-   piece) and `notch`; the other cuts refuse it for now.
+   is mitered, notched, and extended or cut, at its straight ends, and is a target of `extend_cut` (by one of its
+   flat faces) and `notch` (whole); the other cuts refuse it for now.
 4. **Miter every corner.** One `maxproframe.end_miter` per piece, with the pieces it meets as `trimming_boundary`:
    at a frame corner, its two neighbours. Boundaries are the profiles, not their miters. The result,
    `<piece>_Mt`, is now the piece: describe it and list it in the BOM. A T joint takes `maxproframe.notch` or

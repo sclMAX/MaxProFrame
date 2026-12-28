@@ -1,6 +1,10 @@
 """A bent target met from leg to leg (curved profiles T6b, S8, S4): the findings of its verification."""
 
+import os
+import shutil
+import tempfile
 import unittest
+from unittest import mock
 
 import FreeCAD as App
 import Part
@@ -10,10 +14,10 @@ from test_bent_cut_list import PIPE
 from test_bent_targets import TargetCase
 from test_profile_chain import ANGLE, FRAME, arc, line
 
-from freecad.maxproframe import profile_factory
+from freecad.maxproframe import profile_factory, trimmed_profile
 from freecad.maxproframe._utils import recompute_frame_objects
 from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_extend_cut_profile
-from freecad.maxproframe.create_notch_tool import make_notch_profile
+from freecad.maxproframe.create_notch_tool import NotchTaskPanel, make_notch_profile
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.describe import describe
 
@@ -27,19 +31,14 @@ RUNS = (line(0, 0, 300, 0), arc(300, 100, 100, -90, 0), line(400, 100, 400, 300)
         arc(300, 300, 100, 0, 90), line(300, 400, 0, 400))  # fmt: skip
 
 
-class TestFromLegToLeg(TargetCase):
-    def test_from_a_joint_of_two_runs(self):
-        """In the middle of the longest side of a closed piece, where it is joined, and where a side is drawn as two
-        edges: both runs are the leg the kept end is in."""
-        low, high = App.Vector(250, 0, 0), App.Vector(250, 300, 0)
-        split = [200, 100, (60, 90, 0), 200, (60, 90, 0), 300]
-        for path, start, end, other in ((self.sketch(FRAME), high, low, 0), (self.route(split), A, B, 5)):
-            with self.subTest(start=tuple(start)):
-                bent, welded = self.modes(path, SHARP)
-                bar, name = self.bar(start, end, ROD), f"Edge{other + 1}"
-                (leg,) = [piece for piece in welded if piece.Target[1] == [name]]
-                self.same(self.trim(bar, (bent, ())).Shape, self.trim(bar, (leg, ())).Shape)
+class RungCase(TargetCase):
+    def rung(self, bar, bent):
+        """The trims of ``bar`` to the inner faces of the legs of ``bent`` (WIDE), the one at y = 0 first."""
+        low = self.trim(bar, (bent, self.face_at(bent, V(150, 20, 0), V(0, 1, 0))))
+        return low, self.trim(low, (bent, self.face_at(bent, V(150, 300, 0), V(0, -1, 0))))
 
+
+class TestFromLegToLeg(TargetCase):
     def test_notched_from_where_the_bends_start(self):
         """The bar ends at the joints of the straights and the bends, as drawn from vertex to vertex of the path."""
         for tilt in ("flat", "skew"):
@@ -59,7 +58,6 @@ class TestFromLegToLeg(TargetCase):
                 near, far = (first, last) if (start - first.Shape.BoundBox.Center).Length < 200 else (last, first)
                 bar = self.bar(start, end, ROD)
                 with self.subTest(section=section["family"], start=tuple(start)):
-                    self.same(self.trim(bar, (bent, ())).Shape, self.trim(bar, (far, ())).Shape)
                     self.same(self.notch(bar, bent).Shape, self.notch(self.notch(bar, near), far).Shape)
 
     def test_both_notched_ends_are_told(self):
@@ -74,7 +72,7 @@ class TestFromLegToLeg(TargetCase):
         self.assertEqual(*self.number(whole, pieces))
 
 
-class TestEachLegKeepsItsCut(TargetCase):
+class TestEachLegKeepsItsCut(RungCase):
     def beam_over(self, u, out):
         (a, aa), (b, ab) = self.tips(u)
         pa, pb = a + aa * out, b + ab * out
@@ -135,8 +133,46 @@ class TestEachLegKeepsItsCut(TargetCase):
         bent.AttachmentSupport = [(second, other.Target[1][0])]
         self.doc.recompute()
         self.assertEqual(bent.getStatusString(), "Valid")
-        self.assertIn("is not planar", trim.getStatusString())
+        self.assertIn("select one of its flat faces", trim.getStatusString())
         self.assertAlmostEqual(trim.Length.Value, length, places=4)
+
+    def test_a_trim_that_keeps_no_face(self):
+        """Its target was straight when it was saved: it says what to do, and does not take the face its name is of now."""
+        bent = self.bent(U, SHARP)
+        trim = self.side_trim(bent, V(75, 20, 0), V(0, 1, 0))
+        length, link = trim.Length.Value, trim.TrimmingBoundary[0]
+        trim.removeProperty("TargetPlace")
+        trim.touch()
+        self.assert_fails(trim, f"{bent.Label} is a bent piece: select one of its flat faces as the target")
+        self.assertEqual(trim.Length.Value, length)
+        panel = ExtendCutTaskPanel(edited=trim)
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        panel.set_target(*link)
+        self.assertTrue(panel.accept(), panel._error)
+        self.assertEqual((trim.getStatusString(), trim.Length.Value), ("Valid", length))
+
+    def test_another_sketch_in_another_file(self):
+        """The edges of both have the same names."""
+        here, folder = self.doc, tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        here.saveAs(os.path.join(folder, "here.FCStd"))
+        self.doc = App.newDocument("There")
+        self.addCleanup(App.closeDocument, self.doc.Name)
+        self.doc.saveAs(os.path.join(folder, "there.FCStd"))
+        bent, other = (self.make(self.sketch(runs), SHARP) for runs in (RUNS, RUNS[::-1]))
+        self.doc = here
+        link = here.addObject("App::Link", "Copy")
+        link.LinkedObject = bent
+        here.recompute()
+        trim = self.side_trim(link, V(150, 380, 0), V(0, -1, 0))
+        length = trim.Length.Value
+        bent.Target = (other.Target[0], list(other.Target[1]))
+        bent.AttachmentSupport = [(other.Target[0], other.Target[1][0])]
+        bent.Document.recompute()
+        self.assertEqual(bent.getStatusString(), "Valid")
+        trim.touch()
+        self.assert_fails(trim, "select one of its flat faces")
+        self.assertEqual(trim.Length.Value, length)
 
     def test_a_bar_over_three_passes(self):  # B4
         bent = self.bent([300, (60, 180, 0), 300, (60, 180, 180), 300], SHARP)
@@ -153,8 +189,9 @@ class TestEachLegKeepsItsCut(TargetCase):
     def test_the_panel_tells_a_side_flipped_of_a_rung(self):
         rung = self.bar(V(150, 0, 0), V(150, 320, 0), ROD)
         bent = self.bent(WIDE, SHARP)
-        both = self.trim(self.trim(rung, (bent, ())), (bent, ()), keep="End")
-        for trim, flipped in ((both, True), (both.TrimmedBody, False)):
+        low, both = self.rung(rung, bent)
+        crossed = self.trim(rung, (bent, self.face_at(bent, V(150, 20, 0), V(0, 1, 0))), keep="Start")
+        for trim, flipped in ((both, False), (low, False), (crossed, True)):
             panel = ExtendCutTaskPanel(edited=trim)
             self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
             self.assertEqual("flipped" in panel.form.profiles_list.item(0).text(), flipped)
@@ -178,15 +215,6 @@ class TestEachLegKeepsItsCut(TargetCase):
             self.doc.recompute()
             if first.isValid() and both.isValid():
                 self.assertEqual((self.cut_at(first), self.cut_at(both)), ([1, 0], [1, 1]))
-
-    def test_a_rung_cut_twice_by_script(self):  # B6: an error, not the first cut again
-        bent = self.bent(WIDE, SHARP)
-        first = self.trim(self.bar(V(150, 0, 0), V(150, 320, 0), ROD), (bent, ()))
-        again = make_extend_cut_profile(first, (bent, ()))
-        self.assert_fails(again, f"{first.Label} already cuts that end to this target")
-        again.KeepEnd = "End"
-        self.doc.recompute()
-        self.assertEqual((again.getStatusString(), round(again.Length.Value, 4)), ("Valid", 280))
 
     def test_a_line_deleted_in_the_sketch_of_a_closed_piece(self):  # B7
         sketch = self.sketch((line(-500, 0, -400, 0), *FRAME))
@@ -235,11 +263,10 @@ class TestEachLegKeepsItsCut(TargetCase):
         keep_auto_preview(self, False)
         bent, same = self.bent(WIDE, SHARP), self.bent(WIDE, SHARP)
         rung = self.bar(V(150, 0, 0), V(150, 320, 0), ROD)
-        first = self.trim(rung, (bent, ()))
-        both = self.trim(first, (bent, ()), keep="End")
+        first, both = self.rung(rung, bent)
         for trim in (both, first):
             edit = ExtendCutTaskPanel(edited=trim)
-            edit.set_target(same, ("",))
+            edit.set_target(same, trim.TrimmingBoundary[0][1])
             self.assertTrue(edit.accept(), edit._error)
             self.assertEqual((both.getStatusString(), round(both.Length.Value, 4)), ("Valid", 280))
 
@@ -278,6 +305,244 @@ class TestEachLegKeepsItsCut(TargetCase):
             self.doc.recompute()
             self.assertEqual([trim.getStatusString() for trim in trims], ["Valid"] * 4)
             self.assertEqual([round(trim.Length.Value, 4) for trim in trims], lengths)
+
+
+class Held(RungCase):
+    """A straight bar between the legs of a bent piece that changes."""
+
+    def setUp(self):
+        super().setUp()
+        self.doc.UndoMode = 1
+        keep_auto_preview(self, False)
+        self.piece = self.bent(WIDE, SHARP)
+
+    def path(self, span, at=0, legs=300):
+        """The legs ``span`` mm apart, the first one at y = ``at``."""
+        place = App.Placement(V(0, at, 0), App.Rotation())
+        edges = self.route([legs, (60, 90, 0), span - 120, (60, 90, 0), legs], place).Shape.Edges
+        self.piece.Target[0].Shape = Part.Wire([e.Curve.toShape(e.FirstParameter, e.LastParameter) for e in edges])
+        self.doc.recompute()
+        self.assertEqual(self.piece.getStatusString(), "Valid")
+
+    def edges(self, names):
+        self.doc.openTransaction("edges")
+        self.piece.Target, self.piece.AttachmentSupport = (self.piece.Target[0], names), [
+            (self.piece.Target[0], names[0])
+        ]
+        self.doc.recompute()
+        self.doc.commitTransaction()
+        self.assertEqual(self.piece.getStatusString(), "Valid")
+
+    def span(self, trim):
+        """Where the bar goes from and to along Y."""
+        self.assertEqual(trim.getStatusString(), "Valid")
+        box = trim.Shape.optimalBoundingBox(False)
+        return round(box.YMin, 3) + 0.0, round(box.YMax, 3) + 0.0
+
+    def reopen(self, *trims):
+        folder, names = tempfile.mkdtemp(), [obj.Name for obj in (self.piece, *trims)]
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.doc.saveAs(os.path.join(folder, "held.FCStd"))
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(os.path.join(folder, "held.FCStd"))
+        self.addCleanup(lambda name: name in App.listDocuments() and App.closeDocument(name), self.doc.Name)
+        self.piece, *trims = [self.doc.getObject(name) for name in names]
+        for trim in trims:
+            trim.touch()
+        self.doc.recompute()
+        return trims
+
+
+class TestTheEndThatStays(Held):
+    def test_a_rung_follows_its_legs(self):
+        _, both = self.rung(self.bar(V(150, 0, 0), V(150, 320, 0), SHARP), self.piece)
+        self.assertEqual(self.span(both), (20, 300))
+        # Wider either way, bent more, and past the middle of the bar, where the other end is the nearest one.
+        for span, at, legs in ((380, 0, 300), (380, -60, 300), (320, 0, 240), (320, 200, 300), (320, -200, 300)):
+            self.path(span, at, legs)
+            self.assertEqual(self.span(both), (at + 20, at + span - 20))
+        (both,) = self.reopen(both)
+        self.assertEqual(self.span(both), (-180, 100))
+
+    def test_one_cut_never_goes_to_the_other_end(self):
+        bar = self.bar(V(150, 0, 0), V(150, 320, 0), SHARP)
+        places = ((V(150, 20, 0), V(0, 1, 0)), (V(150, 300, 0), V(0, -1, 0)))
+        low, high = (self.trim(bar, (self.piece, self.face_at(self.piece, *place))) for place in places)
+        self.path(320, 200)
+        self.assertEqual((self.span(low), self.span(high)), ((220, 320), (0, 500)))
+        self.path(320, 400)
+        self.assert_fails(low, "its end does not finish on the target")
+        self.path(320, -330)
+        self.assert_fails(high, "its end does not finish on the target")
+        self.path(320)
+        self.assertEqual((self.span(low), self.span(high)), ((20, 320), (0, 300)))
+
+
+class TestARunThatIsGone(Held):
+    """In error, a trim never takes the face its old name is of now."""
+
+    def in_error(self):
+        bar = self.bar(V(150, 90, 0), V(150, 260, 0), ROD)
+        trim = self.trim(bar, (self.piece, self.face_at(self.piece, V(150, 300, 0), V(0, -1, 0))))
+        self.assertEqual(self.span(trim), (90, 300))
+        self.names = self.piece.Target[1]
+        self.edges(self.names[:3] if self.piece.Placement.Base.y < 100 else self.names[2:])
+        self.assertFalse(trim.isValid())
+        return trim
+
+    def assert_gone(self, trim, message="select one of its flat faces"):
+        """Until its run is back."""
+        trim.touch()
+        self.assert_fails(trim, message)
+        self.edges(self.names)
+        self.assertEqual(self.span(trim), (90, 300))
+
+    def test_undone_and_redone(self):
+        trim = self.in_error()
+        for step in (self.doc.undo, self.doc.redo):
+            step()
+            self.doc.recompute()
+        self.assert_gone(trim)
+
+    def test_saved_and_opened(self):
+        self.assert_gone(*self.reopen(self.in_error()))
+
+    def test_copied(self):
+        """With what it is made from: told by the copy of the path; in error as the first one, or as Valid."""
+        trim = self.in_error()
+        for valid in (False, True):
+            if valid:
+                self.edges(self.names)
+            names = {obj.Name for obj in self.doc.Objects}
+            self.doc.copyObject(trim, True)
+            (copy,) = [obj for obj in self.doc.Objects if obj.Name not in names and hasattr(obj, "TrimmingBoundary")]
+            self.assertNotEqual(copy.TrimmingBoundary[0][0], self.piece)
+            copy.touch()
+            self.doc.recompute()
+            self.assertEqual(copy.isValid(), valid, copy.getStatusString())
+
+    def test_made_straight(self):
+        """One edge left is a straight piece, that has a face of that name too."""
+        trim = self.in_error()
+        self.edges(self.names[:1])
+        self.assert_gone(*self.reopen(trim), "is not planar")
+
+    def test_only_a_pick_changes_it(self):
+        """The same name picked again in the panel is the face there now; Cancel gives back the one told."""
+        trim = self.in_error()
+        name = self.face_at(self.piece, V(150, 20, 0), V(0, 1, 0))
+        with mock.patch.object(trimmed_profile, "pick_target"):  # As FreeCAD may name it.
+            trim.TrimmingBoundary = [(self.piece, (name,))]
+        self.doc.recompute()
+        self.assertFalse(trim.isValid())
+        for undo in (1, 0):
+            self.doc.UndoMode = undo
+            edit, told = ExtendCutTaskPanel(edited=trim), trim.TargetPlace
+            edit.set_target(self.piece, (name,))
+            self.assertNotEqual(trim.TargetPlace, told)
+            edit.reject()
+            self.assertEqual(trim.TargetPlace, told)
+            self.assertFalse(trim.isValid())
+        edit = ExtendCutTaskPanel(edited=trim)
+        self.addCleanup(lambda: edit._closed or edit.reject())
+        self.assertFalse(edit.accept())
+        edit.set_target(self.piece, (name,))
+        self.assertFalse(edit.accept())  # It holds the end it cut, all of the bar here: Flip side cuts the other one.
+        self.assertIn("does not finish on the target", edit.form.message_label.text())
+        edit._flip([trim.TrimmedBody])
+        self.assertTrue(edit.accept(), edit.form.message_label.text())
+        self.assertEqual(self.span(trim), (20, 260))
+
+    def test_nothing_is_kept_on_a_trim_to_a_straight_piece(self):
+        post = self.bar(V(0, 900, 0), V(400, 900, 0), SHARP)
+        name, center, normal = self.side(post, Z)
+        bar = self.toward(center, normal)
+        for trim in (
+            self.trim(bar, (post, name)),
+            self.trim(bar, (post, ())),
+            self.notch(self.toward(center, normal, -5), post),
+        ):
+            self.assertNotIn("TargetPlace", trim.PropertiesList)
+
+
+class TestNotchHolds(Held):
+    """A Notch follows its bent target; an end it cut that is no longer cut is an error, never the other one alone."""
+
+    def assert_held(self, trim, message="no longer cuts"):
+        """In error, also undone and redone, saved and opened; Valid again once the target is back."""
+        self.assert_fails(trim, message)
+        (trim,) = self.reopen(trim)
+        self.assert_fails(trim, message)
+        self.path(320)
+        self.assertEqual(self.span(trim), self.cut_first)
+
+    def made(self, start, end):
+        trim = self.notch(self.bar(V(150, start, 0), V(150, end, 0), ROD), self.piece)
+        self.cut_first = self.span(trim)
+        return trim
+
+    def test_legs_that_move_apart(self):
+        trim = self.made(0, 320)
+        self.assertEqual(self.cut_first, (20, 300))
+        self.path(330)
+        self.assertEqual(self.span(trim), (20, 310))
+        self.path(380)
+        self.assert_held(trim)
+
+    def test_the_other_end(self):
+        """0 to 300 never becomes 20 to 320: the target goes from one end of the bar to the other one."""
+        trim = self.made(150, 320)
+        self.assertEqual(self.cut_first, (150, 300))
+        self.path(320, 150)
+        self.assert_held(trim)
+
+    def test_from_one_leg_to_two(self):
+        """The end it cut is cut still: it follows, and back."""
+        trim = self.made(60, 320)
+        self.path(260, 60)
+        self.assertEqual(self.span(trim), (80, 300))
+        self.assertEqual(self.span(self.notch(trim.TrimmedBody, self.piece)), (80, 300))
+        self.path(320)
+        self.assertEqual(self.span(trim), self.cut_first)
+
+    def test_a_run_that_goes_away(self):
+        for start in (0, 60):
+            with self.subTest(start=start):
+                trim, names = self.made(start, 320), self.piece.Target[1]
+                far = names[2:] if self.piece.Placement.Base.y > 100 else names[:3]
+                self.edges(far)
+                self.assert_fails(trim, "no longer cuts")
+                for step in (self.doc.undo, self.doc.redo):
+                    step()
+                    self.doc.recompute()
+                self.assert_fails(trim, "no longer cuts")
+                self.edges(names)
+                self.assertEqual(self.span(trim), self.cut_first)
+
+    def test_beside_a_bend(self):
+        """Into the bend, which goes away from the bar and comes back."""
+        bar = self.bar(V(500, 160, 0), V(355, 160, 0), ROD)
+        trim = self.notch(bar, self.piece)
+        self.path(320, 0, 240)
+        self.assertIn("leaves it as it was", trim.getStatusString())
+        self.path(320, 0, 310)
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.same(trim.Shape, self.notch(bar, self.piece).Shape)
+
+    def test_picked_again_or_flipped_it_is_cut_as_it_is_now(self):
+        trim = self.made(0, 320)
+        self.path(380)
+        self.assertFalse(trim.isValid())
+        edit = NotchTaskPanel(edited=trim)
+        self.assertFalse(edit.accept())
+        edit.set_target(self.piece, ("",))
+        self.assertTrue(edit.accept(), edit._error)
+        self.assertEqual(self.span(trim), (20, 320))
+        self.path(320, 280)
+        self.assertFalse(trim.isValid())
+        trim.KeepEnd = "Start"
+        self.doc.recompute()
+        self.assertEqual(self.span(trim), (0, 260))
 
 
 if __name__ == "__main__":
