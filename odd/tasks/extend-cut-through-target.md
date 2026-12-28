@@ -23,7 +23,8 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
 ## Tasks
 - T1 [S1-S5] route=inline; commit=see git log "extend-cut-through-target"
 - T2 [S6] branch feat/extend-cut-selects-unclear, own PR. route=inline; commit=see git log "S6"
-- T3 [S7, S8] own PR, after telling the Curvas session which functions it changes. route=inline
+- T3 [S7, S8] branch fix/extend-cut-rounded-edge, own PR, after telling the Curvas session which functions it changes.
+  route=inline; commit=see git log "S7"
 
 ## Log
 - L1 Found while checking bent trims: a bar from 0 to 400 against a whole 50 mm beam centred at 180 was valid from 0 to 205,
@@ -65,3 +66,7 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   those the panel had selected does not tell who chose them, the panel's own selection stayed on a profile that no longer
   asked, a cleared one came back, and OK while editing selected nothing. The panel now notes whether the user touched the
   list since it was filled. Filling it again loses any selection, as before; the profiles that ask are then selected.
+- L11 (S7) Only flat faces were looked for, so the first one behind a rounded edge was the inner wall opposite. When the
+  axis enters by a cylinder, from its outer side, the face is the flat one beside it whose plane it crosses last: the one a
+  sharp edge gives. (S8) `_face_before` no longer counts the gap when a side is chosen; Auto does as before, so a gap that
+  keeps its piece clear is still no error. RED and GREEN on stable, 26.3 and weekly.
