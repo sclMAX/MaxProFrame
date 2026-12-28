@@ -32,7 +32,7 @@ Made for metal workshops, makers and engineers who build in steel tube, aluminiu
 - **Catalogs**: HEA, HEB, HEM, IPE, IPN, UPN, UPE, channels, lipped C, angles, square, rectangular and round tubes, bars and flats, T-Slot and V-Slot aluminium extrusions, and wood sections.
 - **Custom sections**: capture any closed Sketcher section or import a DXF, with the weight calculated from its area and the material density.
 - **Profile Library Manager**: create, duplicate, share (ZIP or shared folder) and edit libraries, with section cards and a built-in English and Spanish guide.
-- **Bent pieces**: a profile follows the arcs of the sketch. Lines and arcs become one tube to bend, or one piece per edge to weld, with miters and bevels at the straight ends, holes on the flat faces, and the cut length and bends in the cut list. See the [bent pieces tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#bent-pieces).
+- **Bent pieces**: a profile follows the arcs of the sketch. Lines and arcs become one tube to bend, or one piece per edge to weld, with miters, bevels and Extend / Cut at the straight ends, holes and cutouts on the flat faces, and the cut length and bends in the cut list. See the [bent pieces tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#bent-pieces).
 - **Placement**: nine alignment anchors, rotation, mirrors and X/Y offsets per edge, with a live preview.
 
 ### Joints and machining
