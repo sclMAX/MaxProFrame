@@ -525,6 +525,7 @@ class ExtendCutTaskPanel:
             self.target = (obj, tuple(sub for sub in subs if sub))
             self.profiles = [edited.TrimmedBody]
             self.form.sb_gap.setValue(edited.TrimGap.Value)
+            self._gap_shown = self.form.sb_gap.value()
             keep_end, self._held = getattr(edited, "KeepEnd", AUTO), _held_end(edited)
             if keep_end != AUTO and self._held == AUTO:
                 self.keep_ends[edited.TrimmedBody.Name] = keep_end
@@ -1025,6 +1026,8 @@ class ExtendCutTaskPanel:
         boundary = [(self.target[0], self.target[1] or ("",))]
         if obj.TrimmingBoundary != boundary:
             obj.TrimmingBoundary = boundary
+        if obj is self.edited and gap == self._gap_shown:
+            gap = self._edit_before[1]  # The field shows two decimals: not changed, it is as it was.
         # An expression drives the gap on its own: the field only shows its value.
         if self.has_gap and expression_of(obj, "TrimGap") is None and abs(obj.TrimGap.Value - gap) > 1e-9:
             obj.TrimGap = gap

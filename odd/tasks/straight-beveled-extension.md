@@ -67,4 +67,10 @@ Options:
 Done as option 1: `WholeEnds`, a hidden property of the trims made from now on. One saved without it keeps its slot when it is
 recomputed, and gains it when the Extend / Cut or the End Miter panel changes it (Cancel, or an OK that changes nothing, leave
 it as it was). What stands on it may then move, as when its target or its gap change.
-`TrimmedProfile._whole_end` fills the end before the extension is added.
+`TrimmedProfile._whole_end` cuts the end square before the extension is added.
+
+First gentle-ai-verify (c2aa1d1): simple extensions, saved documents and undo right; five blocking cases, fixed. A miter over an
+extension gave back the holes in it, and a notch in the bevel was filled: the end is now cut square as far as the bevel goes and
+goes on from there, only while that end is as the profile makes it. OK without a change rounded a saved gap (1.5875 to 1.59) and
+took the trim for changed: an untouched gap is kept as it was, in both panels. "Too far" named End Miter in Extend / Cut. The
+length of pipes: an older fault, PR #284, that this branch needs.

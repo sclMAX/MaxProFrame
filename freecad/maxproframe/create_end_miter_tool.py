@@ -325,6 +325,7 @@ class EndMiterTaskPanel:
             self.form.groupBox_preview.hide()
             self.form.cb_extend.setChecked(getattr(edited, "MiterExtend", False))
             self.form.sb_gap.setValue(edited.MiterGap.Value if hasattr(edited, "MiterGap") else 0.0)
+            self._gap_shown = self.form.sb_gap.value()
             self.members = [edited.TrimmedBody] + [link[0] for link in edited.TrimmingBoundary]
         for obj in members:
             self.add_member(obj)
@@ -759,6 +760,8 @@ class EndMiterTaskPanel:
     def accept_edit(self):
         extend = self.form.cb_extend.isChecked()
         gap = self.form.sb_gap.value()
+        if gap == self._gap_shown and hasattr(self.edited, "MiterGap"):
+            gap = self.edited.MiterGap.Value  # The field shows two decimals: not changed, it is as it was.
         doc = self.edited.Document
         miters = miters_to_edit(self.edited)
         doc.openTransaction("Edit End Miter")

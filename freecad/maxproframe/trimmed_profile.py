@@ -792,7 +792,8 @@ class TrimmedProfile:
                 ).format(get_profile_from_trimmedbody(fp.TrimmedBody).Label, fp.TrimmingBoundary[0][0].Label)
             )
         plane = self.extend_cut_plane(fp)
-        body_shape, removed = self._up_to(plane, self._whole_end(fp, plane, body_shape))
+        body_shape = self._whole_end(fp, plane, body_shape, translate("MaxProFrame", "Extend / Cut"))
+        body_shape, removed = self._up_to(plane, body_shape)
         self._keep_target_face(fp)
         return body_shape, [removed]
 
@@ -805,54 +806,51 @@ class TrimmedProfile:
         return body_shape, plane.removal_volume(body_shape)
 
     @staticmethod
-    def _whole_end(fp, plane, body_shape):
-        """``body_shape``, that of the straight body of ``fp``, with what the bevel of the profile took off the end that
-        goes on to ``plane``: that end is whole, as that of a bent piece (BentMember.go_on).
+    def _whole_end(fp, plane, body_shape, tool="End Miter"):
+        """``body_shape``, that of the straight body of ``fp``, without the bevel of the end that goes on to ``plane``: an
+        end extended is whole, as that of a bent piece (BentMember.go_on). It is cut square as far as the bevel goes, and
+        the section goes on from there. ``tool``: see MiterPlane.extension.
 
         As it is when ``fp`` was saved before this (WHOLE_ENDS), for what stands on it not to move; when the cut is all
-        inside the piece, which keeps its bevel; and when the bevel is not whole any more: what a trim, a hole or a cutout
-        took there is not given back.
+        inside the piece, which keeps its bevel; and when that end is not as the profile makes it: what a trim, a hole or
+        a cutout did there stays.
         """
-        extension = plane.extension() if getattr(fp, WHOLE_ENDS, False) else None
-        if extension is None:
-            return body_shape
+        extension = plane.extension(tool) if getattr(fp, WHOLE_ENDS, False) else None
         profile = get_profile_from_trimmedbody(fp.TrimmedBody)
-        start, frame = plane.section.CenterOfMass, profile.Placement
-        at = 0 if abs(frame.inverse().multVec(start).z) < TOLERANCE else 1
-        offset, bevel = (profile.OffsetA, profile.OffsetB)[at], cut_normals(profile)[at]
-        slope = abs(cut_slope(bevel))
+        length = profile.ProfileLength - profile.OffsetA - profile.OffsetB
+        at_z = profile.Placement.inverse().multVec(plane.section.CenterOfMass).z
+        at = next((end for end, z in enumerate((0, length)) if abs(at_z - z) < TOLERANCE), None)
         if (
-            slope < TOLERANCE
-            or offset < 0
+            extension is None
+            or at is None
+            or abs(cut_slope(cut_normals(profile)[at])) < TOLERANCE
+            or (profile.OffsetA, profile.OffsetB)[at] < 0
             or extension.cut(plane.removal_volume(extension)).Volume < CROSSING_TOLERANCE
         ):
             return body_shape
-        normal = frame.Rotation.multVec(bevel)
-        cuts, left = (
-            [
-                face
-                for face in shape.Faces
-                if is_flat_face(face) and face_normal(face).isEqual(normal, FACE_ANGLE_TOLERANCE)
-            ]
-            for shape in (profile.Shape, body_shape)
-        )
-        if not all(
-            any(
-                abs(face.Area - other.Area) < TOLERANCE and face.CenterOfMass.isEqual(other.CenterOfMass, TOLERANCE)
-                for other in left
-            )
-            for face in cuts
-        ):
+        # How far into the piece the cut of each end goes, along the profile.
+        bare, reach = profile.Shape.transformed(profile.Placement.inverse().toMatrix()), []
+        for normal, farthest in zip(cut_normals(profile), ("ZMax", "ZMin")):
+            cuts = [f for f in bare.Faces if is_flat_face(f) and face_normal(f).isEqual(normal, FACE_ANGLE_TOLERANCE)]
+            reach.append([getattr(cut.optimalBoundingBox(False), farthest) for cut in cuts])
+        if not all(reach):
             return body_shape
-        # In one with what the bevel took, for no seam to stay: from as far inwards as the bevel goes, wherever the anchor
-        # puts the section, less the bar.
-        section, box = plane.section, plane.section.BoundBox
-        depth = 2 * slope * (box.DiagonalLength + (box.Center - start).Length)
-        whole = section.translated(plane.inward * depth)
-        whole = whole.extrude(-plane.inward * (depth + extension.Volume / section.Area)).cut(profile.Shape)
-        # Not what the bevel of the other end took, of a short bar.
-        added = [solid for solid in whole.Solids if solid.distToShape(extension)[0] < TOLERANCE]
-        return body_shape.fuse(added) if added else body_shape
+        reach = max(reach[0]), min(reach[1])
+        depth = (reach[0], length - reach[1])[at]
+        if (
+            depth < TOLERANCE or reach[0] > reach[1] - TOLERANCE
+        ):  # All past the path, or up to the cut of the other end.
+            return body_shape
+        section = plane.section.translated(plane.inward * depth)
+        square = MiterPlane(section.CenterOfMass, plane.inward, plane.inward, section)
+        past = square.removal_volume(profile.Shape.fuse(body_shape))
+        made, now = profile.Shape.common(past), body_shape.common(past)
+        if abs(made.Volume - now.Volume) > CROSSING_TOLERANCE or made.cut(now).Volume > CROSSING_TOLERANCE:
+            return body_shape
+        # On from its own faces there: the line along a pipe is then one, and its length is told by it.
+        kept = body_shape.cut(past)
+        ends = [face for face in kept.Faces if _on_plane(face, square.origin, -square.normal)]
+        return kept.fuse([face.extrude(-plane.inward * depth) for face in ends]).removeSplitter()
 
     def _keep_target_face(self, fp):
         """Link the face the Extend Cut ``fp`` ends on by its name now, and remember it."""
