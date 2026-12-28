@@ -351,7 +351,7 @@ def _is_round(obj):
     """Whether the section of ``obj`` is round outside: a pipe, a round bar or a section of the user's that is so."""
     if getattr(obj, "Family", "") != "Custom Profile":
         return getattr(obj, "Family", "") in ROUND_FAMILIES
-    wires = getattr(getattr(obj.CustomProfile, "Shape", None), "Wires", None)
+    wires = getattr(getattr(getattr(obj, "CustomProfile", None), "Shape", None), "Wires", None)
     if not wires:
         return False
     outline = max(wires, key=lambda wire: wire.BoundBox.DiagonalLength).Edges

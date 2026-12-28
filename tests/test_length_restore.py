@@ -15,6 +15,7 @@ from test_cut_ends import ALONG_X, SLANTED_TARGET
 from test_end_miter_geometry import CENTER
 from test_tape_length import PATH, SIDE, TapeLengthFixture, slant
 
+from freecad.maxproframe._utils import restore_length
 from freecad.maxproframe.create_bom import traverse_assembly
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.parametric_line import CreateParametricLineCommand
@@ -86,6 +87,23 @@ class TestLengthRestore(LengthRestoreFixture):
         for name, length in right.items():
             self.assertAlmostEqual(opened.getObject(name).Length.Value, length, places=4)
         self.assert_nothing_to_recompute(opened)
+
+    def test_a_trim_of_a_custom_section_without_the_link_to_it_opens_with_its_side(self):
+        """As the first versions saved it."""
+        section = self.doc.addObject("Part::Feature", "Section")
+        section.Shape = Part.makePlane(SIDE, SIDE, App.Vector(-SIDE / 2, -SIDE / 2, 0))
+        body = self.square_tube()
+        body.CustomProfile = section
+        body.Family = "Custom Profile"
+        self.doc.recompute()
+        wall = self.doc.addObject("Part::Feature", "Wall")
+        wall.Shape = Part.makePlane(400, 400, App.Vector(375, -200, 200), App.Vector(1, 0, 0))
+        trim = self.valid_extend_cut(body, wall, ("Face1",))
+        self.assertAlmostEqual(trim.Length.Value, 375.0, places=4)
+        trim.removeProperty("CustomProfile")
+        self.saved_before_tape_length(trim, 75.0)
+        restore_length(trim)
+        self.assertAlmostEqual(trim.Length.Value, 375.0, places=4)
 
     def test_a_trimmed_piece_and_its_cutout_open_with_the_longest_side(self):
         body = self.square_tube(BevelBCutY=30.0)
