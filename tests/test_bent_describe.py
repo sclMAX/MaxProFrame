@@ -215,6 +215,7 @@ class TestSides(BentDescribeCase):
             on = (200, 200, 20) if corner[1] else (250, 0, 20)
             piece = self.drill(profile, on, vertex)
             piece.Shape = profile.Shape.removeSplitter()
+            piece.purgeTouched()  # As a recompute leaves it.
             top = next(i for i, face in enumerate(piece.Shape.Faces, 1) if face.BoundBox.ZMin > 20 - 1e-6)
             self.assertLess(len(piece.Shape.Faces), len(profile.Shape.Faces))
             face = describe(piece, f"Face{top}")["subelement"]
@@ -486,6 +487,41 @@ class TestHolesAndCutouts(BentDescribeCase):
         data = self.describe(cutout)
         self.assert_place(data["cutouts"][0], None, None)
         self.assertEqual(data["reason"], REASON)
+
+
+class TestNotRecomputed(BentDescribeCase):
+    """The shape is that of the last recompute: nothing is told of it by what was changed since."""
+
+    def assert_waits(self, piece, sub, changed, told=0):
+        """Nothing is told of ``sub`` nor of the last hole or cutout of ``piece``; the ``told`` ones under it are."""
+        data = self.describe(piece, sub)
+        self.assert_untold(data["subelement"], f"{changed.Label} was changed and not recomputed")
+        items = data["holes"] + data["cutouts"]
+        self.assertEqual([item["distance"] is not None for item in items], [True] * told + [False])
+        self.doc.recompute()
+        data = self.describe(piece, sub)
+        self.assertIsNotNone(data["subelement"]["distance"])
+        self.assertTrue(all(item["distance"] is not None for item in data["holes"] + data["cutouts"]))
+
+    def test_the_path_the_profile_and_the_hole(self):
+        piece = self.bent(STEPS)
+        hole = self.drill(piece, (200, 200, 20), (220, 100, 20), 40, 12)
+        path, sub = piece.Target[0], self.at(hole, leg_a(0, 20, 250), Z)
+        path.touch()
+        self.assert_waits(hole, sub, path)
+        piece.OffsetA = 10
+        self.assert_waits(hole, sub, piece)
+        hole.OffsetAlong = 50
+        self.assert_waits(hole, sub, hole)
+
+    def test_the_sketch_of_a_cutout(self):
+        hole = self.drill(self.bent(STEPS), (200, 200, 20), (220, 100, 20), 40, 12)
+        square = [App.Vector(x, y, 20) for x, y in ((195, 245), (205, 245), (205, 255), (195, 255))]
+        sketch = self.drawn(square)
+        cutout = self.make_cutout(hole, (200, 200, 20), sketch)
+        sub = self.at(cutout, leg_a(0, 20, 200), Z)
+        sketch.touch()
+        self.assert_waits(cutout, sub, sketch, told=1)
 
 
 class TestWithoutAnAnswer(BentDescribeCase):

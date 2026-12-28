@@ -553,3 +553,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   weekly. Straight pieces, before and after: 18365 json outputs of 242 pieces, 0 differences. The curved inner and outer
   sides of a bend are clear and told as the side of the section they are swept from. None: an element over several runs,
   "run" where two meet, the ends of a closed piece, a piece in error. 0.06 s more per call with a subelement.
+- L-T7e.12 (native review of b5deb0b, review-586d1c5f2c9f79e3, approved, with three notes): an element was told by a path
+  changed since the last recompute, and a cutout by a sketch changed since. Both are None now, and the reason of an element
+  names what changed. The changelog no longer says that a hole or cutout has a reason.

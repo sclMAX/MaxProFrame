@@ -573,6 +573,8 @@ class _BentPiece:
         broken = _in_error(piece)
         if broken is not None:
             self.reason = f"{broken.Label} is in error: its shape is the one it had before"
+        elif (changed := _not_recomputed(piece)) is not None:
+            self.reason = f"{changed.Label} was changed and not recomputed: the shape is the one before"
         if self.path is None or self.reason is not None:
             return
         self.shape = in_frame_of(profile, piece, piece.Shape)
@@ -605,8 +607,7 @@ class _BentPiece:
 
     def place_of(self, item):
         """{"run", "distance"} of the hole or cutout ``item`` of the piece."""
-        stale = any("Touched" in under.State for under in piece_stack(item))
-        if self.path is None or stale or _in_error(item) is not None:
+        if self.path is None or _not_recomputed(item) is not None or _in_error(item) is not None:
             return _run_and_distance()
         try:
             where = _hole_place if _kind(item) == "DrillHole" else _cutout_place
@@ -749,6 +750,12 @@ def _bent_piece(piece):
 def _in_error(piece):
     """The first object ``piece`` is made from, itself included, that is in error, or None."""
     return next((under for under in piece_stack(piece) if not under.isValid()), None)
+
+
+def _not_recomputed(piece):
+    """The first object ``piece`` depends on (its path, a sketch, a target), itself included, changed since the last
+    recompute, or None."""
+    return next((under for under in (piece, *piece.OutListRecursive) if "Touched" in under.State), None)
 
 
 def _run_and_distance(path=None, stretch=None, distance=None):

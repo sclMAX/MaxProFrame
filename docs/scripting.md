@@ -501,7 +501,8 @@ that a straight piece does not have:
 In each of the `holes` and `cutouts` of a bent piece they are those of the point the pattern of the hole is measured from
 (its first hole at the point) and of the middle of the outlines of the sketch of the cutout, not of the copies of a
 pattern. Both are None when they cannot be told: an object in error or not recomputed, or a sketch with outlines in several
-straights or bends. The elements of a piece in error, or without its path, are all None, with a `reason`.
+straights or bends. The elements of a piece in error, without its path, or with something it is made from changed and not
+recomputed, are all None, with a `reason`.
 
 References round-trip: give `(ref["name"], ref["sub"])` from any reference in the result back to a factory, or
 `ref["name"]` alone where it takes an object.
