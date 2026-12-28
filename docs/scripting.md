@@ -235,6 +235,10 @@ create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
   `(object, ())` for the whole profile. `KeepEnd` (`"Start"`, `"End"`) then keeps that side of a target that crosses
   a straight body, up to the face that looks at it. With `"Auto"`, near the middle, a cut that would leave the body
   going through the target is in error at the recompute and asks for the side.
+- An Extend / Cut made on a bent piece is in error once its path is straight, and once it is bent again, as is one with
+  `KeepEnd` `"Start"` or `"End"` made on a straight piece that is bent later, until `KeepEnd` is set
+  (also to the value it has) or its panel is accepted: `KeepEnd` names an end of the path as it runs. After a line is drawn
+  again from its other end, or a wire reversed, check the piece: nothing is told then.
 - `make_target_joint` makes any of the three, `joint` being `"Notch"`, `"End Miter"` or `"Extend Cut"`, with the
   `target` form of `make_extend_cut_profile`. The Notch and Extend / Cut Names are `<body>_Tr`.
 
