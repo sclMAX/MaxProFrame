@@ -565,7 +565,7 @@ class ExtendCutTaskPanel:
                 self._select_unclear()
             if asked:
                 self.form.profiles_list.item(0).setSelected(True)  # For Flip side.
-                self._update_preview()
+                self._update_preview(force=True)
         self._draw_highlights()
 
     def _translate_form(self):

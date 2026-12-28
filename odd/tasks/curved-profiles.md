@@ -694,12 +694,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   straight (30 for 170, in main too). The panel opens with the piece OK leaves, not with the last shape.
 - L75 (gentle-ai-verify on 84d658c, the one pass on the whole): cuts of main on bent pieces never ask nor change (17 kinds of document,
   and 76 saved cuts recomputed), born straight and bent later asks 480 of 480 times and can always be confirmed, straight pieces as in
-  main; 670 random steps without a difference. One case left, a wrong part that is Valid in main too,
-  accepted as a limit by the Orquestador (2026-12-28). The exact sequence, with Undo on and the recompute after each step out of it:
-  1. a straight piece is cut with KeepEnd End; 2. KeepEnd is set to Auto, or Flip side pressed twice; 3. its path is made a U: Valid,
-  on Auto; 4. two Undo: it is straight, with End, and asks although it is as it was; 5. it is made a U again: Valid, cut at its other
-  leg, of the right length when the legs are equal. Cause: the recompute of step 3 writes BentMiters out of the undo step, and it
-  stays. Way out: look at the piece, and Flip side. A third value of CutPath for Auto would close it; not tried.
+  main; 670 random steps without a difference. One case was left, Valid at the other leg: End, KeepEnd to Auto, bent, two Undo, bent
+  again; closed in L76.
 - L76 (2026-12-28, the Orquestador, for 1.18.0): a trim on Auto made on a straight piece, bent later. L73 let it work the side out,
   measured with equal legs and a target square to them. Measured on main 74d4937, the same on 1.1.4 and 26.3: with legs of two
   lengths the first bent cut is at the other leg in 16 of 48; with a target that leaned before the piece was bent, in 80 of 184; and
@@ -709,3 +705,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   gets BentMiters without an answer. What tells an Auto set by hand on a bent piece, which goes on choosing: CutPath "Bent", or
   BentMiters, kept when it was cut there, in the undo step and in the document. Limit, said in docs/scripting.md: that Auto may go to
   the other leg when the target moves.
+- L77 (conditions of the Orquestador for L76): the panel holds the leg it shows, and it can be turned round: 464 answers a version, by
+  OK alone and after Flip side, legs equal and of two lengths, target square and leaning; leaned later by 2 and 6 degrees each way,
+  none moves. It opens showing the other leg in 88 of 232, so it shows the piece also with Update automatically off.
+- L78 (gentle-ai-verify on ff63e5f: 210 pieces bent later all ask, 560 moves after the answer without a change of leg; two faults, fixed). A
+  straight piece bent for a while and saved straight by a development version, on Auto, went into error for its old BentMiters. A trim
+  that asks took the end of its last bent cut when opened or copied, and was Valid with 30 of 170 once straight: in main too, by the
+  panel alone. With two trims, OK on the upper one while the lower one asks answered for a piece nobody saw: it asks later now.

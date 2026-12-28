@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import FreeCAD as App
 import Part
@@ -15,6 +16,7 @@ from test_profile_chain import arc, line
 
 from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_extend_cut_profile
 from freecad.maxproframe.create_notch_tool import make_notch_profile
+from freecad.maxproframe.ff_tools import get_param_group
 from freecad.maxproframe.profile_factory import make_profile
 
 WAYS = tuple(itertools.product((0, 1), repeat=2))
@@ -131,15 +133,25 @@ class TestTheSideIsAskedAgain(TrimCase):
                     self.assertFalse(trim.isValid())
 
     def test_the_panel_opens_with_the_piece_ok_leaves(self):
-        keep_auto_preview(self, True)
-        _, trim, _ = self.left((1, 1))
-        panel = self.panel(trim)
-        self.assert_length(trim, 30)
-        self.assertEqual(len(panel.form.profiles_list.selectedItems()), 1)
-        panel._flip(panel.profiles)
-        self.assert_length(trim, 170)
-        self.assertTrue(panel.accept(), panel._error)
-        self.assert_length(trim, 170)
+        """Also with Update automatically off: OK would hold an end nobody saw."""
+        param = get_param_group(writable=True)
+        for auto in (True, False):
+            with (
+                self.subTest(auto=auto),
+                mock.patch.object(ExtendCutTaskPanel, "auto_preview_param", "Test Auto Preview"),
+            ):
+                param.SetBool("Test Auto Preview", auto)
+                self.addCleanup(param.RemBool, "Test Auto Preview")
+                _, trim, _ = self.left((1, 1))
+                panel = self.panel(trim)
+                self.assertEqual(panel.form.cb_auto_update.isChecked(), auto)
+                self.assert_length(trim, 30)
+                self.assertEqual(len(panel.form.profiles_list.selectedItems()), 1)
+                panel._flip(panel.profiles)
+                panel._update_preview(force=True)
+                self.assert_length(trim, 170)
+                self.assertTrue(panel.accept(), panel._error)
+                self.assert_length(trim, 170)
 
     def test_cancel_leaves_it_asking(self):
         for undo in (1, 0):
@@ -418,6 +430,59 @@ class TestTheSideIsAskedAgain(TrimCase):
         opened.recompute()
         self.assertEqual(trim.KeepEnd, "Auto")
         self.assert_length(trim, 170)
+
+    def reopened(self, *objects):
+        """``objects`` in their document, saved and opened again, which is now the one of the test."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "again.FCStd")
+        self.doc.saveCopy(path)
+        self.doc = App.openDocument(path)
+        self.addCleanup(App.closeDocument, self.doc.Name)
+        return [self.doc.getObject(obj.Name) for obj in objects]
+
+    def test_one_on_auto_once_bent_and_saved_straight_by_an_earlier_version(self):
+        """A straight piece bent and put back, or undone, before CutPath was kept on Auto: BentMiters stayed in its trim."""
+        tube, trim, _ = self.born_straight("Auto")
+        trim.addProperty("App::PropertyFloatList", "BentMiters", "TrimmedProfile", "", 0, True, True)
+        trim.BentMiters = [0.0, 0.0, 0.0, 0.0, -30.0]
+        self.doc.recompute()
+        trim, wall = self.reopened(trim, trim.TrimmingBoundary[0][0])
+        self.assert_length(trim, 170)
+        wall.Placement.Base.x += 5
+        self.doc.recompute()
+        self.assert_length(trim, 165)
+        self.assertEqual(trim.KeepEnd, "Auto")
+
+    def test_opening_one_that_asks_leaves_its_keep_end(self):
+        """It took the end of its last bent cut, and 30 mm were left of 170 once its path was back."""
+        tube, trim, bent = self.born_straight("Auto")
+        straight = tube.Target[1], tube.MapReversed, tube.MapPathParameter
+        self.bend(tube, bent)
+        self.assertTrue(self.panel(trim).accept())
+        self.bend(tube, straight)
+        trim.KeepEnd = "Auto"
+        self.doc.recompute()
+        self.assert_length(trim, 170)
+        self.bend(tube, bent)
+        self.assert_asks(trim, ("Auto", trim.Length.Value))
+        tube, trim = self.reopened(tube, trim)
+        self.assertEqual(trim.KeepEnd, "Auto")
+        self.bend(tube, straight)
+        self.assert_length(trim, 170)
+
+    def test_ok_on_the_upper_of_two_trims_does_not_answer_for_what_is_not_seen(self):
+        """While the lower one asks, the upper one is not cut again: it asks on its own once the lower one is right."""
+        tube, lower, bent = self.born_straight("Auto")
+        upper = make_extend_cut_profile(lower, (self.wall(App.Vector(60, 0, 0), App.Vector(1, 0, 0)), ("Face1",)))
+        self.doc.recompute()
+        self.assert_length(upper, 140)
+        self.bend(tube, bent)
+        self.assertFalse(lower.isValid())
+        self.panel(upper).accept()
+        self.assertTrue(self.panel(lower).accept())
+        self.assertEqual((lower.getStatusString(), upper.isValid()), ("Valid", False))
+        self.assertEqual(upper.getStatusString(), ASKS.format(tube.Label))
 
     def test_one_made_by_an_earlier_version_on_a_bent_piece(self):
         """It lacks the record, and is right: no error, opened and recomputed."""
