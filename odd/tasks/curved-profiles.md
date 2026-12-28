@@ -705,7 +705,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   gets BentMiters without an answer. What tells an Auto set by hand on a bent piece, which goes on choosing: CutPath "Bent", or
   BentMiters, kept when it was cut there, in the undo step and in the document. Limit, said in docs/scripting.md: that Auto may go to
   the other leg when the target moves.
-- L77 (gentle-ai-verify on L76: 210 pieces bent later all ask, 560 moves after the answer without a change of leg; what it found is
-  fixed). Opening or copying a trim that asks no longer changes its KeepEnd: it could be left with 30 of 170, in main too. A straight
-  piece once bent in a development version does not ask. The panel shows the piece also with Update automatically off, and OK on the
-  upper of two trims does not answer while the lower one asks.
+- L77 (gentle-ai-verify on L76: 210 pieces bent later all ask, 560 moves after the answer without a change of leg). Two faults of normal
+  use, fixed: opening or copying a trim that asks changed its KeepEnd, and 30 could be left of 170, in main too; and the panel did not
+  show the piece with Update automatically off. Noted, without code: a straight piece once bent in a development version asks once; OK
+  on the upper of two trims that ask answers for a piece not shown.

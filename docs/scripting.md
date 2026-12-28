@@ -236,8 +236,7 @@ create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
   a straight body, up to the face that looks at it. With `"Auto"`, near the middle, a cut that would leave the body
   going through the target is in error at the recompute and asks for the side.
 - An Extend / Cut made on a bent piece is in error once its path is straight, and once it is bent again, as is one made
-  on a straight piece that is bent later, until `KeepEnd` is set (also to the value it has) or its panel is accepted, with
-  its body out of error: of two trims that ask, answer the lower one and recompute first:
+  on a straight piece that is bent later, until `KeepEnd` is set (also to the value it has) or its panel is accepted:
   `KeepEnd` names an end of the path as it runs. `"Auto"` set on a bent piece works the side out at each recompute, so it may
   go to the other leg when the target moves: set `"Start"` or `"End"` to hold one. After a line is drawn again from its other
   end, or a wire reversed, check the piece: nothing is told then.

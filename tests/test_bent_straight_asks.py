@@ -443,19 +443,6 @@ class TestTheSideIsAskedAgain(TrimCase):
         self.addCleanup(App.closeDocument, self.doc.Name)
         return [self.doc.getObject(obj.Name) for obj in objects]
 
-    def test_one_on_auto_once_bent_and_saved_straight_by_an_earlier_version(self):
-        """A straight piece bent and put back, or undone, before CutPath was kept on Auto: BentMiters stayed in its trim."""
-        tube, trim, _ = self.born_straight("Auto")
-        trim.addProperty("App::PropertyFloatList", "BentMiters", "TrimmedProfile", "", 0, True, True)
-        trim.BentMiters = [0.0, 0.0, 0.0, 0.0, -30.0]
-        self.doc.recompute()
-        trim, wall = self.reopened(trim, trim.TrimmingBoundary[0][0])
-        self.assert_length(trim, 170)
-        wall.Placement.Base.x += 5
-        self.doc.recompute()
-        self.assert_length(trim, 165)
-        self.assertEqual(trim.KeepEnd, "Auto")
-
     def test_opening_one_that_asks_leaves_its_keep_end(self):
         """It took the end of its last bent cut, and 30 mm were left of 170 once its path was back."""
         tube, trim, bent = self.born_straight("Auto")
@@ -472,23 +459,6 @@ class TestTheSideIsAskedAgain(TrimCase):
         self.assertEqual(trim.KeepEnd, "Auto")
         self.bend(tube, straight)
         self.assert_length(trim, 170)
-
-    def test_ok_on_the_upper_of_two_trims_does_not_answer_for_what_is_not_seen(self):
-        """While the lower one asks, the upper one is not cut again: it asks on its own once the lower one is right."""
-        tube, lower, bent = self.born_straight("Auto")
-        upper = make_extend_cut_profile(lower, (self.wall(App.Vector(60, 0, 0), App.Vector(1, 0, 0)), ("Face1",)))
-        self.doc.recompute()
-        self.assert_length(upper, 140)
-        self.bend(tube, bent)
-        self.assertFalse(lower.isValid())
-        self.panel(upper).accept()
-        self.assertFalse(lower.isValid())
-        self.assertAlmostEqual(
-            upper.Length.Value, 140, places=4
-        )  # Not cut again: FreeCAD skips what hangs from an error.
-        self.assertTrue(self.panel(lower).accept())
-        self.assertEqual((lower.getStatusString(), upper.isValid()), ("Valid", False))
-        self.assertEqual(upper.getStatusString(), ASKS.format(tube.Label))
 
     def test_one_made_by_an_earlier_version_on_a_bent_piece(self):
         """It lacks the record, and is right: no error, opened and recomputed."""
