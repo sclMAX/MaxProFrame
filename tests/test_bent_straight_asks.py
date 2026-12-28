@@ -483,7 +483,9 @@ class TestTheSideIsAskedAgain(TrimCase):
         self.assertFalse(lower.isValid())
         self.panel(upper).accept()
         self.assertFalse(lower.isValid())
-        self.assert_length(upper, 140)  # Not cut again: FreeCAD skips what hangs from a piece in error.
+        self.assertAlmostEqual(
+            upper.Length.Value, 140, places=4
+        )  # Not cut again: FreeCAD skips what hangs from an error.
         self.assertTrue(self.panel(lower).accept())
         self.assertEqual((lower.getStatusString(), upper.isValid()), ("Valid", False))
         self.assertEqual(upper.getStatusString(), ASKS.format(tube.Label))
