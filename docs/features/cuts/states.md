@@ -57,6 +57,11 @@ KeepEnd matters only while the target crosses the profile between its ends ("cho
 one piece to keep and the Auto rule keeps it: the piece that reaches the end farthest from the target
 (`_far_end_is_start`). Flip side in the panel always picks the other piece.
 
+A straight Extend Cut against a whole profile looks for the face from the end farthest from the target, and Auto then
+keeps the end farthest from that face. Near the middle they may differ, and the piece kept would look at the face from
+behind, through the target (`_face_before`). A chosen side then ends on the face that looks at it; Auto raises, if the
+piece really overlaps the target (`auto_goes_through`, `_extend_cut`), and Flip side goes between Start and End.
+
 ```mermaid
 stateDiagram-v2
     [*] --> Auto: add_keep_end, or trim saved without KeepEnd

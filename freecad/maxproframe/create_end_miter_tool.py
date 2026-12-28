@@ -30,7 +30,13 @@ from freecad.maxproframe.miter_joints import find_joints
 from freecad.maxproframe.profile_chain import is_bent, miter_problem
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
-from freecad.maxproframe.trimmed_profile import BentMember, TrimmedProfile, ViewProviderTrimmedProfile, ensure_observer
+from freecad.maxproframe.trimmed_profile import (
+    BentMember,
+    TrimmedProfile,
+    ViewProviderTrimmedProfile,
+    ensure_observer,
+    leave_ends_whole,
+)
 from freecad.maxproframe.ui_forms import load_form
 
 # Remembered state of the panel's "Update automatically" check box.
@@ -759,6 +765,8 @@ class EndMiterTaskPanel:
         try:
             # The joint gap is shared: each side of the joint cuts back half of it.
             for obj in miters:
+                if (obj.MiterExtend, obj.MiterGap.Value) != (extend, gap):
+                    leave_ends_whole(obj)
                 obj.MiterExtend = extend
                 obj.MiterGap = gap
             # A miter that fails to recompute does not raise: its status tells.

@@ -1,7 +1,6 @@
 # Extending a beveled end of a straight profile leaves a slot
 
-Status: DRAFT, waits for the user (see Open question). Fixed in branch fix/beveled-extension: the end whole, lengths and
-angles as they were; but it moves holes of saved documents.
+Status: fixed, PR #272; the user chose option 1 of the question below (2026-12-28).
 Not a fault of the curved profiles: v1.17.4 does the same.
 
 ## Case (measured on FreeCAD 1.1.4, main b69870c and v1.17.4, same numbers)
@@ -37,7 +36,7 @@ An End Miter that extends uses the same prism: not measured. A bent piece leaves
 
 ## Fix
 
-`TrimmedProfile._over_bevel`: an extension takes with it what the bevel of the profile had taken off that end. End Miter with
+`TrimmedProfile._whole_end`: an extension takes with it what the bevel of the profile had taken off that end. End Miter with
 **Extend** had the same slot (1996.5 mm3 less in the case above) and is fixed too. Not filled, as before: when the cut is all
 inside the piece, which keeps its bevel; when a trim, a hole or a cutout already cut the face of the bevel, not to give back what
 it took; when the offset of that end is negative.
@@ -49,7 +48,7 @@ double bevels FreeCAD does not join all the faces, so a line stays on the surfac
 The 39 documents of v1.17.4 of the session of E2 (5343 objects, none with a beveled end extended): identical on 1.1.4 and 26.3,
 shapes, links and lists.
 
-## Open question: documents saved with the slot
+## Documents saved with the slot
 
 A Drill Hole goes by a vertex of its piece and a Cutout by a face. Where one was made ON a piece with the slot, its faces and
 vertices change when the slot goes. Four documents were made with main (64 holes and 8 cutouts on 64 such pieces) and
@@ -64,3 +63,8 @@ Options:
 2. Fix them all when recomputed, and say in the release notes to check the holes on extended beveled ends. Simple, but it moves
    holes without a word.
 3. Leave it as it is: the lists are right, only the drawing is wrong.
+
+Done as option 1: `WholeEnds`, a hidden property of the trims made from now on. One saved without it keeps its slot when it is
+recomputed, and gains it when the Extend / Cut or the End Miter panel changes it (Cancel, or an OK that changes nothing, leave
+it as it was). What stands on it may then move, as when its target or its gap change.
+`TrimmedProfile._whole_end` fills the end before the extension is added.

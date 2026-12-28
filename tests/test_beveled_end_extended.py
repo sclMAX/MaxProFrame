@@ -1,22 +1,28 @@
 """An extension of a beveled end of a straight profile leaves the end whole (odd/tasks/straight-beveled-extension.md)."""
 
+import itertools
+import os
+import shutil
+import tempfile
 import unittest
 
 import FreeCAD as App
 import Part
+from miter_helpers import keep_auto_preview
 from test_end_miter_geometry import CENTER
 from test_extend_cut_geometry import ExtendCutFixture
 
-from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
-from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
+from freecad.maxproframe.create_end_miter_tool import EndMiterTaskPanel, make_end_miter_profile
+from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_extend_cut_profile
 from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.cut_ends import cut_ends
+from freecad.maxproframe.drill_hole import make_drill_hole
 
 V = App.Vector
 AREA = 384  # Of the tube 50x50x2.
 
 
-class TestABeveledEndExtended(ExtendCutFixture):
+class BevelCase(ExtendCutFixture):
     def bar(self, start, end, **bevels):
         """A tube 50x50x2; its end B is at ``start``."""
         bar = self.make_profile(self.make_sketch((start, end)), "Edge1", extension=0.0, **CENTER)
@@ -44,6 +50,8 @@ class TestABeveledEndExtended(ExtendCutFixture):
         self.assertTrue(piece.Shape.isValid())
         self.assertEqual(len(piece.Shape.Solids), 1)
 
+
+class TestABeveledEndExtended(BevelCase):
     def test_extend_cut(self):
         for bevels in (
             {"BevelBCutY": 30},
@@ -91,6 +99,93 @@ class TestABeveledEndExtended(ExtendCutFixture):
             trim = self.cut_at(notch, -75)
             clear = post.Shape.distToShape(trim.Shape.common(Part.makeBox(399, 600, 600, V(1, -300, -300))))[0]
             self.assertAlmostEqual(clear, 1, places=3)
+
+
+class TestSavedBefore(BevelCase):
+    """One saved without WholeEnds keeps its slot, and what stands on it its place, until the panel changes it."""
+
+    SLOT = 1996.4772308583779  # The bevel of 30 degrees in the section, mm3.
+
+    def saved(self, make):
+        """The trim ``make`` gives of a beveled tube, as saved before, with a hole on it."""
+        trim = make(self.beveled(BevelBCutY=30))
+        trim.removeProperty("WholeEnds")
+        trim.touch()
+        self.doc.recompute()
+        self.assertEqual(trim.getStatusString(), "Valid")
+        face = self.face_towards(trim, V(0, 1, 0))
+        points = [v.Point for v in trim.Shape.getElement(face).Vertexes]
+        corner = max(points, key=lambda p: p.x)
+        vertex = next(i for i, v in enumerate(trim.Shape.Vertexes, 1) if v.Point.isEqual(corner, 1e-6))
+        hole = make_drill_hole((trim, (face,)), f"Vertex{vertex}")
+        for along, across in itertools.product((60, -60), (15, -15)):  # Whichever way the wall is from the corner.
+            hole.Diameter, hole.OffsetAlong, hole.OffsetAcross = 8, along, across
+            self.doc.recompute()
+            if hole.isValid() and hole.Shape.Volume < trim.Shape.Volume - 50:
+                return trim, hole
+        self.fail("no hole")
+
+    def taken(self, trim, hole):
+        """Where the hole is, and how much it takes."""
+        solid = trim.Shape.cut(hole.Shape)
+        return round(solid.Volume, 2), *(round(value, 3) for value in solid.CenterOfGravity)
+
+    def extended(self, body):
+        return self.cut_at(body, -75)
+
+    def mitered(self, body):
+        miter = make_end_miter_profile(body, [self.bar((-60, 0, 0), (-60, 300, 0))])
+        miter.MiterExtend = True
+        self.doc.recompute()
+        return miter
+
+    def test_it_keeps_its_slot(self):
+        for make in (self.extended, self.mitered):
+            whole = make(self.beveled(BevelBCutY=30)).Shape.Volume
+            trim, hole = self.saved(make)
+            self.assertAlmostEqual(trim.Shape.Volume, whole - self.SLOT, places=2)
+            place, folder = self.taken(trim, hole), tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, folder, True)
+            names = trim.Name, hole.Name
+            self.doc.saveCopy(os.path.join(folder, "slot.FCStd"))
+            saved = App.openDocument(os.path.join(folder, "slot.FCStd"))
+            self.addCleanup(App.closeDocument, saved.Name)
+            trim, hole = map(saved.getObject, names)
+            for obj in saved.Objects:
+                obj.touch()
+            saved.recompute()
+            self.assertAlmostEqual(trim.Shape.Volume, whole - self.SLOT, places=2)
+            self.assertEqual((hole.getStatusString(), self.taken(trim, hole)), ("Valid", place))
+
+    def test_the_panel_leaves_it_whole_once_it_changes_it(self):
+        keep_auto_preview(self, True)
+        for undo in (1, 0):
+            self.doc.UndoMode = undo
+            trim, _ = self.saved(self.extended)
+            slot = trim.Shape.Volume
+            for gap, close, volume in ((3, "reject", slot), (0, "accept", slot), (3, "accept", AREA * 472)):
+                panel = ExtendCutTaskPanel(edited=trim)
+                self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+                panel.form.sb_gap.setValue(gap)
+                panel._update_preview()
+                getattr(panel, close)()
+                with self.subTest(undo=undo, gap=gap, close=close):
+                    self.assertAlmostEqual(trim.Shape.Volume, volume, places=2)
+
+    def test_the_miter_panel_too(self):
+        trim, _ = self.saved(self.mitered)
+        slot = trim.Shape.Volume
+        for gap, change in ((0, False), (4, True)):
+            panel = EndMiterTaskPanel(edited=trim)
+            self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+            panel.form.sb_gap.setValue(gap)
+            self.assertTrue(panel.accept(), panel._error)
+            if change:
+                made = self.mitered(self.beveled())
+                made.MiterGap = gap
+                self.doc.recompute()
+                slot = made.Shape.Volume
+            self.assertAlmostEqual(trim.Shape.Volume, slot, places=2)
 
 
 if __name__ == "__main__":

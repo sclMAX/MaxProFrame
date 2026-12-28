@@ -27,16 +27,17 @@ from freecad.maxproframe._utils import (
     resolve_object,
 )
 from freecad.maxproframe.bent_axis import PLACED_TOLERANCE, bent_face_problem, bent_path, not_a_side
+from freecad.maxproframe.expression_fields import expression_of
 from freecad.maxproframe.extruded_cutout import (
     REFERENCE_TOLERANCE,
     ExtrudedCutout,
     ViewProviderExtrudedCutout,
     _on_plane,
-    _uncut_shape,
     axis_positions,
     bent_depth,
     cut_tools,
     cuts_nothing,
+    idle_tools,
     keep_runs,
     restore_cut_length,
     runs_changed,
@@ -63,6 +64,8 @@ MISSING_ELEMENT_PREFIX = "?"
 LAID_AXIS = App.Vector(0, 0, 1)
 # Distance (mm) a hole may be past the end of its run on a bent piece: rounding.
 END_TOLERANCE = 1e-6
+# Holes that drill nothing a warning gives the place of; it counts the rest.
+IDLE_LISTED = 3
 
 
 def bent_face_vertices(path, piece, face_name):
@@ -418,6 +421,14 @@ def _element(elements, name, prefix):
     return None
 
 
+def _name_now(elements, name, prefix, same):
+    """``name`` when its element of ``elements`` is ``same``, else the name of the first that is, or None."""
+    named = _element(elements, name, prefix)
+    if named is not None and same(named):
+        return name
+    return next((f"{prefix}{index}" for index, element in enumerate(elements, 1) if same(element)), None)
+
+
 def _resolve_vertex(shape, name, point, slack=0):
     """The point of vertex ``name`` of ``shape`` when it is at ``point``, else of the nearest vertex at ``point``.
 
@@ -477,6 +488,36 @@ def _run_gone():
     )
 
 
+def _drills_nothing(piece, holes):
+    """The error of a drill hole when none of its ``holes``, how many it makes, takes anything off ``piece``."""
+    if holes == 1:
+        message = translate(
+            "MaxProFrame",
+            "Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex.",
+        ).format(piece.Label)
+    else:
+        message = translate(
+            "MaxProFrame", "Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern."
+        ).format(holes, piece.Label)
+    return FrameForgeException(message)
+
+
+def _idle_warning(fp, idle):
+    """The warning of ``fp`` when only its holes ``idle``, by their place in the pattern, take nothing off its piece."""
+    positions = pattern_positions(*_pattern(fp))
+    # Plus 0.0: no "-0".
+    places = ", ".join("({:g}, {:g})".format(*(value + 0.0 for value in positions[at])) for at in idle[:IDLE_LISTED])
+    counts = fp.baseObject[0].Label, len(idle), len(positions), places
+    if len(idle) > IDLE_LISTED:
+        return translate(
+            "MaxProFrame",
+            "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.",
+        ).format(*counts, len(idle) - IDLE_LISTED)
+    return translate(
+        "MaxProFrame", "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm."
+    ).format(*counts)
+
+
 def _builds_on(obj, base):
     """Whether ``obj`` is a cutout or a trim made from ``base``."""
     if is_extrudedcutout(obj):
@@ -498,6 +539,17 @@ def _relabel(fp, left, base):
     # FreeCAD may number a duplicate label: Profile_Dh001.
     if re.fullmatch(re.escape(f"{left.Label}_Dh") + r"\d*", fp.Label):
         fp.Label = f"{base.Label}_Dh"
+
+
+def _is_recomputing(obj):
+    """Whether ``obj`` itself is recomputed now, with its document or on its own: what else changes a link while the
+    document recomputes (an expression, a script) is a pick."""
+    return "Recompute" in obj.State
+
+
+def _reference_name(face, vertex):
+    """What ReferenceName says of a reference taken from ``face`` and ``vertex``."""
+    return f"{face.removeprefix(MISSING_ELEMENT_PREFIX)}/{vertex}"
 
 
 class DrillHole(ExtrudedCutout):
@@ -558,7 +610,10 @@ class DrillHole(ExtrudedCutout):
             "App::PropertyString",
             "ReferenceWarning",
             "DrillHole",
-            translate("MaxProFrame", "Set when the reference vertex is gone and the hole kept its place"),
+            translate(
+                "MaxProFrame",
+                "Set when the reference vertex is gone and the hole kept its place, or some of its holes drill nothing",
+            ),
         )
         obj.setEditorMode("ReferenceWarning", 1)
         _add_center_properties(obj)
@@ -597,17 +652,26 @@ class DrillHole(ExtrudedCutout):
         if prop == "baseObject" and fp.baseObject:
             # A name, not the object: the proxy is saved with the document.
             self._left_base = fp.baseObject[0].Name
+            self._left_face = fp.baseObject[1][0] if fp.baseObject[1] else ""
 
     def onChanged(self, fp, prop):
         super().onChanged(fp, prop)
         if prop == "baseObject":
-            name = getattr(self, "_left_base", None)
-            self._left_base = None
+            name, face = getattr(self, "_left_base", None), getattr(self, "_left_face", None)
+            self._left_base = self._left_face = None
             left = fp.Document.getObject(name) if name else None
             if left is not None and (not fp.baseObject or fp.baseObject[0] != left):
                 _show_unless_built_on(left, fp)
                 if fp.baseObject:
                     _relabel(fp, left, fp.baseObject[0])
+            elif left is not None and face and fp.baseObject[1] and _is_recomputing(left):
+                self._face_renamed(fp, face)
+
+    def _face_renamed(self, fp, left):
+        """FreeCAD gave the face of ``fp``, ``left`` until now, another name as it recomputed what is under it: the
+        reference is still the one it was. Only what the user picks, or a script, takes a new one (``reference``)."""
+        if getattr(fp, "ReferenceName", "") == _reference_name(left, fp.ReferenceVertex):
+            fp.ReferenceName = _reference_name(fp.baseObject[1][0], fp.ReferenceVertex)
 
     def _snapshot(self, fp, profile):
         """(point, normal, face or None, shape) of the snapshot of ``fp`` on its base shape as it is now."""
@@ -667,8 +731,29 @@ class DrillHole(ExtrudedCutout):
             self._warn(fp, translate("MaxProFrame", "The reference vertex changed: check the hole."))
         else:
             self._warn(fp, "")
+            self._keep_names(fp, face, vertex)
         center = face.CenterOfMass if face is not None else shape.BoundBox.Center
         return (vertex if vertex is not None else point), normal, center, face
+
+    def _keep_names(self, fp, face, vertex, slack=0):
+        """Give ``fp`` the names ``face`` and the vertex at ``vertex``, its reference, have now: what it links is where it
+        is measured from, and another name is always a pick. What an expression says stays."""
+        piece, (linked, *_) = fp.baseObject
+        shape = piece.Shape
+        name = _name_now(shape.Faces, linked, "Face", face.isSame)
+        if name not in (None, linked) and expression_of(fp, "baseObject") is None:
+            fp.baseObject = (piece, [name])
+        name = _name_now(
+            shape.Vertexes,
+            fp.ReferenceVertex,
+            "Vertex",
+            lambda found: found.Point.distanceToPoint(vertex) <= REFERENCE_TOLERANCE + slack,
+        )
+        if name not in (None, fp.ReferenceVertex) and expression_of(fp, "ReferenceVertex") is None:
+            fp.ReferenceVertex = name
+        name = _reference_name(fp.baseObject[1][0], fp.ReferenceVertex)
+        if fp.ReferenceName != name:
+            fp.ReferenceName = name
 
     def _take(self, fp, name, point, normal, anchor, side):
         """Take a new snapshot: the ``point`` and ``normal`` of ``name``, local to the profile or laid out with it."""
@@ -727,13 +812,16 @@ class DrillHole(ExtrudedCutout):
             vertex = _follow_along(laid, point, LAID_AXIS, fp.ReferenceSide, path.slack)
         lost = vertex is None or laid is None
         self._warn(fp, translate("MaxProFrame", "The reference vertex changed: check the hole.") if lost else "")
+        if not lost:
+            self._keep_names(fp, face, run.place(vertex), path.slack)
         around = laid or path.lay_face(run, shape)
         if around is None:  # A trim left nothing of the run.
             raise _run_gone()
         return run, (vertex if vertex is not None else point), normal, around, laid, face
 
     def _warn(self, fp, warning):
-        if warning:
+        """Keep ``warning``, "" for none, in ``fp``; the Report view gets it once, until it changes."""
+        if warning and warning not in fp.ReferenceWarning.split("\n"):
             App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
         if fp.ReferenceWarning != warning:
             fp.ReferenceWarning = warning
@@ -778,6 +866,8 @@ class DrillHole(ExtrudedCutout):
         if fp.baseObject is None or not fp.baseObject[1]:
             raise FrameForgeException(translate("MaxProFrame", "Drill Hole: no face to drill."))
         path = bent_path(fp.baseObject[0], FrameForgeException)
+        # One line each: that of the reference and that of the holes.
+        warned = fp.ReferenceWarning.split("\n")
         for child in get_childrens_from_extrudedcutout(fp.baseObject[0]):
             hide(child)
         cut_type, depth = fp.CutType, fp.ExtrusionLength.Value
@@ -791,16 +881,20 @@ class DrillHole(ExtrudedCutout):
         disks = [Part.Face(Part.Wire(Part.makeCircle(radius, center, normal))) for center in centers]
         shape = fp.baseObject[0].Shape
         middle = sum(centers, App.Vector()) * (1.0 / len(centers))
-        tools = cut_tools(shape, disks, -normal, cut_type, depth, middle)
+        tools = [cut_tools(shape, [disk], -normal, cut_type, depth, middle) for disk in disks]
+        solids = [solid for tool in tools if tool is not None for solid in tool.Solids]
         # Cut the way a cutout is, so both sit where their base is.
-        drilled = shape.cut(tools) if tools is not None else _uncut_shape(shape)
-        if path is not None and cuts_nothing(shape, drilled):
-            raise FrameForgeException(
-                translate(
-                    "MaxProFrame",
-                    "Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.",
-                ).format(fp.baseObject[0].Label)
-            )
+        drilled = shape.cut(Part.Compound(solids)) if solids else shape
+        # What a small hole takes off a large piece is lost in the rounding of its volume: told on the hole then.
+        idle = idle_tools(shape, tools) if solids and (len(tools) > 1 or cuts_nothing(shape, drilled)) else []
+        if not solids or len(idle) == len(tools):
+            raise _drills_nothing(fp.baseObject[0], len(tools))
+        if idle:
+            warning = _idle_warning(fp, idle)
+            if warning not in warned:
+                App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
+            # After the one of the reference, set above.
+            fp.ReferenceWarning = f"{fp.ReferenceWarning}\n{warning}".lstrip()
         fp.Shape = drilled
         self._update_structure_data(fp)
 

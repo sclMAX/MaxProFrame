@@ -66,21 +66,27 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   approved), and the fixes of L49
 - T5b [S7] (same PR) End Miter with a bent piece as body and as boundary, at its straight ends. route=worker; commit=bf91e66, 6752fc1
   and the fixes of L52
-- T6a [S8, S4] (branch feat/bent-trims, own PR) Extend / Cut with a bent piece as the body, at its straight ends: the plane
-  is one more cut of the end bar (as the miters of T5b); its Length, angles, Ends mark, IDs and describe. route=worker;
-  commit=
-- T6b [S8] (same PR) a bent piece as the target of Extend / Cut and Notch (flat faces of straight runs and the flat sides of
-  a bend), and as the body of Notch. route=worker; commit=
+- T6a [S8, S4] Extend / Cut with a bent piece as the body, at its straight ends: the plane is one more cut of the end bar (as
+  the miters of T5b); its Length, angles, Ends mark, IDs and describe. route=worker; PR #249 (639fab8) [x]; the end a trim
+  cuts is held since PR #264 (43a717a) [x]
+- T6b [S8] a bent piece as the target of Extend / Cut (by a flat face) and of Notch. route=worker; PR #259, DRAFT at 667909a:
+  waits for the user (L70) [ ]
+- T6c [S8, S4] a bent piece as the body of Notch, at its straight ends. route=worker; PR #275, DRAFT at 5ca2cd5, on top of
+  #259 [ ]
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
-  neutral axis; the curved inner and outer faces later. route=tbd; commit=
+  neutral axis; the curved inner and outer faces later. PR #246 (288ed39) and #253 (bfd5dbd) [x]
   T7 is done by its own session, for the Orquestador, on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
   - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=2d86e93 [x]
   - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=2eecc86 [x]
   - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=f768e1c [x]
   - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46), in branch feat/bent-cutouts.
     commit=b51149d and the commits after it [x]
-  - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
-- T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
+  - T7e describe, docs and translations after T6. commit=
+    - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=c00d35a [x]
+- T8 [S1-S9] docs, CHANGELOG and translations went in with each PR, the tutorial with #254; the full suite runs on main for
+  1.1.4, 26.3, weekly and Windows. Left: those of T6b and T6c, if the user goes on with them, and a last general check [ ]
+  Extend / Cut and cutouts (T6, T7) are in the tutorial and the README by docs/bent-pieces-tools; bent targets and notches
+  (T6b, T6c) are left until they are in main.
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
 
@@ -496,3 +502,138 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
   544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
   the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
+- L-T7.14 (user decision, through the Orquestador: "Válido, con aviso"; it replaces the part of L-T7.11 on patterns): when
+  some holes of a pattern on a straight piece cut and others do not (past the end, off across, over a miter, a cut or
+  another hole), the piece stays valid and a warning says which ones do not cut. When none cuts, or a single hole cuts
+  nothing: error that says what to check. The warning goes the way of those Drill Hole has now ("check the hole") and in
+  the panel while it is open; once per change, not at every recompute, and no pop-up. Holes half over an edge stay valid
+  without a warning. On bent pieces a pattern past its straight or bend stays an error, as in T7d.
+- L-T7.17 (the PR of L-T7.11 and L-T7.14, branch fix/holes-that-cut-nothing): each hole of a pattern is told apart with one
+  boolean for all (extruded_cutout.idle_tools); the warning is a second line of ReferenceWarning. 2166 random holes against
+  a boolean each, 0 misjudged, and the 331 valid objects as before. 200 holes take 1 to 1.5 s more per recompute. With One
+  wall a hole that keeps less than about a tenth of its diameter on the piece drilled nothing before too: now it says so.
+- L-T7.18 (gentle-ai-verify of L-T7.17, on f6046d7): a false warning, fixed: a blind hole (Distance) all inside the
+  material is left whole by generalFuse, which then gives no parts of it, and it was told as cutting nothing. RED: 6 of 12
+  named, 3 cut nothing; 72 patterns of blind holes on tubes and an angle told now as by a boolean each.
+- L-T7.19 (the rest of that pass): on f6046d7, 617 holes of documents saved with v1.17.4 gave no false error and no
+  difference in shape or length. Found by its arithmetic and fixed: what a small hole takes off was compared with the
+  volume of the piece, so a hole of 1 mm in a solid bar of 12 m was an error; it is told on the hole itself now
+  (IDLE_VOLUME, 1e-5 mm3). Two counts it doubted, One wall over older holes that overlap, are right: 7897 random holes on
+  1.1.4 and 26.3, tubes, an angle and a UPE, mirrored too, over older holes and over each other, every cut type, each
+  against a boolean of its own tool: 0 misjudged.
+- L-T7.20 (last pass of gentle-ai-verify, on 177a878, FreeCAD 26.3): 2700 objects of documents saved with v1.17.4, 7607
+  holes, and 588 on bent pieces, 1109 holes: no false error, no false warning, none missed, the right places named, no
+  difference in shape or length with main. Two false warnings or errors of the same check were found and fixed before
+  (L-T7.18, L-T7.19). 597 tests of the affected modules pass on 1.1.4, 26.3 and weekly.
+- L-T7e.1 (Populate IDs time, on b69870c; seconds for 400 pieces in 26.3 / 1.1.4). One cause: cut_moments, a boolean per
+  bent piece with cuts, over 80% of the time. Straight pieces and bent ones without cuts take 0.6 to 2.4 s, and comparing
+  each piece with all the groups about 1 s: nothing to change there. Bent tube with a hole: 16.6 / 27.9 all different,
+  18.3 / 27.2 all equal, 18.8 / 33.6 equal but for the place of the hole. Round pipe with a hole in its bend: 131 / 177
+  and 49.7 / 59.8.
+  - A, done: measure only what a piece of the same family, material, size and bends is compared by. All different: 1.2 / 1.0
+    the tube and 1.0 / 0.9 the pipe; the rest as before. Real cutouts on bent tubes, all different: 19.4 to 1.3 in 26.3
+    and 31.3 to 1.2 in 1.1.4. The rule does not change, so the IDs do not either.
+  - B, discarded by the Orquestador: before the boolean, take as equal two finished pieces whose vertices and edges are
+    within 0.0001 mm. All equal: 4.4 / 3.5 the tube and 17 / 19 the pipe; but 27.9 / 39.7 with the hole in another place, and
+    a second rule to keep.
+- L-T7e.2 (gentle-ai-verify on c00d35a): the same groups, order and warnings as main on 2840 lists in 26.3. One difference,
+  accepted by the Orquestador: OCC gives no shape for the boolean of some sound pieces (1 of 52 holes at random: diameter 1
+  at a vertex of the face), and that stopped Populate IDs with "Null shape", without a name or an ID. Now it only does when
+  another piece matches that one. After it, on branch fix/populate-ids-unmeasured: the piece is named once on the
+  console, with the reason, is of no group and has an ID of its own, and the others are grouped as if it was not there.
+  The BOM and the cut list do not measure cuts.
+- L-T7e.3 (gentle-ai-verify on b6e6688): OCC may also give a solid without volume (19 of 333 holes of 1 mm at a vertex, and
+  12 without a shape), which stopped the numbering with "float division by zero"; it is one more piece that cannot be
+  measured now. 1500 random lists right on 26.3 and 1.1.4. Left: for such holes OCC can also give an absurd solid (50014 mm3
+  for a hole of 1 mm), as before.
+- L63 (2026-12-27, PR #264, merged as 43a717a): an Extend / Cut of a bent piece moved to its other leg, Valid, when it was
+  edited to another beam or its target was turned; found by the second verifier of T6b, confirmed in main (#249) by the
+  session of E2. A first fix that took the other end by itself when its own could not reach was refused by a verifier with
+  six wrong pieces. Rule now: a trim holds the end it cuts (KeepEnd) from the moment it is made, also those saved on Auto
+  once opened, and only Flip side changes it; else an error. Last verifier: 774 moves of the target and 378 panel sessions
+  right, 93 saved documents without a change. Known limits, accepted by the user, only in documents saved on Auto by main
+  between #249 and #264 and wrong there too; no release has them, so no migration. F1: two trims on Auto of one leg of a U
+  up to the same beam, saved and opened: the upper one stays on Auto, and with the beam leaned 6 degrees it cuts the other
+  leg too, Valid (1714.2 mm for 1664.2). F2: the lower trim cuts B and the upper one, on Auto, cuts A; the target of the
+  upper one goes out of reach (error), the gap of the lower one changes, saved and opened; with a target back in front of B
+  it cuts B, Valid, and A loses its cut. Way out of both: delete the upper trim and make it again.
+- L69 (in main since #264, found with T6c; PR #276, DRAFT): a trimmed bent piece left with one straight edge that runs the
+  other way keeps a stub, Valid (30 mm for 170). Letting the trim choose its end again then was refused by gentle-ai-verify:
+  bent again, a side chosen with Flip side, one of two trims and the hook of L63 go to the other leg, all right in main
+  today. Way out: check the length after leaving a trimmed bent piece straight, or delete the trim and make it again.
+- L70 (2026-12-28, end of the night): bent pieces are made, listed, beveled, mitered, trimmed, drilled and cut out in main.
+  Open, each in a draft with its question for the user: #276 (L69); #259, bent targets, where a fourth verifier still found two wrong
+  Valid pieces after later changes (a Notch when another leg comes across the bar; a trim when the line of its bar is drawn
+  again from the other end); #275, Notch of a bent piece, on top of it; #272, the slot of an extended beveled end of a
+  straight piece, whose fix moves holes of saved documents. The logs L64 to L68 are in the branch of #259. The root of
+  what is left is one: KeepEnd names the start or the end of the path, and changes side when the path runs the other way. In
+  main it moves, Valid: the trim of a U to its other leg with Reverse Wire of a Draft wire, and a straight trim with a side
+  chosen when its line is drawn again from the other end (on Auto it stays right). Telling the end by its point on the path
+  would close them; it changes saved documents with a side chosen, so the user decides.
+- L-T7e.10 (2026-12-28, design of the describe part of T7e; branch feat/describe-bent, on main without T6b, which touches
+  describe.py too: Curvas joins them). From the Orquestador: what is None today gets a value only where it is clear on a
+  bent piece, else it stays None and is documented; no name or type of what describe returns changes, MaxFCAgent uses it.
+  So, for a face, edge or vertex of a bent piece, told in the run it is in, laid out as a straight bar (bent_axis): "role",
+  "end", "side", "layer", "wall" and "nearest_end" as on a straight piece; a curved face of a bend stays None with its
+  reason, and so does what lies over several runs. New keys, on bent pieces only: "run" (its order from end A and whether
+  it is "straight" or "bend") and "distance" (mm from end A on the neutral axis, bevels and miters not counted) on the
+  subelement and on each hole and cutout of the piece. "axes", "start", "end" and "path" of the piece stay None.
+- L-T7e.11 (describe on bent pieces, gentle-ai-worker): 26 tests, RED before; 336 of the affected modules on 1.1.4, 26.3 and
+  weekly. Straight pieces, before and after: 18365 json outputs of 242 pieces, 0 differences. The curved inner and outer
+  sides of a bend are clear and told as the side of the section they are swept from. None: an element over several runs,
+  "run" where two meet, the ends of a closed piece, a piece in error. 0.06 s more per call with a subelement.
+- L-T7e.12 (native review of b5deb0b, review-586d1c5f2c9f79e3, approved, with three notes): an element was told by a path
+  changed since the last recompute, and a cutout by a sketch changed since. Both are None now, and the reason of an element
+  names what changed. The changelog no longer says that a hole or cutout has a reason.
+- L-T7e.13 (gentle-ai-verify of b5deb0b, 26.3 and a smaller pass on 1.1.4): 28554 calls on 665 straight pieces, 0
+  differences; the new values right on every face, hole and cutout measured. One blocker, the piece not recomputed, fixed in
+  L-T7e.12 and checked with its cases on both. Left: a face of a ring of two half circles has no run, with the reason of
+  several runs, though it is in one. Measured, a call takes about 0.1 s more with a subelement on a piece with 5 holes.
+- L-T7.21 (2026-12-28, found by the worker of describe, on main 6ca51f6, 1.1.4 and 26.3): a hole over a trim, a cutout or
+  another hole, also on a STRAIGHT piece, moved or went into error once a bevel was set: what a boolean makes has names of
+  FreeCAD, which gives the face the hole links to another one as it recomputes; the hole took that for a pick of the user,
+  with a vertex number that was another corner by then. A bar of 400 cut at 380: one hole Valid 300 mm away, for good, the
+  other in error; over another hole of a bent piece 7 of 10 in error. As #257, for what comes from a boolean. FreeCAD
+  renames while the document recomputes and the user does not: DrillHole.onChanged then keeps the reference and writes the
+  new name in ReferenceName. Branch fix/hole-keeps-its-face.
+- L-T7.22 (native review of L-T7.21, review-45cc19484fd0937d, approved): of its three notes R3-003 was a real case: with the
+  pieces recomputed one by one the document does not say it recomputes; the piece under the hole does. Tests added for it,
+  for a cutout under the hole and for another length. Seen on the way, as before and not of holes: a cutout on a straight
+  profile loses its own face when a bevel is set and taken away, and is in error with its last shape.
+- L-T7.23 (independent verification of ca8d5c5, with origin/main right in B1 to B3). B1, a pick ignored: after a rename the
+  hole kept the numbers it was made with, of another corner or face by then, and picking that one changed nothing. B4, a
+  hole on a plain bar in error at 15 after bevels 20 and 0, saved and opened after each: the link had drifted. At bevel 20
+  FreeCAD left it at Face3, by then the end of the bar, though the hole went by its plane; from there it followed the end,
+  Face10, and on opening made it Face3 again without telling onChanged, which counted as a pick. One cause: what was stored
+  was not where the hole was measured from. DrillHole._keep_names now writes the names the face and the vertex have when
+  they are found, in baseObject, ReferenceVertex and ReferenceName, on straight and bent pieces; a property with an
+  expression is left as it is, and so is a hole that warns. The panel takes the new names unless another one was picked
+  since, and Cancel without undo puts back the reference with its names. Before, it did not open on a bar whose link had
+  drifted. B2 (another face set by another object or an observer, the vertex keeping its name) was right since bf95cb8:
+  the observer test fails on ca8d5c5 in 3 of 3 cases, on 1.1.4 and 26.3, and passes on fcf3bc4. After a recompute the hole
+  is not Touched and a second one recomputes nothing; undo and redo of the bevel, with the recompute in the transaction
+  or after it, leave it in place; its label and the hidden base stay.
+  RED on fcf3bc4: 41 failed cases on 26.3 and 43 on 1.1.4, before the bent one, which fails too. GREEN: the 11 modules
+  of drill holes, 273 tests each on 1.1.4, 26.3 and weekly.
+  Correction of L-T7.21, measured on 6ca51f6, 1.1.4 and 26.3 (bar of 400 cut at 380, holes from (0,-20,20) and (0,20,20) at
+  40/9, bevel 20, 0, 20, 0): not "for good". At 20 one hole is in error and the other Valid at 340; at 0 both are Valid
+  at 40 again, and the same the second time. What is so: a document saved with the hole moved keeps it there from now on,
+  also when the bevel is taken away (B3, left to the user); so does one saved in error on a plain bar, in most cases.
+  Left: a face set by an observer of the Shape of the very piece the hole links, while that piece is being recomputed, is
+  still taken for a rename of FreeCAD (origin/main takes it as a pick). A document of v1.17.4 opens with its old names until
+  the hole is recomputed: a pick before that of the corner with the old number is not seen.
+- L-T7.24 (373f4c9, main 388f0b3 merged: native review approved, review-ac7de3459591032e; 613 tests on each of 1.1.4, 26.3
+  and weekly; second gentle-ai-verify on 1.1.4 and 26.3). B1, B2 and B4 fixed; no fresh straight piece, sound document of
+  v1.17.4, bent piece, tube or tab that is right in main is wrong here, of what was run: 7 of 16 kinds of straight piece
+  and 7 of 10 of document (not a hole under a trim, nor most changes over a plain trim). Right in main only, left for the
+  user with the PR: a hole over a miter and another hole with an expression on ReferenceVertex that changes together with
+  the bevel (both fail at 20 and 10; at 0 main recovers and this stays in error); a script that sets only
+  ReferenceVertex in the very recompute that renames, to the number already stored; a hole in error for another reason (the
+  height of the profile changed), which main brings back with a bevel set and taken away. PR #274 stays a draft: the user decides.
+- L-T7.25 (26.3, main 388f0b3): holes and cutouts over the new straight Extend / Cut (#270) and over a trimmed bent piece,
+  with the target, the gap, KeepEnd (straight), bevels and offsets changed: none in a wrong place. A cutout of a straight
+  piece left outside it by the trim stays Valid and cuts nothing, without a warning, as before: for the user.
+  T6b (#259) and T6c (#275) are drafts: not checked.
+- L-T7.26 (2026-12-28, the user, through the Orquestador): PR #274 is approved. Accepted as a limit: a hole over a miter and
+  another hole whose ReferenceVertex has an expression that changes together with the bevel stays in error. No migration:
+  the user has no real project with a trim, holes and a bevel at once. The changelog says how to check a project.

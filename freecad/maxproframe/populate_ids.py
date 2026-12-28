@@ -492,6 +492,17 @@ def warn_if_in_error(obj, shape):
     )
 
 
+def warn_not_measured(obj, error):
+    """Name on the console the piece ``obj``, whose ``cut_moments`` failed with ``error``."""
+    App.Console.PrintWarning(
+        translate(
+            "MaxProFrame",
+            "{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other "
+            "pieces, and has an ID of its own.\n",
+        ).format(obj.Label, error)
+    )
+
+
 def bent_shape(obj):
     """The BentShape of the piece ``obj``, None when it is straight, a PieceInError when it is in error, bent or not."""
     if not (is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj) or is_foldedbar(obj)):
@@ -759,6 +770,8 @@ def cut_moments(obj, bends):
     solids = profile.Shape.cut(in_frame_of(profile, obj, obj.Shape)).Solids
     if not solids:
         return None
+    if not all(solid.Volume for solid in solids):  # So does OCC with some small holes at a vertex.
+        raise ValueError("a solid without volume")
     pairs = list(itertools.combinations_with_replacement(range(3), 2))
     return [
         [
@@ -811,18 +824,31 @@ def group_identical_profiles(profiles):
 
     Bent profiles are compared by their bends (``same_bends``), as the BOM and the cut list do; those with cutouts or
     drill holes by what these take off too, and never as mirror images (``same_cuts``).
-    A piece in error is named on the console and is a group of its own.
+    A piece in error is named on the console and is a group of its own, as one whose cuts cannot be measured to compare
+    it with another.
     Objects without a solid are grouped by their length, cutting angles and cutout flag, as before.
     """
-    groups = []
+    groups, measured = [], {}
+
+    def cuts_of(piece, shape):
+        """(whether they are known, the ``cut_moments`` of ``piece``), each measured once and only when it is asked: it
+        is a slow boolean."""
+        if not is_extrudedcutout(piece):
+            return True, None
+        if piece not in measured:
+            try:
+                measured[piece] = True, cut_moments(piece, shape)
+            except (ValueError, RuntimeError, Part.OCCError) as error:  # OCC gives no shape for some sound pieces.
+                warn_not_measured(piece, error)
+                measured[piece] = False, None
+        return measured[piece]
+
     for obj in profiles:
-        bends, cuts = bent_shape(obj), None
+        bends = bent_shape(obj)
         warn_if_in_error(obj, bends)
         measures = shape_measures(obj) if bends is None else None
         if bends is not None:
             key = (profile_family(obj), obj.Material, obj.SizeName)
-            if isinstance(bends, BentShape) and is_extrudedcutout(obj):
-                cuts = cut_moments(obj, bends)
         elif measures is None and is_foldedbar(obj):
             # A Folded Bar has no cutting angles: its developed length tells it apart.
             key = (profile_family(obj), round(float(obj.DevelopedLength.Value), 1), obj.Material, obj.SizeName)
@@ -833,17 +859,20 @@ def group_identical_profiles(profiles):
             )  # fmt: skip
         else:
             key = (profile_family(obj), obj.Material, obj.SizeName)
-        for group_key, group_bends, group_measures, group_cuts, members in groups:
+        for group_key, group_bends, group_measures, members in groups:
             if measures and group_measures:
                 same_shape = same_measures(measures, group_measures)
             else:
                 same_shape = measures is group_measures
             same_shape = same_shape and group_key == key and same_bends(bends, group_bends)
-            if same_shape and (bends is None or same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))):
+            if same_shape and bends is not None:
+                (known, cuts), (group_known, group_cuts) = cuts_of(obj, bends), cuts_of(members[0], group_bends)
+                same_shape = known and group_known and same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))
+            if same_shape:
                 members.append(obj)
                 break
         else:
-            groups.append((key, bends, measures, cuts, [obj]))
+            groups.append((key, bends, measures, [obj]))
     return [members for *_, members in groups]
 
 

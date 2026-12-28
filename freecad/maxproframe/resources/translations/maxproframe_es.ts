@@ -1181,6 +1181,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>{} cannot be cut at its folded corner with {}.</source><translation>{} no se puede cortar en su esquina plegada con {}.</translation></message>
     <message><source>Extend / Cut: the target face {} of {} is not planar.</source><translation>Extender / cortar: la cara destino {} de {} no es plana.</translation></message>
     <message><source>Extend / Cut: the target plane is parallel to the profile axis.</source><translation>Extender / cortar: el plano destino es paralelo al eje del perfil.</translation></message>
+    <message><source>{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side.</source><translation>{}: no está claro qué lado conservar: este corte lo dejaría atravesando {}. Elegí el lado con Invertir lado.</translation></message>
     <message><source>Extend / Cut: the profile axis crosses no face of {}.</source><translation>Extender / cortar: el eje del perfil no atraviesa ninguna cara de {}.</translation></message>
     <message><source>Notch: the gap of {} mm cannot be applied to {}. {}</source><translation>Encastrar: la separación de {} mm no se puede aplicar a {}. {}</translation></message>
     <message><source>{}: its CustomProfile link could not be turned into a global one.
@@ -1256,7 +1257,10 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.</source><translation>Calado: ahora está en otro lado de {}. Hacé doble clic en el calado, revisá dónde está y presioná Aceptar.</translation></message>
     <message><source>Cutout / Hole: the section of {} was moved on its path. Double-click the cutout, check where it is and press OK.</source><translation>Calado: la sección de {} se movió sobre su recorrido. Hacé doble clic en el calado, revisá dónde está y presioná Aceptar.</translation></message>
     <message><source>Cutout / Hole: {} follows another path than the sketch of the cutout: attach the sketch again.</source><translation>Calado: {} sigue otro recorrido que el croquis del calado: volvé a adjuntar el croquis.</translation></message>
-    <message><source>Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.</source><translation>Agujero: ahí no hay nada de {} para agujerear: elegí de nuevo la cara y el vértice.</translation></message>
+    <message><source>Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex.</source><translation>Agujero: ahí no hay nada de {} para agujerear: revisá las distancias, la cara y el vértice.</translation></message>
+    <message><source>Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern.</source><translation>Agujero: ninguno de los {} agujeros corta algo de {}: revisá las distancias y el patrón.</translation></message>
+    <message><source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm.</source><translation>Agujeros que no cortan nada de {}: {} de {}. A lo largo y a lo ancho desde el punto: {} mm.</translation></message>
+    <message><source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.</source><translation>Agujeros que no cortan nada de {}: {} de {}. A lo largo y a lo ancho desde el punto: {} mm, y {} más.</translation></message>
     <message><source>Cutout / Hole: the pattern goes along one straight or bend, and the sketch has shapes in more than one: use a cutout for each.</source><translation>Calado: el patrón sigue un solo tramo recto o una sola curva, y el croquis tiene figuras en más de uno: usá un calado para cada uno.</translation></message>
     <message><source>Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again.</source><translation>Agujero: el recorrido de {} tiene ahora otros tramos rectos y curvas. Elegí de nuevo la cara y el vértice del agujero.</translation></message>
     <message><source>Straights and bends of the bent piece when this was placed on it, from its end A</source><translation>Tramos rectos y curvas de la pieza curvada cuando esto se ubicó en ella, desde su extremo A</translation></message>
@@ -1275,7 +1279,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Reference vertex position, local to the profile</source><translation>Posición del vértice de referencia, local al perfil</translation></message>
     <message><source>Reference face normal, local to the profile</source><translation>Normal de la cara de referencia, local al perfil</translation></message>
     <message><source>Face and vertex the reference was taken from</source><translation>Cara y vértice de los que se tomó la referencia</translation></message>
-    <message><source>Set when the reference vertex is gone and the hole kept its place</source><translation>Se completa cuando el vértice de referencia ya no está y el agujero conservó su posición</translation></message>
+    <message><source>Set when the reference vertex is gone and the hole kept its place, or some of its holes drill nothing</source><translation>Se completa cuando el vértice de referencia ya no existe y el agujero conservó su lugar, o cuando algunos de sus agujeros no cortan nada</translation></message>
     <message><source>Pattern</source><translation>Patrón</translation></message>
     <message><source>Hole at the point</source><translation>Agujero en el punto</translation></message>
     <message><source>Along ← backward</source><translation>Longitudinal ← atrás</translation></message>
@@ -1382,6 +1386,12 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
 </source><translation>{}: esta pieza está en error ({}): su longitud, sus cortes y sus curvas acá son los de su último recálculo válido, o 0.
 </translation></message>
+    <message>
+        <source>{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.
+</source>
+        <translation>{}: no se pudo medir lo que quitan sus agujeros y calados ({}): no se comparó con las demás piezas y tiene un ID propio.
+</translation>
+    </message>
     <message><source>Create BOM</source><translation>Crear lista de materiales</translation></message>
     <message><source>BOM</source><translation>Lista de materiales</translation></message>
     <message><source>BOM Name</source><translation>Nombre de la lista de materiales</translation></message>
