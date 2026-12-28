@@ -85,6 +85,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
     - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=c00d35a [x]
 - T8 [S1-S9] docs, CHANGELOG and translations went in with each PR, the tutorial with #254; the full suite runs on main for
   1.1.4, 26.3, weekly and Windows. Left: those of T6b and T6c, if the user goes on with them, and a last general check [ ]
+  Extend / Cut and cutouts (T6, T7) are in the tutorial and the README by docs/bent-pieces-tools; bent targets and notches
+  (T6b, T6c) are left until they are in main.
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
 

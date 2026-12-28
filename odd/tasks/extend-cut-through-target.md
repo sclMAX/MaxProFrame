@@ -46,3 +46,10 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   L5, also when the target has an opening on the axis; a chosen side on a leaning target may get longer.
 - L8 Cycle on 26.3, the 39 documents: the 97 trims in error keep their shape, and so do the 167 holes, cutouts and miters over
   them, which are not in error, also saved and opened again; with a side chosen all of them are valid.
+- L9 The defect of L5 measured on 1.1.4, for the user to decide; not touched. A 50x50x2 bar on X against a whole 50x50x2 beam
+  across it, with 4 mm outer and 2 mm inner radii, turned 10 to 45 degrees on its own axis and moved from -34 to 34 mm in
+  height. With a bar from 0 to 400 and the beam at 150, 13 of 175 positions are Valid and go into the beam or through it, the
+  same with Auto, Start and End, sharing 700 to 1600 mm3 with it. Turned 45 degrees and 2 mm up: Auto gives 94.5 to 400 with
+  the beam between 116.8 and 183.2 on the axis. Extending has it too: a bar from 0 to 100, turned 40 degrees and 4 mm down,
+  ends at 197.6 with the beam between 116.7 and 179.3. **v1.17.4 gives the same numbers**. A beam not turned did
+  not have it: past the flat of its face the cut is in error. A turned beam with sharp corners was not measured.
