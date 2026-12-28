@@ -643,6 +643,31 @@ class TestWhatIsMeasured(BentListCase):
             self.assertEqual(self.number(alone, other), ["1", "2"])
         warning.assert_not_called()
 
+    def test_small_holes_at_a_corner_of_the_face_never_stop_the_numbering(self):
+        """1 mm holes at a vertex: OCC gives no shape for what they take off, or a solid without volume (L-T7e.2)."""
+        cases = (
+            ("Null shape", [101.8708, (245.0379, 61.7937, 0), 197.0192], "Face12", "Vertex21"),
+            ("a solid without volume", [100, (100, 90, 0), 150], "Face12", "Vertex21"),
+            ("a solid without volume", [(500, 90, 0)], "Face15", "Vertex30"),
+        )
+        for reason, steps, face, vertex in cases:
+            with self.subTest(reason, bends=len(steps)):
+                twins = [make_drill_hole((self.bent(steps), face), vertex, doc=self.doc) for _ in range(2)]
+                for hole in twins:
+                    hole.Diameter = 1.0
+                other = self.bent(steps)
+                self.doc.recompute()
+                self.assertEqual([hole.getStatusString() for hole in twins], ["Valid"] * 2)
+                with mock.patch.object(App.Console, "PrintWarning") as warning:
+                    ids = self.number(other, *twins)
+                told = sorted(call.args[0] for call in warning.call_args_list)
+                if told:
+                    self.assertEqual(ids, ["1", "2", "3"])
+                    named = [UNMEASURED.format(hole.Label).replace("Null shape", reason) for hole in twins]
+                    self.assertEqual(told, sorted(named))
+                else:  # An OCC that measures them.
+                    self.assertEqual(ids, ["1", "2", "2"])
+
     def test_one_in_error_with_no_other_like_it_is_still_named(self):
         lost, sound = (self.cutout(self.bent([(radius, 90, 0)]), TestCutPieces.MIDDLE) for radius in (500, 500))
         self.doc.removeObject(lost.Sketch.Name)

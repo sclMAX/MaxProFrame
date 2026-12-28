@@ -770,6 +770,8 @@ def cut_moments(obj, bends):
     solids = profile.Shape.cut(in_frame_of(profile, obj, obj.Shape)).Solids
     if not solids:
         return None
+    if not all(solid.Volume for solid in solids):  # So does OCC with some small holes at a vertex.
+        raise ValueError("a solid without volume")
     pairs = list(itertools.combinations_with_replacement(range(3), 2))
     return [
         [
