@@ -8,6 +8,7 @@ farthest from the target may be nearer to that same end than to the other one.
 import unittest
 
 import FreeCAD as App
+import Part
 from miter_helpers import keep_auto_preview, use_language
 from PySide import QtCore, QtGui, QtWidgets
 from test_end_miter_geometry import CENTER
@@ -204,8 +205,8 @@ class TestAsBefore(SideCase):
 class TestRoundedEdge(SideCase):
     """The axis enters a turned beam by a rounded edge, where no flat face is crossed."""
 
-    def turned(self, angle, up, at=150):
-        target = self.beam(at)
+    def turned(self, angle, up, lean=0):
+        target = self.beam(150, lean)
         target.MakeFillet, target.RadiusLarge, target.RadiusSmall = True, 4, 2
         target.RotationAngle = angle
         target.AttachmentSupport[0][0].Placement.Base = App.Vector(0, 0, up)
@@ -218,7 +219,7 @@ class TestRoundedEdge(SideCase):
         self.assertAlmostEqual(trim.Shape.distToShape(target.Shape)[0], 0, places=5)
 
     def test_the_piece_ends_on_the_beam_not_in_it(self):
-        for angle, up in ((45, 2), (45, -2), (30, 8), (20, 12), (10, 20)):
+        for angle, up in ((45, 0), (45, 2), (45, -2), (30, 8), (20, 12), (10, 20)):
             target = self.turned(angle, up)
             for length, keeps in ((400, ("Auto", "Start", "End")), (100, ("Auto",))):
                 trim = self.extend_cut(self.profile(0, length), target)
@@ -237,6 +238,25 @@ class TestRoundedEdge(SideCase):
                 rounded, same = self.extend_cut(body, target), self.extend_cut(body, sharp)
                 self.assertAlmostEqual(rounded.Shape.cut(same.Shape).Volume, 0, places=4)
                 self.assertAlmostEqual(same.Shape.cut(rounded.Shape).Volume, 0, places=4)
+
+    def test_a_slot_on_the_rounded_edge_changes_nothing(self):
+        """The walls of a slot are beside the edge too, but they are no side of the beam."""
+        target = self.turned(45, 2, lean=73)
+        body = self.profile(0, 100)
+        whole = self.extend_cut(body, target)
+        self.assert_ends_on(whole, target)
+        along = App.Vector(73, 200, 0).normalize()
+        entry = min(target.Shape.common(Part.makeLine(App.Vector(), X * 300)).Vertexes, key=lambda v: v.X).Point
+        for size in ((8, 20, 4), (8, 4, 20), (8, 20, 20)):
+            for shift in (-30, 30):
+                with self.subTest(size=size, shift=shift):
+                    slot = Part.makeBox(*size, App.Vector(*size) * -0.5)
+                    slot.Placement = App.Placement(entry + along * shift, App.Rotation(App.Vector(0, 1, 0), along))
+                    slotted = self.doc.addObject("Part::Feature", "Slotted")
+                    slotted.Shape = target.Shape.cut(slot)
+                    trim = self.extend_cut(body, slotted)
+                    self.assertAlmostEqual(trim.Length.Value, whole.Length.Value, places=5)
+                    self.assertAlmostEqual(trim.Shape.common(slotted.Shape).Volume, 0, places=4)
 
 
 class TestLargeGap(SideCase):
@@ -313,38 +333,31 @@ class TestPanel(SideCase):
         panel.form.sb_gap.setValue(value)
         panel._update_preview()
 
-    def test_a_selection_the_user_made_or_cleared_stays_whatever_asks(self):
+    def test_a_selection_is_never_changed(self):
         first, second = self.profile(0, 400), self.profile(0, 400)
         panel = ExtendCutTaskPanel([(self.beam(180), ("",)), (first, ("",)), (second, ("",))])
         self.addCleanup(lambda: panel._closed or panel.reject())
-        self.click_row(panel, 0)
+        both = [first.Label, second.Label]
+        for gap in (60, 300, 3):  # The one the panel made: no profile asks, another error, both ask.
+            self.gap(panel, gap)
+            self.assertEqual(self.rows(panel), both, gap)
         self.click_row(panel, 1)
-        for gap in (3, 60, 0):
+        for gap in (0, 60, 0):
             self.gap(panel, gap)
             self.assertEqual(self.rows(panel), [second.Label], gap)
-        # The two the panel had selected, now by hand.
-        self.click_row(panel, 0, QtCore.Qt.ControlModifier)
-        self.gap(panel, 60)
-        self.assertEqual(self.rows(panel), [first.Label, second.Label])
-        for row in (0, 1):
-            self.click_row(panel, row, QtCore.Qt.ControlModifier)
-        self.gap(panel, 0)
-        self.assertEqual(self.rows(panel), [])
 
-    def test_flip_side_is_off_again_when_no_profile_asks(self):
-        body, target = self.profile(0, 400), self.beam(180)
-        trim = self.extend_cut(self.profile(0, 400), target)
-        for panel_of in (
-            lambda: ExtendCutTaskPanel([(target, ("",)), (body, ("",))]),
-            lambda: ExtendCutTaskPanel(edited=trim),
-        ):
-            panel = panel_of()
-            self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
-            for gap, enabled in ((0, True), (60, False), (3, True), (300, False)):
-                with self.subTest(edited=panel.edited is not None, gap=gap):
-                    self.gap(panel, gap)
-                    self.assertEqual(panel.form.flip_button.isEnabled(), enabled)
-            panel.reject()
+    def test_an_empty_selection_is_looked_at_again(self):
+        """After a change of the gap, and after a profile leaves the list."""
+        first, clear, second = self.profile(0, 400), self.profile(0, 500), self.profile(0, 400)
+        panel = ExtendCutTaskPanel([(self.beam(180), ("",)), *((body, ("",)) for body in (first, clear, second))])
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        panel.form.profiles_list.clearSelection()
+        self.gap(panel, 3)
+        self.assertEqual(self.rows(panel), [first.Label, second.Label])
+        self.click_row(panel, 0)
+        panel.form.remove_button.click()
+        panel._update_preview()
+        self.assertEqual(self.rows(panel), [second.Label])
 
     def test_ok_while_editing_selects_the_profile_that_asks(self):
         param, name = get_param_group(writable=True), ExtendCutTaskPanel.auto_preview_param

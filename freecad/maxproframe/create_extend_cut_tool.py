@@ -474,7 +474,7 @@ class ExtendCutTaskPanel:
         self.form.change_target_button.toggled.connect(self._on_change_target_toggled)
         self.form.profiles_list.itemDoubleClicked.connect(self._flip_item)
         # Flip side acts on the selected rows: without one it has nothing to do.
-        self.form.profiles_list.itemSelectionChanged.connect(self._on_rows_selected)
+        self.form.profiles_list.itemSelectionChanged.connect(self._update_flip_button)
         self._update_flip_button()
         if not self.has_gap:
             self.form.gap_label.hide()
@@ -488,8 +488,6 @@ class ExtendCutTaskPanel:
         self.profiles = []
         # Profile name -> START or END; a profile not in it keeps the Auto piece.
         self.keep_ends = {}
-        self._user_rows = False  # Whether the user, not the panel, chose the rows selected since the list was filled.
-        self._selecting = False
         # The end an edited trim of a bent piece keeps, whatever its target: only Flip side changes it.
         self._held = AUTO
         self._closed = False
@@ -775,9 +773,9 @@ class ExtendCutTaskPanel:
             else:
                 self.keep_ends[profile.Name] = START if not kept_start else END
         self._show(messages)
-        # Those the user flipped, to flip them back.
-        self._select(profiles)
-        self._user_rows = True
+        for profile in profiles:
+            if profile in self.profiles:
+                self.form.profiles_list.item(self.profiles.index(profile)).setSelected(True)
         self._changed()
         # A button press is one deliberate change: the preview follows it at once.
         self._preview_timer.stop()
@@ -801,11 +799,6 @@ class ExtendCutTaskPanel:
         finally:
             button.blockSignals(blocked)
 
-    def _on_rows_selected(self):
-        if not self._selecting:
-            self._user_rows = True
-        self._update_flip_button()
-
     def _update_flip_button(self):
         self.form.flip_button.setEnabled(bool(self.form.profiles_list.selectedItems()))
 
@@ -824,7 +817,6 @@ class ExtendCutTaskPanel:
             if self._is_flipped(obj):
                 text = translate("MaxProFrame", "{}, side flipped").format(text)
             self.form.profiles_list.addItem(text)
-        self._user_rows = False
         self._update_flip_button()
         self._messages = list(messages)
         self._error = ""
@@ -853,27 +845,15 @@ class ExtendCutTaskPanel:
         label.setText(text)
         if new:
             bring_into_sight(label, editing=True)
-        self._select_unclear()
 
     def _select_unclear(self):
-        """Select the profiles that ask for their side, for the Flip side their error names, and no other: Flip side would
-        be left on one that no longer asks. What the user selected, or cleared, since the list was filled stays."""
-        if self._user_rows:
+        """Select the profiles that ask for their side, for the Flip side the error names, while no row is selected: a
+        selection is never changed, whoever made it."""
+        if self.form.profiles_list.selectedItems():
             return
-        told = bool(self.form.message_label.text())
-        self._select(
-            obj for obj in self.profiles if told and obj.Name not in self.keep_ends and self._auto_unclear(obj)
-        )
-
-    def _select(self, profiles):
-        """Select the rows of ``profiles`` alone, by the panel."""
-        profiles = list(profiles)
-        self._selecting = True
-        try:
-            for row in range(self.form.profiles_list.count()):
-                self.form.profiles_list.item(row).setSelected(self.profiles[row] in profiles)
-        finally:
-            self._selecting = False
+        for row, profile in enumerate(self.profiles):
+            if profile.Name not in self.keep_ends and self._auto_unclear(profile):
+                self.form.profiles_list.item(row).setSelected(True)
 
     def _show_status(self):
         if self._previewed != self._wanted():
@@ -923,6 +903,8 @@ class ExtendCutTaskPanel:
                     self._rebuild_preview()
         if not self._closed:
             self._show_status()
+            if self._error:
+                self._select_unclear()
 
     def _forced_preview(self):
         self._update_preview(force=True)
@@ -1475,6 +1457,7 @@ class ExtendCutTaskPanel:
             self._restore_edit()
             self._open_edit_transaction()
             self._show([error])
+            self._select_unclear()
             self._draw_highlights()
             return False
         if (

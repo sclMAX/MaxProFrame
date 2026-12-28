@@ -1095,17 +1095,18 @@ class TrimmedProfile:
             crossing = far + axis * (normal.dot(point - far) / along)
             if face.isInside(crossing, CROSSING_TOLERANCE, True):
                 crossed.append(((crossing - far).Length, point, normal))
-        if not crossed:
+        length, *plane = min(crossed, key=lambda item: item[0]) if crossed else (math.inf,)
+        found = self._face_beside_round(shape, far, axis * -1.0, length) or plane
+        if not found:
             raise MiterError(
                 translate("MaxProFrame", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
             )
-        length, point, normal = min(crossed, key=lambda item: item[0])
-        return self._face_beside_round(shape, far, axis * -1.0, length) or (point, normal)
+        return tuple(found)
 
     @staticmethod
     def _face_beside_round(shape, far, axis, length):
         """(point, normal) of the flat face of ``shape`` a line from ``far`` along ``axis`` would cross if the rounded edge
-        it enters by, before ``length``, were sharp: of those beside the edge, the last one whose plane it crosses. None
+        it enters by, before ``length``, were sharp: of the sides it rounds, the last one whose plane it crosses. None
         when it enters by no rounded edge. The wall of a hole is round too, but a line enters it from its hollow side.
         """
         entered, edge = length - CROSSING_TOLERANCE, None
@@ -1129,13 +1130,16 @@ class TrimmedProfile:
                 entered, edge = at, face
         if edge is None:
             return None
-        beside = []
+        # The sides the edge rounds are tangent to it: beside it there may also be the walls of a slot.
+        beside, surface = [], edge.Surface
         for face in shape.Faces:
-            if is_flat_face(face) and any(side.isSame(own) for side in face.Edges for own in edge.Edges):
-                point, normal = face.CenterOfMass, face_normal(face)
-                along = normal.dot(axis)
-                if along < -TOLERANCE:
-                    beside.append((normal.dot(point - far) / along, point, normal))
+            if not is_flat_face(face):
+                continue
+            point, normal = face.CenterOfMass, face_normal(face)
+            along = normal.dot(axis)
+            off = (point - surface.Center).dot(normal) - surface.Radius
+            if along < -TOLERANCE and abs(normal.dot(surface.Axis)) < TOLERANCE and abs(off) < FACE_TOLERANCE:
+                beside.append((normal.dot(point - far) / along, point, normal))
         return max(beside, key=lambda item: item[0])[1:] if beside else None
 
     def miter_planes(self, fp, member=None):
