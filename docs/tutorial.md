@@ -243,7 +243,7 @@ When everything is showed again, you can see the vertical profiles are not cut a
 
 **Notch** cuts a profile so it fits against another profile, copying its shape: an I beam ending on another I beam, or a tube ending on a rotated tube, gets the exact outline of the target. It replaces the former Trim Profile command; a straight cut at a plane is made with [Extend / Cut](#via-extend--cut-command). The screenshots of the former Trim Profile panel no longer match the Notch panel and were removed.
 
-1. Click on the **Notch** command (shortcut `M, C`). The button is always active while a document is open.
+1. Click on the **Notch** command (shortcut `M, N`). The button is always active while a document is open.
 2. Pick the target first: click any face of the target profile, or select it in the tree. The whole target profile is used, whatever face was clicked.
 3. Then click the profiles to notch. A click adds the whole profile; Ctrl+click drops a listed one. The target itself, and the profiles it is built on, cannot be added, and an object that is not a profile is refused: the panel says why.
 4. Set **Gap** to leave that clearance all around the target, for example 0.5 mm for a weld seam or a loose fit; 0 (the default) notches flush against it. The target shape is grown by the gap in every direction before cutting, so the mouth of the notch keeps the same clearance everywhere, on flat faces, around the edges of a rotated tube and along a round pipe. The gap does not change which piece is kept.
@@ -433,7 +433,7 @@ A group is just a folder. Simply add your objects into the Group. You are done. 
 
 ## Cutout / Hole
 
-**Cutout / Hole** (shortcut `E, C`; Spanish *Calado*) cuts holes, slots and clearances in a profile from a sketch drawn on one of its faces.
+**Cutout / Hole** (shortcut `M, H`; Spanish *Calado*) cuts holes, slots and clearances in a profile from a sketch drawn on one of its faces.
 
 1. Click on the **Cutout / Hole** command. The button is always active while a document is open.
 2. Click a planar face of a profile, a trimmed profile, an existing cutout or a straight wall of a Folded Bar (see [Tools on a Folded Bar](#tools-on-a-folded-bar)), in the 3D view; a face selected before the command is used too. The end faces (the wall thickness at the profile ends), edges and curved faces cannot be cut: the panel says why. Click another face to change it; with Ctrl+Click on several faces the last one clicked is used, since a cutout takes one face.
