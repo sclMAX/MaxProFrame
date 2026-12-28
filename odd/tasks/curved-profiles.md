@@ -663,3 +663,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   point that contradicts the identity is an error, since FreeCAD gives a new line the number of a deleted one once the file
   was saved and opened. The KeepEnd main sets on opening does not leave the document modified. Limit: a line deleted, the
   file saved and opened, and a new one with that number drawn the other way with neither point kept is not told apart.
+- L74 (first gentle-ai-verify of L71 to L73, on 6cfce1d; 39 + 8 saved documents identical, random edits, undo, copies, panels on a
+  recomputed document, straight Auto and End Miter right): three wrong Valid pieces, right in main in part. B1: a frame turned 180
+  degrees under a Parametric Line, a solid edge or a binder: their points turn with it and read as a path the other way. B2: a
+  path on another object was compared by points of two frames, or by the name g1 of another sketch. B3: the edit panel read
+  KeepEnd before a pending recompute renamed it. Design: a path made from another object is told in the frame of the object it
+  comes from; between two objects the points are compared both in their own frames and in the document, and when the two do not
+  agree it is an error; the panel recomputes what is pending before it reads the trim.
