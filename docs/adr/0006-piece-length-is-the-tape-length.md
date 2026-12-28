@@ -35,7 +35,8 @@ We will define the `Length` of a piece as the longest side measured along its ax
 finished piece parallel to the axis, edges on one line measured together (`_utils.py:longest_side`,
 `length_along_normal`; S6). Everywhere `Length` is read uses it: the Piece Table, the BOM, the Cut List and its stock
 bars (L10, L12). A section with no straight edge along the axis (round tube or bar) keeps the tip-to-tip extent (L11).
-The line FreeCAD leaves along a `Pipe` or a `Round Bar` is no such edge (`_utils.py:ROUND_FAMILIES`).
+The line FreeCAD leaves along a cylinder is no such edge: a `Pipe`, a `Round Bar` and a custom section round outside are
+always measured tip to tip (`_utils.py:_is_round`).
 Pieces that keep a length of their own (the tabs of a Tabs Interlock, the fingers at an End Miter corner) keep it
 (`_utils.py:sets_its_length`, called first in `length_along_normal`).
 

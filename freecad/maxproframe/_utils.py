@@ -347,6 +347,24 @@ def longest_side(shape, axis):
     return max((high - low for _, low, high in sides), default=None)
 
 
+def _is_round(obj):
+    """Whether the section of ``obj`` is round outside: a pipe, a round bar or a section of the user's that is so."""
+    if getattr(obj, "Family", "") != "Custom Profile":
+        return getattr(obj, "Family", "") in ROUND_FAMILIES
+    wires = getattr(getattr(obj.CustomProfile, "Shape", None), "Wires", None)
+    if not wires:
+        return False
+    outline = max(wires, key=lambda wire: wire.BoundBox.DiagonalLength).Edges
+    if not all(isinstance(edge.Curve, Part.Circle) for edge in outline):
+        return False
+    first = outline[0].Curve
+    return all(
+        edge.Curve.Center.isEqual(first.Center, COLLINEAR_TOLERANCE)
+        and abs(edge.Curve.Radius - first.Radius) < COLLINEAR_TOLERANCE
+        for edge in outline
+    )
+
+
 def _tip_to_tip(shape, axis):
     """Extent of ``shape`` along the unit vector ``axis``: the tip of an oblique cut of a cylinder is seldom at a vertex."""
     turned = shape.copy()
@@ -394,7 +412,7 @@ def length_along_normal(obj):
     dir_vec = (edge.Vertexes[-1].Point.sub(edge.Vertexes[0].Point)).normalize()
     n = dir_vec.normalize()
 
-    if getattr(obj, "Family", "") in ROUND_FAMILIES:
+    if _is_round(obj):
         return _tip_to_tip(obj.Shape, n)
     side = longest_side(obj.Shape, n)
     if side is not None:
