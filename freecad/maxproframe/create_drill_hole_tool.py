@@ -36,6 +36,7 @@ from freecad.maxproframe.drill_hole import (
     offset_origin,
     pattern_count,
 )
+from freecad.maxproframe.error_messages import bring_into_sight
 from freecad.maxproframe.expression_fields import (
     bind,
     count_field,
@@ -1331,7 +1332,15 @@ class DrillHoleTaskPanel:
             Gui.Selection.clearSelection()
 
     def _show_messages(self):
-        self.form.message_label.setText("\n".join(self._messages + ([self._error] if self._error else [])))
+        self._tell(self.form.message_label, "\n".join(self._messages + ([self._error] if self._error else [])))
+
+    @staticmethod
+    def _tell(label, text):
+        """Show ``text`` in ``label``; a new one is brought into sight, at the end of a panel taller than most screens."""
+        new = text and text != label.text()
+        label.setText(text)
+        if new:
+            bring_into_sight(label, editing=True)
 
     def _show_status(self):
         if self._previewed != self._wanted():
@@ -1346,8 +1355,8 @@ class DrillHoleTaskPanel:
         """Show the ReferenceWarning of the shown drill hole, then the overlapping holes; hidden when empty."""
         reference = self.obj.ReferenceWarning if self.obj is not None and _in_document(self.obj) else ""
         warning = "\n".join(([reference] if reference else []) + self._overlap_warnings())
-        self.form.warning_label.setText(warning)
         self.form.warning_label.setVisible(bool(warning))
+        self._tell(self.form.warning_label, warning)
 
     # Preview.
 

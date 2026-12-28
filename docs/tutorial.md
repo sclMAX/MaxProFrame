@@ -275,7 +275,7 @@ In the BOM, a notched end shows the cutting angle `P`: it follows the target sha
 
 The trims are previewed live in the 3D view: the preview replaces each profile, and clicking a previewed trim stands for its profile, so Ctrl+click on it drops that profile. With **Update automatically** (on by default for Extend / Cut, remembered between sessions) the preview follows every change (target, profiles, Ctrl+click, Gap) once you pause; uncheck it to keep the preview as it is, the panel then shows **Pending changes** and checking it again updates the preview. **OK** always creates the current values, even when the preview is out of date. While the panel is open the target is outlined in orange, the profiles (or their previews) in blue, and the pieces the previews cut off in red, so you see what will disappear before **OK**; the outline is only drawn over the 3D view, so the colors of the objects are never changed.
 
-When the target crosses a profile between its ends, the profile keeps by default the piece reaching its far end. To keep the other piece, select the profile in the list and press **Flip side** (enabled only while a row of the list is selected), or double-click its row: the choice is made per profile, the row then reads *side flipped*, and flipping again goes back. Choosing another target, also when editing, puts every profile back to **Auto**: the side depends on the target. With **Update automatically** checked the preview follows at once; unchecked, the panel shows **Pending changes**, as for any other change. When the target does not cross a profile there is no side to choose: the panel says *the target does not cross the profile, there is no side to choose* and the profile is unchanged. The choice is stored in the **KeepEnd** property of each trim: **Auto** (the default, and the behavior of trims saved before it existed), or **Start** / **End** to keep the piece reaching that end of the profile axis. **Start** and **End** apply only while the target crosses the profile between its ends; otherwise the trim behaves as **Auto**. With a whole profile as the target, the side you choose ends on the face that looks at it. When the target is near the middle, **Auto** may not tell the side: instead of keeping a piece that goes through the target, the panel asks you to choose it with **Flip side**, and pressing it again takes the other side. On a [bent profile](commands.md) each end is taken along its own straight run, and there is also a side to choose when both ends can reach the target plane, as the two legs of a U before one beam: both may be cut against it.
+When the target crosses a profile between its ends, the profile keeps by default the piece reaching its far end. To keep the other piece, select the profile in the list and press **Flip side** (enabled only while a row of the list is selected), or double-click its row: the choice is made per profile, the row then reads *side flipped*, and flipping again goes back. Choosing another target, also when editing, puts every profile back to **Auto**: the side depends on the target. With **Update automatically** checked the preview follows at once; unchecked, the panel shows **Pending changes**, as for any other change. When the target does not cross a profile there is no side to choose: the panel says *the target does not cross the profile, there is no side to choose* and the profile is unchanged. The choice is stored in the **KeepEnd** property of each trim: **Auto** (the default, and the behavior of trims saved before it existed), or **Start** / **End** to keep the piece reaching that end of the profile axis. **Start** and **End** apply only while the target crosses the profile between its ends; otherwise the trim behaves as **Auto**. With a whole profile as the target, the side you choose ends on the face that looks at it. When the target is near the middle, **Auto** may not tell the side: instead of keeping a piece that goes through the target, the panel asks you to choose it with **Flip side**, and pressing it again takes the other side. On a [bent profile](#bent-pieces) each end is taken along its own straight run, and there is also a side to choose when both ends can reach the target plane, as the two legs of a U before one beam: both may be cut against it.
 
 You can also select the target and then the profiles before clicking the command: the panel starts with them.
 
@@ -320,14 +320,31 @@ This example makes a U with two rounded corners and closes it with a straight tu
 | 1654.2 | 45.0 <40 | 45.0 <40 | `\_/` | 1 | R100.0 90.0° / R100.0 90.0° |
 | 740.0 | 45.0 <40 | 45.0 <40 | `\_/` | 1 | |
 
+### Bring both legs up to a beam
+
+[Extend / Cut](#via-extend--cut-command) works at the straight ends of a bent piece, one end at a time. Here the U of the example, without its miters, reaches a 40 mm beam whose axis is 100 mm away from its ends:
+
+1. Click on **Extend / Cut**, click the beam and then the U. The leg nearest the beam is previewed; of two as near, the panel takes one.
+
+2. Click on **Apply and continue**, and click the beam again. The U is still in the list.
+
+3. Select the U in the list and press **Flip side**, to move the other leg, and press **OK**.
+
+![The two legs of the U extended up to one beam](images/bent-piece-extend.png)
+
+Each leg is 80 mm longer, up to the face of the beam, and the bends do not change: the piece goes from 1614.2 to 1774.2 mm in the lists. A beam across the legs cuts them in the same way.
+
+To move a leg to another beam, double-click its trim in the tree and click the new beam: the same leg is cut or extended. Only **Flip side** changes the leg.
+
 ### What to know
 
 - **Length** is measured on the axis through the section's centroid. When the section is moved off the path with an anchor or an offset, the radius of the bends in the lists is that of this axis, not the one of the sketch.
 - **The lengths and angles are those of the finished piece.** Springback is not added, and the smallest radius your machine can bend is not checked.
 - **A sharp corner ends the piece**. The path is split there and the panel names the edges.
 - **Only arcs of a circle are followed**. Whole circles, ellipses and splines are left out, and the panel names them.
-- **Bevels and miters need a straight end** at least as long as the cut. At an end that finishes in a bend, draw a straight line after the arc.
-- **Holes**: [Drill Hole](#drill-hole) drills the flat faces of the straight runs and of the bends.
+- **Bevels, miters and Extend / Cut need a straight end** longer than the cut. At an end that finishes in a bend, draw a straight line after the arc.
+- **Holes and cutouts**: [Drill Hole](#drill-hole) and [Cutout / Hole](#cutout--hole) work on the flat faces of the straight runs and of the bends, and a pattern on a bend follows it. After adding or removing lines or arcs of the path they are in error until you check them.
+- **A bent piece that becomes straight**: when you remove lines or arcs of the path until one straight line is left, check the length of its Extend / Cuts: they may keep the wrong part without an error. If one does, delete it and make it again.
 - Other commands may not follow the bends: [Commands](commands.md) says which ones, and they tell you so when you click a bent piece. With **One piece per edge** the straight tubes are ordinary profiles, which every command takes.
 
 See About Bends in the [BOM Tool](#bom-tool) for how the lists tell bent pieces apart, and **Curved path** in [Commands](commands.md) for every message of the panel.

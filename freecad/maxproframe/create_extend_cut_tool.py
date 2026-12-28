@@ -28,6 +28,7 @@ from freecad.maxproframe.create_end_miter_tool import (
     scene_graph,
 )
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
+from freecad.maxproframe.error_messages import bring_into_sight
 from freecad.maxproframe.expression_fields import bind, expression_of, expressions_of, restore_expressions
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
@@ -403,6 +404,10 @@ def _button_id(button):
 def show_panel(panel):
     Gui.Control.showDialog(panel)
     Gui.Selection.addObserver(panel)
+    # Told while the panel was made; Drill Hole has its warning apart, and an error goes first.
+    for label in (getattr(panel.form, "warning_label", None), panel.form.message_label):
+        if label is not None and label.text():
+            bring_into_sight(label)
 
 
 class ExtendCutTaskPanel:
@@ -835,7 +840,11 @@ class ExtendCutTaskPanel:
         self.form.change_target_button.setEnabled(self.target is not None)
 
     def _show_messages(self):
-        self.form.message_label.setText("\n".join(self._messages + ([self._error] if self._error else [])))
+        label, text = self.form.message_label, "\n".join(self._messages + ([self._error] if self._error else []))
+        new = text and text != label.text()
+        label.setText(text)
+        if new:
+            bring_into_sight(label, editing=True)
 
     def _show_status(self):
         if self._previewed != self._wanted():

@@ -85,6 +85,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
     - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=c00d35a [x]
 - T8 [S1-S9] docs, CHANGELOG and translations went in with each PR, the tutorial with #254; the full suite runs on main for
   1.1.4, 26.3, weekly and Windows. Left: those of T6b and T6c, if the user goes on with them, and a last general check [ ]
+  Extend / Cut and cutouts (T6, T7) are in the tutorial and the README by docs/bent-pieces-tools; bent targets and notches
+  (T6b, T6c) are left until they are in main.
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
 
@@ -632,3 +634,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   with the target, the gap, KeepEnd (straight), bevels and offsets changed: none in a wrong place. A cutout of a straight
   piece left outside it by the trim stays Valid and cuts nothing, without a warning, as before: for the user.
   T6b (#259) and T6c (#275) are drafts: not checked.
+- L-T7.26 (2026-12-28, the user, through the Orquestador): PR #274 is approved. Accepted as a limit: a hole over a miter and
+  another hole whose ReferenceVertex has an expression that changes together with the bevel stays in error. No migration:
+  the user has no real project with a trim, holes and a bevel at once. The changelog says how to check a project.
