@@ -13,9 +13,11 @@ import os
 import tempfile
 import unittest
 
+import FreeCAD as App
 import FreeCADGui as Gui
 import shiboken6
 from PySide import QtCore, QtWidgets
+from test_error_messages import notified
 
 from freecad.maxproframe.create_bom_tool import CreateBOMTaskPanel
 from freecad.maxproframe.library_manager import LibraryManager
@@ -97,6 +99,28 @@ class TestQtWrapperLifetime(unittest.TestCase):
             dialog = None
             _flush_deferred_deletes()
         self.assert_no_new_stale_wrappers()
+
+
+class TestNotificationRows(unittest.TestCase):
+    """What ``notified`` of test_error_messages reads: FreeCAD deletes a row for each message past 1000."""
+
+    def test_an_error_raised_while_it_waits_keeps_no_wrapper_of_a_row(self):
+        """The error keeps its stack, and with it what ``notified`` had: rows deleted later by FreeCAD, whose wrappers
+        PySide then gave for the next widgets at their addresses (SIGABRT and SIGSEGV in weekly shard 5/5)."""
+        caught = []
+
+        def fail():
+            try:
+                raise RuntimeError("while it waits")
+            except RuntimeError as error:
+                caught.append(error)
+
+        App.Console.PrintWarning("A row to read\n")
+        QtCore.QTimer.singleShot(0, fail)
+        self.assertIn("A row to read", [text.strip() for text in notified()])
+        self.assertEqual(len(caught), 1)
+        rows = [item for item in shiboken6.getAllValidWrappers() if isinstance(item, QtWidgets.QTreeWidgetItem)]
+        self.assertEqual(len(rows), 0)
 
 
 if __name__ == "__main__":

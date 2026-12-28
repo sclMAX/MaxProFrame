@@ -1299,11 +1299,11 @@ class TestToolsRefuseAChain(ChainCase):
                 self.assertAlmostEqual(value, limit, places=3)
         face = describe(self.chain, "Face1")["subelement"]
         self.assertEqual(face["owner"]["name"], self.chain.Name)
-        self.assertEqual([face[key] for key in ("nearest_end", "role", "end", "side", "layer", "wall")], [None] * 6)
-        self.assertEqual(face["reason"], REASON)
+        self.assertIn(face["role"], ("side", "end"))
+        self.assertIn(face["nearest_end"], ("A", "B"))
         edge = describe(self.chain, "Edge1")["subelement"]
-        self.assertEqual((edge["faces"], edge["end"], edge["sides"], edge["walls"]), ([], None, [], []))
-        self.assertEqual(edge["reason"], REASON)
+        self.assertEqual(len(edge["faces"]), 2)
+        self.assertTrue(all(face["role"] for face in edge["faces"]))
 
 
 if __name__ == "__main__":

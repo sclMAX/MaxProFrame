@@ -35,10 +35,12 @@ class TestDrillHoleReference(DrillHoleFixture):
         body = self.tube()
         first = self.corner_hole(body, 130.0)
         obj = self.corner_hole(first, 230.0)
+        before = obj.ReferenceVertex
         # Through All drills the bottom wall too: the corner is still there, under another name.
         first.CutType = "Through All"
         self.doc.recompute()
-        self.assertNotEqual(self.vertex_at(first, CORNER), obj.ReferenceVertex)
+        self.assertNotEqual(self.vertex_at(first, CORNER), before)
+        self.assertEqual(self.vertex_at(first, CORNER), obj.ReferenceVertex)
         self.assert_hole_at(obj, first.Shape.Volume - ONE_HOLE, 180, 0, 24)
         self.assertEqual(obj.ReferenceWarning, "")
 
@@ -112,15 +114,17 @@ class TestDrillHoleReference(DrillHoleFixture):
         return body, first, self.corner_hole(first, 230.0)
 
     def test_a_hole_on_a_hole_stays_when_its_face_reference_is_lost(self):
-        # Editing the profile can leave the face of the first hole unresolved: FreeCAD names it "?Face3".
-        # A bevel keeps the corner the holes are measured from. Shortening the start moves it: both holes follow it
-        # (the first one keeps its face named then).
-        for name, value, x, lost in (("OffsetB", -100.0, 330, False), ("BevelACutY", 30.0, 180, True)):
+        # Editing the profile can leave the face of the first hole unresolved: FreeCAD names it "?Face3". The hole finds
+        # it again and links it.
+        # A bevel keeps the corner the holes are measured from. Shortening the start moves it: both holes follow it.
+        for name, value, x in (("OffsetB", -100.0, 330), ("BevelACutY", 30.0, 180)):
             with self.subTest(change=name):
                 body, first, obj = self.stacked_hole()
                 setattr(body, name, value)
                 self.doc.recompute()
-                self.assertEqual(obj.baseObject[1][0].startswith("?"), lost, obj.baseObject[1])
+                self.assertFalse(obj.baseObject[1][0].startswith("?"), obj.baseObject[1])
+                face = first.Shape.getElement(obj.baseObject[1][0])
+                self.assertTrue(face.isInside(App.Vector(x + 15, 0, 25), 1e-6, True), obj.baseObject[1])
                 self.assert_hole_at(obj, first.Shape.Volume - ONE_HOLE, x, 0, 24)
                 self.assertEqual(obj.ReferenceWarning, "")
                 for each in (obj, first, body):
@@ -128,11 +132,15 @@ class TestDrillHoleReference(DrillHoleFixture):
 
     def test_a_hole_on_a_hole_warns_when_its_face_is_gone(self):
         body, first, obj = self.stacked_hole()
+        # All the way through, the first one still drills the bottom wall: it is not in error with its last shape.
+        first.CutType = "Through All"
         # The top face rises from z = 25 to z = 30: no face is left on the plane the hole was placed on.
         body.ProfileHeight = 60.0
         self.doc.recompute()
         self.assertTrue(obj.baseObject[1][0].startswith("?"), obj.baseObject[1])
+        self.assertEqual(first.getStatusString(), "Valid")
         self.assertNotIn("Invalid shape name", obj.getStatusString())
+        self.assertIn(f"Drill Hole: there is nothing of {first.Label} to drill there", obj.getStatusString())
         self.assertEqual(obj.ReferenceWarning, WARNING)
 
     def test_the_holes_follow_the_section_when_the_anchor_changes(self):

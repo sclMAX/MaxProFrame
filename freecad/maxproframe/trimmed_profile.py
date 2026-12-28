@@ -12,6 +12,7 @@ from freecad.maxproframe._utils import (
     get_childrens_from_trimmedbody,
     get_profile_from_trimmedbody,
     hide,
+    is_extrudedcutout,
     is_foldedbar,
     is_profile,
     is_trimmedbody,
@@ -36,7 +37,7 @@ from freecad.maxproframe.miter_geometry import (
     real_stretch,
 )
 from freecad.maxproframe.miter_joints import meeting_pairs
-from freecad.maxproframe.profile import _reach_across, cut_normals
+from freecad.maxproframe.profile import _reach_across, cut_normals, cut_slope
 from freecad.maxproframe.profile_chain import (
     JOIN_GAP,
     Run,
@@ -93,6 +94,10 @@ BENT_MITERS = "BentMiters"
 # target the user picks changes which one it is (pick_target). It holds what FreeCAD copies, saves and undoes with it.
 TARGET_PLACE = "TargetPlace"
 BOTH_CUT = "Both"
+# Hidden property of a trim: whether a beveled end of a straight piece it extends is left whole. Those saved before it
+# lack it and leave a slot where the bevel was, until the panel changes them: a hole or a cutout made on one stands on
+# its faces and vertices, which change with the slot.
+WHOLE_ENDS = "WholeEnds"
 
 
 def _container_placement(obj):
@@ -697,6 +702,41 @@ def keep_saved_end(fp):
         fp.KeepEnd = saved_end(fp)
 
 
+def _merged(shape):
+    """``shape`` with its faces on one surface made one; as it is, with lines on them, when FreeCAD cannot do it, as on
+    some pipes."""
+    try:
+        return shape.removeSplitter()
+    except Part.OCCError:
+        return shape
+
+
+def _same_solid(a, b):
+    """Whether ``a`` and ``b``, the end of a profile and that end once other tools worked on it, are the same. Told by
+    volume and center: a cut between two equal pipes may leave all of one. The rounding of the volume of a boolean grows
+    with it: up to 4e-9 of it was seen on large sections."""
+    if abs(a.Volume - b.Volume) > max(CROSSING_TOLERANCE, 2e-8 * a.Volume):
+        return False
+    centers = [sum((s.CenterOfMass * s.Volume for s in shape.Solids), App.Vector()) for shape in (a, b)]
+    return (centers[0] - centers[1]).Length <= MOVED_TOLERANCE * max(a.Volume, 1)
+
+
+def ends_whole_once_changed(fp):
+    """Whether the trim ``fp``, saved with WHOLE_ENDS or not, leaves its ends whole once a panel changes it: not one saved
+    before with a cutout or a drill hole on it: the face or the corner it goes by may go with the slot."""
+    return getattr(fp, WHOLE_ENDS, False) or not any(map(is_extrudedcutout, fp.InListRecursive))
+
+
+def leave_ends_whole(fp, whole=True):
+    """Make the trim ``fp`` leave whole a beveled end it extends, or not (WHOLE_ENDS)."""
+    if WHOLE_ENDS not in fp.PropertiesList:
+        if not whole:
+            return
+        fp.addProperty("App::PropertyBool", WHOLE_ENDS, "TrimmedProfile", "", 0, True, True)
+    if getattr(fp, WHOLE_ENDS) != whole:
+        setattr(fp, WHOLE_ENDS, whole)
+
+
 class TrimmedProfile:
     def __init__(self, obj):
         ensure_observer()
@@ -754,6 +794,7 @@ class TrimmedProfile:
             ),
         ).TrimGap = 0
         self.add_keep_end(obj)
+        leave_ends_whole(obj)
 
         # related to Profile
         obj.addProperty("App::PropertyString", "Family", "Profile", "")
@@ -1087,21 +1128,81 @@ class TrimmedProfile:
             for plane in planes:
                 extension = plane.extension()
                 if extension is not None:
-                    body_shape = body_shape.fuse(extension)
-            body_shape = body_shape.removeSplitter()
+                    body_shape = self._whole_end(fp, plane, body_shape).fuse(extension)
+            body_shape = _merged(body_shape)
         return body_shape, [plane.removal_volume(body_shape) for plane in planes]
 
     def _extend_cut(self, fp, body_shape):
         """(body, cut shapes) of an Extend Cut: the body always ends on the target plane, gap included."""
+        if self.auto_goes_through(fp):
+            raise MiterError(
+                translate(
+                    "MaxProFrame",
+                    "{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side "
+                    "with Flip side.",
+                ).format(get_profile_from_trimmedbody(fp.TrimmedBody).Label, fp.TrimmingBoundary[0][0].Label)
+            )
         plane = self.extend_cut_plane(fp)
-        extension = plane.extension(tool=translate("MaxProFrame", "Extend / Cut"))
-        if extension is not None:
-            body_shape = body_shape.fuse(extension).removeSplitter()
-        removed = plane.removal_volume(body_shape)
+        body_shape = self._whole_end(fp, plane, body_shape, translate("MaxProFrame", "Extend / Cut"))
+        body_shape, removed = self._up_to(plane, body_shape)
         if is_bent(_profile_of(fp.TrimmingBoundary[0][0])):
             self._check_end(fp, body_shape.cut(removed), plane)
         self._keep_target_face(fp, plane)
         return body_shape, [removed]
+
+    @staticmethod
+    def _up_to(plane, body_shape):
+        """(body, what an Extend Cut takes off it) for a cut on ``plane``, the body extended up to it."""
+        extension = plane.extension(tool=translate("MaxProFrame", "Extend / Cut"))
+        if extension is not None:
+            body_shape = _merged(body_shape.fuse(extension))
+        return body_shape, plane.removal_volume(body_shape)
+
+    @staticmethod
+    def _whole_end(fp, plane, body_shape, tool="End Miter"):
+        """``body_shape``, that of the straight body of ``fp``, without the bevel of the end that goes on to ``plane``: an
+        end extended is whole, as that of a bent piece (BentMember.go_on). It is cut square as far as the bevel goes, and
+        the section goes on from there. ``tool``: see MiterPlane.extension.
+
+        As it is when ``fp`` was saved before this (WHOLE_ENDS), for what stands on it not to move; when the cut is all
+        inside the piece, which keeps its bevel; and when that end is not as the profile makes it: what a trim, a hole or
+        a cutout did there stays.
+        """
+        extension = plane.extension(tool) if getattr(fp, WHOLE_ENDS, False) else None
+        profile = get_profile_from_trimmedbody(fp.TrimmedBody)
+        length = profile.ProfileLength - profile.OffsetA - profile.OffsetB
+        at_z = profile.Placement.inverse().multVec(plane.section.CenterOfMass).z
+        at = next((end for end, z in enumerate((0, length)) if abs(at_z - z) < TOLERANCE), None)
+        if (
+            extension is None
+            or at is None
+            or abs(cut_slope(cut_normals(profile)[at])) < TOLERANCE
+            or (profile.OffsetA, profile.OffsetB)[at] < 0
+            or extension.cut(plane.removal_volume(extension)).Volume < CROSSING_TOLERANCE
+        ):
+            return body_shape
+        # How far into the piece the cut of each end goes, along the profile.
+        bare, reach = profile.Shape.transformed(profile.Placement.inverse().toMatrix()), []
+        for normal, farthest in zip(cut_normals(profile), ("ZMax", "ZMin")):
+            cuts = [f for f in bare.Faces if is_flat_face(f) and face_normal(f).isEqual(normal, FACE_ANGLE_TOLERANCE)]
+            reach.append([getattr(cut.optimalBoundingBox(False), farthest) for cut in cuts])
+        if not all(reach):
+            return body_shape
+        reach = max(reach[0]), min(reach[1])
+        depth = (reach[0], length - reach[1])[at]
+        if (
+            depth < TOLERANCE or reach[0] > reach[1] - TOLERANCE
+        ):  # All past the path, or up to the cut of the other end.
+            return body_shape
+        section = plane.section.translated(plane.inward * depth)
+        square = MiterPlane(section.CenterOfMass, plane.inward, plane.inward, section)
+        past = square.removal_volume(profile.Shape.fuse(body_shape))
+        if not _same_solid(profile.Shape.common(past), body_shape.common(past)):
+            return body_shape
+        # On from its own faces there: the line along a pipe is then one, and its length is told by it.
+        kept = body_shape.cut(past)
+        ends = [face for face in kept.Faces if _on_plane(face, square.origin, -square.normal)]
+        return _merged(kept.fuse([face.extrude(-plane.inward * depth) for face in ends]))
 
     def _check_end(self, fp, made, plane):
         """MiterError when ``made``, the shape of the Extend / Cut ``fp`` of or to a bent piece, is not what it is for:
@@ -1289,6 +1390,49 @@ class TrimmedProfile:
         choosable = self._target_crosses(member, target_shape)
         return (chosen if choosable and chosen is not None else far_start), choosable
 
+    def auto_goes_through(self, fp, boundary=None):
+        """Whether the straight piece the Extend Cut ``fp`` keeps with Auto goes through its target, a whole profile:
+        False once KeepEnd chooses. ``boundary`` as for kept_end, which then stands for Auto too."""
+        if boundary is None and self._chosen_far_start(fp) is not None:
+            return False
+        boundary = fp.TrimmingBoundary[0] if boundary is None else boundary
+        member = self._cut_member(fp.TrimmedBody)
+        if isinstance(member, BentMember) or self.target_face(fp, boundary) is not None:
+            return False
+        shape = in_frame_of(fp.TrimmedBody, boundary[0], boundary[0].Shape)
+        far_start, origin, normal, _ = self._extend_cut_side(fp, member, boundary, None)
+        gap = getattr(getattr(fp, "TrimGap", None), "Value", 0.0)
+        return self._face_before(fp, member, boundary[0], shape, far_start, origin, normal, gap) is not None
+
+    def _face_before(self, fp, member, target, shape, far_start, origin, normal, gap=0.0):
+        """(point, normal) of the face of ``shape`` (of ``target``) that looks at the end ``far_start`` of the straight
+        ``member``, when the piece a cut ``gap`` before the face at ``origin`` leaves goes through the target; None when it
+        does not: the face looks at that end, the gap already keeps the piece short of the one before it, or the piece
+        does not touch the target, as one with an opening for it."""
+        end = member.end(far_start)[2]
+        if (end - origin).dot(normal) >= 0 or not fp.TrimmedBody.isValid():
+            return None
+        at_start = not far_start
+        _, inward, _ = member.end(at_start)
+        try:
+            near, near_normal = self._crossed_face(member, target, far_start, shape)
+        except MiterError:
+            # An opening on the axis, seen from here. The other side is a face the axis crosses, or that of a rounded edge
+            # it enters by, crossed off the target: only then is a piece through the target looked for.
+            crossing = end + inward * ((origin - end).dot(normal) / inward.dot(normal))
+            if shape.distToShape(Part.Vertex(crossing))[0] <= CROSSING_TOLERANCE:
+                return None
+            near, near_normal = origin, normal
+        else:
+            reach = (abs((origin - end).dot(normal)) - gap) / abs(inward.dot(normal))
+            if reach <= abs((near - end).dot(near_normal)) / abs(inward.dot(near_normal)) + CROSSING_TOLERANCE:
+                return None
+        towards = normal if normal.dot(inward) > 0 else -normal
+        plane = MiterPlane(origin, towards, inward, member.section_at(at_start), at_start)
+        body, removed = self._up_to(plane.shifted(gap), fp.TrimmedBody.Shape)
+        inside = body.cut(removed).common(shape)
+        return (near, near_normal) if not inside.isNull() and inside.Volume > CROSSING_TOLERANCE else None
+
     def kept_start(self, fp):
         """Whether the piece kept by ``fp`` reaches the axis start, read as ``execute`` does; None when a Notch cuts
         both ends (_notch_kept_start).
@@ -1378,6 +1522,11 @@ class TrimmedProfile:
         choosable = other_origin is not None and _between(ends, other_origin, other_normal)
         if choosable and chosen == (not far_start):
             far_start, origin, normal = not far_start, other_origin, other_normal
+        elif choosable and chosen is not None and found is None:
+            # The face was looked for from the other end: the chosen piece ends on the one that looks at it, whatever the
+            # gap, which is measured from it.
+            before = self._face_before(fp, member, target, target_shape, far_start, origin, normal)
+            origin, normal = before or (origin, normal)
         return far_start, origin, normal, choosable
 
     @staticmethod
@@ -1447,7 +1596,7 @@ class TrimmedProfile:
 
     def _crossed_face(self, member, target, far_start, shape):
         """(point, normal) of the flat face of ``shape`` (of ``target``) the axis crosses first, seen from the far end."""
-        far, axis = member.far_point(not far_start), member.end(not far_start)[1]
+        far, axis = member.far_point(not far_start), member.end(not far_start)[1]  # Towards the far end.
         crossed = []
         for face in shape.Faces:
             if not is_flat_face(face):
@@ -1460,12 +1609,58 @@ class TrimmedProfile:
             crossing = far + axis * (normal.dot(point - far) / along)
             if face.isInside(crossing, CROSSING_TOLERANCE, True):
                 crossed.append(((crossing - far).Length, point, normal))
-        if not crossed:
+        length, *plane = min(crossed, key=lambda item: item[0]) if crossed else (math.inf,)
+        found = self._face_beside_round(shape, far, axis * -1.0, length) or plane
+        if not found:
             raise MiterError(
                 translate("MaxProFrame", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
             )
-        _, point, normal = min(crossed, key=lambda item: item[0])
-        return point, normal
+        return tuple(found)
+
+    @staticmethod
+    def _face_beside_round(shape, far, axis, length):
+        """(point, normal) of the flat face of ``shape`` a line from ``far`` along ``axis`` would cross if the rounded edge
+        it enters by, before ``length``, were sharp: of the sides it rounds, the last one whose plane it crosses. None
+        when it enters by no rounded edge. The wall of a hole is round too, but a line enters it from its hollow side.
+        """
+        entered, edge = length - CROSSING_TOLERANCE, None
+        for face in shape.Faces:
+            surface = face.Surface
+            if not isinstance(surface, Part.Cylinder):
+                continue
+            # Where the line first meets the cylinder, from outside it.
+            across = axis - surface.Axis * axis.dot(surface.Axis)
+            offset = far - surface.Center
+            offset = offset - surface.Axis * offset.dot(surface.Axis)
+            half, square = offset.dot(across), across.dot(across)
+            inside = half * half - square * (offset.dot(offset) - surface.Radius**2)
+            if square < TOLERANCE or inside <= 0:
+                continue
+            at = (-half - math.sqrt(inside)) / square
+            point = far + axis * at
+            if not 0 < at < entered or not face.isInside(point, CROSSING_TOLERANCE, True):
+                continue
+            if face.normalAt(*surface.parameter(point)).dot(axis) < 0:
+                entered, edge = at, face
+        if edge is None:
+            return None
+        # The sides the edge rounds are tangent to it: beside it there may also be the walls of a slot.
+        sides, surface = [], edge.Surface
+        for face in shape.Faces:
+            if is_flat_face(face):
+                point, normal = face.CenterOfMass, face_normal(face)
+                off = (point - surface.Center).dot(normal) - surface.Radius
+                if abs(normal.dot(surface.Axis)) < TOLERANCE and abs(off) < FACE_TOLERANCE:
+                    sides.append((point, normal))
+        # A toe rounded from one side to its end, or a round between two parallel sides, has no sharp edge.
+        if all(normal.cross(sides[0][1]).Length < FACE_TOLERANCE for _, normal in sides):
+            return None
+        crossed = [
+            (normal.dot(point - far) / normal.dot(axis), point, normal)
+            for point, normal in sides
+            if normal.dot(axis) < -TOLERANCE
+        ]
+        return max(crossed, key=lambda item: item[0])[1:] if crossed else None
 
     def miter_planes(self, fp, member=None):
         """One miter plane per trimming boundary, from the real profile positions; after them, those of the boundaries

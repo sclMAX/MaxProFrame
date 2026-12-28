@@ -21,6 +21,7 @@ PATTERN_FIELDS = (
     ("spin_forward_pitch", "AlongForwardPitch"),
 )
 PAST_THE_FACE = "A cutout reaches past the end of the face."
+IDLE = "Cutouts that cut nothing of {}: 1 of 5. Along the profile from the sketch: {} mm."
 SQUARE_FACE = "Cutout / Hole: the face is square to the profile axis, the pattern has no direction."
 
 
@@ -206,7 +207,8 @@ class TestCutoutPatternPanel(PatternPanelFixture):
         self.assertEqual(self.warning(panel), "")
         panel.form.spin_forward_count.setValue(4)
         self.events()
-        self.assertEqual(self.warning(panel), PAST_THE_FACE)
+        # The last one, at x = 390, cuts nothing.
+        self.assertEqual(self.warning(panel), f"{PAST_THE_FACE}\n{IDLE.format(body.Label, 240)}")
         panel.form.groupBox_pattern.setChecked(False)
         self.events()
         self.assertEqual(self.warning(panel), "")
@@ -218,13 +220,14 @@ class TestCutoutPatternPanel(PatternPanelFixture):
         self.assertEqual(self.warning(panel), "")
         panel.form.spin_backward_count.setValue(4)
         self.events()
-        self.assertEqual(self.warning(panel), PAST_THE_FACE)
+        self.assertEqual(self.warning(panel), f"{PAST_THE_FACE}\n{IDLE.format(body.Label, -240)}")
         panel.form.spin_backward_count.setValue(3)
         self.events()
         self.assertEqual(self.warning(panel), "")
 
     def test_a_pattern_on_an_end_face_warns_that_it_has_no_direction(self):
-        """The face is square to the profile axis: copies warn why they are not cut, the sketch alone does not."""
+        """The face is square to the profile axis: copies warn why they are not cut, the sketch alone,
+        swept along its own plane, that it cuts nothing."""
         body, cutout, panel = self.new_panel()
         cutout.baseObject = (body, [self.face_towards(body, App.Vector(1, 0, 0))])
         self.set_pattern(panel, forward=(2, 30.0))
@@ -232,7 +235,10 @@ class TestCutoutPatternPanel(PatternPanelFixture):
         self.assertNotEqual(cutout.getStatusString(), "Valid")
         panel.form.spin_forward_count.setValue(0)
         self.events()
-        self.assertEqual(self.warning(panel), "")
+        self.assertAlmostEqual(cutout.Shape.Volume, body.Shape.Volume, places=6)
+        self.assertEqual(
+            self.warning(panel), f"Cutout / Hole: the sketch cuts nothing of {body.Label}: check where it is."
+        )
 
 
 class TestCutoutPatternPreview(PatternPanelFixture):
@@ -352,7 +358,11 @@ class TestCutoutPatternPanelSpanish(PatternPanelFixture):
         form.spin_forward_pitch.setValue(60.0)
         form.spin_forward_count.setValue(4)
         self.events()
-        self.assertEqual(self.warning(panel), "Un calado sobrepasa el extremo de la cara.")
+        self.assertEqual(
+            self.warning(panel),
+            "Un calado sobrepasa el extremo de la cara.\n"
+            f"Calados que no cortan nada de {body.Label}: 1 de 6. A lo largo del perfil desde el croquis: 240 mm.",
+        )
 
 
 if __name__ == "__main__":

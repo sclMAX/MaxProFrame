@@ -28,6 +28,7 @@ from freecad.maxproframe.create_end_miter_tool import (
     scene_graph,
 )
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
+from freecad.maxproframe.error_messages import bring_into_sight
 from freecad.maxproframe.expression_fields import bind, expression_of, expressions_of, restore_expressions
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
@@ -49,12 +50,15 @@ from freecad.maxproframe.trimmed_profile import (
     END,
     START,
     TARGET_PLACE,
+    WHOLE_ENDS,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
     _profile_of,
+    ends_whole_once_changed,
     face_normal,
     in_frame_of,
     is_flat_face,
+    leave_ends_whole,
     pick_target,
     saved_end,
     whole_bent_problem,
@@ -282,8 +286,8 @@ def _already_cut_message(body):
     return translate("MaxProFrame", "{} is already cut against this target").format(profile.Label)
 
 
-def _unmade_trim(body, joint):
-    """What kept_end reads of a ``joint`` trim of ``body``, without making it."""
+def _unmade_trim(body, joint, gap=0.0):
+    """What kept_end and auto_goes_through read of a ``joint`` trim of ``body``, without making it."""
     return SimpleNamespace(
         Proxy=TrimmedProfile.__new__(TrimmedProfile),
         Document=body.Document,
@@ -291,6 +295,7 @@ def _unmade_trim(body, joint):
         TrimmedBody=body,
         TrimmedProfileType=joint,
         TrimmingBoundary=(),
+        TrimGap=SimpleNamespace(Value=gap),
     )
 
 
@@ -446,6 +451,10 @@ def _button_id(button):
 def show_panel(panel):
     Gui.Control.showDialog(panel)
     Gui.Selection.addObserver(panel)
+    # Told while the panel was made; Drill Hole has its warning apart, and an error goes first.
+    for label in (getattr(panel.form, "warning_label", None), panel.form.message_label):
+        if label is not None and label.text():
+            bring_into_sight(label)
 
 
 class ExtendCutTaskPanel:
@@ -563,11 +572,12 @@ class ExtendCutTaskPanel:
             self.target = (obj, tuple(sub for sub in subs if sub))
             self.profiles = [edited.TrimmedBody]
             self.form.sb_gap.setValue(edited.TrimGap.Value)
+            self._gap_shown = self.form.sb_gap.value()
             keep_end, self._held = getattr(edited, "KeepEnd", AUTO), _held_end(edited)
             if keep_end != AUTO and self._held == AUTO:
                 self.keep_ends[edited.TrimmedBody.Name] = keep_end
             # The values Cancel puts back, also when undo is disabled.
-            self._edit_before = self._edit_values(edited)
+            self._edit_before, self._whole_before = self._edit_values(edited), getattr(edited, WHOLE_ENDS, False)
             self._edit_expressions = expressions_of(edited, ("TrimGap",))
             if self.has_gap and hasattr(edited, "TrimGap"):
                 bind(self.form.sb_gap, edited, "TrimGap")
@@ -589,7 +599,11 @@ class ExtendCutTaskPanel:
         if edited is None:
             self._update_preview()
         else:
+            self._error = _failures([edited])  # Why it is in error, if it is.
+            self._show_messages()
             self._show_status()
+            if self._error:
+                self._select_unclear()
         self._draw_highlights()
 
     def _translate_form(self):
@@ -761,6 +775,14 @@ class ExtendCutTaskPanel:
         rows = sorted(self.form.profiles_list.row(item) for item in self.form.profiles_list.selectedItems())
         self._flip([self.profiles[row] for row in rows if row < len(self.profiles)])
 
+    def _auto_unclear(self, profile):
+        """Whether Auto is an error for ``profile`` that Flip side solves: its trim would go through the target."""
+        trim = _unmade_trim(profile, self.joint, self.form.sb_gap.value() if self.has_gap else 0.0)
+        try:
+            return self.joint == "Extend Cut" and trim.Proxy.auto_goes_through(trim, self._boundary())
+        except Exception:
+            return False  # Another error, told by the preview.
+
     def _flip_item(self, item):
         row = self.form.profiles_list.row(item)
         if 0 <= row < len(self.profiles):
@@ -776,10 +798,12 @@ class ExtendCutTaskPanel:
             # Which piece Auto keeps comes from the trims: build them even with Update automatically unchecked.
             self._update_preview(force=True)
         boundary = self._boundary()
+        # One profile that asks for its side leaves all of them without a preview.
+        unclear = any(self._auto_unclear(profile) for profile in self.profiles if profile.Name not in self.keep_ends)
         messages = []
         for profile in profiles:
             trim = self.edited if self.edited is not None else self._shown(profile)
-            if trim == profile and is_chain(_base_profile(profile)):
+            if trim == profile and (is_chain(_base_profile(profile)) or unclear):
                 # Auto may take an end that cannot be cut, which leaves no preview: the other one can still be chosen.
                 trim = _unmade_trim(profile, self.joint)
             elif not is_trimmedbody(trim):
@@ -807,7 +831,7 @@ class ExtendCutTaskPanel:
                     messages.append(_already_cut_message(profile))
                 else:
                     self._held = flipped
-            elif (not kept_start) == auto_start:
+            elif (not kept_start) == auto_start and not self._auto_unclear(profile):
                 self.keep_ends.pop(profile.Name, None)
             else:
                 self.keep_ends[profile.Name] = START if not kept_start else END
@@ -879,7 +903,20 @@ class ExtendCutTaskPanel:
         self.form.change_target_button.setEnabled(self.target is not None)
 
     def _show_messages(self):
-        self.form.message_label.setText("\n".join(self._messages + ([self._error] if self._error else [])))
+        label, text = self.form.message_label, "\n".join(self._messages + ([self._error] if self._error else []))
+        new = text and text != label.text()
+        label.setText(text)
+        if new:
+            bring_into_sight(label, editing=True)
+
+    def _select_unclear(self):
+        """Select the profiles that ask for their side, for the Flip side the error names, while no row is selected: a
+        selection is never changed, whoever made it."""
+        if self.form.profiles_list.selectedItems():
+            return
+        for row, profile in enumerate(self.profiles):
+            if profile.Name not in self.keep_ends and self._auto_unclear(profile):
+                self.form.profiles_list.item(row).setSelected(True)
 
     def _show_status(self):
         if self._previewed != self._wanted():
@@ -929,6 +966,8 @@ class ExtendCutTaskPanel:
                     self._rebuild_preview()
         if not self._closed:
             self._show_status()
+            if self._error:
+                self._select_unclear()
 
     def _forced_preview(self):
         self._update_preview(force=True)
@@ -1039,6 +1078,7 @@ class ExtendCutTaskPanel:
         self._previewed = ()
         # Expressions first: one would drive the gap put back.
         expressions_restored = restore_expressions(obj, self._edit_expressions)
+        leave_ends_whole(obj, self._whole_before)
         restored = self._edit_values(obj) != self._edit_before
         if restored:
             boundary, gap, keep_end, place = self._edit_before
@@ -1059,6 +1099,8 @@ class ExtendCutTaskPanel:
         boundary = [(self.target[0], self.target[1] or ("",))]
         if obj.TrimmingBoundary != boundary:
             obj.TrimmingBoundary = boundary
+        if obj is self.edited and gap == self._gap_shown:
+            gap = self._edit_before[1]  # The field shows two decimals: not changed, it is as it was.
         # An expression drives the gap on its own: the field only shows its value.
         if self.has_gap and expression_of(obj, "TrimGap") is None and abs(obj.TrimGap.Value - gap) > 1e-9:
             obj.TrimGap = gap
@@ -1067,6 +1109,9 @@ class ExtendCutTaskPanel:
             TrimmedProfile.add_keep_end(obj)
         if getattr(obj, "KeepEnd", AUTO) != keep_end:
             obj.KeepEnd = keep_end
+        if obj is self.edited:  # One saved before it is as a new one once it is changed.
+            changed = self._edit_values(obj) != self._edit_before
+            leave_ends_whole(obj, self._whole_before or changed and ends_whole_once_changed(obj))
 
     def _preview_trims(self):
         """The trims showing the panel: the edited one, or the previews."""
@@ -1485,6 +1530,7 @@ class ExtendCutTaskPanel:
             if self._again:
                 pick_target(self.edited)
             self._show([error])
+            self._select_unclear()
             self._draw_highlights()
             return False
         if (

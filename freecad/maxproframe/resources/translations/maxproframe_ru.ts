@@ -1794,6 +1794,10 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Удлинение / Обрезка: целевая плоскость параллельна оси профиля.</translation>
     </message>
     <message>
+        <source>{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side.</source>
+        <translation>{}: неясно, какую сторону оставить: при такой обрезке профиль проходил бы сквозь {}. Выберите сторону кнопкой «Обратная сторона».</translation>
+    </message>
+    <message>
         <source>Extend / Cut: the profile axis crosses no face of {}.</source>
         <translation>Продлить / Обрезать: ось профиля не пересекает ни одной грани {}.</translation>
     </message>
@@ -2104,6 +2108,22 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Вырез / Отверстие: эскиз ничего не вырезает из {}: проверьте, где он находится.</translation>
     </message>
     <message>
+        <source>Set when the sketch, or some cutouts of the pattern, cut nothing of the piece</source>
+        <translation>Заполняется, когда эскиз или часть вырезов массива ничего не вырезает из детали</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: none of the {} cutouts cuts anything of {}: check the sketch and the pattern.</source>
+        <translation>Вырез / Отверстие: ни один из вырезов ({}) ничего не вырезает из {}: проверьте эскиз и массив.</translation>
+    </message>
+    <message>
+        <source>Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm.</source>
+        <translation>Вырезы, которые ничего не вырезают из {}: {} из {}. Вдоль профиля от эскиза: {} мм.</translation>
+    </message>
+    <message>
+        <source>Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm, and {} more.</source>
+        <translation>Вырезы, которые ничего не вырезают из {}: {} из {}. Вдоль профиля от эскиза: {} мм, и ещё {}.</translation>
+    </message>
+    <message>
         <source>Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.</source>
         <translation>Вырез / Отверстие: теперь он на другой стороне {}. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
     </message>
@@ -2116,8 +2136,20 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Вырез / Отверстие: {} следует другой траектории, чем эскиз выреза: прикрепите эскиз заново.</translation>
     </message>
     <message>
-        <source>Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.</source>
-        <translation>Отверстие: там нет материала {}, который можно сверлить: выберите грань и вершину заново.</translation>
+        <source>Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex.</source>
+        <translation>Отверстие: там нет материала {}, который можно сверлить: проверьте смещения, грань и вершину.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern.</source>
+        <translation>Отверстие: ни одно из отверстий ({}) ничего не сверлит в {}: проверьте смещения и массив.</translation>
+    </message>
+    <message>
+        <source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm.</source>
+        <translation>Отверстия, которые ничего не сверлят в {}: {} из {}. Вдоль и поперёк от точки: {} мм.</translation>
+    </message>
+    <message>
+        <source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.</source>
+        <translation>Отверстия, которые ничего не сверлят в {}: {} из {}. Вдоль и поперёк от точки: {} мм, и ещё {}.</translation>
     </message>
     <message>
         <source>Cutout / Hole: the pattern goes along one straight or bend, and the sketch has shapes in more than one: use a cutout for each.</source>
@@ -2192,8 +2224,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Грань и вершина, используемые в качестве опорных элементов</translation>
     </message>
     <message>
-        <source>Set when the reference vertex is gone and the hole kept its place</source>
-        <translation>Процесс завершается, когда опорная вершина исчезает, а отверстие сохраняет свое положение</translation>
+        <source>Set when the reference vertex is gone and the hole kept its place, or some of its holes drill nothing</source>
+        <translation>Заполняется, когда базовая вершина исчезла и отверстие сохранило своё место или когда часть отверстий ничего не сверлит</translation>
     </message>
     <message>
         <source>Pattern</source>
