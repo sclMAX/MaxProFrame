@@ -609,6 +609,20 @@ class TestTheEndCutIsKept(TrimCase):
         self.doc.recompute()
         self.assert_kept(trim)
 
+    def test_a_piece_that_becomes_straight(self):
+        """The one edge left runs the other way: the trim goes on at the same tip, and bent again too."""
+        for out in (-30, 40):
+            bent = self.bent(FLAT)
+            path, names = bent.Target
+            wall = self.wall_at(bent, 0, out)
+            self.doc.recompute()
+            trim = make_extend_cut_profile(bent, (wall, "Face1"))
+            for edges in (names, names[:1], names):
+                bent.Target = (path, edges)
+                self.doc.recompute()
+                self.assertEqual(trim.getStatusString(), "Valid")
+                self.assertAlmostEqual(trim.Length.Value, bent.ProfileLength + out, places=4)
+
     def test_by_script_before_a_recompute(self):
         """What changed under it since, the target of another trim too, leaves the end to the recompute."""
         first = make_extend_cut_profile(self.hook, (self.beam, ()))
