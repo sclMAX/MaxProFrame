@@ -555,6 +555,8 @@ class ExtendCutTaskPanel:
             self._error = _failures([edited])  # Why it is in error, if it is.
             self._show_messages()
             self._show_status()
+            if self._error:
+                self._select_unclear()
         self._draw_highlights()
 
     def _translate_form(self):
@@ -849,6 +851,15 @@ class ExtendCutTaskPanel:
         if new:
             bring_into_sight(label, editing=True)
 
+    def _select_unclear(self):
+        """Select the profiles that ask for their side, for the Flip side the error names, while no row is selected: a
+        selection is never changed, whoever made it."""
+        if self.form.profiles_list.selectedItems():
+            return
+        for row, profile in enumerate(self.profiles):
+            if profile.Name not in self.keep_ends and self._auto_unclear(profile):
+                self.form.profiles_list.item(row).setSelected(True)
+
     def _show_status(self):
         if self._previewed != self._wanted():
             text = translate("MaxProFrame", "Pending changes")
@@ -897,6 +908,8 @@ class ExtendCutTaskPanel:
                     self._rebuild_preview()
         if not self._closed:
             self._show_status()
+            if self._error:
+                self._select_unclear()
 
     def _forced_preview(self):
         self._update_preview(force=True)
@@ -1454,6 +1467,7 @@ class ExtendCutTaskPanel:
             self._restore_edit()
             self._open_edit_transaction()
             self._show([error])
+            self._select_unclear()
             self._draw_highlights()
             return False
         if (

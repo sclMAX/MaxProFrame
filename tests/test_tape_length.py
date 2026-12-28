@@ -14,7 +14,9 @@ from test_cut_list import KERF, CutListFixture, cell
 from test_end_miter_geometry import CENTER
 from test_piece_table import PieceTableFixture
 
+from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.create_notch_tool import make_notch_profile
+from freecad.maxproframe.populate_ids import populate_ids
 
 # Every fixture path runs 300 mm along X; the bevels tilt the ends about the height axis.
 PATH = 300.0
@@ -132,10 +134,74 @@ class TestTapeLength(TapeLengthFixture):
                     tips = notch.Shape.optimalBoundingBox(False).XLength
                     self.assertTrue(tips - 5 < notch.Length.Value < tips + 1e-4, (notch.Length.Value, tips))
 
-    def test_a_round_piece_with_its_line_whole_is_measured_as_before(self):
-        """By that line, wherever it is: 300 and not 311.5 tip to tip with this bevel."""
-        pipe = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, BevelBCutX=30.0)
-        self.assertAlmostEqual(pipe.Length.Value, PATH, places=6)
+    def test_a_round_piece_beveled_any_way_is_tip_to_tip(self):
+        """The line FreeCAD leaves along a cylinder is anywhere on it: its ends are not the tips."""
+        for family in ("Pipe", "Round Bar"):
+            for bevels in ({"BevelBCutX": 30.0}, {"BevelACutX": -30.0, "BevelBCutY": 20.0}):
+                with self.subTest(family=family, bevels=bevels):
+                    piece = self.tube(self.make_sketch(ALONG_X), family=family, width=SIDE, height=SIDE, **bevels)
+                    tips = PATH + sum(slant(abs(angle), 20.0) for angle in bevels.values())
+                    self.assertAlmostEqual(piece.Length.Value, tips, places=4)
+
+    def test_a_round_section_of_your_own_is_tip_to_tip(self):
+        """Drawn as one circle or in arcs, solid or with a square bore."""
+        circle = Part.Wire(Part.makeCircle(20))
+        halves = Part.Wire([Part.makeCircle(20, App.Vector(), App.Vector(0, 0, 1), a, a + 180) for a in (0, 180)])
+        square = Part.makePolygon([App.Vector(x, y) for x, y in ((-5, -5), (5, -5), (5, 5), (-5, 5), (-5, -5))])
+        for name, wires in (("circle", [circle]), ("halves", [halves]), ("square bore", [circle, square])):
+            for bevel in ("BevelBCutX", "BevelBCutY"):
+                with self.subTest(section=name, bevel=bevel):
+                    section = self.doc.addObject("Part::Feature", "Section")
+                    section.Shape = Part.makeCompound(wires)
+                    piece = self.tube(self.make_sketch(ALONG_X), width=SIDE, height=SIDE, **{bevel: 45.0})
+                    piece.CustomProfile = section
+                    piece.Family = "Custom Profile"
+                    self.doc.recompute()
+                    self.assertEqual(piece.getStatusString(), "Valid")
+                    self.assertAlmostEqual(piece.Length.Value, PATH + 20.0, places=4)
+
+    def test_a_mitered_round_section_of_your_own_is_tip_to_tip(self):
+        section = self.doc.addObject("Part::Feature", "Section")
+        section.Shape = Part.Wire(Part.makeCircle(20))
+        for turn in (0, 90):
+            with self.subTest(turn=turn):
+                sides = []
+                for end in (App.Vector(300, 0, 0), App.Vector(0, 300, 0)):
+                    path = self.doc.addObject("Part::Feature", "Side")
+                    path.Shape = Part.makeLine(App.Vector(), end)
+                    side = self.tube(path, width=SIDE, height=SIDE)
+                    side.CustomProfile = section
+                    side.Family = "Custom Profile"
+                    side.RotationAngle = turn
+                    sides.append(side)
+                self.doc.recompute()
+                miter = make_end_miter_profile(sides[0], [sides[1]])
+                self.doc.recompute()
+                self.assertEqual(miter.getStatusString(), "Valid")
+                self.assertAlmostEqual(miter.Length.Value, PATH + 20.0, places=4)
+
+    def test_the_four_sides_of_a_round_frame_are_one_piece(self):
+        """However each one is turned: same length, same ID, same bar used."""
+        corners = [App.Vector(*xy, 0) for xy in ((0, 0), (400, 0), (400, 400), (0, 400))]
+        for turns in ((0, 0, 0, 0), (0, 90, 0, 90), (0, 90, 45, 17)):
+            with self.subTest(turns=turns):
+                sides = []
+                for index, turn in enumerate(turns):
+                    path = self.doc.addObject("Part::Feature", "Side")
+                    path.Shape = Part.makeLine(corners[index], corners[(index + 1) % 4])
+                    side = self.tube(path, family="Pipe", width=48.0, height=48.0)
+                    side.RotationAngle = turn
+                    sides.append(side)
+                self.doc.recompute()
+                frame = [make_end_miter_profile(s, [sides[i - 1], sides[(i + 1) % 4]]) for i, s in enumerate(sides)]
+                self.doc.recompute()
+                for piece in frame:
+                    self.assertEqual(piece.getStatusString(), "Valid")
+                    self.assertAlmostEqual(piece.Length.Value, 448.0, places=4)
+                populate_ids(frame, [], frame, [], "all_numbers", False, True, False, False, "fill_selection")
+                self.assertEqual(len({piece.PID for piece in frame}), 1, [piece.PID for piece in frame])
+                sheet = self.cut_list(self.pieces(*frame))
+                self.assertAlmostEqual(float(self.statistics(sheet)[0]), 4 * (448.0 + KERF))
 
     def test_a_trimmed_piece_is_as_long_as_its_longest_side(self):
         # The Extend Cut end, 30 off square, tilts the same way as the 30 bevel of the other end.
