@@ -786,3 +786,17 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L79 (a Valid piece cut wrong that no class explains; told to the Orquestador, work stopped until the answer): a trim whose target is a
   piece in error stays Valid with its old length. It is in main with every piece straight, Extend / Cut and Notch, 1.1.4 and 26.3:
   FreeCAD does not recompute what depends on an object in error, and leaves it Up-to-date. The piece in error is shown as such.
+- L80 (the Orquestador on L78 and L79: write the fix; both questions yes). L79 goes apart, for the user and 1.19.0, nothing of it here.
+  Its shortest sequence, on 1.1.4 and 26.3, in main 74d4937, every piece straight: 1. a tube 40x40x3 along Y; a Drill Hole of 6 mm on
+  its top face, 17 mm across from a corner; 2. a tube 30x30x3 along X cut with Extend / Cut to the near face of the drilled one, or
+  notched to it: it ends at -20; 3. the first tube set to 20x20 (or the hole moved off it): the Drill Hole is in error, "there is
+  nothing of ... to drill there", Touched and Invalid; 4. the trim is Valid, Up-to-date, still ends at -20, for -10. FreeCAD skips
+  what depends on an object in error and does not mark it.
+- L81 (KeepEnd on Auto on a bent piece, measured). The panel never leaves it: 0 of 1004 trims of a bent piece it accepted (new, Apply,
+  edit, gap, another target, Cancel, up to three Flip side, undo on and off). Set by hand it goes on choosing: a limit, to be said in the
+  help of KeepEnd. But there is a way without a hand: a trim made on a STRAIGHT piece is on Auto, and stays so when the piece is
+  bent. Bent, it cuts the right leg (160 of 160); then the target leaned by 2 or 6 degrees moves the cut to the other leg, Valid, in
+  64 of 128, on 1.1.4 and 26.3, in main too. Saved and opened it is held again (keep_saved_end).
+- L82 (feat/extend-cut-ignores-openings of E2, read at b911806): it changes where a trim to a WHOLE target ends (_crossed_face, the profile
+  without its openings). A bent target takes a picked face only, so the 4 wrong pieces and the 12 errors of L78 are not of that code. Its
+  idea serves here: the face told on the profile of the target without its openings, whose faces no hole reorders nor adds to.
