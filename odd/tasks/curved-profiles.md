@@ -673,3 +673,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   own, 738 cutouts with 2575 copies on 1.1.4 and 26.3: 0 false, 0 missing. The same shape, length, angles and state as
   main in 594; 4 documents of v1.17.4 with 68 cutouts right on both. Drill holes: one change against main, where main was
   wrong ("none of the 14 holes drills", and 4 did). Pattern of 50: One wall 2.11 to 2.30 s, Through All 0.87 to 1.36 s.
+- L71 (2026-12-28, the Orquestador): the end a trim holds. Three designs that followed the tip of a path that runs the other way
+  were refused by gentle-ai-verify and dropped, PR #282, closed: each cut a Valid piece wrong that main cuts right. Told in the odd
+  document of its branch, L71 to L81. Limit kept, with its way out: a line drawn again from its other end, or a reversed wire, moves
+  the cut of a trim with a side chosen to the other end; look at it and press Flip side.
+- L72 (only #276, in place of its refused change): a trimmed bent piece on a sketch left with the one straight edge of its cut could
+  keep the wrong part (30 for 170). While it is bent the trim keeps which edge it cuts (CutEdge); left with that edge, the end is
+  told by it. KeepEnd is never changed, so bent again it is as before, and with any other edge or path nothing changes.

@@ -47,10 +47,13 @@ from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import (
     AUTO,
+    CUT_EDGE,
     END,
     START,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
+    choose_end,
+    end_kept,
     face_normal,
     in_frame_of,
     is_flat_face,
@@ -523,7 +526,7 @@ class ExtendCutTaskPanel:
             self.target = (obj, tuple(sub for sub in subs if sub))
             self.profiles = [edited.TrimmedBody]
             self.form.sb_gap.setValue(edited.TrimGap.Value)
-            keep_end, self._held = getattr(edited, "KeepEnd", AUTO), _held_end(edited)
+            keep_end, self._held = end_kept(edited), _held_end(edited)
             if keep_end != AUTO and self._held == AUTO:
                 self.keep_ends[edited.TrimmedBody.Name] = keep_end
             # The values Cancel puts back, also when undo is disabled.
@@ -957,9 +960,9 @@ class ExtendCutTaskPanel:
 
     @staticmethod
     def _edit_values(obj):
-        """(boundary, gap, KeepEnd or None when missing) of the trim ``obj``."""
+        """(boundary, gap, KeepEnd or None when missing, CUT_EDGE) of the trim ``obj``."""
         gap = obj.TrimGap.Value if hasattr(obj, "TrimGap") else 0.0
-        return list(obj.TrimmingBoundary), gap, getattr(obj, "KeepEnd", None)
+        return list(obj.TrimmingBoundary), gap, getattr(obj, "KeepEnd", None), getattr(obj, CUT_EDGE, "")
 
     def _open_edit_transaction(self):
         if not self._transaction_open:
@@ -1019,7 +1022,7 @@ class ExtendCutTaskPanel:
         expressions_restored = restore_expressions(obj, self._edit_expressions)
         restored = self._edit_values(obj) != self._edit_before
         if restored:
-            boundary, gap, keep_end = self._edit_before
+            boundary, gap, keep_end, cut_edge = self._edit_before
             obj.TrimmingBoundary = boundary
             if hasattr(obj, "TrimGap"):
                 obj.TrimGap = gap
@@ -1027,6 +1030,8 @@ class ExtendCutTaskPanel:
                 obj.KeepEnd = keep_end
             elif hasattr(obj, "KeepEnd"):
                 obj.KeepEnd = AUTO
+            if hasattr(obj, CUT_EDGE):
+                setattr(obj, CUT_EDGE, cut_edge)
         if aborted or restored or expressions_restored:
             doc.recompute()
 
@@ -1041,8 +1046,7 @@ class ExtendCutTaskPanel:
         # A trim saved before KeepEnd existed gains it only when a side is chosen.
         if not hasattr(obj, "KeepEnd") and keep_end != AUTO:
             TrimmedProfile.add_keep_end(obj)
-        if getattr(obj, "KeepEnd", AUTO) != keep_end:
-            obj.KeepEnd = keep_end
+        choose_end(obj, keep_end)
 
     def _preview_trims(self):
         """The trims showing the panel: the edited one, or the previews."""

@@ -1,3 +1,4 @@
+import json
 import math
 import os
 
@@ -35,7 +36,15 @@ from freecad.maxproframe.miter_geometry import (
 )
 from freecad.maxproframe.miter_joints import meeting_pairs
 from freecad.maxproframe.profile import _reach_across
-from freecad.maxproframe.profile_chain import bent_problem, is_bent, is_chain, miter_problem, refuse_bent, refuse_chain
+from freecad.maxproframe.profile_chain import (
+    _senses,
+    bent_problem,
+    is_bent,
+    is_chain,
+    miter_problem,
+    refuse_bent,
+    refuse_chain,
+)
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -72,6 +81,9 @@ _NOTCH_KEPT_START = {}
 # Hidden property of an End Miter or an Extend / Cut of a bent piece: what its last recompute worked out
 # (keep_bent_miters).
 BENT_MITERS = "BentMiters"
+# Hidden property of an Extend / Cut of a bent piece on a sketch: the edge its last recompute cut (_cut_edge), as JSON, for
+# the piece left straight with it (_left_with).
+CUT_EDGE = "CutEdge"
 
 
 def _container_placement(obj):
@@ -487,6 +499,78 @@ def keep_saved_end(fp):
         fp.KeepEnd = saved_end(fp)
 
 
+def _sketch_edges(profile):
+    """[(what FreeCAD calls the edge whatever its number, its first and last points in the sketch)] of the path of
+    ``profile``, in order; None when it is not on a sketch."""
+    sketch, names = profile.Target
+    if not sketch.isDerivedFrom("Sketcher::SketchObject"):
+        return None
+    own, found = sketch.Placement.inverse(), []
+    for name in names:
+        # What follows the name of the geometry (g5;SKT;:H,E) changes with the other lines of the sketch.
+        geometry, edge = sketch.Shape.getElementMappedName(name).split(";")[0], sketch.getSubObject(name)
+        found.append((geometry, [[*own.multVec(edge.valueAt(at))] for at in edge.ParameterRange]))
+    return found if all(geometry for geometry, _ in found) else None
+
+
+def _cut_edge(fp, profile):
+    """What to keep in CUT_EDGE of the Extend / Cut ``fp`` of the bent ``profile``: its KeepEnd, the sketch, the edge at the
+    end it cuts and whether that is the first point of the edge. Empty when that is not known."""
+    edges, keep_end = _sketch_edges(profile) if is_chain(profile) else None, getattr(fp, "KeepEnd", AUTO)
+    if edges is None or keep_end == AUTO:
+        return ""
+    sketch, names = profile.Target
+    senses = _senses([(name, sketch.getSubObject(name)) for name in names], profile.MapReversed)
+    at, first = (-1, not senses[-1]) if keep_end == START else (0, senses[0])
+    geometry, points = edges[at]
+    path = [sketch.Name, sketch.ID]
+    return json.dumps({"KeepEnd": keep_end, "path": path, "edge": geometry, "points": points, "first": first})
+
+
+def _keep_cut_edge(fp, kept):
+    if getattr(fp, CUT_EDGE, "") == kept:
+        return
+    if CUT_EDGE not in fp.PropertiesList:
+        fp.addProperty("App::PropertyString", CUT_EDGE, "TrimmedProfile", "", 0, True, True)
+    setattr(fp, CUT_EDGE, kept)
+
+
+def _left_with(fp):
+    """Whether the Extend / Cut ``fp`` cuts the first point of the one straight edge its piece, bent before, is left with:
+    that of its cut (CUT_EDGE). None in any other case: KeepEnd tells the end then."""
+    kept = json.loads(getattr(fp, CUT_EDGE, "") or "{}")
+    if not kept or kept["KeepEnd"] != getattr(fp, "KeepEnd", AUTO):
+        return None
+    profile = get_profile_from_trimmedbody(fp.TrimmedBody)
+    try:
+        if is_bent(profile) or [profile.Target[0].Name, profile.Target[0].ID] != kept["path"]:
+            return None
+        ((geometry, points),) = _sketch_edges(profile)
+    except Exception:  # Its path is gone: the recompute says so.
+        return None
+    if geometry != kept["edge"]:
+        return None
+    # FreeCAD may give a new line the name of a deleted one: that one keeps no end, nor its length and direction.
+    (start, end), (first, last) = (map(App.Vector, points), map(App.Vector, kept["points"]))
+    moved = (start - first).Length, (end - last).Length, ((end - start) - (last - first)).Length
+    return kept["first"] if min(moved) <= MOVED_TOLERANCE else None
+
+
+def end_kept(fp):
+    """The KeepEnd of the end the trim ``fp`` keeps, as its path runs now: the other one than KeepEnd says when its piece, bent
+    before, is left with the edge of its cut and that runs the other way (_left_with)."""
+    cuts_first = _left_with(fp)
+    return getattr(fp, "KeepEnd", AUTO) if cuts_first is None else END if cuts_first else START
+
+
+def choose_end(fp, keep_end):
+    """Have the trim ``fp`` keep the end ``keep_end`` names, as its path runs now."""
+    if end_kept(fp) != keep_end:
+        if getattr(fp, CUT_EDGE, ""):
+            _keep_cut_edge(fp, "")
+        fp.KeepEnd = keep_end
+
+
 class TrimmedProfile:
     def __init__(self, obj):
         ensure_observer()
@@ -656,6 +740,7 @@ class TrimmedProfile:
             keep_bent_miters(fp, miters)
             if joint == "Extend Cut":
                 self._keep_target_face(fp)
+                _keep_cut_edge(fp, _cut_edge(fp, profile))
             self._update_structure_data(fp, length)
             return
 
@@ -961,7 +1046,7 @@ class TrimmedProfile:
 
     def _chosen_far_start(self, fp):
         """Whether KeepEnd keeps the start (True) or the end (False); None for Auto or a trim saved without it."""
-        return {START: True, END: False}.get(getattr(fp, "KeepEnd", AUTO))
+        return {START: True, END: False}.get(end_kept(fp))
 
     def _extend_cut_side(self, fp, member, boundary, chosen):
         """(far end is start, plane point, plane normal, whether KeepEnd can choose) of the Extend Cut ``fp``.

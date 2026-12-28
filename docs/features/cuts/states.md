@@ -88,6 +88,12 @@ stateDiagram-v2
 When the panel writes Start or End on a trim saved without KeepEnd, `_retarget` first adds the property
 (`TrimmedProfile.add_keep_end`).
 
+Start and End name the ends of the path as it runs: a line drawn again from its other end, or a reversed wire, moves the cut
+to the other end (press **Flip side**). One case is told: a bent piece on a sketch left with the one straight edge of its
+cut. While it is bent, the trim keeps that edge in the hidden property `CutEdge`; left with it, `end_kept` gives the end
+the edge says, which may be the other one than `KeepEnd` when the edge runs the other way. `KeepEnd` is not changed: bent
+again, the piece is as it was. The panel shows and writes the end as it is cut (`end_kept`, `choose_end`).
+
 ## Extend Cut target face
 
 An Extend Cut that ends on a face links it by name (`TrimmingBoundary = [(target, ("FaceN",))]`). It also remembers
