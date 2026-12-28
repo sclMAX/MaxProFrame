@@ -535,3 +535,13 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   An end that is on its target already is taken. The face of a bent target goes by the source object of its path too:
   another sketch is an error, a line deleted beside the path is not. FreeCAD renaming a face while objects are recomputed
   one by one is no new choice of the user, for straight targets too. Native review approved, its four notes settled.
+- L65 (T6b, third gentle-ai-verify, on ff08816; stopped by the brake rule and decided with the Orquestador): 512 changes of
+  the target, 310 holes and cutouts over and under, 278 rounded paths and 345 records of straight pieces right, but two
+  wrong pieces stay Valid. B1: a straight bar to a WHOLE bent target jumps to the other leg when the legs move apart
+  (0 to 300 becomes 20 to 320), KeepEnd set or not; by a face it follows. B2: a trim in error because the run of its face is
+  gone is Valid on another face after redo, or saved and opened: the face remembered is not in the document. Decision:
+  Extend / Cut to a bent piece takes a flat face only, by panel and script; whole is refused with what to pick (main refuses
+  every bent target today; it can be widened later). What picked a face or a leg of a whole target goes away. The run and
+  place of the face are kept in a hidden property of the trim, as PathRuns: opened, undone or redone and not the same, it
+  is an error. Notch keeps the whole piece; B1 and B2 are tried there too, and refused where they happen. One more
+  verifier, on this only: if the family comes back, #259 stays a draft for the user.
