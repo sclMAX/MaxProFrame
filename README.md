@@ -56,7 +56,7 @@ The [tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md)
 
 | Tool | What it does |
 |---|---|
-| **End Miter** | Miters the corners where profiles meet, and closes short ends. |
+| **End Miter** (*Create Miter Ends* in the menu) | Miters the corners where profiles meet, and closes short ends. |
 | **Notch** | Copes a profile to the shape of another: a pipe saddle, an I beam on an I beam. |
 | **Extend / Cut** | Takes profiles up to a face, or to a whole profile, with a gap if you want one. |
 | **Drill Hole**, **Cutout / Hole** | Round holes placed with a click, or any shape you sketch on a face. One, or a pattern. |
@@ -110,11 +110,11 @@ path.Shape = Part.makePolygon([App.Vector(*corner) for corner in corners])
 
 tubes = make_profile([(path, [])], "Square Hollow", "40x3.0")
 doc.recompute()
+miters = []
 for i, tube in enumerate(tubes):
     neighbours = [tubes[i - 1], tubes[(i + 1) % 4]]
-    make_end_miter_profile(tube, neighbours)
+    miters.append(make_end_miter_profile(tube, neighbours))
 doc.recompute()
-miters = [obj for obj in doc.Objects if obj.Name.endswith("_Mt")]
 make_bom_from_objects(miters, cut_list=True)
 doc.recompute()
 ```
