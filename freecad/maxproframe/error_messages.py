@@ -61,11 +61,12 @@ def tell(text, label=None):
     App.Console.PrintMessage(f"{text}\n")
     label.setText(text)
     label.show()
-    _bring_into_sight(label)
+    bring_into_sight(label)
 
 
-def _bring_into_sight(label):
-    """Scroll the panel to ``label``, or make its dialog tall enough: Qt does neither when a text appears."""
+def bring_into_sight(label, editing=False):
+    """Scroll the panel to ``label``, or make its dialog tall enough: Qt does neither when a text appears. ``editing``:
+    the text may come while a value is typed, whose field stays in sight first."""
     area = label.parentWidget()
     while area is not None and not isinstance(area, QtWidgets.QScrollArea):
         area = area.parentWidget()
@@ -75,7 +76,7 @@ def _bring_into_sight(label):
         if layout is not None:
             window.resize(window.width(), max(window.height(), layout.totalHeightForWidth(window.width())))
         return
-    (label.findChild(_Scroller) or _Scroller(area, label)).follow()
+    (label.findChild(_Scroller) or _Scroller(area, label)).follow(editing)
 
 
 class _Scroller(QtCore.QTimer):
@@ -86,14 +87,14 @@ class _Scroller(QtCore.QTimer):
     def __init__(self, area, label):
         super().__init__(label)
         self.area, self.label = area, label
-        self.following = False
+        self.following = self.editing = False
         self.setSingleShot(True)
         self.timeout.connect(self.scroll)
         area.verticalScrollBar().rangeChanged.connect(self.laid_out)
         area.verticalScrollBar().actionTriggered.connect(self.leave)
 
-    def follow(self):
-        self.following = True
+    def follow(self, editing):
+        self.following, self.editing = True, editing
         self.start()
 
     def leave(self, *_action):
@@ -104,9 +105,14 @@ class _Scroller(QtCore.QTimer):
             self.start()  # Not at once: the range changes before the text has its new place.
 
     def scroll(self):
-        self.following = self.following and not self.label.isHidden()
-        if self.following:
-            self.area.ensureWidgetVisible(self.label)
+        self.following = self.following and not self.label.isHidden() and bool(self.label.text())
+        if not self.following:
+            return
+        self.area.ensureWidgetVisible(self.label)
+        # Only a value being typed: FreeCAD gives the focus of a panel that opens to its first control.
+        field = self.area.window().focusWidget() if self.editing else None
+        if isinstance(field, QtWidgets.QAbstractSpinBox) and self.area.widget().isAncestorOf(field):
+            self.area.ensureWidgetVisible(field)
 
 
 def _millimeters(value):

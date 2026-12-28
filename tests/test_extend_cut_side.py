@@ -258,6 +258,7 @@ class TestPanel(SideCase):
         self.addCleanup(lambda: panel._closed or panel.reject())
         text = UNCLEAR.format(unclear.Label, target.Label)
         self.assertIn(text, panel.form.message_label.text())
+        panel.form.profiles_list.clearSelection()
         panel.form.profiles_list.item(1).setSelected(True)
         panel.form.flip_button.click()
         self.assertEqual(panel.keep_ends, {clear.Name: "Start"})

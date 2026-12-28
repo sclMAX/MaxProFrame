@@ -29,6 +29,8 @@ Order: Specs, Tasks, Log.
   "E4"
 - E5 [S1] the text gets into sight also when the panel is still being laid out. Branch fix/error-scroll-settled, own PR.
   route=inline; commit=see git log "E5"
+- E6 [S1] the messages of the Extend / Cut, Notch and Drill Hole panels get into sight. Branch fix/panel-messages-in-sight,
+  own PR. route=inline; commit=see git log "E6"
 
 ## Log
 - L1 (user, 2026-12-27): "El mensaje de error sale solo en la consola? o los mostramos en otro lado tambien?" and "Si
@@ -100,3 +102,8 @@ Order: Specs, Tasks, Log.
   the same order and 4 of a stress test. The object that scrolls no longer deletes itself inside its own signal, the one
   suspicious thing in the change; the cause is not proven. test_nothing_to_make... failed when it ran first in a FreeCAD,
   also on main: it now measures the document once the panel has settled.
+- L20 (E6, looking at the new panels in the virtual KWin, dark and light, stable 1.1.4 and weekly 2026-12-23) On a 1600x1000
+  window the warning and the error of Drill Hole and the error of Extend / Cut were below the visible part of the panel, with
+  nothing to tell there was one. They scroll into sight as those of Create Profile do; while a number is typed its field
+  stays in sight first. Extend / Cut also selects the profiles that ask for their side, so that Flip side, which the text
+  names, is enabled. The cutout panel fits and needed nothing. RED and GREEN on stable, 26.3 and weekly.

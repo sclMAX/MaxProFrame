@@ -28,6 +28,7 @@ from freecad.maxproframe.create_end_miter_tool import (
     scene_graph,
 )
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
+from freecad.maxproframe.error_messages import bring_into_sight
 from freecad.maxproframe.expression_fields import bind, expression_of, expressions_of, restore_expressions
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
@@ -403,6 +404,8 @@ def _button_id(button):
 def show_panel(panel):
     Gui.Control.showDialog(panel)
     Gui.Selection.addObserver(panel)
+    if panel.form.message_label.text():
+        bring_into_sight(panel.form.message_label)  # Told while the panel was made.
 
 
 class ExtendCutTaskPanel:
@@ -835,7 +838,16 @@ class ExtendCutTaskPanel:
         self.form.change_target_button.setEnabled(self.target is not None)
 
     def _show_messages(self):
-        self.form.message_label.setText("\n".join(self._messages + ([self._error] if self._error else [])))
+        label, text = self.form.message_label, "\n".join(self._messages + ([self._error] if self._error else []))
+        new = text and text != label.text()
+        label.setText(text)
+        if new:
+            bring_into_sight(label, editing=True)
+        if self._error and not self.form.profiles_list.selectedItems():
+            # The profiles that ask for their side are ready for Flip side.
+            for row, profile in enumerate(self.profiles):
+                if profile.Name not in self.keep_ends and self._auto_unclear(profile):
+                    self.form.profiles_list.item(row).setSelected(True)
 
     def _show_status(self):
         if self._previewed != self._wanted():
