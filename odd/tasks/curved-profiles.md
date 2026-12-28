@@ -79,7 +79,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=f768e1c [x]
   - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46), in branch feat/bent-cutouts.
     commit=b51149d and the commits after it [x]
-  - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
+  - T7e describe, docs and translations after T6. commit=
+    - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=c00d35a [x]
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
@@ -496,6 +497,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
   544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
   the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
+<<<<<<< HEAD
 - L-T7.14 (user decision, through the Orquestador: "Válido, con aviso"; it replaces the part of L-T7.11 on patterns): when
   some holes of a pattern on a straight piece cut and others do not (past the end, off across, over a miter, a cut or
   another hole), the piece stays valid and a warning says which ones do not cut. When none cuts, or a single hole cuts
@@ -515,3 +517,27 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   (IDLE_VOLUME, 1e-5 mm3). Two counts it doubted, One wall over older holes that overlap, are right: 7897 random holes on
   1.1.4 and 26.3, tubes, an angle and a UPE, mirrored too, over older holes and over each other, every cut type, each
   against a boolean of its own tool: 0 misjudged.
+||||||| 43a717a
+=======
+- L-T7e.1 (Populate IDs time, on b69870c; seconds for 400 pieces in 26.3 / 1.1.4). One cause: cut_moments, a boolean per
+  bent piece with cuts, over 80% of the time. Straight pieces and bent ones without cuts take 0.6 to 2.4 s, and comparing
+  each piece with all the groups about 1 s: nothing to change there. Bent tube with a hole: 16.6 / 27.9 all different,
+  18.3 / 27.2 all equal, 18.8 / 33.6 equal but for the place of the hole. Round pipe with a hole in its bend: 131 / 177
+  and 49.7 / 59.8.
+  - A, done: measure only what a piece of the same family, material, size and bends is compared by. All different: 1.2 / 1.0
+    the tube and 1.0 / 0.9 the pipe; the rest as before. Real cutouts on bent tubes, all different: 19.4 to 1.3 in 26.3
+    and 31.3 to 1.2 in 1.1.4. The rule does not change, so the IDs do not either.
+  - B, discarded by the Orquestador: before the boolean, take as equal two finished pieces whose vertices and edges are
+    within 0.0001 mm. All equal: 4.4 / 3.5 the tube and 17 / 19 the pipe; but 27.9 / 39.7 with the hole in another place, and
+    a second rule to keep.
+- L-T7e.2 (gentle-ai-verify on c00d35a): the same groups, order and warnings as main on 2840 lists in 26.3. One difference,
+  accepted by the Orquestador: OCC gives no shape for the boolean of some sound pieces (1 of 52 holes at random: diameter 1
+  at a vertex of the face), and that stopped Populate IDs with "Null shape", without a name or an ID. Now it only does when
+  another piece matches that one. After it, on branch fix/populate-ids-unmeasured: the piece is named once on the
+  console, with the reason, is of no group and has an ID of its own, and the others are grouped as if it was not there.
+  The BOM and the cut list do not measure cuts.
+- L-T7e.3 (gentle-ai-verify on b6e6688): OCC may also give a solid without volume (19 of 333 holes of 1 mm at a vertex, and
+  12 without a shape), which stopped the numbering with "float division by zero"; it is one more piece that cannot be
+  measured now. 1500 random lists right on 26.3 and 1.1.4. Left: for such holes OCC can also give an absurd solid (50014 mm3
+  for a hole of 1 mm), as before.
+>>>>>>> origin/main

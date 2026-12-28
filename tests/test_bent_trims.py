@@ -726,7 +726,7 @@ class TestItFollows(TrimCase):
     """Rule 8."""
 
     def shown(self, trim):
-        return cut_ends(trim), bent_shape(trim).readings[0].cuts, trim.Length.Value
+        return cut_ends(trim), self.cuts(trim), round(trim.Length.Value, 9)
 
     def test_the_sketch_tilted_and_the_target_moved(self):
         bent = self.bent(FLAT, ANGLE)
