@@ -32,7 +32,7 @@ Bring the grounded documents under `docs/` in line with the code at `8c47f7fd` (
 - T6 S1-S6 features/joints + features/folded-bars - batch B - commit: batch B (T6-T8)
 - T7 S1-S6 features/recompute-and-observers + profile-pattern + parametric-line - batch B - commit: batch B (T6-T8)
 - T8 S1-S6 architecture/ + operations/ (except errors.md) + adr/ - batch B - commit: batch B (T6-T8)
-- T9 S1-S6 operations/errors.md + scripting.md - batch C - commit:
+- T9 S1-S6 operations/errors.md + scripting.md - batch C - commit: batch C (T9)
 - T10 S1-S6 glossary.md + docs/README.md + docs-check clean - inline - commit:
 
 ## Log
@@ -83,3 +83,9 @@ Bring the grounded documents under `docs/` in line with the code at `8c47f7fd` (
   the library list, "Cannot recalculate weights for…", the safe_xml row. Guides to report: folder-libraries.md
   ("Fail-Closed Registry" holds for writes only; no qualified names), library-zip.md (section validation),
   dxf-section-import.md (size limit). Code findings: libraries/states.md 7-12, threat-model.md.
+- L14 T5 committed 8575fe54; native review (risk, readability) approved, lineage review-5f9ec39c9d5684f0, with three non-blocking notes (R2-001..003), applied in the next commit.
+- L15 Notes of the T5 review applied in eab1a46a; its own review (readability) approved, lineage review-515b247365c6ef17.
+- L16 T9 errors.md + scripting.md done; the worked example is unchanged. joints/README.md finding on scripting.md updated.
+  Code findings (read, not run): make_cutout_sketch / make_extruded_cutout take no Name; make_cutout_sketch leaves its
+  sketch when the face name is wrong; make_bom_from_objects raises `Can't fit` after writing the BOM; docstring of
+  make_profile_pattern on `count`.

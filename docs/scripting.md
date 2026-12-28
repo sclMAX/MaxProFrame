@@ -3,15 +3,23 @@ title: Scripting MaxProFrame without the GUI
 owner: sclMAX
 sources:
   - freecad/maxproframe/profile_factory.py
+  - freecad/maxproframe/profile.py
+  - freecad/maxproframe/profile_chain.py
+  - freecad/maxproframe/bent_axis.py
   - freecad/maxproframe/describe.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/create_end_miter_tool.py
   - freecad/maxproframe/create_extend_cut_tool.py
   - freecad/maxproframe/create_notch_tool.py
   - freecad/maxproframe/create_extruded_cutout_tool.py
+  - freecad/maxproframe/trimmed_profile.py
+  - freecad/maxproframe/miter_joints.py
+  - freecad/maxproframe/extruded_cutout.py
   - freecad/maxproframe/drill_hole.py
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/folded_corner.py
+  - freecad/maxproframe/folded_chain.py
+  - freecad/maxproframe/unfolded_geometry.py
   - freecad/maxproframe/interlock.py
   - freecad/maxproframe/tab_interlock.py
   - freecad/maxproframe/miter_finger_interlock.py
@@ -20,10 +28,12 @@ sources:
   - freecad/maxproframe/parametric_line.py
   - freecad/maxproframe/populate_ids.py
   - freecad/maxproframe/create_bom.py
+  - freecad/maxproframe/best_fit.py
+  - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/agent_tools.py
   - freecad/maxproframe/agent/skill.md
-verified: 68293f7
+verified: 8c47f7fd
 status: current
 ---
 
@@ -61,7 +71,9 @@ These modules import without `FreeCADGui` (`tests/test_headless_import.py` check
 `section_library`, `profile` and `agent_tools`. With the GUI, the same calls work in FreeCAD's Python console: the
 task panels call these functions too.
 
-Save the result with `doc.saveAs("/path/to/frame.FCStd")`.
+Save the result with `doc.saveAs("/path/to/frame.FCStd")`. A document saved by `freecadcmd` has no view data: when the GUI
+opens it, MaxProFrame gives its objects their icons, colour and visibility
+([view restore](features/recompute-and-observers/flows.md#a-document-built-without-the-gui-opens-in-the-gui)).
 
 ## Conventions
 
@@ -69,14 +81,17 @@ Save the result with `doc.saveAs("/path/to/frame.FCStd")`.
 
 - **An object** is the document object itself or a string. A string is looked up in `doc` (by default the active
   document): first as a Name, then as a Label. A Label that two objects share is refused, and the message lists
-  their Names; Names are always unique, so prefer them.
+  their Names; Names are always unique, so prefer them. Four arguments take the object only, not a string: the piece or
+  face of `make_cutout_sketch` and `make_extruded_cutout`, the `sketch` of the second one, and `parent` in `make_profile`.
+  So do the `doc_profiles` and `doc_links` of `populate_ids`.
 - **A sub-element** is a name of the object's shape: `"EdgeN"`, `"FaceN"` or `"VertexN"`. A path into a Part or a
   Link, such as `"Box.Edge3"`, names the element of the object it ends at. Names are checked against the shape, so
   recompute the object before you reference its elements.
 - **A reference to an element** is a pair: `(object, "Face3")`. Some factories also take a list of names, such as
   `make_profile`'s `(sketch, ["Edge1", "Edge3"])`; each signature below gives the form.
 - **Round trip.** Every reference `describe()` returns, `{"name": Name, "label": Label, "sub": "Face3"}`, gives
-  `(ref["name"], ref["sub"])`, which the factories accept unchanged where they take an element, paths included.
+  `(ref["name"], ref["sub"])`, which the factories accept unchanged where they take an element, paths included. The two
+  cutout functions need `(doc.getObject(ref["name"]), ref["sub"])` and no path.
 - When a factory takes several objects, it may look up the later Names in the document of the first object; its
   docstring says which.
 
@@ -88,8 +103,8 @@ object are applied.
 
 ### Errors
 
-A wrong input raises `ValueError` before anything is created, and the message names the valid options, or the
-closest ones when there are many:
+A wrong reference, name or option raises `ValueError` before anything is created, and the message names the valid options,
+or the closest ones when there are many:
 
 ```text
 Unknown family 'Square Holow'. Closest: Square Hollow, ...
@@ -97,10 +112,23 @@ Unknown family 'Square Holow'. Closest: Square Hollow, ...
 No object named or labelled 'Profile_00' in document 'Frame'. Closest: Profile_000, ...
 ```
 
-Fix the argument and call again: the document is as it was. The interlock factories raise `InterlockError`, a
-`ValueError`, for a joint the fingers or tabs do not fit. Some problems only show at recompute, such as a Drill Hole
-on a face that is not planar or a Folded Bar whose pieces do not fold: the object is made and its recompute reports
-the reason.
+Fix the argument and call again: the document is as it was. `make_tab_interlock` and `make_miter_fingers` raise
+`InterlockError`, a `ValueError`, for a joint the fingers or tabs do not fit, also before anything is created. The messages
+are in the [error catalog](operations/errors.md#arguments-of-the-make_-functions).
+
+These errors leave something in the document. Without a transaction to abort, remove it yourself:
+
+- `make_folded_bar` checks the `joint` of its corners after it made the bar: an unknown one leaves the bar and the corners
+  before it ([folded bars](features/folded-bars/flows.md#checks-of-the-make_-functions)).
+- `make_cutout_sketch` does not check the face of a straight piece: a wrong name raises with the sketch already made.
+- `make_bom_from_objects` with `cut_list=True` raises `ValueError` ("Can't fit …") for a piece that, with the `kerf`, is
+  longer than `stock_length`, after it wrote the BOM.
+- A plain value of the wrong type, such as a text for a `gap` or a `count`, is not checked beforehand.
+  > Inferred: it fails when it is set on the object, which is already made. Read from the code, not run.
+
+Some problems only show at recompute: the object is made and its recompute reports the reason (`obj.isValid()`,
+`obj.getStatusString()`). Examples are a Drill Hole on a face that is not planar, a cutout on a straight piece whose face
+name is wrong, a Folded Bar whose pieces do not fold and an Interlock of `make_interlock` that does not fit its corner.
 
 ### Transactions and recompute
 
@@ -120,7 +148,8 @@ under `freecadcmd` on FreeCAD 1.1.4 ([recompute and observers](features/recomput
 ### Warnings
 
 A factory that has something to tell without failing takes a keyword-only `warnings` list and appends plain
-strings to it. Today that is `make_profile`, when a `parent` such as a Body does not accept profiles:
+strings to it. Today that is `make_profile`: when a `parent` such as a Body does not accept profiles, and for each point
+where a bent piece ends although the path goes on ([below](#profiles-and-catalog-profile_factory)):
 
 ```python
 notes = []
@@ -142,8 +171,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
              pre_extend=False, parent=None, doc=None, warnings=None, one_piece=True) -> list
 ```
 
-- `find_profiles` lists the catalog sizes, one dict per library, family and size: `material` (the library name),
-  `family`, `canonical_family`, `size`, `fillet` and `dims` (`width`, `height`, `thickness`, `flange_thickness`,
+- `find_profiles` lists the catalog sizes, one dict per library, family and size: `material` (the library name, as the
+  Library Manager lists it), `family`, `canonical_family`, `size`, `fillet` and `dims` (`width`, `height`, `thickness`, `flange_thickness`,
   `radius1`, `radius2`, `lip_length` in mm, `weight` in kg/m). `family` is an exact catalog family; `query` keeps the
   sizes whose size or family name contains it, ignoring case.
 - `make_profile` makes one Profile per edge, or one bent piece per tangent chain with an arc (see below), and returns
@@ -205,7 +234,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
 - Notch and the Interlocks refuse a bent piece for now, over one arc or several edges, as a body or as a target, and
   Extend / Cut refuses it as the target, itself or a Link to it: "... is a bent piece: this tool does not follow its
   bends yet." A piece made with them on a straight profile is in error with that message once the profile is bent.
-  Folded Bar takes straight profiles only. Profile Pattern between faces refuses a piece over several edges, and moves one on an arc only
+  Folded Bar takes straight profiles only: with another one `make_folded_bar` does not raise, and the bar is in error.
+  Profile Pattern between faces refuses a piece over several edges, and moves one on an arc only
   along the axis of its bend. The straight pieces made with `one_piece=False` take every tool.
 
 ```python
@@ -264,7 +294,9 @@ create_extruded_cutout_tool.make_extruded_cutout(sketch, selected_face, *, point
 ```
 
 - `make_drill_hole` places a hole on a planar face, `(object, "Face3")`, from `vertex`, a vertex of the same object
-  on the plane of that face. Set its `Diameter`, `OffsetAlong` and `OffsetAcross` (mm) afterwards.
+  on the plane of that face. Set its `Diameter`, `OffsetAlong` and `OffsetAcross` (mm) afterwards. On a straight piece a
+  curved face or an end is not refused: the hole is in error at the recompute. It takes no Folded Bar: drill the piece the
+  bar folds.
   On a bent piece the face is a side of a straight run or a flat side of a bend, and the vertex one in that run; the
   offsets and the pattern along a bend are measured on the axis through the section's centroid. A curved face or an end
   raises `ValueError`, and a hole past the end of its run is in error at the recompute.
@@ -279,8 +311,8 @@ create_extruded_cutout_tool.make_extruded_cutout(sketch, selected_face, *, point
   `CutoutWarning` says which; it is `""` when they all cut.
 - A hole or cutout on a bent piece is in error once its path has other straights and bends. Check its face, then place
   it there: `hole.ReferenceName = ""`, or `extruded_cutout.write_runs(cutout, "")`.
-- On a Folded Bar, a face of the bar stands for the face of the tube under the global `point=`, and the bar folds
-  the cut at the next recompute. A point on a bend is refused.
+- For the two cutout functions, a face of a Folded Bar stands for the face of the tube under the global `point=`, and
+  the bar folds the cut at the next recompute. A point on a bend is refused.
 
 ```python
 import FreeCAD as App
@@ -311,16 +343,19 @@ miter_finger_interlock.make_miter_fingers(first, second, *, doc=None, **settings
 
 - `make_folded_bar` folds the tube pieces of `selection` (the first one starts the bar). `corners` is one
   `unfolded_geometry.CornerSettings` for every corner, or one per corner in chain order; `open_corner` is the pair
-  where a closed frame opens. It makes a Folded Corner per corner and **recomputes the document**.
+  where a closed frame opens. It makes a Folded Corner per corner and **recomputes the document**. Pieces that do not fold
+  do not raise: the bar is made without corners and is in error with the reason, so check `bar.isValid()`.
 - `make_unfolded_bar` makes the straight development of a bar, from X = 0 along +X, and **recomputes the document**.
 - `make_folded_corner` makes one corner of a bar; `make_folded_bar` already calls it for each corner.
-- `make_interlock` adds fingers or tabs at a corner of a Folded Bar, with its properties by name (`Count=5`,
-  `Tip="Chamfer"`, `Clearance=0.4`). An unknown property or value leaves the document as it was. Recompute to fold
-  it into the bar.
+- `make_interlock` adds fingers at a folded corner of a Folded Bar, between `piece_a` and `piece_b`, with its properties by
+  name (`Count=5`, `Tip="Chamfer"`, `Clearance=0.4`). An unknown property, `Tip` or `Kind` raises `ValueError` and leaves the
+  document as it was. It does not check the corner nor the fit: two pieces that meet at no folded corner of the bar, a second
+  Interlock on a corner or fingers that do not fit put the bar in error at the recompute, which also folds the fingers into
+  it. For tabs use `make_tab_interlock`: with `Kind="Tabs"` this one makes an Interlock without tabs, which the bar ignores.
 - `make_tab_interlock` makes tabs on the wall `crossbar_sub` of the crossbar and slots in the face `rail_sub` of the
   rail, at a T joint; `make_miter_fingers` makes fingers at a corner of two End Miters, each face given as
   `(piece, "Face3")` or `(piece, "Face3", point)`. Settings by name (`interlock.TAB_PROPERTIES`,
-  `interlock.FINGER_PROPERTIES`).
+  `interlock.FINGER_PROPERTIES`). Both check the whole joint before they make anything. Recompute afterwards.
 
 ```python
 from freecad.maxproframe.folded_bar import make_folded_bar, make_unfolded_bar
@@ -349,7 +384,8 @@ parametric_line.make_line_between_vertices(vertex1, vertex2, *, doc=None)
 
 - `make_profile_pattern` copies `piece` along the straight `edge` (`(object, "Edge3")`) as `App::Link`s, made at
   the next recompute. `mode` is `"Count and pitch"` (`count` copies `pitch` mm apart, `sense` `"Edge sense"`,
-  `"Inverted"` or `"Symmetric"`) or `"Between faces"` (`count` copies spread between the two `faces`). A profile on one arc moves between
+  `"Inverted"` or `"Symmetric"`) or `"Between faces"` (`count` pieces, the original included, with equal gaps between the two
+  `faces`: it makes `count - 1` copies and moves the original next to the first face). A profile on one arc moves between
   faces only along the axis of its bend. The pattern
   goes in the document of the piece; a piece object from another document than `doc` is refused.
 - `makeLink` makes an attachable MaxProFrame Link to `source`, labelled `<label>_Link`, and **recomputes `doc`**.
@@ -472,7 +508,7 @@ A piece (a Profile, or a trim, cutout or hole made from one) adds:
 | `start`, `end` | The points of the path line level with ends A and B. |
 | `path` | The path edge (reference with `sub`), its `length`, and `points` `{"A": [...], "B": [...]}`. |
 | `ends` | `{"A": [...], "B": [...]}`: the treatments of each end, from the profile up: `bevel` (`angle_y`, `angle_x`), `miter` (`boundary`, `angle` from a square cut, `gap`, `extend`), `extend_cut` (`boundary`, `angle`, `gap`), `notch` (`boundary`, `gap`), each with `by`, the object making it. |
-| `unresolved_treatments` | Treatments whose end cannot be read, each with a `reason`. Empty on a well-formed frame. |
+| `unresolved_treatments` | Treatments whose end cannot be read, and boundaries a Notch or an Extend / Cut does not use (it cuts against its first one only), each with a `reason`. Empty on a well-formed frame. |
 | `cutouts`, `holes` | `{by, type, face, sketch, cut_type}` and `{by, face, vertex, diameter, count, cut_type}`. On a bent piece each one also has `run` and `distance` (below). |
 | `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; a bent piece has no one straight axis: its `axes`, `start`, `end` and `path` are None, and its `ends` hold its bevels, miters and Extend / Cuts). |
 
@@ -530,7 +566,9 @@ if face["role"] == "side" and face["layer"] == "outer":
 ## Worked example
 
 A 600 x 400 mm rectangular frame of 40 x 40 x 3 square tube, mitered at its four corners, with its BOM and cut list.
-Save it as `frame.py` and run `freecadcmd frame.py`. CI runs this block as it is (`tests/test_scripting_doc.py`).
+Save it as `frame.py` and run `freecadcmd frame.py`. The native test suite runs this block as it is
+(`tests/test_scripting_doc.py`); CI skips that suite for a change to Markdown files only
+([CI](ci.md#change-detection-and-diff-logic)).
 
 ```python
 import FreeCAD as App
@@ -585,7 +623,7 @@ sheets `Frame_BOM` and `Frame_BOM_CutList`. Add `doc.saveAs("/path/to/frame.FCSt
 `freecad/maxproframe/agent_tools.py` is MaxProFrame's adapter: it implements
 [AGENT_API v1](https://github.com/sclMAX/MaxFCAgent/blob/main/docs/adr/0001-agent-api-v1.md) (`AGENT_API = 1`). It
 imports nothing heavy until a tool runs, never imports MaxFCAgent or the GUI, and only translates JSON params into
-calls of the factories above.
+calls of the factories above. A param left out takes the default of its factory.
 
 | Tool | Factory |
 |---|---|

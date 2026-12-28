@@ -135,8 +135,8 @@ flowchart TB
 
 ## Findings
 
-- [Scripting](../../scripting.md#folded-bars-and-interlocks) says `make_interlock` "adds fingers or tabs at a corner of
-  a Folded Bar". With `Kind="Tabs"` it makes no tabs: see [flows](flows.md#checks-of-the-make_-functions).
+- `make_interlock` with `Kind="Tabs"` makes an Interlock with no tabs and no message: see
+  [flows](flows.md#checks-of-the-make_-functions).
 - More findings on `Kind` are in [states](states.md#findings) and on the pieces in [data](data.md#findings).
 
 ## Open questions
