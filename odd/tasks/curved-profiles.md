@@ -497,7 +497,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
   544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
   the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
-<<<<<<< HEAD
 - L-T7.14 (user decision, through the Orquestador: "Válido, con aviso"; it replaces the part of L-T7.11 on patterns): when
   some holes of a pattern on a straight piece cut and others do not (past the end, off across, over a miter, a cut or
   another hole), the piece stays valid and a warning says which ones do not cut. When none cuts, or a single hole cuts
@@ -517,8 +516,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   (IDLE_VOLUME, 1e-5 mm3). Two counts it doubted, One wall over older holes that overlap, are right: 7897 random holes on
   1.1.4 and 26.3, tubes, an angle and a UPE, mirrored too, over older holes and over each other, every cut type, each
   against a boolean of its own tool: 0 misjudged.
-||||||| 43a717a
-=======
 - L-T7e.1 (Populate IDs time, on b69870c; seconds for 400 pieces in 26.3 / 1.1.4). One cause: cut_moments, a boolean per
   bent piece with cuts, over 80% of the time. Straight pieces and bent ones without cuts take 0.6 to 2.4 s, and comparing
   each piece with all the groups about 1 s: nothing to change there. Bent tube with a hole: 16.6 / 27.9 all different,
@@ -540,4 +537,3 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   12 without a shape), which stopped the numbering with "float division by zero"; it is one more piece that cannot be
   measured now. 1500 random lists right on 26.3 and 1.1.4. Left: for such holes OCC can also give an absurd solid (50014 mm3
   for a hole of 1 mm), as before.
->>>>>>> origin/main
