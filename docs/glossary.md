@@ -307,7 +307,8 @@ FreeCAD renames them. Code: `freecad/maxproframe/drill_hole.py:DrillHole`, `_res
 
 ### Reference warning
 
-`ReferenceWarning`, a read-only text that is set when the reference vertex is gone and the hole kept its place.
+`ReferenceWarning`, a read-only text that is set when the reference vertex is gone and the hole kept its place, or when
+some holes of a pattern cut nothing.
 Code: `freecad/maxproframe/drill_hole.py:DrillHole`. See
 [cutouts states](features/cutouts-and-holes/states.md#drill-hole-reference).
 

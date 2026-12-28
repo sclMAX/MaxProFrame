@@ -497,6 +497,29 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
   544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
   the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
+- L-T7.14 (user decision, through the Orquestador: "Válido, con aviso"; it replaces the part of L-T7.11 on patterns): when
+  some holes of a pattern on a straight piece cut and others do not (past the end, off across, over a miter, a cut or
+  another hole), the piece stays valid and a warning says which ones do not cut. When none cuts, or a single hole cuts
+  nothing: error that says what to check. The warning goes the way of those Drill Hole has now ("check the hole") and in
+  the panel while it is open; once per change, not at every recompute, and no pop-up. Holes half over an edge stay valid
+  without a warning. On bent pieces a pattern past its straight or bend stays an error, as in T7d.
+- L-T7.17 (the PR of L-T7.11 and L-T7.14, branch fix/holes-that-cut-nothing): each hole of a pattern is told apart with one
+  boolean for all (extruded_cutout.idle_tools); the warning is a second line of ReferenceWarning. 2166 random holes against
+  a boolean each, 0 misjudged, and the 331 valid objects as before. 200 holes take 1 to 1.5 s more per recompute. With One
+  wall a hole that keeps less than about a tenth of its diameter on the piece drilled nothing before too: now it says so.
+- L-T7.18 (gentle-ai-verify of L-T7.17, on f6046d7): a false warning, fixed: a blind hole (Distance) all inside the
+  material is left whole by generalFuse, which then gives no parts of it, and it was told as cutting nothing. RED: 6 of 12
+  named, 3 cut nothing; 72 patterns of blind holes on tubes and an angle told now as by a boolean each.
+- L-T7.19 (the rest of that pass): on f6046d7, 617 holes of documents saved with v1.17.4 gave no false error and no
+  difference in shape or length. Found by its arithmetic and fixed: what a small hole takes off was compared with the
+  volume of the piece, so a hole of 1 mm in a solid bar of 12 m was an error; it is told on the hole itself now
+  (IDLE_VOLUME, 1e-5 mm3). Two counts it doubted, One wall over older holes that overlap, are right: 7897 random holes on
+  1.1.4 and 26.3, tubes, an angle and a UPE, mirrored too, over older holes and over each other, every cut type, each
+  against a boolean of its own tool: 0 misjudged.
+- L-T7.20 (last pass of gentle-ai-verify, on 177a878, FreeCAD 26.3): 2700 objects of documents saved with v1.17.4, 7607
+  holes, and 588 on bent pieces, 1109 holes: no false error, no false warning, none missed, the right places named, no
+  difference in shape or length with main. Two false warnings or errors of the same check were found and fixed before
+  (L-T7.18, L-T7.19). 597 tests of the affected modules pass on 1.1.4, 26.3 and weekly.
 - L-T7e.1 (Populate IDs time, on b69870c; seconds for 400 pieces in 26.3 / 1.1.4). One cause: cut_moments, a boolean per
   bent piece with cuts, over 80% of the time. Straight pieces and bent ones without cuts take 0.6 to 2.4 s, and comparing
   each piece with all the groups about 1 s: nothing to change there. Bent tube with a hole: 16.6 / 27.9 all different,
