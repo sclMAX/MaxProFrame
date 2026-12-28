@@ -552,6 +552,8 @@ class ExtendCutTaskPanel:
             self._error = _failures([edited])  # Why it is in error, if it is.
             self._show_messages()
             self._show_status()
+            if self._error:
+                self._select_unclear()
         self._draw_highlights()
 
     def _translate_form(self):
