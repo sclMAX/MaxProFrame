@@ -12,6 +12,7 @@ sources:
   - freecad/maxproframe/custom_profile_editor.py
   - freecad/maxproframe/dxf_section_import.py
   - freecad/maxproframe/ff_tools.py
+  - freecad/maxproframe/profile.py
   - freecad/maxproframe/resources/profiles/*.json
 verified: 8c47f7fd
 status: current
