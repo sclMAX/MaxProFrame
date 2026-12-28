@@ -589,3 +589,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   differences; the new values right on every face, hole and cutout measured. One blocker, the piece not recomputed, fixed in
   L-T7e.12 and checked with its cases on both. Left: a face of a ring of two half circles has no run, with the reason of
   several runs, though it is in one. Measured, a call takes about 0.1 s more with a subelement on a piece with 5 holes.
+- L-T7.27 (2026-12-28, the user, through the Orquestador: "Un cutout de una pieza recta que no corta nada: mismo criterio
+  que los agujeros. Decidido por Max: 'que avise'. Aviso y pieza válida, no error; en patrones, cuáles no cortan.
+  Documentos de v1.17.4: ningún aviso falso ni cambio de forma."). Design, branch feat/cutouts-that-cut-nothing: a Cutout /
+  Hole of a straight piece whose sketch, or some copies of whose pattern, take nothing off it stays Valid with the shape it
+  has today and warns, as a drill hole does with a pattern: a read-only text property, the report view once per change, and
+  its panel, naming the piece and the copies that cut nothing by their distance from the sketch. No warning for an empty
+  sketch or one with no closed outline, still being drawn, nor when only some outlines of one copy miss. Bent pieces keep
+  their error. The warning goes away as soon as it cuts again.
