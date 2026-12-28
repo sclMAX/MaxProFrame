@@ -1389,6 +1389,12 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
 </source><translation>{}: esta pieza está en error ({}): su longitud, sus cortes y sus curvas acá son los de su último recálculo válido, o 0.
 </translation></message>
+    <message>
+        <source>{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.
+</source>
+        <translation>{}: no se pudo medir lo que quitan sus agujeros y calados ({}): no se comparó con las demás piezas y tiene un ID propio.
+</translation>
+    </message>
     <message><source>Create BOM</source><translation>Crear lista de materiales</translation></message>
     <message><source>BOM</source><translation>Lista de materiales</translation></message>
     <message><source>BOM Name</source><translation>Nombre de la lista de materiales</translation></message>

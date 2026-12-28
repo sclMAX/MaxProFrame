@@ -2608,6 +2608,12 @@ All files and sketches on disk will be kept intact.</source>
 </translation>
     </message>
     <message>
+        <source>{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.
+</source>
+        <translation>{}: не удалось измерить, что удаляют её отверстия и вырезы ({}): деталь не сравнивалась с другими и имеет собственный ID.
+</translation>
+    </message>
+    <message>
         <source>Create BOM</source>
         <translation>Создать спецификацию</translation>
     </message>
