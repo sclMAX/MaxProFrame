@@ -431,10 +431,14 @@ class TestDescribe(BentToolCase):
         for side, expected in (("min", (0, 0, -20)), ("max", (320, 320, 20))):
             for value, limit in zip(data["bound_box"][side], expected):
                 self.assertAlmostEqual(value, limit, places=3)
+        found = []
         for way in (-X, -Y):
             face = describe(bent, self.face(bent, way, 0))["subelement"]
-            self.assertEqual([face[key] for key in ("nearest_end", "role", "end", "side", "wall")], [None] * 5)
-            self.assertEqual(face["reason"], REASON)
+            self.assertEqual([face[key] for key in ("role", "side", "layer", "wall")], ["end", None, None, None])
+            self.assertEqual(face["end"], face["nearest_end"])
+            self.assertNotIn("reason", face)
+            found.append(face["end"])
+        self.assertEqual(sorted(found), ["A", "B"])
 
 
 if __name__ == "__main__":
