@@ -23,7 +23,8 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
 ## Tasks
 - T1 [S1-S5] route=inline; commit=see git log "extend-cut-through-target"
 - T2 [S6] branch feat/extend-cut-selects-unclear, own PR. route=inline; commit=see git log "S6"
-- T3 [S7, S8] own PR, after telling the Curvas session which functions it changes. route=inline
+- T3 [S7, S8] branch fix/extend-cut-rounded-edge, own PR, after telling the Curvas session which functions it changes.
+  route=inline; commit=see git log "S7"
 
 ## Log
 - L1 Found while checking bent trims: a bar from 0 to 400 against a whole 50 mm beam centred at 180 was valid from 0 to 205,
@@ -65,3 +66,17 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   so it stops guessing who chose them. Rule of the Orquestador, 2026-12-28: the panel selects only while no row is selected,
   and never changes nor removes a selection. Accepted: a profile that asks later is named by the error and selected by the
   user, and a selection stays when its profile no longer asks.
+- L11 (S7) Only flat faces were looked for, so the first one behind a rounded edge was the inner wall opposite. When the
+  axis enters by a cylinder, from its outer side, the face is the flat one beside it whose plane it crosses last: the one a
+  sharp edge gives. (S8) `_face_before` no longer counts the gap when a side is chosen; Auto does as before, so a gap that
+  keeps its piece clear is still no error. RED and GREEN on stable, 26.3 and weekly.
+- L12 (S7, gentle-ai-verify on 08b618e) Two blocking findings, fixed with their tests. The walls of a slot on the rounded edge
+  are beside it too: now the faces are those tangent to the edge, wherever it is broken. And a beam turned 45 degrees and
+  centred on the bar has no flat face on the axis, which was an error before the edge was looked at. Saved documents, 360
+  trims made with v1.17.4: 35 differ, all S7 or S8. A hole measured from the end that moves moves with it, and S8 may leave
+  one without piece: told in CHANGELOG.
+- L13 (S7, second pass on d79580b: 1047 straight setups, 9423 cuts, and 290 bent ones on 26.3; 85 on stable) Nothing changed
+  but S7 and S8. Two more blocking findings, fixed with their tests: a toe rounded from one side to its end (angle 40x40x3)
+  has no sharp edge, so it is cut as before; and with an opening on the axis Auto was Valid through the beam once its other
+  side was found by a rounded edge: it asks for the side, as with a sharp one. Left: a gap that leaves nothing of the piece
+  gives the raw text of Python or a sliver, the same as with the near face picked.
