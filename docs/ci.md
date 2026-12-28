@@ -241,7 +241,7 @@ The native suite of each target is split into `shards` parallel jobs (`ci/target
 Refresh the file when the shard times drift apart or a new test takes many seconds. Take a run whose stable and weekly shards all finished, download its durations into a new directory and rebuild the file with `jq`:
 
 ```bash
-run=52148610420 dir=$(mktemp -d)
+run=52231070972 dir=$(mktemp -d)
 gh run download "$run" -p 'test-durations-stable-*' -p 'test-durations-weekly-*' -D "$dir"
 jq -s --arg run "$run" '[.[].tests[]] | group_by(.id) | map({key: .[0].id, value: (map(.seconds) | max)}) | {
   run: $run,
