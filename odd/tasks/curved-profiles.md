@@ -77,8 +77,10 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=2d86e93 [x]
   - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=2eecc86 [x]
   - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=f768e1c [x]
-  - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46). commit=
-  - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
+  - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46), in branch feat/bent-cutouts.
+    commit=b51149d and the commits after it [x]
+  - T7e describe, docs and translations after T6. commit=
+    - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=c00d35a [x]
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
@@ -432,3 +434,87 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.5 (2026-12-27, the user's OK to merge the work on bent pieces, given to the Orquestador: "ok pare mergear todo"):
   PR #246 goes in with T7a to T7c, its docs and its CHANGELOG entry, once green; T7d follows in a branch and PR of its
   own. main merged twice (a9457c8 with #241, ee1a69b): 173 tests of miters and holes on stable and weekly on the first.
+- L-T7.6 (T7a to T7c merged as 288ed39, PR #246). T7d: a cutout is cut straight in from the flat side its sketch is parallel
+  to; its pattern goes along the run the sketch is in, by the length on the neutral axis, and turns with a bend; forward is
+  toward end A, as on a straight profile. A copy with its middle past the end of the run is an error, as a hole is. The
+  sketch the tool makes is attached by TangentPlane to the face and its corner toward end A (to the path since L-T7.9): FlatFace goes by end A of the
+  piece and leaves a face of another run. Found on weekly: the repeated faces of a chain got random names at every
+  recompute, so a sketch or cutout lost its face once the path changed; profile._by_order drops them, agreed with Curvas,
+  and a file saved with those names keeps every cut in its place. 442 tests on stable and weekly, 32 of cutouts after the
+  last edit. L44/L46: when the side becomes curved the sketch is in error and the cutout stays Touched until it is
+  recomputed, then in error. Left: a sketch drawn while the profile was straight may end up off the piece once it is a
+  chain, and cuts nothing, Valid.
+- L-T7.7 (native review of T7d, 288ed39..11109a2, risk and reliability lenses, review-ebcdeb8b14b8b9d1): approved, with two
+  notes, both fixed. R3-cutout-off-piece-silent: a sketch that cuts nothing of a bent piece is an error.
+  R3-cutout-run-drift-unproved: the faces go by their order, so with edges added or taken away the same name may be on
+  another run; the straights and bends of the path are kept with the hole or cutout (PathRuns) and it is in error once
+  they are others, also when a straight profile becomes a chain; picking the face of the hole again, or OK in the panel of
+  the cutout, places it. It closes R3-reference-run-index-drift of L-T7.3 too. Nothing is written on straight pieces.
+  RED before; GREEN 379 tests on stable and weekly.
+- L-T7.8 (gentle-ai-verify of T7d on 11109a2): straight pieces of documents saved with v1.17.4, 0 differences in names,
+  links, shapes and lengths on stable and weekly; 54 random cutouts on bent pieces right to its own arithmetic. Blocking,
+  fixed: a bevel set after a cutout moved the sides of that end to the last places of the face order, and 6 of 8 cutouts
+  cut nothing: _swept_solid leaves them in their places, and a cutout whose face is another side now is in error
+  (side_changed); a pattern of a sketch with shapes in two runs carried one of them wrong: refused. Also a Link to a bent
+  piece is refused with its message again. Left, as on straight pieces: a path that becomes vertical turns the section and
+  what is attached to it; a Profile Pattern along an edge of a bent piece may take a parallel edge after a path change.
+- L-T7.9 (second pass of gentle-ai-verify, on 41841c8): one more blocking finding. The sketch the tool made was attached to
+  a corner of the piece, which a bevel or a miter at end A moves or numbers again: some cutouts slid or went to another
+  run, Valid. It is attached now to the path edge of the bend next to its face (FrenetTN, the bending plane whatever the
+  tilt), so nothing cut at the ends moves it, and the cut starts at its face whatever the size of the section; the run and
+  the way of the sketch are kept with the side of the face. A hole that would drill nothing of a bent piece is an error.
+  Holes of main on weekly, asked by the Orquestador: with a bevel set or taken away they slid up to 110 mm along their
+  leg, Valid; fixed apart by profile._by_order in PR #257 (74dbce6).
+- L-T7.10 (2026-12-27): FreeCAD 26.3.0, the one the user runs, had the fault of L-T7.9 on 639fab8 (3 of 10 holes Valid 13 to
+  67 mm away and 3 in error at each change of a bevel) and has none on 74dbce6; 46 tests of holes pass there. Notes of the
+  native review of #257: R3-001, faces by their order with edges added or taken away, is what PathRuns of this branch
+  answers; R3-002, the test of the bevels tells now which way each hole goes.
+- L-T7.11 (user decision, through the Orquestador: "Que dé error"): a hole that cuts nothing of a straight piece is an error
+  that says what to check, also in saved documents once recomputed. Its own PR after T7d, high risk, item 3: told hole by
+  hole, also of a pattern, naming the one; a document of v1.17.4 whose holes cut must not go into error. To reproduce, on
+  1.1.4: a square tube 40x40x3 with sharp corners, 400 long, a hole of 10 mm from each corner of its long flat faces, in
+  and out (32), 60 along and 10 across; ProfileHeight 40 to 50 or to 30, or ProfileWidth 40 to 50: the 8 on the wall that
+  moves away cut nothing (236 mm3 before), Valid, with only "The reference vertex changed: check the hole.".
+- L-T7.12 (native review of what came after 11109a2, in a local chain on main 74dbce6, since the whole does not fit in one;
+  review-9e35d6a084632506, risk and reliability): approved, four notes. R3-closed-path-attachment-unproved: right, tested
+  now on a frame drawn wider. R3-cut-message-translation: not so, both languages have it. R3-legacy-bent-without-pathruns:
+  a hole made on a piece of several edges with main between #246 and this branch asks to pick its face again once
+  recomputed; no released version has them, no migration (Orquestador). R3-own-frenet-sketch-refused: a sketch of the
+  user attached by FrenetTN to something else than the path is refused with a message; left.
+- L-T7.13 (third pass of gentle-ai-verify, on 65a52e6): the four findings of L-T7.9 are right on both versions (624 cutouts
+  and 483 holes in place, 0 wrong; straight pieces of v1.17.4 without a difference). Two more, fixed: the section moved on
+  its path (offsets, anchor, rotation, mirror) left the cutouts behind, Valid: in error now (section_moved), as a sketch
+  dimensioned to the outline of its face may be right as it is; a tilted path with coordinates of four decimals gave false
+  "not parallel" errors and holes that found no wall: what is placed is laid on the face itself, within the 0.05 degrees
+  the joints of a path may have. On the way: App.Rotation(a, b) of FreeCAD is not a number for some directions that are
+  the same but for the rounding (turn_to); profile_chain.overlap uses it too, told to Curvas. Accepted, in the tutorial: a
+  path changed in one step for another one with the same order of straights and bends moves holes and cutouts, Valid.
+- L-T7.15 (fourth pass of gentle-ai-verify, on 61efa48): the section moved is right on both versions, straight pieces have
+  no difference; on paths of 4 decimals 1 false error of 272 and of 3 decimals 17: the faces of the piece were still told
+  with 1e-6. They go now by what the joints of a path may have, and the distances by how far its runs are from square
+  (BentAxis.slack), 1e-3 mm on an exact path. App.Rotation(a, b) in main, measured by Curvas: never not a number with the
+  directions profile_chain.overlap, the trims and the miters give it (0 of 100000 to 160000): nothing to change there.
+- L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
+  544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
+  the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
+- L-T7e.1 (Populate IDs time, on b69870c; seconds for 400 pieces in 26.3 / 1.1.4). One cause: cut_moments, a boolean per
+  bent piece with cuts, over 80% of the time. Straight pieces and bent ones without cuts take 0.6 to 2.4 s, and comparing
+  each piece with all the groups about 1 s: nothing to change there. Bent tube with a hole: 16.6 / 27.9 all different,
+  18.3 / 27.2 all equal, 18.8 / 33.6 equal but for the place of the hole. Round pipe with a hole in its bend: 131 / 177
+  and 49.7 / 59.8.
+  - A, done: measure only what a piece of the same family, material, size and bends is compared by. All different: 1.2 / 1.0
+    the tube and 1.0 / 0.9 the pipe; the rest as before. Real cutouts on bent tubes, all different: 19.4 to 1.3 in 26.3
+    and 31.3 to 1.2 in 1.1.4. The rule does not change, so the IDs do not either.
+  - B, discarded by the Orquestador: before the boolean, take as equal two finished pieces whose vertices and edges are
+    within 0.0001 mm. All equal: 4.4 / 3.5 the tube and 17 / 19 the pipe; but 27.9 / 39.7 with the hole in another place, and
+    a second rule to keep.
+- L-T7e.2 (gentle-ai-verify on c00d35a): the same groups, order and warnings as main on 2840 lists in 26.3. One difference,
+  accepted by the Orquestador: OCC gives no shape for the boolean of some sound pieces (1 of 52 holes at random: diameter 1
+  at a vertex of the face), and that stopped Populate IDs with "Null shape", without a name or an ID. Now it only does when
+  another piece matches that one. After it, on branch fix/populate-ids-unmeasured: the piece is named once on the
+  console, with the reason, is of no group and has an ID of its own, and the others are grouped as if it was not there.
+  The BOM and the cut list do not measure cuts.
+- L-T7e.3 (gentle-ai-verify on b6e6688): OCC may also give a solid without volume (19 of 333 holes of 1 mm at a vertex, and
+  12 without a shape), which stopped the numbering with "float division by zero"; it is one more piece that cannot be
+  measured now. 1500 random lists right on 26.3 and 1.1.4. Left: for such holes OCC can also give an absurd solid (50014 mm3
+  for a hole of 1 mm), as before.

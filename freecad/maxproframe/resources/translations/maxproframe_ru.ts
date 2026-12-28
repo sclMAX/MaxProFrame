@@ -2044,16 +2044,64 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Отверстие: нет поверхности, в которую можно было бы сверлить.</translation>
     </message>
     <message>
-        <source>The face {} of {} is curved: on a bent piece, holes go on the flat sides only.</source>
-        <translation>Грань {} детали {} криволинейная: на гнутой детали отверстия делаются только на плоских сторонах.</translation>
+        <source>The face {} of {} is curved: on a bent piece, holes and cutouts go on the flat sides only.</source>
+        <translation>Грань {} детали {} криволинейная: на гнутой детали отверстия и вырезы делаются только на плоских сторонах.</translation>
     </message>
     <message>
-        <source>The face {} of {} goes across the bent piece, as its ends do: holes go on the flat sides only.</source>
-        <translation>Грань {} детали {} проходит поперёк гнутой детали, как и её торцы: отверстия делаются только на плоских сторонах.</translation>
+        <source>The face {} of {} goes across the bent piece, as its ends do: holes and cutouts go on the flat sides only.</source>
+        <translation>Грань {} детали {} проходит поперёк гнутой детали, как и её торцы: отверстия и вырезы делаются только на плоских сторонах.</translation>
     </message>
     <message>
-        <source>Drill Hole: {} is in error.</source>
-        <translation>Отверстие: в {} есть ошибка.</translation>
+        <source>{} is in error.</source>
+        <translation>В {} есть ошибка.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the sketch is not parallel to the face {} of {}, as it must be on a bent piece.</source>
+        <translation>Вырез / Отверстие: эскиз не параллелен грани {} детали {}, как это нужно на гнутой детали.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the pattern has no direction: its face does not go along the straight or bend.</source>
+        <translation>Вырез / Отверстие: у узора нет направления: его грань не идёт вдоль прямого участка или изгиба.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: a cutout is past the end of its straight or bend: check the counts and pitches.</source>
+        <translation>Вырез / Отверстие: один из вырезов выходит за конец своего прямого участка или изгиба: проверьте количество и шаг.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the path of {} has other straights and bends now. Double-click the cutout, check where it is and press OK.</source>
+        <translation>Вырез / Отверстие: у траектории {} теперь другие прямые участки и изгибы. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the sketch cuts nothing of {}: check where it is.</source>
+        <translation>Вырез / Отверстие: эскиз ничего не вырезает из {}: проверьте, где он находится.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.</source>
+        <translation>Вырез / Отверстие: теперь он на другой стороне {}. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the section of {} was moved on its path. Double-click the cutout, check where it is and press OK.</source>
+        <translation>Вырез / Отверстие: сечение {} сдвинуто относительно траектории. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: {} follows another path than the sketch of the cutout: attach the sketch again.</source>
+        <translation>Вырез / Отверстие: {} следует другой траектории, чем эскиз выреза: прикрепите эскиз заново.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: there is nothing of {} to drill there: pick the face and the vertex again.</source>
+        <translation>Отверстие: там нет материала {}, который можно сверлить: выберите грань и вершину заново.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the pattern goes along one straight or bend, and the sketch has shapes in more than one: use a cutout for each.</source>
+        <translation>Вырез / Отверстие: узор идёт вдоль одного прямого участка или изгиба, а в эскизе есть фигуры на нескольких: сделайте отдельный вырез для каждого.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again.</source>
+        <translation>Отверстие: у траектории {} теперь другие прямые участки и изгибы. Выберите грань и вершину отверстия заново.</translation>
+    </message>
+    <message>
+        <source>Straights and bends of the bent piece when this was placed on it, from its end A</source>
+        <translation>Прямые участки и изгибы гнутой детали в момент размещения на ней, начиная с её конца A</translation>
     </message>
     <message>
         <source>Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.</source>
@@ -2185,11 +2233,11 @@ All files and sketches on disk will be kept intact.</source>
     </message>
     <message>
         <source>Cutout / Hole: the face is square to the profile axis, the pattern has no direction.</source>
-        <translation>Вырез / отверстие: плоскость расположена перпендикулярно оси профиля, рисунок не имеет направленности.</translation>
+        <translation>Вырез / Отверстие: плоскость расположена перпендикулярно оси профиля, рисунок не имеет направленности.</translation>
     </message>
     <message>
         <source>Cutout / Hole: {} no longer has the face {}.</source>
-        <translation>Вырез / отверстие: {} больше не содержит грань {}.</translation>
+        <translation>Вырез / Отверстие: {} больше не содержит грань {}.</translation>
     </message>
     <message>
         <source>Cutout / Hole: no face to cut.</source>
@@ -2529,6 +2577,12 @@ All files and sketches on disk will be kept intact.</source>
         <source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
 </source>
         <translation>{}: эта деталь содержит ошибку ({}): её длина, резы и гибы здесь указаны по последнему успешному пересчёту или равны 0.
+</translation>
+    </message>
+    <message>
+        <source>{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.
+</source>
+        <translation>{}: не удалось измерить, что удаляют её отверстия и вырезы ({}): деталь не сравнивалась с другими и имеет собственный ID.
 </translation>
     </message>
     <message>

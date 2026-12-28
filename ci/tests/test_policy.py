@@ -1099,7 +1099,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
         self.assertEqual((stable["expected_freecad"], stable["expected_python"]), (["1", "1", "4"], [3, 11]))
         self.assertEqual((stable["platform"], stable["pull_request"]), ("linux", True))
 
-    def test_26_3_pin_is_the_final_release_and_informative(self):
+    def test_26_3_pin_is_the_final_release_and_blocking(self):
         """The sha256 is the digest GitHub publishes for the asset of the release 26.3."""
         self.assertEqual(
             load_targets()["26.3"],
@@ -1107,9 +1107,9 @@ class TestTargetsFilePolicy(unittest.TestCase):
                 "label": "FreeCAD 26.3",
                 "url": "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Linux-x86_64.AppImage",
                 "sha256": "e2028091b1e4168ce75f62f49e9a6694932f7865911a712efed1368ee96c39b2",
-                "timeout": 720,
-                "blocking": False,
-                "shards": 4,
+                "timeout": 900,
+                "blocking": True,
+                "shards": 5,
                 "platform": "linux",
                 "pull_request": True,
                 "expected_freecad": ["26", "3", "0"],
@@ -1317,6 +1317,17 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]", trigger)
         self.assertIn("    branches:\n      - main", trigger)
 
+    def test_docs_job_counts_match_the_matrices(self):
+        """docs/ci.md states the jobs of a ready pull request and of a push to main."""
+        docs = (REPO_ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
+        ready = self._targets_outputs(event="pull_request", draft="false")
+        shards, gates = len(ready["matrix"]), len(ready["gates"])
+        # `targets`, `format` and `policy` are the other three; `targets` ends before the shards start.
+        self.assertIn(f"A ready pull request has {shards + 3 + gates} jobs: {shards} shards", docs)
+        self.assertIn(f"At most {shards + 2} of them run at the same time", docs)
+        pushed = len(self._targets_outputs(event="push")["matrix"])
+        self.assertIn(f"ask for {pushed + 2} at the same time ({pushed} shards", docs)
+
     def test_workflow_single_shard_target_keeps_one_job(self):
         stable = dict(load_targets()["stable"], shards=1)
         outputs = self._targets_outputs({"stable": stable})
@@ -1382,6 +1393,8 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
                 if code:
                     self.assertIn("::error::Native FreeCAD (stable) is blocking", done.stdout)
+                    # The result is that of every blocking target: the red shard can be one of 26.3.
+                    self.assertIn(f"shard jobs of the blocking targets ended with '{result}'", done.stdout)
                 if blocking == "false":
                     self.assertIn("is informative", done.stdout)
                 self.assertIn(f"'{result}'", done.stdout)
@@ -1484,13 +1497,14 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         self.assertIn('--shard "${{ matrix.shard }}/${{ matrix.shards }}"', shard_job)
         self.assertIn("name: test-failure-reports-${{ matrix.target }}-shard-${{ matrix.shard }}", shard_job)
 
-    def test_workflow_weekly_is_informative_and_stable_is_blocking(self):
+    def test_workflow_weekly_is_informative_and_the_releases_are_blocking(self):
         """Only targets that are not `blocking` in ci/targets.json may continue on error."""
         self.assertEqual(self.content.count("continue-on-error:"), 1)
         self.assertIn("continue-on-error: ${{ !matrix.blocking }}", self.content)
         self.assertNotIn("continue-on-error: true", self.content)
         targets = load_targets()
         self.assertIs(targets["stable"]["blocking"], True)
+        self.assertIs(targets["26.3"]["blocking"], True)
         self.assertIs(targets["weekly"]["blocking"], False)
 
     def test_workflow_uses_matrix_values_for_download_timeout_and_target(self):

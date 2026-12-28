@@ -116,7 +116,7 @@ Run the full suite on each version, as CI does, from extracted AppImages (see [C
 
 ```bash
 python3 ci/run_tests.py --freecad-bin /path/to/1.1.4/squashfs-root/AppRun --reports /tmp/reports-stable --timeout 720 --shard 1/6
-python3 ci/run_tests.py --freecad-bin /path/to/26.3/squashfs-root/AppRun --reports /tmp/reports-26.3 --timeout 720 --target 26.3 --shard 1/4
+python3 ci/run_tests.py --freecad-bin /path/to/26.3/squashfs-root/AppRun --reports /tmp/reports-26.3 --timeout 900 --target 26.3 --shard 1/5
 python3 ci/run_tests.py --freecad-bin /path/to/weekly/squashfs-root/AppRun --reports /tmp/reports-weekly --timeout 720 --target weekly --shard 1/5
 ```
 
