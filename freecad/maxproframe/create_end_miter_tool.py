@@ -30,7 +30,14 @@ from freecad.maxproframe.miter_joints import find_joints
 from freecad.maxproframe.profile_chain import is_bent, miter_problem
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
-from freecad.maxproframe.trimmed_profile import BentMember, TrimmedProfile, ViewProviderTrimmedProfile, ensure_observer
+from freecad.maxproframe.trimmed_profile import (
+    BentMember,
+    TrimmedProfile,
+    ViewProviderTrimmedProfile,
+    ends_whole_once_changed,
+    ensure_observer,
+    leave_ends_whole,
+)
 from freecad.maxproframe.ui_forms import load_form
 
 # Remembered state of the panel's "Update automatically" check box.
@@ -319,6 +326,7 @@ class EndMiterTaskPanel:
             self.form.groupBox_preview.hide()
             self.form.cb_extend.setChecked(getattr(edited, "MiterExtend", False))
             self.form.sb_gap.setValue(edited.MiterGap.Value if hasattr(edited, "MiterGap") else 0.0)
+            self._gap_shown = self.form.sb_gap.value()
             self.members = [edited.TrimmedBody] + [link[0] for link in edited.TrimmingBoundary]
         for obj in members:
             self.add_member(obj)
@@ -753,12 +761,16 @@ class EndMiterTaskPanel:
     def accept_edit(self):
         extend = self.form.cb_extend.isChecked()
         gap = self.form.sb_gap.value()
+        if gap == self._gap_shown and hasattr(self.edited, "MiterGap"):
+            gap = self.edited.MiterGap.Value  # The field shows two decimals: not changed, it is as it was.
         doc = self.edited.Document
         miters = miters_to_edit(self.edited)
         doc.openTransaction("Edit End Miter")
         try:
             # The joint gap is shared: each side of the joint cuts back half of it.
             for obj in miters:
+                if (obj.MiterExtend, obj.MiterGap.Value) != (extend, gap) and ends_whole_once_changed(obj):
+                    leave_ends_whole(obj)
                 obj.MiterExtend = extend
                 obj.MiterGap = gap
             # A miter that fails to recompute does not raise: its status tells.
