@@ -14,8 +14,16 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
 - S5 Flip side works on a straight profile when Auto is in error. CHANGELOG: a project with the case changes, and how to
   tell.
 
+- S6 (user, 2026-12-28, "si a todo") The panel selects by itself the profiles that ask for their side, so Flip side is
+  enabled; it never replaces a selection the user made.
+- S7 (user, same day) A straight piece whose axis enters a turned beam by its rounded edge ends on the beam, not in it (L9).
+- S8 (user, same day) With a chosen side and a gap larger than the beam, the gap is measured from the face that looks at
+  the piece. In documents of v1.17.4 only the cases of S7 and S8 change; CHANGELOG tells how to know them.
+
 ## Tasks
 - T1 [S1-S5] route=inline; commit=see git log "extend-cut-through-target"
+- T2 [S6] branch feat/extend-cut-selects-unclear, own PR. route=inline; commit=see git log "S6"
+- T3 [S7, S8] own PR, after telling the Curvas session which functions it changes. route=inline
 
 ## Log
 - L1 Found while checking bent trims: a bar from 0 to 400 against a whole 50 mm beam centred at 180 was valid from 0 to 205,
@@ -53,3 +61,5 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   the beam between 116.8 and 183.2 on the axis. Extending has it too: a bar from 0 to 100, turned 40 degrees and 4 mm down,
   ends at 197.6 with the beam between 116.7 and 179.3. **v1.17.4 gives the same numbers**. A beam not turned did
   not have it: past the flat of its face the cut is in error. A turned beam with sharp corners was not measured.
+- L10 (S6) The panel remembers which rows it selected and replaces only those: an old automatic selection would leave Flip
+  side on a profile that no longer asks. The list still loses any selection when it is filled again, as before.

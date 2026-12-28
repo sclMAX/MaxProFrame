@@ -487,6 +487,7 @@ class ExtendCutTaskPanel:
         self.target = None
         self.profiles = []
         # Profile name -> START or END; a profile not in it keeps the Auto piece.
+        self._asking = set()  # Names of the profiles _select_unclear selected.
         self.keep_ends = {}
         # The end an edited trim of a bent piece keeps, whatever its target: only Flip side changes it.
         self._held = AUTO
@@ -845,6 +846,21 @@ class ExtendCutTaskPanel:
         label.setText(text)
         if new:
             bring_into_sight(label, editing=True)
+        if self._error:
+            self._select_unclear()
+
+    def _select_unclear(self):
+        """Select the profiles that ask for their side, for the Flip side their error names, unless the user selected
+        others: only a selection made here is replaced, which would leave Flip side on a profile that no longer asks."""
+        rows = self.form.profiles_list
+        selected = {self.profiles[rows.row(item)].Name for item in rows.selectedItems()}
+        if selected and selected != self._asking:
+            return
+        asking = {obj.Name for obj in self.profiles if obj.Name not in self.keep_ends and self._auto_unclear(obj)}
+        if asking:
+            self._asking = asking
+            for row, obj in enumerate(self.profiles):
+                rows.item(row).setSelected(obj.Name in asking)
 
     def _show_status(self):
         if self._previewed != self._wanted():
