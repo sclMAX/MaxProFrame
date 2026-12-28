@@ -39,3 +39,10 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
 - L6 CI: test_keep_end_geometry pinned the defect (Auto kept 0 to 260 through faces at 210 and 260). It was written in
   November to leave Auto as it was (odd/tasks/keep-end.md, S2 and L9, "los archivos existentes no cambian"); the decision of
   S1 is later and replaces it for this case only. The test asks for the error and both sides now.
+- L7 (gentle-ai-verify, second pass on df66130: 1173 random cuts on 26.3 and 645 on stable): S3 holds, no cut that was clear
+  changed. Blocking, fixed: with a whole target Flip side read the gap as 0, so it hid the error of a gap too large and did
+  not go back to Auto (also R3-panel-gap of the native review). Fixed too: Flip side of another profile while one asks for
+  its side, and the reason shown when a trim in error is edited (any error, Notch too). Known and left: the rounded edge of
+  L5, also when the target has an opening on the axis; a chosen side on a leaning target may get longer.
+- L8 Cycle on 26.3, the 39 documents: the 97 trims in error keep their shape, and so do the 167 holes, cutouts and miters over
+  them, which are not in error, also saved and opened again; with a side chosen all of them are valid.

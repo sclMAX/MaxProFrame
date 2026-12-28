@@ -918,7 +918,7 @@ class TrimmedProfile:
         the face looks at that end, the gap already keeps the piece short of the one before it, or the piece does not
         touch the target, as one with an opening for it."""
         end = member.end(far_start)[2]
-        if (end - origin).dot(normal) >= 0:
+        if (end - origin).dot(normal) >= 0 or not fp.TrimmedBody.isValid():
             return None
         try:
             near, near_normal = self._crossed_face(member, target, far_start, shape)

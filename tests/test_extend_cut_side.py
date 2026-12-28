@@ -231,12 +231,48 @@ class TestPanel(SideCase):
             (trim,) = (obj for obj in self.doc.Objects if getattr(obj, "TrimmedBody", None) == body)
             self.assertEqual((trim.KeepEnd, self.kept(trim)), (keep, kept))
 
+    def test_flip_side_takes_the_gap_of_the_panel(self):
+        """60 mm keep the piece of Auto short of the target, so flipping twice is Auto again; 300 mm leave no piece."""
+        param, name = get_param_group(writable=True), ExtendCutTaskPanel.auto_preview_param
+        self.addCleanup(param.SetBool, name, param.GetBool(name, True))
+        param.SetBool(name, False)
+        for gap, valid in ((60, True), (300, False)):
+            with self.subTest(gap=gap):
+                body, target = self.profile(0, 400), self.beam(180)
+                panel = ExtendCutTaskPanel([(target, ("",)), (body, ("",))])
+                self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+                panel.form.sb_gap.setValue(gap)
+                row = panel.form.profiles_list.item(0).text()
+                for _ in range(2 if valid else 1):
+                    panel.form.profiles_list.item(0).setSelected(True)
+                    panel.form.flip_button.click()
+                self.assertEqual(panel.form.profiles_list.item(0).text(), row)
+                self.assertEqual(panel.keep_ends, {})
+                self.assertEqual(panel.form.message_label.text() == "", valid)
+                panel.reject()
+
+    def test_flip_side_of_another_profile_while_one_asks_for_its_side(self):
+        unclear, clear = self.profile(0, 400), self.profile(0, 500)
+        target = self.beam(180)
+        panel = ExtendCutTaskPanel([(target, ("",)), (unclear, ("",)), (clear, ("",))])
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        text = UNCLEAR.format(unclear.Label, target.Label)
+        self.assertIn(text, panel.form.message_label.text())
+        panel.form.profiles_list.item(1).setSelected(True)
+        panel.form.flip_button.click()
+        self.assertEqual(panel.keep_ends, {clear.Name: "Start"})
+        self.assertIn(text, panel.form.message_label.text())
+        panel._flip([unclear])
+        self.assertEqual(panel.form.message_label.text(), "")
+        self.assertEqual(panel.keep_ends, {clear.Name: "Start", unclear.Name: "End"})
+
     def test_a_trim_in_error_is_solved_by_editing_it(self):
         body, target = self.profile(0, 400), self.beam(180)
         trim = self.extend_cut(body, target)
         self.assert_unclear(trim, body, target)
         panel = ExtendCutTaskPanel(edited=trim)
         self.addCleanup(lambda: panel._closed or panel.reject())
+        self.assertIn(UNCLEAR.format(body.Label, target.Label), panel.form.message_label.text())
         panel.form.profiles_list.item(0).setSelected(True)
         panel.form.flip_button.click()
         self.assertTrue(panel.accept(), panel._error)
