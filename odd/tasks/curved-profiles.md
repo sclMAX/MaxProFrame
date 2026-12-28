@@ -574,6 +574,22 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   happen in Notch, Valid: an end it had cut and no longer cuts is an error, until the target is back or picked again. RED 11
   failures; GREEN 524 tests on stable and on 26.3. A Notch to a straight target that is bent later keeps no end until its
   first recompute.
+- L68 (T6b, fourth and last gentle-ai-verify, on c8f2ef4): the family is back, so #259 stays a DRAFT for the user, with T6c
+  behind it (rule of the Orquestador). Right: whole bent targets refused in 13 ways of asking; 21 changes of the target with
+  undo, redo, copy, saved and opened; rungs, gaps, holes, cutouts and 4-decimal paths as the welded pieces; 820 records of
+  straight pieces identical. Wrong and Valid:
+  B1, Notch: a bar notched into the far leg (90 to 300) and then the near leg brought across it (y = 150): it keeps 90 to
+  130, cut by the other leg. TargetPlace keeps the end cut, not the leg that cut it.
+  B2, Extend / Cut: the line of a straight bar deleted and drawn again from its other end: the trim goes from 90..300 to
+  300..400. KeepEnd is the start or the end of the path, and nothing tells that the path turned round.
+  Only by hand or narrow: F1, the edges of the target put in Target in reverse; F2, a target that is a Drill Hole at the
+  corner of an end, whose section changes. False errors: F3, a drilled target with a new size; F4, the end face of a target
+  once that end gets a bevel. Already in main: F5, a bent piece in a Part taken by a path from a script.
+  How it could be closed: the end held told by the vertex of the path it is at, not by its direction (B2, and the same for a
+  bent body in main); TargetPlace of a Notch with the runs that cut it (B1); face_told with the side, not the direction (F1)
+  and the normal of the face too (F2).
+- L69 (in main since #264, found with T6c): a trimmed bent piece left with one straight edge that runs the other way keeps a
+  stub, Valid (30 mm for 170). Fixed here in e9e7828 and, apart, for main.
 - L61 (T6c, gentle-ai-worker): a Notch of a bent body cuts its end run as a straight bar; the solid it takes off is kept in
   the hidden property BentNotches, beside BentMiters, in the frame of its end, and later trims, the lists and copies read
   it. The end whose straight run the target crosses is notched; KeepEnd chooses when both are crossed. A notch that leaves
