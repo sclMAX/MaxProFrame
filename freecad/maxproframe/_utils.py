@@ -353,10 +353,13 @@ def _is_round(obj):
     """Whether the section of ``obj`` has no straight side outside: a pipe, a round bar or such a section of the user's."""
     if getattr(obj, "Family", "") != "Custom Profile":
         return getattr(obj, "Family", "") in ROUND_FAMILIES
-    wires = getattr(getattr(getattr(obj, "CustomProfile", None), "Shape", None), "Wires", None)
+    from freecad.maxproframe.custom_section_geometry import exact_wires  # It takes the tolerance from here.
+
+    shape = getattr(getattr(obj, "CustomProfile", None), "Shape", None)
+    wires = getattr(shape, "Wires", None)
     if not wires:
         return False
-    outline = max(wires, key=lambda wire: wire.BoundBox.DiagonalLength).Edges
+    outline = max(exact_wires(shape) or wires, key=lambda wire: wire.BoundBox.DiagonalLength).Edges
     return not any(_is_straight(edge) for edge in outline)
 
 

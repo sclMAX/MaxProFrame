@@ -229,7 +229,23 @@ def _slice(edge, profile_shape, param):
     """Wires of the profile cut by the plane normal to the path at ``param``."""
     point = edge.valueAt(param)
     tangent = edge.tangentAt(param).normalize()
-    return profile_shape.slice(tangent, tangent.dot(point))
+    wires = profile_shape.slice(tangent, tangent.dot(point))
+    if any(isinstance(cut.Curve, Part.BSplineCurve) for wire in wires for cut in wire.Edges):
+        return _end_wires(profile_shape, point, tangent) or wires
+    return wires
+
+
+def _end_wires(profile_shape, point, tangent):
+    """The wires of an end of the profile square to ``tangent``, moved to ``point``; none when both ends are beveled.
+
+    A slice of the side a spline gives is a curve near it, up to 0.005 mm off, that no longer joins the body.
+    """
+    for face in profile_shape.Faces:
+        if isinstance(face.Surface, Part.Plane) and parallel(face.Surface.Axis, tangent):
+            if any(isinstance(edge.Curve, Part.BSplineCurve) for edge in face.Edges):
+                along = tangent * tangent.dot(point - face.Vertexes[0].Point)
+                return [wire.translated(along) for wire in face.Wires]
+    return []
 
 
 def _section_wires(edge, profile_shape, param, owner):

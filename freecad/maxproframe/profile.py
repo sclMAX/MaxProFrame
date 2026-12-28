@@ -18,7 +18,7 @@ from freecad.maxproframe._utils import (
     restore_length,
 )
 from freecad.maxproframe.bent_axis import bent_ends
-from freecad.maxproframe.custom_section_geometry import build_custom_section_face
+from freecad.maxproframe.custom_section_geometry import build_custom_section_face, section_box
 from freecad.maxproframe.error_messages import axis_reached
 from freecad.maxproframe.expression_fields import expression_of
 from freecad.maxproframe.extrusions import (
@@ -869,8 +869,8 @@ class Profile:
         W = obj.ProfileWidth
         H = obj.ProfileHeight
         if custom_section_face is not None:
-            W = custom_section_face.BoundBox.XLength
-            H = custom_section_face.BoundBox.YLength
+            custom_box = section_box(custom_section_face)
+            W, H = custom_box.XLength, custom_box.YLength
         # Circular catalogs specify diameter as Height and may omit Width entirely.
         # Use that actual section extent for horizontal anchors and mirror centers,
         # without rewriting the stored (possibly legacy) ProfileWidth property.
@@ -1557,7 +1557,8 @@ class Profile:
 
         if obj.Family in FIXED_SECTION_FAMILIES or obj.Family == "Custom Profile":
             p = p.copy()
-            p.translate(vec(w - p.BoundBox.XMin, h - p.BoundBox.YMin, 0))
+            box = p.BoundBox if custom_section_face is None else custom_box
+            p.translate(vec(w - box.XMin, h - box.YMin, 0))
 
         mirror_h = getattr(obj, "MirrorH", False)
         mirror_v = getattr(obj, "MirrorV", False)
@@ -1912,8 +1913,8 @@ class Profile:
 
     def _update_structure_data(self, obj, taped=None):
         if obj.Family == "Custom Profile":
-            obj.ProfileWidth = obj.CustomProfile.Shape.BoundBox.XLength
-            obj.ProfileHeight = obj.CustomProfile.Shape.BoundBox.YLength
+            box = section_box(obj.CustomProfile.Shape)
+            obj.ProfileWidth, obj.ProfileHeight = box.XLength, box.YLength
 
         obj.Width = obj.ProfileWidth
         obj.Height = obj.ProfileHeight

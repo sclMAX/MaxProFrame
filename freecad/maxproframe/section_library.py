@@ -17,7 +17,7 @@ import FreeCAD as App
 import Part
 import Sketcher
 
-from freecad.maxproframe.custom_section_geometry import build_custom_section_face
+from freecad.maxproframe.custom_section_geometry import build_custom_section_face, section_box
 from freecad.maxproframe.section_asset_guard import (
     SectionAssetUnreadable,
     repack_section_asset,
@@ -136,7 +136,7 @@ def compute_sketch_dimensions_and_weight(sketch, density_g_cm3=7.85):
     if not face.isValid():
         raise ValueError("Constructed section face is invalid.")
 
-    bbox = face.BoundBox
+    bbox = section_box(face)
     height = round(bbox.YLength, 4)
     width = round(bbox.XLength, 4)
     area = round(face.Area, 4)

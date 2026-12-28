@@ -207,8 +207,8 @@ class TestTapeLength(TapeLengthFixture):
                 with self.subTest(section=name, bevel=bevel):
                     piece = self.beveled_with(name, wires, bevel)
                     self.assertAlmostEqual(piece.Length.Value, piece.Shape.optimalBoundingBox(False).XLength, places=4)
-                    if half:  # The bevel of a section drawn as a spline comes out up to 0.4 mm longer.
-                        self.assertAlmostEqual(piece.Length.Value, PATH + half, delta=0.4 if "spline" in name else 1e-4)
+                    if half:
+                        self.assertAlmostEqual(piece.Length.Value, PATH + half, delta=1e-3)
 
     def test_a_section_of_your_own_with_a_straight_side_keeps_its_longest_side(self):
         """Also one side, or drawn as a spline: that is what the tape measures."""
@@ -224,12 +224,15 @@ class TestTapeLength(TapeLengthFixture):
             ("one side", [lines[0].toShape(), half]),
             ("slot in one spline", [self.in_one_spline([line.toShape() for line in lines] + rounds)]),
         ):
-            for bevel in ("BevelBCutX", "BevelBCutY"):
+            for bevel, half in (("BevelBCutX", 10), ("BevelBCutY", 15)):
                 with self.subTest(section=name, bevel=bevel):
                     piece = self.beveled_with(name, [Part.Wire(Part.__sortEdges__(edges))], bevel)
                     side = longest_side(piece.Shape, App.Vector(1, 0, 0))
                     self.assertAlmostEqual(piece.Length.Value, side, places=6)
-                    self.assertNotAlmostEqual(side, PATH, places=1)
+                    if name == "one side":
+                        self.assertNotAlmostEqual(side, PATH, places=1)
+                    else:
+                        self.assertAlmostEqual(side, PATH + half, places=4)
 
     def test_a_mitered_round_section_of_your_own_is_tip_to_tip(self):
         section = self.doc.addObject("Part::Feature", "Section")
