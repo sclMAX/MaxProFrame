@@ -26,7 +26,7 @@ from freecad.maxproframe import (  # noqa: F401  (importing registers the comman
 from freecad.maxproframe.ff_tools import COMMANDS
 from freecad.maxproframe.init_gui import MaxProFrame
 
-# The shortcuts the README lists; the commands left out are used seldom or reset data, and have none.
+# The shortcuts docs/commands.md lists; the commands left out are used seldom or reset data, and have none.
 SHORTCUTS = {
     "MaxProFrame_CreateProfiles": "M, P",
     "MaxProFrame_ParametricLine": "M, L",

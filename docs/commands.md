@@ -57,6 +57,22 @@ Diameter, pipe wall thickness, length, stored properties and other families are
 unchanged. Both extruded and zero-length sections use the corrected alignment;
 the legacy zero-length Pipe face still represents its outer disk (not its bore).
 
+# Keyboard shortcuts
+
+Every shortcut is **M** followed by one letter: press M, release it, then press the letter.
+
+| Command | Shortcut | Command | Shortcut |
+|---|---|---|---|
+| Create Profile | `M, P` | Attached Link | `M, K` |
+| Create a Parametric Line | `M, L` | Populate IDs | `M, U` |
+| Create Miter Ends | `M, M` | Create Balloons | `M, O` |
+| Extend / Cut | `M, E` | Create BOM | `M, B` |
+| Notch | `M, N` | Recompute all profiles | `M, R` |
+| Cutout / Hole | `M, H` | Export all TechDraw Pages as PDF | `M, T` |
+| Drill Hole | `M, D` | | |
+
+None of them is used by a command of another workbench shipped with FreeCAD. Change them in **Tools → Customize → Keyboard**, category MaxProFrame.
+
 # Code Snippets
 There is no way to add a button, menu entry from python to a workbench which is added with c++. So here is a comparison how to do that with python and with c++.
 

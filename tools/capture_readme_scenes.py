@@ -17,17 +17,23 @@ back from its rail by a display-only copy), grabs the Cut List spreadsheet and t
 them.
 """
 
+import math
 import os
 import sys
 
 OUTPUT_ENV = "MPF_README_SCENES_OUT"
 ROOT_ENV = "MPF_README_SCENES_ROOT"
+ONLY_ENV = "MPF_README_SCENES_ONLY"
+ARMCHAIR_ENV = "MPF_README_SCENES_ARMCHAIR"
+SCENES = ("armchair", "bent-chair", "workflow", "joints", "folded-bar", "fingers", "tabs", "table")
 
 # 3D style of every scene.
 BACKGROUND_TOP = "#ECF0F5"
 BACKGROUND_BOTTOM = "#B2BCC8"
 SHAPE_COLOR = "#3A6EA5"
 LINE_COLOR = "#18222D"
+ACCENT_COLOR = "#E0873E"  # The piece a joint is made on.
+WOOD_COLOR = "#D9A866"
 LINE_WIDTH = 2
 IMAGE_WIDTH, IMAGE_HEIGHT = 1500, 1000
 HALF = IMAGE_WIDTH // 2
@@ -80,6 +86,10 @@ def launch():
 
     parser = argparse.ArgumentParser(description="Capture the README 3D and drawing screenshots in a visible FreeCAD.")
     parser.add_argument("--freecad-bin", required=True, help="FreeCAD AppImage, extracted AppImage AppRun or binary")
+    parser.add_argument("--only", nargs="+", choices=SCENES, default=SCENES, help="Scenes to capture (default: all)")
+    parser.add_argument(
+        "--armchair", help="The armchair document of hero.png, not in the repository; without it, skipped"
+    )
     parser.add_argument("--timeout", type=float, default=600.0, help="Seconds before FreeCAD is killed")
     args = parser.parse_args()
 
@@ -130,6 +140,10 @@ def launch():
         (modules / "MaxProFrame").symlink_to(root, target_is_directory=True)
         env[ROOT_ENV] = str(root)
         env[OUTPUT_ENV] = str(output)
+        env[ONLY_ENV] = " ".join(name for name in args.only if name != "armchair" or args.armchair)
+        if args.armchair:
+            # A copy: the original is never opened.
+            env[ARMCHAIR_ENV] = shutil.copy(args.armchair, scratch / "armchair.FCStd")
         user_cfg = scratch / "config" / "user.cfg"
         _user_cfg(str(user_cfg))
         # Run a copy as an FCMacro: FreeCAD would import a .py argument as a module
@@ -180,7 +194,18 @@ def capture():
     scratch = tempfile.mkdtemp(prefix="mpf_readme_scenes_")
     status = 0
     try:
-        for job in (_folded_bar_scenes, _interlock_fingers, _interlock_tabs, _table_scenes):
+        jobs = (
+            _armchair,
+            _bent_chair,
+            _workflow,
+            _joints,
+            _folded_bar_scenes,
+            _interlock_fingers,
+            _interlock_tabs,
+            _table_scenes,
+        )
+        only = os.environ[ONLY_ENV].split()
+        for job in (job for name, job in zip(SCENES, jobs) if name in only):
             job(app, scratch, output)
             _close_documents()
     except BaseException:
@@ -352,8 +377,8 @@ def _color(text):
     return tuple(int(text[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
 
 
-def _style(doc):
-    """The README colors on every shown shape of ``doc``."""
+def _style(doc, colors=()):
+    """The README colors on every shown shape of ``doc``; ``colors``: (color, objects) of those that have their own."""
     import FreeCADGui as Gui
 
     Gui.Selection.clearSelection()
@@ -366,6 +391,9 @@ def _style(doc):
         vobj.PointColor = _color(LINE_COLOR)
         vobj.LineWidth = LINE_WIDTH
         vobj.PointSize = LINE_WIDTH
+    for color, objs in colors:
+        for obj in objs:
+            obj.ViewObject.ShapeColor = _color(color)
 
 
 def _show_only(doc, shown):
@@ -420,22 +448,22 @@ def _render(app, view, scratch, width=IMAGE_WIDTH, height=IMAGE_HEIGHT):
     return image
 
 
-def _write(parts, output, name, captions=()):
+def _write(parts, output, name, captions=(), height=IMAGE_HEIGHT):
     """Paint ``parts`` ((QImage, x, y)) on the README gradient and save the PNG; two ``captions`` name the two
     halves of a side by side image."""
     from PySide import QtCore, QtGui
 
-    canvas = QtGui.QImage(IMAGE_WIDTH, IMAGE_HEIGHT, QtGui.QImage.Format_RGB32)
+    canvas = QtGui.QImage(IMAGE_WIDTH, height, QtGui.QImage.Format_RGB32)
     painter = QtGui.QPainter(canvas)
-    gradient = QtGui.QLinearGradient(0, 0, 0, IMAGE_HEIGHT)
+    gradient = QtGui.QLinearGradient(0, 0, 0, height)
     gradient.setColorAt(0.0, QtGui.QColor(BACKGROUND_TOP))
     gradient.setColorAt(1.0, QtGui.QColor(BACKGROUND_BOTTOM))
-    painter.fillRect(QtCore.QRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT), gradient)
+    painter.fillRect(QtCore.QRect(0, 0, IMAGE_WIDTH, height), gradient)
     for image, x, y in parts:
         painter.drawImage(x, y, image)
     if captions:
         painter.setPen(QtGui.QPen(QtGui.QColor(LINE_COLOR), 3))
-        painter.drawLine(HALF, 0, HALF, IMAGE_HEIGHT)
+        painter.drawLine(HALF, 0, HALF, height)
         painter.setRenderHint(QtGui.QPainter.TextAntialiasing)
         font = QtGui.QFont("Sans Serif")
         font.setPixelSize(40)
@@ -455,6 +483,332 @@ def _save_image(image, output, name):
 
 
 # ---- scenes ------------------------------------------------------------
+
+
+def _bent_path(doc, name, y, points, radius):
+    """A sketch on the XZ plane at ``y`` through the (x, z) ``points``, its inner corners rounded to ``radius``."""
+    import FreeCAD as App
+    import Part
+    import Sketcher  # noqa: F401  (registers the sketch type)
+
+    corners = [App.Vector(x, z, 0) for x, z in points]
+    sketch = doc.addObject("Sketcher::SketchObject", name)
+    sketch.Placement = App.Placement(App.Vector(0, y, 0), App.Rotation(App.Vector(1, 0, 0), 90))
+    start = corners[0]
+    for before, corner, after in zip(corners, corners[1:], corners[2:]):
+        back, ahead = (before - corner).normalize(), (after - corner).normalize()
+        half = back.getAngle(ahead) / 2
+        reach = radius / math.tan(half)
+        first, last = corner + back * reach, corner + ahead * reach
+        middle = corner + (back + ahead).normalize() * (radius / math.sin(half) - radius)
+        sketch.addGeometry(Part.LineSegment(start, first))
+        sketch.addGeometry(Part.Arc(first, middle, last))
+        start = last
+    sketch.addGeometry(Part.LineSegment(start, corners[-1]))
+    doc.recompute()
+    return sketch
+
+
+def _bar(doc, a, b, width, height=None, thickness=None, rotation=0.0, name="Bar"):
+    """A square or rectangular tube, or a board without ``thickness``, from ``a`` to ``b``."""
+    from freecad.maxproframe.profile_factory import make_profile
+
+    height = height or width
+    if thickness is None:
+        family, dims = "Flat Sections", {"width": width, "height": height}
+    else:
+        family = "Square Hollow" if width == height else "Rectangular Hollow"
+        dims = {"width": width, "height": height, "thickness": thickness}
+        dims.update(radius1=2 * thickness, radius2=thickness)
+    line = _line(doc, a, b, name)
+    (bar,) = make_profile([(line, ["Edge1"])], family, dims=dims, rotation=rotation)
+    doc.recompute()
+    _check(bar)
+    return bar
+
+
+def _armchair(app, scratch, output):
+    """hero.png: an armchair that comes apart in a seat, a back and two sides, assembled and exploded."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    import Part
+
+    doc = App.openDocument(os.environ[ARMCHAIR_ENV])
+    _settle(app, 1000)
+    view = Gui.getDocument(doc.Name).activeView()
+    # (label, way each part is pulled out, color)
+    parts = (
+        ("Asiento", (0, 0, 0), ACCENT_COLOR),
+        ("Respaldo", (0, 220, 230), ACCENT_COLOR),
+        ("Lateral_Derecho", (330, 0, 0), SHAPE_COLOR),
+        ("Lateral_Izquierdo", (-330, 0, 0), SHAPE_COLOR),
+    )
+    assembled, exploded = [], []
+    for label, way, color in parts:
+        (part,) = doc.getObjectsByLabel(label)
+        shape = Part.getShape(part)
+        for group, move in ((assembled, (0, 0, 0)), (exploded, way)):
+            copy = doc.addObject("Part::Feature", "Copy")
+            copy.Shape = shape.translated(App.Vector(*move))
+            group.append((copy, color))
+    for obj in doc.Objects:
+        if getattr(obj, "ViewObject", None) is not None:
+            obj.ViewObject.Visibility = False
+    height, look, images, left = 760, (-1, 1.4, -0.85), [], 0
+    for group, width in ((assembled, 640), (exploded, 860)):
+        shown = [obj for obj, _ in group]
+        for obj in shown:
+            obj.ViewObject.Visibility = True
+        _style(doc, [(color, [obj]) for obj, color in group])
+        _aim(view, look, _bounds(shown), fill=0.92, aspect=width / height)
+        images.append((_render(app, view, scratch, width, height), left, 0))
+        left += width
+        for obj in shown:
+            obj.ViewObject.Visibility = False
+    _write(images, output, "hero.png", height=height)
+
+
+def _bent_chair(app, scratch, output):
+    """bent-chair.png: a chair of two bent tubes and a table with mitered corners, both with wooden slats."""
+    import FreeCAD as App
+
+    from freecad.maxproframe.profile_factory import make_profile
+
+    doc, view = _new_document(app, "Hero")
+    tube, width = 30.0, 560.0
+    # The side of the chair from the back to the floor: back, seat, front leg and foot.
+    side = ((-215, 830), (-20, 330), (520, 390), (500, 15), (-130, 15))
+    dims = {"width": tube, "height": tube, "thickness": 2.0, "radius1": 4.0, "radius2": 2.0}
+    steel, wood = [], []
+    for y in (0.0, width):
+        path = _bent_path(doc, "Side", y, side, 80.0)
+        steel += make_profile([(path, [])], "Square Hollow", dims=dims)
+    doc.recompute()
+    _check(*steel)
+    inner = (tube / 2, width - tube / 2)
+    for x, z in ((-100, 15), (440, 381), (62, 339)):
+        steel.append(_bar(doc, (x, inner[0], z), (x, inner[1], z), tube, thickness=2.0, name="Cross"))
+
+    def slats(start, end, count, lift):
+        """``count`` boards across the chair, spread from ``start`` to ``end`` (x, z) on the line, ``lift`` over it."""
+        (x1, z1), (x2, z2) = start, end
+        angle = math.atan2(z2 - z1, x2 - x1)
+        for index in range(count):
+            at = index / (count - 1)
+            x = x1 + (x2 - x1) * at - math.sin(angle) * lift
+            z = z1 + (z2 - z1) * at + math.cos(angle) * lift
+            ends = (x, -tube, z), (x, width + tube, z)
+            wood.append(_bar(doc, *ends, 58.0, 18.0, rotation=math.degrees(angle), name="Slat"))
+
+    lift = tube / 2 + 9
+    slats((95, 343), (425, 379), 5, lift)
+    slats((-205, 804), (-85, 497), 5, lift)
+
+    # The table: a mitered top frame, four legs and boards.
+    x0, y0, length, depth, top = 760.0, -60.0, 460.0, 680.0, 430.0
+    corners = ((x0, y0), (x0 + length, y0), (x0 + length, y0 + depth), (x0, y0 + depth))
+    frame = _sketch(doc, *(((*corners[i], 0), (*corners[(i + 1) % 4], 0)) for i in range(4)), name="Top")
+    frame.Placement = App.Placement(App.Vector(0, 0, top), App.Rotation())
+    doc.recompute()
+    rails = [_square(doc, frame, f"Edge{index}", "Rail") for index in range(1, 5)]
+    steel += _end_miters(doc, [(rail, [rails[i - 1], rails[(i + 1) % 4]]) for i, rail in enumerate(rails)])
+    for x, y in corners:
+        steel.append(_bar(doc, (x, y, 0), (x, y, top - 20), 40.0, thickness=2.0, name="Leg"))
+    for index in range(6):
+        x = x0 + 12 + index * (length - 24) / 5
+        wood.append(_bar(doc, (x, y0 - 20, top + 29), (x, y0 + depth + 20, top + 29), 80.0, 18.0, name="Board"))
+
+    _show_only(doc, steel + wood)
+    _style(doc, [(WOOD_COLOR, wood)])
+    box = _bounds(steel + wood)
+    height = 800
+    _aim(view, (-1, 1.35, -0.72), box, fill=0.95, aspect=IMAGE_WIDTH / height)
+    _write([(_render(app, view, scratch, IMAGE_WIDTH, height), 0, 0)], output, "bent-chair.png", height=height)
+
+
+def _bounds(objs):
+    import FreeCAD as App
+
+    box = App.BoundBox()
+    for obj in objs:
+        box.add(obj.Shape.BoundBox)
+    return box
+
+
+def _tiles(output, name, tiles, columns, tile_width, tile_height):
+    """Save a grid of ``tiles`` (image, caption): a render at the bottom of its tile, a smaller image in the middle."""
+    from PySide import QtCore, QtGui
+
+    rows = -(-len(tiles) // columns)
+    canvas = QtGui.QImage(columns * tile_width, rows * tile_height, QtGui.QImage.Format_RGB32)
+    painter = QtGui.QPainter(canvas)
+    painter.setRenderHint(QtGui.QPainter.TextAntialiasing)
+    font = QtGui.QFont("Sans Serif")
+    font.setPixelSize(38)
+    font.setBold(True)
+    painter.setFont(font)
+    for index, (image, caption) in enumerate(tiles):
+        x, y = index % columns * tile_width, index // columns * tile_height
+        gradient = QtGui.QLinearGradient(0, y, 0, y + tile_height)
+        gradient.setColorAt(0.0, QtGui.QColor(BACKGROUND_TOP))
+        gradient.setColorAt(1.0, QtGui.QColor(BACKGROUND_BOTTOM))
+        painter.fillRect(QtCore.QRect(x, y, tile_width, tile_height), gradient)
+        below = tile_height - image.height()
+        painter.drawImage(
+            x + (tile_width - image.width()) // 2,
+            y + (below if image.width() == tile_width else below // 2 + 20),
+            image,
+        )
+        painter.setPen(QtGui.QColor(LINE_COLOR))
+        painter.drawText(QtCore.QRect(x + 28, y + 20, tile_width - 56, 56), QtCore.Qt.AlignLeft, caption)
+    painter.setPen(QtGui.QPen(QtGui.QColor("#FFFFFF"), 8))
+    for column in range(1, columns):
+        painter.drawLine(column * tile_width, 0, column * tile_width, canvas.height())
+    for row in range(1, rows):
+        painter.drawLine(0, row * tile_height, canvas.width(), row * tile_height)
+    painter.end()
+    _save_image(canvas, output, name)
+
+
+def _workflow(app, scratch, output):
+    """workflow.png: a table as its skeleton, its profiles, its joints and its cut list."""
+    from PySide import QtCore
+
+    tile_width, tile_height = 800, 580
+    size = tile_width, tile_height - 80
+    look, tiles = (-1, 1.5, -0.9), []
+
+    doc, view, pieces = _table(app)
+    paths = [obj for obj in doc.Objects if obj.TypeId in ("Sketcher::SketchObject", "Part::Line")]
+    box = _bounds(pieces)
+    _show_only(doc, paths)
+    for path in paths:
+        path.ViewObject.LineColor = path.ViewObject.PointColor = _color(ACCENT_COLOR)
+        path.ViewObject.LineWidth, path.ViewObject.PointSize = 7, 14
+    _aim(view, look, box, fill=0.9, aspect=size[0] / size[1])
+    tiles.append((_render(app, view, scratch, *size), "1. Draw the skeleton"))
+
+    profiles = [getattr(piece, "TrimmedBody", None) or piece for piece in pieces]
+    _show_only(doc, profiles)
+    _style(doc)
+    _aim(view, look, box, fill=0.9, aspect=size[0] / size[1])
+    tiles.append((_render(app, view, scratch, *size), "2. Put profiles on it"))
+
+    _show_only(doc, pieces)
+    _style(doc, [(ACCENT_COLOR, pieces[1:4:2])])
+    _aim(view, look, _box((60, 60, TABLE_HEIGHT - 30), (95, 95, 70)), fill=0.95, aspect=tile_width / tile_height)
+    tiles.append((_render(app, view, scratch, tile_width, tile_height), "3. Fit the joints"))
+
+    sheet = _cut_list(app, doc, pieces)
+    sheet = sheet.scaled(size[0] - 56, size[1], QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
+    tiles.append((sheet, "4. Get the cut list"))
+    _tiles(output, "workflow.png", tiles, 2, tile_width, tile_height)
+
+
+def _joints(app, scratch, output):
+    """joints.png: six joints and cuts, the piece each one is made on in the accent color."""
+    import FreeCAD as App
+
+    from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
+    from freecad.maxproframe.create_notch_tool import make_notch_profile
+    from freecad.maxproframe.drill_hole import make_drill_hole
+    from freecad.maxproframe.profile_factory import make_profile
+    from freecad.maxproframe.profile_pattern import make_profile_pattern
+
+    tile_width, tile_height = 600, 560
+    tiles = []
+
+    def shoot(doc, view, caption, plain, accent, look, box, fill=0.92, size=(tile_width, tile_height - 80)):
+        _show_only(doc, plain + accent)
+        _style(doc, [(ACCENT_COLOR, accent)])
+        _aim(view, look, box, fill=fill, aspect=size[0] / size[1])
+        tiles.append((_render(app, view, scratch, *size), caption))
+        _close_documents()
+
+    def apart(doc, obj, x, y, z):
+        """A display-only copy of ``obj`` pulled back from its joint."""
+        copy = doc.addObject("Part::Feature", "Apart")
+        copy.Shape = obj.Shape.copy()
+        copy.Shape = copy.Shape.translated(App.Vector(x, y, z))
+        return copy
+
+    doc, view = _new_document(app, "Miter")
+    first = _bar(doc, (0, 0, 0), (260, 0, 0), 60.0, thickness=3.0)
+    second = _bar(doc, (0, 0, 0), (0, 260, 0), 60.0, thickness=3.0)
+    first, second = _end_miters(doc, [(first, [second]), (second, [first])])
+    shown = apart(doc, second, -22, 22, 0)
+    shoot(doc, view, "End Miter", [first], [shown], (-0.55, 1, -0.95), _bounds([first, shown]))
+
+    doc, view = _new_document(app, "Notch")
+    pipe = {"height": 60.0, "thickness": 3.0}
+    lines = _line(doc, (-150, 0, 0), (150, 0, 0)), _line(doc, (0, 0, 0), (0, -190, 60))
+    target, body = (make_profile([(line, ["Edge1"])], "Pipe", dims=pipe)[0] for line in lines)
+    doc.recompute()
+    notch = make_notch_profile(body, target)
+    doc.recompute()
+    _check(notch)
+    shown = apart(doc, notch, 0, -72, 23)
+    shoot(doc, view, "Notch", [target], [shown], (-1, -0.5, -0.85), _bounds([target, shown]))
+
+    doc, view = _new_document(app, "ExtendCut")
+    post = _bar(doc, (0, 0, -30), (0, 0, 330), 60.0, thickness=3.0)
+    rail = _bar(doc, (30, 0, 0), (330, 0, 0), 60.0, thickness=3.0)
+    brace = _bar(doc, (-10, 0, 250), (260, 0, -20), 40.0, thickness=2.0)
+    cut = make_extend_cut_profile(brace, (post, (_face_towards(post, App.Vector(1, 0, 0)),)))
+    doc.recompute()
+    cut = make_extend_cut_profile(cut, (rail, (_face_towards(rail, App.Vector(0, 0, 1)),)))
+    doc.recompute()
+    _check(cut)
+    shoot(doc, view, "Extend / Cut", [post, rail], [cut], (-0.7, 1, -0.55), _bounds([post, rail]))
+
+    doc, view = _new_document(app, "Holes")
+    tube = _bar(doc, (0, 0, 0), (360, 0, 0), 80.0, 40.0, 3.0)
+    face = _face_towards(tube, App.Vector(0, 0, 1))
+    plane = tube.getSubObject(face).BoundBox
+    vertex = min(
+        (index for index, v in enumerate(tube.Shape.Vertexes, 1) if abs(v.Z - plane.ZMax) < 1e-6),
+        key=lambda index: tube.Shape.Vertexes[index - 1].Point.dot(App.Vector(1, 1, 0)),
+    )
+    hole = make_drill_hole((tube, face), f"Vertex{vertex}")
+    hole.Diameter = 16.0
+    hole.OffsetAlong, hole.OffsetAcross = 40.0, 16.0
+    hole.AlongForwardCount, hole.AlongForwardPitch = 5, 56.0
+    hole.AcrossForwardCount, hole.AcrossForwardPitch = 1, 36.0
+    doc.recompute()
+    _check(hole)
+    shoot(doc, view, "Drill Hole", [], [hole], (-0.8, 1, -1.1), _bounds([hole]))
+
+    doc, view = _new_document(app, "Pattern")
+    rails = [_bar(doc, (0, y, 0), (560, y, 0), 40.0, thickness=2.0) for y in (0, 240)]
+    rung = _bar(doc, (60, 20, 0), (60, 220, 0), 30.0, thickness=2.0)
+    edge = next(obj for obj in doc.Objects if obj.TypeId == "Part::Line")
+    before = {obj.Name for obj in doc.Objects}
+    make_profile_pattern(rung, (edge, "Edge1"), count=4, pitch=110.0)
+    doc.recompute()
+    _settle(app, 500)
+    doc.recompute()
+    copies = [obj for obj in doc.Objects if obj.Name not in before and obj.TypeId == "App::Link"]
+    if len(copies) != 4:
+        raise RuntimeError(f"expected 4 copies, found {len(copies)}")
+    rungs = [apart(doc, rung, 110.0 * index, 0, 0) for index in range(5)]
+    for copy in copies:
+        copy.ViewObject.Visibility = False
+    shoot(doc, view, "Profile Pattern", rails, rungs, (-0.7, 1, -0.9), _bounds(rails))
+
+    doc, view = _new_document(app, "Tabs")
+    rail, crossbar = _tabbed_joint(doc)
+    shoot(
+        doc,
+        view,
+        "Interlock",
+        [rail],
+        [crossbar],
+        (1, -0.9, -0.7),
+        _box((335, 0, 26), (46, 60, 40)),
+        size=(tile_width, tile_height),
+    )
+
+    _tiles(output, "joints.png", tiles, 3, tile_width, tile_height)
 
 
 def _unfolded_frame(bar, index):
@@ -531,13 +885,13 @@ def _interlock_fingers(app, scratch, output):
     _write([(folded, 0, 0), (notch, HALF, 0)], output, "interlock-fingers.png", ("Folded", "Unfolded"))
 
 
-def _interlock_tabs(app, scratch, output):
+def _tabbed_joint(doc):
+    """(rail with its slots, crossbar with its tabs pulled back from it by a display-only copy)."""
     import FreeCAD as App
 
     from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
     from freecad.maxproframe.tab_interlock import make_tab_interlock, tab_pieces
 
-    doc, view = _new_document(app, "Tabs")
     x_axis, y_axis = App.Vector(1, 0, 0), App.Vector(0, 1, 0)
     rail_path = _sketch(doc, ((400, -300, 0), (400, 300, 0)), name="RailPath")
     rail = _tube(doc, rail_path, "Edge1", "Rectangular Hollow", 80.0, 40.0, 2.0, 4.0, "Rail")
@@ -560,7 +914,13 @@ def _interlock_tabs(app, scratch, output):
     shape = tabbed.Shape.copy()
     shape.translate(App.Vector(-45, 0, 0))
     exploded.Shape = shape
-    _show_only(doc, [slotted, exploded])
+    return slotted, exploded
+
+
+def _interlock_tabs(app, scratch, output):
+    doc, view = _new_document(app, "Tabs")
+    rail, crossbar = _tabbed_joint(doc)
+    _show_only(doc, [rail, crossbar])
     _style(doc)
     _aim(view, (1, -0.9, -0.7), _box((338, 0, 0), (40, 48, 22)), fill=0.95)
     _write([(_render(app, view, scratch), 0, 0)], output, "interlock-tabs.png")
@@ -599,14 +959,12 @@ def _mdi():
     return Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
 
 
-def _table_scenes(app, scratch, output):
+def _cut_list(app, doc, pieces):
+    """The Cut List that Create BOM writes for ``pieces``, as FreeCAD shows it."""
     import FreeCADGui as Gui
 
     from freecad.maxproframe.create_bom_tool import CreateBOMTaskPanel
 
-    doc, view, pieces = _table(app)
-
-    # bom-cutlist.png: the Cut List of Create BOM.
     Gui.Selection.clearSelection()
     for obj in pieces:
         Gui.Selection.addSelection(obj)
@@ -629,9 +987,14 @@ def _table_scenes(app, scratch, output):
     doc.recompute()
     Gui.getDocument(doc.Name).setEdit(cut_list)
     _settle(app, 1000)
-    _save_image(_sheet_area(_mdi().activeSubWindow().widget(), "H", 9), output, "bom-cutlist.png")
+    image = _sheet_area(_mdi().activeSubWindow().widget(), "H", 9)
     Gui.getDocument(doc.Name).resetEdit()
+    return image
 
+
+def _table_scenes(app, scratch, output):
+    doc, view, pieces = _table(app)
+    _save_image(_cut_list(app, doc, pieces), output, "bom-cutlist.png")
     # techdraw-pieces.png: an isometric view of the table with balloons and the Piece Table.
     _techdraw(app, doc, pieces, output)
 
