@@ -463,7 +463,7 @@ class TestTools(TargetCase):
             for index in range(count):
                 bent = self.bent(steps, place=App.Placement(Z * 400 * index, App.Rotation()))
                 name, center, normal = self.side(bent, Z)
-                bar = self.toward(center, normal)
+                bar = self.toward(center, normal, -10)
                 trims += [make_extend_cut_profile(bar, (bent, name)), make_notch_profile(bar, bent, 2.0)]
             with mock.patch.object(Profile, "bent_parts", autospec=True, side_effect=read) as reads:
                 self.doc.recompute()

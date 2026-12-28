@@ -702,6 +702,34 @@ class TestRunTestsPolicy(unittest.TestCase):
         self.assertEqual(proc.stdout, "")
         self.assertEqual(proc.stderr, "run_tests error: FreeCAD child process failed with exit code 1.\n")
 
+    def test_output_that_is_not_utf8_keeps_the_result_of_the_child(self):
+        """Run 52148505886: 655 tests passed and a lone 0xc3 at the end of stdout turned the shard red."""
+        self.fake_bin.write_text(
+            "#!/usr/bin/env python3\n"
+            "import os, sys\n"
+            "sys.stdout.buffer.write(b'stdout \\xc3')\n"
+            "sys.stderr.buffer.write(b'stderr \\xc3')\n"
+            "with open(os.environ['FAKE_SUMMARY_PATH'], 'w', encoding='utf-8') as f:\n"
+            "    f.write(os.environ['FAKE_SUMMARY_CONTENT'])\n"
+            "sys.exit(int(os.environ['FAKE_EXIT_CODE']))\n",
+            encoding="utf-8",
+        )
+        for exit_code, failures, expected in (("0", 0, 0), ("0", 1, 1), ("3", 0, 3)):
+            with self.subTest(exit_code=exit_code, failures=failures):
+                summary = {"tests": 2, "failures": failures, "errors": 0, "skipped": 0, "successful": not failures}
+                proc = self._run_tests_host(
+                    env_overrides={
+                        "FAKE_SUMMARY_PATH": str(self.reports_dir / "summary.json"),
+                        "FAKE_SUMMARY_CONTENT": json.dumps(summary),
+                        "FAKE_EXIT_CODE": exit_code,
+                    }
+                )
+                self.assertEqual(proc.returncode, expected, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                for name in ("stdout", "stderr"):
+                    text = (self.reports_dir / f"{name}.log").read_text(encoding="utf-8")
+                    self.assertEqual(text, f"{name} \ufffd")
+
     def test_missing_or_corrupted_summary_fails(self):
         proc = self._run_tests_host(env_overrides={"FAKE_EXIT_CODE": "0"})
         self.assertNotEqual(proc.returncode, 0)
@@ -1042,7 +1070,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
 
     def test_defines_exactly_the_pinned_targets_with_all_fields(self):
         targets = load_targets()
-        self.assertEqual(list(targets), ["stable", "weekly", "windows"])
+        self.assertEqual(list(targets), ["stable", "26.3", "weekly", "windows"])
         for name, entry in targets.items():
             self.assertEqual(set(entry), self.KEYS, name)
             self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
@@ -1067,9 +1095,27 @@ class TestTargetsFilePolicy(unittest.TestCase):
             "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Linux-x86_64-py311.AppImage",
         )
         self.assertEqual(stable["sha256"], "f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434")
-        self.assertEqual((stable["timeout"], stable["blocking"], stable["shards"]), (480, True, 6))
+        self.assertEqual((stable["timeout"], stable["blocking"], stable["shards"]), (720, True, 6))
         self.assertEqual((stable["expected_freecad"], stable["expected_python"]), (["1", "1", "4"], [3, 11]))
         self.assertEqual((stable["platform"], stable["pull_request"]), ("linux", True))
+
+    def test_26_3_pin_is_the_final_release_and_blocking(self):
+        """The sha256 is the digest GitHub publishes for the asset of the release 26.3."""
+        self.assertEqual(
+            load_targets()["26.3"],
+            {
+                "label": "FreeCAD 26.3",
+                "url": "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Linux-x86_64.AppImage",
+                "sha256": "e2028091b1e4168ce75f62f49e9a6694932f7865911a712efed1368ee96c39b2",
+                "timeout": 720,
+                "blocking": True,
+                "shards": 5,
+                "platform": "linux",
+                "pull_request": True,
+                "expected_freecad": ["26", "3", "0"],
+                "expected_python": [3, 13],
+            },
+        )
 
     def test_weekly_is_pinned_to_one_tag_and_informative(self):
         weekly = load_targets()["weekly"]
@@ -1079,7 +1125,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
             weekly["url"],
             f"https://github.com/FreeCAD/FreeCAD/releases/download/{tag}/FreeCAD_{tag}-Linux-x86_64.AppImage",
         )
-        self.assertEqual((weekly["timeout"], weekly["blocking"], weekly["shards"]), (540, False, 5))
+        self.assertEqual((weekly["timeout"], weekly["blocking"], weekly["shards"]), (720, False, 5))
         self.assertEqual((weekly["platform"], weekly["pull_request"]), ("linux", True))
 
     def test_windows_pin_is_the_portable_1_1_4_archive(self):
@@ -1241,8 +1287,8 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
     def test_workflow_pull_requests_skip_targets_marked_off_pull_requests(self):
         """S2: Windows runs on push to main and workflow_dispatch, never on pull requests (shards nor gate)."""
         outputs = self._targets_outputs(event="pull_request")
-        self.assertEqual(outputs["matrix"], self._expected_matrix(["stable", "weekly"]))
-        self.assertEqual([gate["target"] for gate in outputs["gates"]], ["stable", "weekly"])
+        self.assertEqual(outputs["matrix"], self._expected_matrix(["stable", "26.3", "weekly"]))
+        self.assertEqual([gate["target"] for gate in outputs["gates"]], ["stable", "26.3", "weekly"])
         self.assertNotIn("windows", json.dumps(outputs))
         pushed = self._targets_outputs(event="push")
         self.assertIn({"target": "windows", "blocking": False}, pushed["gates"])
@@ -1251,14 +1297,18 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
             [(shard, "windows-latest") for shard in range(1, 6)],
         )
 
-    def test_workflow_draft_pull_requests_run_only_the_blocking_target(self):
-        """A draft runs stable alone; a ready PR runs weekly too, and other events have no draft state."""
-        draft = self._targets_outputs(event="pull_request", draft="true")
-        self.assertEqual(draft["matrix"], self._expected_matrix(["stable"]))
-        self.assertEqual(draft["gates"], [{"target": "stable", "blocking": True}])
+    def test_workflow_draft_pull_requests_run_only_stable(self):
+        """A draft runs stable alone, also when another target blocks; a ready PR runs every Linux target."""
+        targets = load_targets()
+        for blocking in (False, True):
+            with self.subTest(blocking=blocking):
+                changed = dict(targets, **{"26.3": dict(targets["26.3"], blocking=blocking)})
+                draft = self._targets_outputs(changed, event="pull_request", draft="true")
+                self.assertEqual(draft["matrix"], self._expected_matrix(["stable"]))
+                self.assertEqual(draft["gates"], [{"target": "stable", "blocking": True}])
         ready = self._targets_outputs(event="pull_request", draft="false")
-        self.assertEqual(ready["matrix"], self._expected_matrix(["stable", "weekly"]))
-        self.assertEqual([gate["target"] for gate in ready["gates"]], ["stable", "weekly"])
+        self.assertEqual(ready["matrix"], self._expected_matrix(["stable", "26.3", "weekly"]))
+        self.assertEqual([gate["target"] for gate in ready["gates"]], ["stable", "26.3", "weekly"])
         self.assertIn("PR_DRAFT: ${{ github.event.pull_request.draft }}\n", self._job("targets"))
 
     def test_workflow_runs_again_when_a_draft_is_marked_ready(self):
@@ -1266,6 +1316,17 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         trigger = self.content.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
         self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]", trigger)
         self.assertIn("    branches:\n      - main", trigger)
+
+    def test_docs_job_counts_match_the_matrices(self):
+        """docs/ci.md states the jobs of a ready pull request and of a push to main."""
+        docs = (REPO_ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
+        ready = self._targets_outputs(event="pull_request", draft="false")
+        shards, gates = len(ready["matrix"]), len(ready["gates"])
+        # `targets`, `format` and `policy` are the other three; `targets` ends before the shards start.
+        self.assertIn(f"A ready pull request has {shards + 3 + gates} jobs: {shards} shards", docs)
+        self.assertIn(f"At most {shards + 2} of them run at the same time", docs)
+        pushed = len(self._targets_outputs(event="push")["matrix"])
+        self.assertIn(f"ask for {pushed + 2} at the same time ({pushed} shards", docs)
 
     def test_workflow_single_shard_target_keeps_one_job(self):
         stable = dict(load_targets()["stable"], shards=1)
@@ -1332,6 +1393,8 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
                 if code:
                     self.assertIn("::error::Native FreeCAD (stable) is blocking", done.stdout)
+                    # The result is that of every blocking target: the red shard can be one of 26.3.
+                    self.assertIn(f"shard jobs of the blocking targets ended with '{result}'", done.stdout)
                 if blocking == "false":
                     self.assertIn("is informative", done.stdout)
                 self.assertIn(f"'{result}'", done.stdout)
@@ -1434,13 +1497,14 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         self.assertIn('--shard "${{ matrix.shard }}/${{ matrix.shards }}"', shard_job)
         self.assertIn("name: test-failure-reports-${{ matrix.target }}-shard-${{ matrix.shard }}", shard_job)
 
-    def test_workflow_weekly_is_informative_and_stable_is_blocking(self):
+    def test_workflow_weekly_is_informative_and_the_releases_are_blocking(self):
         """Only targets that are not `blocking` in ci/targets.json may continue on error."""
         self.assertEqual(self.content.count("continue-on-error:"), 1)
         self.assertIn("continue-on-error: ${{ !matrix.blocking }}", self.content)
         self.assertNotIn("continue-on-error: true", self.content)
         targets = load_targets()
         self.assertIs(targets["stable"]["blocking"], True)
+        self.assertIs(targets["26.3"]["blocking"], True)
         self.assertIs(targets["weekly"]["blocking"], False)
 
     def test_workflow_uses_matrix_values_for_download_timeout_and_target(self):

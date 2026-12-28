@@ -437,6 +437,17 @@ The **Pattern** group (Spanish *Patrón*) repeats the sketch in one row along th
 
 To change the cut type, the depth or the pattern, double-click the cutout: the same panel opens with the stored values, and **Cancel** restores them. To change the holes, press **Edit sketch** in that panel: the cut type and depth shown are kept (one Undo step), the sketch opens, and closing it opens the panel again. **Cancel** there restores the cut type and depth only; the drawing stays as you left it, and **Undo** takes it back. Right-click the cutout in the tree and choose **Edit sketch** to open the sketch alone.
 
+**On a bent piece**, over one arc or over lines and arcs, cutouts go on the flat faces: the sides of its straight runs and the flat sides of its bends. Curved faces and the ends are refused, and the panel says why.
+- The sketch is cut straight in from the face, where you drew it, and must be parallel to it.
+- The pattern goes along the straight run or the bend the sketch is in, its pitch measured on the axis through the section's centroid, and each cutout turns with the bend. All the shapes of the sketch must be in that one run or bend. A cutout with its middle past the end of that run or bend is an error: the pattern does not go on into the next one.
+- **Through All** cuts the walls of its own run or bend, not another leg of the piece behind it. **Distance** does not have that limit.
+- When the path changes its lengths, radii or angles, the sketch the command makes stays on its face, at the same distance from the end of the bend next to it; a bevel, a miter or a trim of the ends does not move it. A sketch of your own goes where its attachment takes it.
+- When lines or arcs are added to the path or taken away from it, also when a straight profile becomes a piece of several edges, the cutout is in error: double-click it, check where it is now, and press **OK** to leave it there.
+- So it is when the section is moved, turned or mirrored on its path (its offsets, anchor or rotation): the sketch goes with the path, not with the section. Move the sketch if you did not dimension it to the outline of the face.
+- A path changed in one step for another one with the same order of straights and bends cannot be told apart: check the holes and cutouts of the piece then.
+- So it is if FreeCAD gives its face to another side of the piece, as a bevel may do at an end drawn as several lines in a row, or if its sketch goes to another straight or bend.
+- A sketch that cuts nothing of the piece is an error too.
+
 ### With your own sketch
 
 You can still cut with a sketch you made yourself: attach a sketch to a face of the profile (Sketch tool, Attach to "Plane Face") and draw the shapes.
@@ -473,7 +484,7 @@ The hole remembers where its vertex was. When the profile changes and FreeCAD re
 - A hole whose center is past the end of its run or bend is an error, also one of a pattern: a pattern does not go on into the next one.
 - Holes are round in the bent piece; the change of their shape while bending is not worked out.
 - **Through All** drills the walls of its own run or bend, not another leg of the piece behind it. **Distance** does not have that limit.
-- When the path changes, the hole keeps its place in its run or bend, from the corner it was measured from. When that run is gone the hole is in error: double-click it and click a face again. After adding or removing edges between end A of the piece and the hole, check that it is still on the run you want.
+- When the path changes, the hole keeps its place in its run or bend, from the corner it was measured from. When lines or arcs are added to the path or taken away from it, nothing says which one the hole goes on: it is in error until you double-click it and click its face again.
 
 A slot across the whole width of a face makes two faces of it: a pattern stays on the one you pick.
 

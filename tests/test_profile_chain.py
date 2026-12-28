@@ -1185,10 +1185,8 @@ class TestToolsRefuseAChain(ChainCase):
         chain, post = self.chain, self.post
         post_face = self.face_across_x(post, 80)
         chain_face = self.face_across_x(chain, 0)
-        sketch, top = self.sketch(()), self.top_face(chain)
+        top = self.top_face(chain)
         cuts = {
-            "cutout": lambda: create_extruded_cutout_tool.make_extruded_cutout(sketch, (chain, [top])),
-            "cutout sketch": lambda: create_extruded_cutout_tool.make_cutout_sketch(chain, top),
             "tabs crossbar": lambda: tab_interlock.make_tab_interlock(chain, top, post, post_face),
             "tabs rail": lambda: tab_interlock.make_tab_interlock(post, self.top_face(post), chain, chain_face),
         }
@@ -1205,8 +1203,9 @@ class TestToolsRefuseAChain(ChainCase):
         self.assertIn("Invalid", obj.State)
         self.assertIn(self.message, obj.getStatusString())
 
-    def test_cuts_of_a_profile_that_becomes_a_chain_fail_their_recompute(self):
-        """A cutout made on one edge, whose profile then gets more: its recompute refuses, uncut or not."""
+    def test_a_cutout_of_a_profile_that_becomes_a_chain_goes_on(self):
+        """A Cutout made on one edge, whose profile then gets more, goes on, on its flat side, here without an outline
+        (test_bent_cutouts.py)."""
         sketch = self.chain.Target[0]
         (straight,) = profile_factory.make_profile([(sketch, ["Edge1"])], **TUBE)
         self.doc.recompute()
@@ -1215,19 +1214,22 @@ class TestToolsRefuseAChain(ChainCase):
         self.message = f"{straight.Label} {REFUSED}"
         straight.Target = (sketch, ["Edge3", "Edge2", "Edge1"])
         straight.AttachmentSupport = [(sketch, "Edge3")]
-        self.assert_recompute_refuses(cutout)
+        self.doc.recompute()
+        self.assertEqual(cutout.getStatusString(), "Valid")
+        self.assertAlmostEqual(cutout.Shape.Volume, straight.Shape.Volume, places=3)
 
     def test_a_cutout_leaves_its_sketch_where_it_was(self):
         part = self.doc.addObject("App::Part", "Part")
         part.addObject(self.chain)
-        sketch = self.sketch(())
-        for face in (self.top_face(self.chain), [self.top_face(self.chain)]):
+        sketch, end = self.sketch(()), self.face_across_x(self.chain, 0)
+        for face in (end, [end]):
             with self.assertRaises(ValueError):
                 create_extruded_cutout_tool.make_extruded_cutout(sketch, (self.chain, face))
         self.assertNotIn(sketch, part.Group)
         self.assertTrue(sketch.Visibility)
-        problem = create_extruded_cutout_tool.face_at(self.chain, self.top_face(self.chain))[2]
-        self.assertEqual(problem, self.message)
+        problem = create_extruded_cutout_tool.face_at(self.chain, end)[2]
+        self.assertIn("goes across the bent piece", problem)
+        self.assertIsNone(create_extruded_cutout_tool.face_at(self.chain, self.top_face(self.chain))[2])
 
     def test_a_chain_without_its_sketch_is_still_refused(self):
         """Its Target is gone with the sketch: it is no straight profile for that (R4)."""

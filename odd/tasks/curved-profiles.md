@@ -78,7 +78,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=2d86e93 [x]
   - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=2eecc86 [x]
   - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=f768e1c [x]
-  - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46). commit=
+  - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46), in branch feat/bent-cutouts.
+    commit=b51149d and the commits after it [x]
   - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
@@ -454,6 +455,86 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   file, edited while this document is closed.
 - L60 (2026-12-27): found by the worker of T6c and merged on its own (PR #258, 74a5e17): a hole over an oblique cut of a bent
   piece was listed with the ends of its profile, 0.0 for 45.0, and could share an ID with another piece.
+- L-T7.6 (T7a to T7c merged as 288ed39, PR #246). T7d: a cutout is cut straight in from the flat side its sketch is parallel
+  to; its pattern goes along the run the sketch is in, by the length on the neutral axis, and turns with a bend; forward is
+  toward end A, as on a straight profile. A copy with its middle past the end of the run is an error, as a hole is. The
+  sketch the tool makes is attached by TangentPlane to the face and its corner toward end A (to the path since L-T7.9): FlatFace goes by end A of the
+  piece and leaves a face of another run. Found on weekly: the repeated faces of a chain got random names at every
+  recompute, so a sketch or cutout lost its face once the path changed; profile._by_order drops them, agreed with Curvas,
+  and a file saved with those names keeps every cut in its place. 442 tests on stable and weekly, 32 of cutouts after the
+  last edit. L44/L46: when the side becomes curved the sketch is in error and the cutout stays Touched until it is
+  recomputed, then in error. Left: a sketch drawn while the profile was straight may end up off the piece once it is a
+  chain, and cuts nothing, Valid.
+- L-T7.7 (native review of T7d, 288ed39..11109a2, risk and reliability lenses, review-ebcdeb8b14b8b9d1): approved, with two
+  notes, both fixed. R3-cutout-off-piece-silent: a sketch that cuts nothing of a bent piece is an error.
+  R3-cutout-run-drift-unproved: the faces go by their order, so with edges added or taken away the same name may be on
+  another run; the straights and bends of the path are kept with the hole or cutout (PathRuns) and it is in error once
+  they are others, also when a straight profile becomes a chain; picking the face of the hole again, or OK in the panel of
+  the cutout, places it. It closes R3-reference-run-index-drift of L-T7.3 too. Nothing is written on straight pieces.
+  RED before; GREEN 379 tests on stable and weekly.
+- L-T7.8 (gentle-ai-verify of T7d on 11109a2): straight pieces of documents saved with v1.17.4, 0 differences in names,
+  links, shapes and lengths on stable and weekly; 54 random cutouts on bent pieces right to its own arithmetic. Blocking,
+  fixed: a bevel set after a cutout moved the sides of that end to the last places of the face order, and 6 of 8 cutouts
+  cut nothing: _swept_solid leaves them in their places, and a cutout whose face is another side now is in error
+  (side_changed); a pattern of a sketch with shapes in two runs carried one of them wrong: refused. Also a Link to a bent
+  piece is refused with its message again. Left, as on straight pieces: a path that becomes vertical turns the section and
+  what is attached to it; a Profile Pattern along an edge of a bent piece may take a parallel edge after a path change.
+- L-T7.9 (second pass of gentle-ai-verify, on 41841c8): one more blocking finding. The sketch the tool made was attached to
+  a corner of the piece, which a bevel or a miter at end A moves or numbers again: some cutouts slid or went to another
+  run, Valid. It is attached now to the path edge of the bend next to its face (FrenetTN, the bending plane whatever the
+  tilt), so nothing cut at the ends moves it, and the cut starts at its face whatever the size of the section; the run and
+  the way of the sketch are kept with the side of the face. A hole that would drill nothing of a bent piece is an error.
+  Holes of main on weekly, asked by the Orquestador: with a bevel set or taken away they slid up to 110 mm along their
+  leg, Valid; fixed apart by profile._by_order in PR #257 (74dbce6).
+- L-T7.10 (2026-12-27): FreeCAD 26.3.0, the one the user runs, had the fault of L-T7.9 on 639fab8 (3 of 10 holes Valid 13 to
+  67 mm away and 3 in error at each change of a bevel) and has none on 74dbce6; 46 tests of holes pass there. Notes of the
+  native review of #257: R3-001, faces by their order with edges added or taken away, is what PathRuns of this branch
+  answers; R3-002, the test of the bevels tells now which way each hole goes.
+- L-T7.11 (user decision, through the Orquestador: "Que dé error"): a hole that cuts nothing of a straight piece is an error
+  that says what to check, also in saved documents once recomputed. Its own PR after T7d, high risk, item 3: told hole by
+  hole, also of a pattern, naming the one; a document of v1.17.4 whose holes cut must not go into error. To reproduce, on
+  1.1.4: a square tube 40x40x3 with sharp corners, 400 long, a hole of 10 mm from each corner of its long flat faces, in
+  and out (32), 60 along and 10 across; ProfileHeight 40 to 50 or to 30, or ProfileWidth 40 to 50: the 8 on the wall that
+  moves away cut nothing (236 mm3 before), Valid, with only "The reference vertex changed: check the hole.".
+- L-T7.12 (native review of what came after 11109a2, in a local chain on main 74dbce6, since the whole does not fit in one;
+  review-9e35d6a084632506, risk and reliability): approved, four notes. R3-closed-path-attachment-unproved: right, tested
+  now on a frame drawn wider. R3-cut-message-translation: not so, both languages have it. R3-legacy-bent-without-pathruns:
+  a hole made on a piece of several edges with main between #246 and this branch asks to pick its face again once
+  recomputed; no released version has them, no migration (Orquestador). R3-own-frenet-sketch-refused: a sketch of the
+  user attached by FrenetTN to something else than the path is refused with a message; left.
+- L-T7.13 (third pass of gentle-ai-verify, on 65a52e6): the four findings of L-T7.9 are right on both versions (624 cutouts
+  and 483 holes in place, 0 wrong; straight pieces of v1.17.4 without a difference). Two more, fixed: the section moved on
+  its path (offsets, anchor, rotation, mirror) left the cutouts behind, Valid: in error now (section_moved), as a sketch
+  dimensioned to the outline of its face may be right as it is; a tilted path with coordinates of four decimals gave false
+  "not parallel" errors and holes that found no wall: what is placed is laid on the face itself, within the 0.05 degrees
+  the joints of a path may have. On the way: App.Rotation(a, b) of FreeCAD is not a number for some directions that are
+  the same but for the rounding (turn_to); profile_chain.overlap uses it too, told to Curvas. Accepted, in the tutorial: a
+  path changed in one step for another one with the same order of straights and bends moves holes and cutouts, Valid.
+- L-T7.15 (fourth pass of gentle-ai-verify, on 61efa48): the section moved is right on both versions, straight pieces have
+  no difference; on paths of 4 decimals 1 false error of 272 and of 3 decimals 17: the faces of the piece were still told
+  with 1e-6. They go now by what the joints of a path may have, and the distances by how far its runs are from square
+  (BentAxis.slack), 1e-3 mm on an exact path. App.Rotation(a, b) in main, measured by Curvas: never not a number with the
+  directions profile_chain.overlap, the trims and the miters give it (0 of 100000 to 160000): nothing to change there.
+- L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
+  544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
+  the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
+- L63 (2026-12-27, PR #264, merged as 43a717a): an Extend / Cut of a bent piece moved to its other leg, Valid, when it was
+  edited to another beam or its target was turned; found by the second verifier of T6b, confirmed in main (#249) by the
+  session of E2. A first fix that took the other end by itself when its own could not reach was refused by a verifier with
+  six wrong pieces. Rule now: a trim holds the end it cuts (KeepEnd) from the moment it is made, also those saved on Auto
+  once opened, and only Flip side changes it; else an error. Last verifier: 774 moves of the target and 378 panel sessions
+  right, 93 saved documents without a change. Known limits, accepted by the user, only in documents saved on Auto by main
+  between #249 and #264 and wrong there too; no release has them, so no migration. F1: two trims on Auto of one leg of a U
+  up to the same beam, saved and opened: the upper one stays on Auto, and with the beam leaned 6 degrees it cuts the other
+  leg too, Valid (1714.2 mm for 1664.2). F2: the lower trim cuts B and the upper one, on Auto, cuts A; the target of the
+  upper one goes out of reach (error), the gap of the lower one changes, saved and opened; with a target back in front of B
+  it cuts B, Valid, and A loses its cut. Way out of both: delete the upper trim and make it again.
+- L64 (T6b, second gentle-ai-verify on 72f33c9 and its fixes): a trim that cannot do what it was made for is an error
+  (_check_end, _check_notch), told before its shape is set: the end finishes on the target at its gap, no other trim cuts
+  it there already, and the part a Notch keeps is out of the target. A bar across more than two legs is refused by Notch.
+  An end that is on its target already is taken. The face of a bent target goes by the source object of its path too:
+  another sketch is an error, a line deleted beside the path is not. FreeCAD renaming a face while objects are recomputed
+  one by one is no new choice of the user, for straight targets too. Native review approved, its four notes settled.
 - L61 (T6c, gentle-ai-worker): a Notch of a bent body cuts its end run as a straight bar; the solid it takes off is kept in
   the hidden property BentNotches, beside BentMiters, in the frame of its end, and later trims, the lists and copies read
   it. The end whose straight run the target crosses is notched; KeepEnd chooses when both are crossed. A notch that leaves

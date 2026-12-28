@@ -123,9 +123,16 @@ class TestSameNotchAsAStraight(NotchCase):
         self.assert_end_of_straight(both, parts, welded[1:-1])
 
     def test_a_target_that_does_not_meet_it(self):
-        """Left uncut, with the warning, as a straight piece."""
+        """An error that keeps the last cut, also when the target goes away later."""
         bent = self.bent(FLAT)
-        self.same(self.notched(bent, self.across(bent, 0, 60)).Shape, bent.Shape)
+        message = f"{bent.Label}: this cut leaves it as it was: check its target, its gap and the end it cuts"
+        self.assert_fails(make_notch_profile(bent, self.across(bent, 0, 60)), message)
+        post = self.across(bent, 0, -30)
+        trim = self.notched(bent, post)
+        volume = trim.Shape.Volume
+        post.Target[0].Placement = App.Placement(self.tips(bent)[0][1] * 90, App.Rotation())
+        self.assert_fails(trim, message)
+        self.assertAlmostEqual(trim.Shape.Volume, volume, places=4)
 
 
 class TestRefused(NotchCase):
