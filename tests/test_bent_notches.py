@@ -19,6 +19,7 @@ from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_notch_tool import NotchTaskPanel, make_notch_profile
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.describe import describe
+from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.populate_ids import bent_shape
 from freecad.maxproframe.profile import Profile
 
@@ -310,8 +311,17 @@ class TestLengthAndLists(NotchCase):
     def test_a_hole_reads_its_length(self):
         bent = self.bent(FLAT, SHARP)
         trim = self.notched(bent, self.across(bent, 0, -30, POST, 20))
-        hole = self.hole(trim)
+        face = self.top(trim)
+        corner = trim.Shape.Faces[face - 1].Vertexes[0].Point
+        vertex = next(i for i, v in enumerate(trim.Shape.Vertexes, 1) if v.Point.isEqual(corner, 1e-6))
+        hole = make_drill_hole((trim, (f"Face{face}",)), f"Vertex{vertex}", doc=self.doc)
+        for along, across in itertools.product((60, -60), (15, -15)):  # Whichever way the wall is from the corner.
+            hole.Diameter, hole.OffsetAlong, hole.OffsetAcross = 8.0, along, across
+            self.doc.recompute()
+            if hole.isValid() and hole.Shape.Volume < trim.Shape.Volume - 1:
+                break
         self.assertEqual(hole.getStatusString(), "Valid")
+        self.assertLess(hole.Shape.Volume, trim.Shape.Volume - 1)
         self.assertEqual((hole.Length, cut_ends(hole)), (trim.Length, cut_ends(trim)))
         self.assertLess(trim.Length.Value, bent.Length.Value - 5)
         self.assertEqual(len(set(self.number(trim, hole))), 2)

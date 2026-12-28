@@ -1236,7 +1236,8 @@ class TestToolsRefuseAChain(ChainCase):
         self.doc.removeObject(self.chain.Target[0].Name)
         self.assertFalse(self.chain.Target)
         with self.assertRaises(ValueError) as caught:
-            create_extruded_cutout_tool.make_cutout_sketch(self.chain, self.top_face(self.chain))
+            face = self.face_across_x(self.post, 80)
+            tab_interlock.make_tab_interlock(self.chain, self.top_face(self.chain), self.post, face)
         self.assertEqual(str(caught.exception), self.message)
         self.assertEqual(describe(self.chain)["reason"], REASON)
 
