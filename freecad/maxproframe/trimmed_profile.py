@@ -491,7 +491,9 @@ def saved_end(fp):
 
 def keep_saved_end(fp):
     """Make the Extend / Cut ``fp`` of a bent piece, saved on Auto, hold the end it cut (saved_end), as a new one does."""
-    if getattr(fp, "KeepEnd", None) == AUTO and path_kind(fp) == "Bent" and saved_end(fp) != AUTO:
+    if getattr(fp, "KeepEnd", None) != AUTO or path_kind(fp) != "Bent" or asks_side(fp):
+        return
+    if saved_end(fp) != AUTO:
         fp.KeepEnd = saved_end(fp)
 
 
@@ -558,13 +560,14 @@ def chosen_path(fp):
 
 def asks_side(fp):
     """Whether the side the Extend / Cut ``fp`` keeps was chosen on a path of the other kind: KeepEnd names an end of the path
-    as it runs, which may be the other one now. Nothing was chosen before its first cut, nor while it was always on Auto,
-    which works the side out anew."""
+    as it runs, which may be the other one now; and Auto may take the other leg of a piece bent since. Nothing was chosen
+    before its first cut. Auto set by hand on a bent piece was chosen on it, and goes on working the side out."""
     if fp.TrimmedProfileType != "Extend Cut" or fp.TrimmedBody is None or fp.Shape.isNull():
         return False
-    if not getattr(fp, CUT_PATH, "") and getattr(fp, "KeepEnd", AUTO) == AUTO:
-        return False
-    return chosen_path(fp) != path_kind(fp)
+    now = path_kind(fp)
+    if now == "Straight" and not getattr(fp, CUT_PATH, "") and getattr(fp, "KeepEnd", AUTO) == AUTO:
+        return False  # Bent for a while in a version before CUT_PATH: straight, Auto cuts it as it always did.
+    return chosen_path(fp) != now
 
 
 def _keep_path(fp, kind):
@@ -575,8 +578,9 @@ def _keep_path(fp, kind):
 
 
 def confirm_side(fp):
-    """Take the side the trim ``fp`` keeps for the one chosen on its path as it is now."""
-    if asks_side(fp):
+    """Take the side the trim ``fp`` keeps for the one chosen on its path as it is now. Not while its body is in error: it
+    is not cut again then, and nobody saw what is confirmed."""
+    if asks_side(fp) and fp.TrimmedBody.isValid():
         _keep_path(fp, path_kind(fp))
 
 
@@ -764,7 +768,7 @@ class TrimmedProfile:
             keep_bent_miters(fp, miters)
             if joint == "Extend Cut":
                 self._keep_target_face(fp)
-                if not getattr(fp, CUT_PATH, "") and getattr(fp, "KeepEnd", AUTO) != AUTO:
+                if not getattr(fp, CUT_PATH, ""):
                     _keep_path(fp, "Bent")
             self._update_structure_data(fp, length)
             return
