@@ -1,5 +1,16 @@
 ## Changelog
 
+* v1.17.5 (2026-12-28)
+
+  **Fixes**
+  - **The length of round tubes and bars is right: make the lists of your round pipe again.** Every **Pipe**, **Round Bar** and round section of your own is now measured tip to tip in the piece, the BOM, the cut list, its stock bars and the Piece Table.
+    - **Who it affects**: projects with round pieces that have a bevel, a miter, a slanted Extend / Cut or a Notch. Square cuts were right, and so were the other sections.
+    - **Bevel, miter or slanted Extend / Cut, since v1.0.0**: at 45°, up to half a diameter short for each beveled end and up to one diameter for each mitered end, and more at steeper angles. The side of a frame of 48 mm pipe that is 448 could say 358. It depended on how each piece was turned, so in one frame some sides were right and others short.
+    - **Notch, with or without a bevel, since v1.0.0**: from a few millimetres short to far too short, about what the notch takes off.
+    - **Bevel and Extend / Cut, since v1.12.0**: it could be far too short, about what the piece was extended by: 75 for a pipe of 484.
+    - **What to do**: a saved project shows the right lengths as soon as you open it, without a recompute; its file keeps the old ones until you save it. The lists already made keep the old lengths too, also after a recompute: **make the BOM and the cut list again and refresh the Piece Table before you cut**. The pieces are longer, so they may need more bars.
+    - The shapes, the weight and the price do not change.
+
 * v1.17.4 (2026-12-12)
 
   **Documentation**
