@@ -1,10 +1,9 @@
 ## Changelog
 
-* v1.19.0 (unreleased)
+* Unreleased
 
-  **What changes in projects you already have**
-
-  - **Extend / Cut to a whole beam with a drill hole or a cutout where the profile meets it.** The profile went in through the opening and ended on the wall behind, inside the beam, without a warning. When it is recomputed the cut is now in error and keeps its shape until you edit it and pick the face to end on: the outer one, or the inner one if the profile does go in. Cuts to a picked face do not change.
+  - **Library Manager: deleting a library of your own could delete another one.** It happened only with libraries saved by old versions, as single `.json` files, after renaming those files by hand. The file name no longer counts: only the name of the library does.
+  - **Extend / Cut to a whole beam with a drill hole or a cutout where the profile meets it.** The profile went in through the opening and ended on the wall behind, inside the beam, without a warning. **This changes projects that have the case when they are recomputed**: the cut is now in error, keeping its shape until you edit it and pick the face to end on: the outer one, or the inner one if the profile does go in. Cuts to a picked face do not change.
 
 * v1.18.0 (2026-12-28)
 
