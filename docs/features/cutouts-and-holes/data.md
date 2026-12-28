@@ -113,10 +113,11 @@ extension are left out.
 | cutout.Cutout | Bool, read-only | "Has Cutout". Read by the BOM column "Drill/Cutout" and by ID grouping | `True` | — | `__init__` |
 | cutout.CuttingAngleA / B | String, read-only | Readable cut angle of each end | as for trims, see [cuts data](../cuts/data.md#cut-angles) | degrees | `_update_structure_data` via `get_readable_cutting_angles` with the profile bevels and the angles of the trim underneath |
 | cutout.AlongBackwardCount / AlongForwardCount | IntegerConstraint | Copies of the sketch before / after it, along the profile path | 0 to 1000 (`MAX_COUNT`), step 1. Total with the sketch at most 1000 (`MAX_CUTOUTS`) | — | `_add_pattern_properties` (0), `CreateExtrudedCutoutTaskPanel._set_pattern` |
+| cutout.CutoutWarning | String, read-only | Set when the sketch, or some copies of the pattern, cut nothing of a straight piece. Not on drill holes nor Interlock pieces | `""`, "Cutout / Hole: the sketch cuts nothing of …", "Cutouts that cut nothing of …", "Cutout / Hole: none of the … cutouts cuts anything of …" | — | `_add_warning_property` (`""`), `ExtrudedCutout.execute` via `_warn` |
 | cutout.AlongBackwardPitch / AlongForwardPitch | Length | Distance between copies on that side | default `50.0` (`DEFAULT_PITCH`); panel 0.01 to 1e6 | mm | `_add_pattern_properties`, `_set_pattern` |
 
-The pattern properties of a cutout are in the group `ExtrudedCutout`. `DrillHole.add_pattern_properties` overrides
-the method with a no-op and adds its own set to the group `DrillHole` instead.
+The pattern properties of a cutout and its warning are in the group `ExtrudedCutout`. `DrillHole.add_pattern_properties`
+overrides the method with a no-op and adds its own set to the group `DrillHole` instead.
 
 ### Drill hole (`drill_hole.py:DrillHole.__init__` and helpers)
 
@@ -136,7 +137,7 @@ the method with a no-op and adds its own set to the group `DrillHole` instead.
 | hole.ReferenceSide | Float, read-only hidden | End of the face the vertex was on, along the profile | `1`, `-1`, `0` (`_side`, within `REFERENCE_TOLERANCE` = 0.001 mm) | — | `_add_reference_side`, `reference`, `onDocumentRestored` |
 | hole.ReferenceRun | Integer, read-only hidden | Straight run or bend of a bent piece the reference is on, by its order from end A. `ReferencePoint` and `ReferenceNormal` are then those of that run laid out as a straight bar (`bent_axis.Stretch.lay`) | only on a hole made on a bent piece | — | `_set_reference_run`, `_bent_reference` |
 | hole.PathRuns, cutout.PathRuns | String, read-only hidden | Straights and bends of the path when the hole or cutout was placed, from end A: `straight bend straight`; on a cutout also how the section sits on the path (offsets, rotation, anchor and mirror, `-` for a sketch attached to something else) and its place, `; 0/0/0/Center/Center/0/0; 2 0 0 1 2 +`: the run of its face and the way it looks in the section, the run of its sketch and whether it looks out of the face. In error when they are others now | only on a bent piece | — | `write_runs`, `runs_changed`, `side_changed` |
-| hole.ReferenceWarning | String, read-only | Set when the vertex is gone and the hole kept its place, or some holes of the pattern cut nothing; a line each | `""`, "The reference vertex changed: check the hole.", "Holes that drill nothing of …" | — | `DrillHole._warn`, `execute` |
+| hole.ReferenceWarning | String, read-only | Set when the vertex is gone and the hole kept its place, or some holes of the pattern cut nothing; a line each | `""`, "The reference vertex changed: check the hole.", "Holes that drill nothing of …" | — | `ExtrudedCutout._warn`, `DrillHole.execute` |
 | hole.Count / Pitch | legacy (1.5.0) | Holes from the point, `Pitch` apart | — | — | removed by `_migrate_count_pitch` on open |
 
 Labels: `<base Label>_Ex`, `<base Label>_Sketch`, `<base Label>_Dh`. Internal names: `<base Name>_Ex` and so on
