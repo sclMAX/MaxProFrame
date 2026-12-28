@@ -268,6 +268,29 @@ class TestCrashDiagnosisRunner(unittest.TestCase):
                 backtrace = (self.reports / "crash-backtrace.txt").read_text(encoding="utf-8")
                 self.assertIn("did not reproduce", backtrace.splitlines()[1])
 
+    def test_an_oversized_log_keeps_its_start_and_its_end(self):
+        """Runs 52142604631 and 52337042806: FreeCAD prints the native stack last, and the cut log lost it."""
+        import run_tests
+
+        with tempfile.TemporaryDirectory() as directory:
+            log = pathlib.Path(directory) / "stderr.log"
+            with mock.patch.object(run_tests, "MAX_LOG_BYTES", 100):
+                run_tests.write_bounded_file(log, "first" + "x" * 200 + "native stack")
+            cut = log.read_bytes()
+        self.assertTrue(cut.startswith(b"first"))
+        self.assertTrue(cut.endswith(b"native stack"))
+        self.assertEqual(100, cut.count(b"x") + len(b"first" + b"native stack"))
+        self.assertIn(b"[TRUNCATED DUE TO SIZE LIMIT]", cut)
+
+    def test_a_log_within_the_limit_is_kept_whole(self):
+        import run_tests
+
+        with tempfile.TemporaryDirectory() as directory:
+            log = pathlib.Path(directory) / "stderr.log"
+            with mock.patch.object(run_tests, "MAX_LOG_BYTES", 100):
+                run_tests.write_bounded_file(log, "x" * 100)
+            self.assertEqual(b"x" * 100, log.read_bytes())
+
     def test_seeded_replay_timeout_is_bounded(self):
         import crash_diagnosis
 
