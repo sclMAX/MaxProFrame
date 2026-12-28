@@ -509,3 +509,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.18 (gentle-ai-verify of L-T7.17, on f6046d7): a false warning, fixed: a blind hole (Distance) all inside the
   material is left whole by generalFuse, which then gives no parts of it, and it was told as cutting nothing. RED: 6 of 12
   named, 3 cut nothing; 72 patterns of blind holes on tubes and an angle told now as by a boolean each.
+- L-T7.19 (the rest of that pass): on f6046d7, 617 holes of documents saved with v1.17.4 gave no false error and no
+  difference in shape or length. Found by its arithmetic and fixed: what a small hole takes off was compared with the
+  volume of the piece, so a hole of 1 mm in a solid bar of 12 m was an error; it is told on the hole itself now
+  (IDLE_VOLUME, 1e-5 mm3). Two counts it doubted, One wall over older holes that overlap, are right: 7897 random holes on
+  1.1.4 and 26.3, tubes, an angle and a UPE, mirrored too, over older holes and over each other, every cut type, each
+  against a boolean of its own tool: 0 misjudged.
