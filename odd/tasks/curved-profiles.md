@@ -637,3 +637,39 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.26 (2026-12-28, the user, through the Orquestador): PR #274 is approved. Accepted as a limit: a hole over a miter and
   another hole whose ReferenceVertex has an expression that changes together with the bevel stays in error. No migration:
   the user has no real project with a trim, holes and a bevel at once. The changelog says how to check a project.
+- L-T7.27 (2026-12-28, the user, through the Orquestador: "Un cutout de una pieza recta que no corta nada: mismo criterio
+  que los agujeros. Decidido por Max: 'que avise'. Aviso y pieza válida, no error; en patrones, cuáles no cortan.
+  Documentos de v1.17.4: ningún aviso falso ni cambio de forma."). Design, branch feat/cutouts-that-cut-nothing: a Cutout /
+  Hole of a straight piece whose sketch, or some copies of whose pattern, take nothing off it stays Valid with the shape it
+  has today and warns, as a drill hole does with a pattern: a read-only text property, the report view once per change, and
+  its panel, naming the piece and the copies that cut nothing by their distance from the sketch. No warning for an empty
+  sketch or one with no closed outline, still being drawn, nor when only some outlines of one copy miss. Bent pieces keep
+  their error. The warning goes away as soon as it cuts again.
+- L-T7.28 (L-T7.27 built, not finished: see Open): ExtrudedCutout warns in CutoutWarning, a read-only text it gets when made or
+  opened, and stays Valid; the panel shows it after the warning of the face. _warn, idle_tools and the text of the places
+  (idle_text, IDLE_LISTED) are now one for cutouts and drill holes. Drill holes and Interlock pieces do not get the property. An
+  error takes the warning away. Tests: RED on 1.1.4, 21 tests, 27 failures and 3 errors counting subtests (a few of them of
+  the tests themselves, corrected); GREEN 395 tests of 31 modules on 1.1.4 and 26.3, 446 with test_bent_cutouts on weekly,
+  and its 51 on 1.1.4. Not run: test_bent_cutouts on 26.3, and test_describe, test_tape_length, test_extend_cut_side,
+  test_profile_chain and test_drill_hole_panel on any. Four assertions of test_cutout_pattern_panel changed: what they said
+  nothing of cuts nothing. Cost of a pattern of 50 on 1.1.4: One wall 2.16 to 2.64 s, Through All 0.38 to 0.86 s; a plain
+  cutout that cuts takes no boolean more. 300 random cutouts before and after, on 1.1.4 and 26.3: 0 differences in shape,
+  length or state.
+  Open: against a boolean of its own for each copy, 5 of the 264 checked differ, the same on both versions: three are sketches
+  that cross themselves, and two are ordinary patterns with Distance over an older cutout, one of circles, told as idle where
+  their own boolean cuts. They look like false warnings, cause not found; idle_tools is shared, so drill holes may have them.
+  Limit, as before: a trim that shortens a straight piece by more may lose the name of the face (seen at 240 of 300 mm, not at
+  270), and the cutout is then in error, "no longer has the face", not warned.
+- L-T7.29 (the false warnings of L-T7.28, found and fixed): idle_tools fuses all the tools with the piece in one boolean; with
+  copies that overlap or touch, OCC may leave one whole that cuts (2630 random patterns on a plate: 1; over cutouts of real
+  profiles: 2 in 264). Drill holes use it too, in main since #269: two holes of a pattern could be named, or in error,
+  wrongly. Now a tool is named only when its own boolean says so too, or when it is out of the box of the piece, which needs
+  none. Nothing is said over a piece or of a tool that is not a valid solid (a sketch that crosses itself).
+- L-T7.30 (native review of 7735490, review-d805cfaef40e41e9, approved with two notes, and 728 tests on 26.3 and weekly with
+  one failure): the check of the warning runs once the shape is set, and one that fails leaves the cut as it is, without a
+  warning; a sketch swept along its own plane, whose tool is flat, is told again: from how it lies, and only when the cut
+  took nothing, since the booleans of OCC on a flat solid give any volume.
+- L-T7.31 (gentle-ai-verify of 7735490, before L-T7.30: nothing blocks). By points sampled in each copy and a boolean of its
+  own, 738 cutouts with 2575 copies on 1.1.4 and 26.3: 0 false, 0 missing. The same shape, length, angles and state as
+  main in 594; 4 documents of v1.17.4 with 68 cutouts right on both. Drill holes: one change against main, where main was
+  wrong ("none of the 14 holes drills", and 4 did). Pattern of 50: One wall 2.11 to 2.30 s, Through All 0.87 to 1.36 s.

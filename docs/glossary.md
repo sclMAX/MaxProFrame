@@ -250,6 +250,12 @@ Extra copies of a cutout's shapes along the profile: `AlongBackwardCount`/`Pitch
 `AlongForwardCount`/`Pitch` after it. Code: `freecad/maxproframe/extruded_cutout.py:PATTERN_SIDES`,
 `_add_pattern_properties`. See [cutouts data](features/cutouts-and-holes/data.md).
 
+### Cutout warning
+
+`CutoutWarning`, a read-only text of a cutout that is set when its sketch, or some copies of its pattern, cut nothing of a
+straight piece. Code: `freecad/maxproframe/extruded_cutout.py:ExtrudedCutout`. See
+[cutouts states](features/cutouts-and-holes/states.md#cutout-warning).
+
 ### Drill hole
 
 A cutout without a sketch (labelled `<Name>_Dh`) that drills round holes of `Diameter` into one planar face, placed

@@ -454,6 +454,12 @@ The **Pattern** group (Spanish *Patrón*) repeats the sketch in one row along th
 
 To change the cut type, the depth or the pattern, double-click the cutout: the same panel opens with the stored values, and **Cancel** restores them. To change the holes, press **Edit sketch** in that panel: the cut type and depth shown are kept (one Undo step), the sketch opens, and closing it opens the panel again. **Cancel** there restores the cut type and depth only; the drawing stays as you left it, and **Undo** takes it back. Right-click the cutout in the tree and choose **Edit sketch** to open the sketch alone.
 
+A cutout that cuts nothing of a straight piece stays valid, with the piece uncut, and a warning says so:
+- The sketch alone, for example after a trim left the piece shorter than where it is, off its width or inside an older cutout: `Cutout / Hole: the sketch cuts nothing of Profile: check where it is.`
+- In a pattern, how many cutouts cut nothing and where they are, by their distance from the sketch along the profile, negative backward: for example `Cutouts that cut nothing of Profile: 2 of 6. Along the profile from the sketch: 180, 240 mm.` It also says when none of them cuts.
+
+It is in the panel, in the **Cutout Warning** property and once in the Report view, and it goes away when they cut again. There is no warning while nothing closed is drawn in the sketch, nor for a cutout that cuts something: only some of its shapes, or half over an edge. A document of an earlier version opens as it was saved; its cutouts are checked when they are recomputed. No cutout changes its shape.
+
 **On a bent piece**, over one arc or over lines and arcs, cutouts go on the flat faces: the sides of its straight runs and the flat sides of its bends. Curved faces and the ends are refused, and the panel says why.
 - The sketch is cut straight in from the face, where you drew it, and must be parallel to it.
 - The pattern goes along the straight run or the bend the sketch is in, its pitch measured on the axis through the section's centroid, and each cutout turns with the bend. All the shapes of the sketch must be in that one run or bend. A cutout with its middle past the end of that run or bend is an error: the pattern does not go on into the next one.
@@ -463,7 +469,7 @@ To change the cut type, the depth or the pattern, double-click the cutout: the s
 - So it is when the section is moved, turned or mirrored on its path (its offsets, anchor or rotation): the sketch goes with the path, not with the section. Move the sketch if you did not dimension it to the outline of the face.
 - A path changed in one step for another one with the same order of straights and bends cannot be told apart: check the holes and cutouts of the piece then.
 - So it is if FreeCAD gives its face to another side of the piece, as a bevel may do at an end drawn as several lines in a row, or if its sketch goes to another straight or bend.
-- A sketch that cuts nothing of the piece is an error too.
+- A sketch that cuts nothing of the piece is an error too, not a warning as on a straight one.
 
 ### With your own sketch
 
