@@ -670,3 +670,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   KeepEnd before a pending recompute renamed it. Design: a path made from another object is told in the frame of the object it
   comes from; between two objects the points are compared both in their own frames and in the document, and when the two do not
   agree it is an error; the panel recomputes what is pending before it reads the trim.
+- L75 (B1 to B3 fixed; 50 tests on three versions, 68 more pieces turned by the worker): the frame is found through what the path
+  comes from and stops at a sketch, a Link or an attached object, which have their own; the placement of each object on the way
+  counts, so an extrusion turned on its own is not a reversed path; a Pad takes the placement of its sketch. "In the document" of
+  L74 is beside the piece, in the container of the profile. A source turned whose path is not recomputed yet is an error. Known:
+  a frame turned and the vertices of its line swapped in one recompute is an error, the document looks the same.

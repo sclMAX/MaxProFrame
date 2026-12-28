@@ -241,6 +241,9 @@ create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
   the tip is gone, or which one it is cannot be known, the trim is in error, "<profile>: the end this cut was made at is
   no longer in its path: put it back, or edit the cut and choose its end again", and keeps its last shape and `KeepEnd`
   until the path is back or `KeepEnd` is set to another value. One driven by an expression is never changed.
+  One case is not told apart: a line of a sketch deleted, the file saved and opened, and another one drawn elsewhere
+  from its other end, with neither end where it was. FreeCAD may give it the number of the deleted one, and the trim may
+  then cut the other end: check it after such a change.
 - `make_target_joint` makes any of the three, `joint` being `"Notch"`, `"End Miter"` or `"Extend Cut"`, with the
   `target` form of `make_extend_cut_profile`. The Notch and Extend / Cut Names are `<body>_Tr`.
 

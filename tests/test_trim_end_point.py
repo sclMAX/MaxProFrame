@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -17,7 +18,9 @@ from test_profile_chain import TEARDROP, line
 from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_extend_cut_profile
 from freecad.maxproframe.create_notch_tool import NotchTaskPanel, make_notch_profile
 from freecad.maxproframe.describe import describe
+from freecad.maxproframe.parametric_line import make_line_between_vertices
 from freecad.maxproframe.profile_factory import make_profile
+from freecad.maxproframe.trimmed_profile import TrimmedProfile
 
 GONE = (
     "{}: the end this cut was made at is no longer in its path: put it back, or edit the cut and choose its end again"
@@ -258,6 +261,206 @@ class TestTurnedInSpace(TipCase):
         self.assertAlmostEqual(trim.Shape.Volume, volume, delta=5e3)
 
 
+class TestAnotherFrame(TipCase):
+    """S8: the same tip or an error, also when the points of the path are told in other coordinates than before."""
+
+    def held(self, trim, low, high):
+        """In error, or from ``low`` to ``high`` along X."""
+        if trim.isValid():
+            self.runs(trim, low, high)
+
+    def tube_on(self, path):
+        (tube,) = make_profile([(path, ["Edge1"])], **SHARP)
+        self.doc.recompute()
+        return tube
+
+    def test_a_frame_turned_round_with_its_target(self):  # B1
+        """The line between two vertices of a sketch, and the wall, go round with it: nothing changes in the piece."""
+        for axis in (Z, Y):
+            for keep, left in (("End", (-200, -100)), ("Start", (-100, 200))):
+                with self.subTest(axis=tuple(axis), keep=keep):
+                    sketch = self.sketch([line(-200, 0, 200, 0)])
+                    path = make_line_between_vertices((sketch, "Vertex1"), (sketch, "Vertex2"), doc=self.doc)
+                    wall, faces = self.wall_x(100)
+                    trim = self.trim(self.tube_on(path), (wall, faces), keep=keep)
+                    turned = App.Placement(App.Vector(), App.Rotation(axis, 180))
+                    sketch.Placement = turned
+                    wall.Placement = turned.multiply(wall.Placement)
+                    self.doc.recompute()
+                    self.held(trim, *left)
+
+    def test_a_path_in_another_sketch(self):  # B2 a, b
+        """The line of a sketch that looks the other way: its points say nothing of those of the first one."""
+        for ends in ((200, 0, -200, 0), (-200, 0, 200, 0)):  # From -200 to 200 in the document, and back.
+            for keep, left in (("End", (100, 200)), ("Start", (-200, 100))):
+                with self.subTest(ends=ends, keep=keep):
+                    _, tube = self.drawn(-200, 200)
+                    trim = self.trim(tube, self.wall_x(100), keep=keep)
+                    other = self.sketch([line(*ends)])
+                    other.Placement.Rotation = App.Rotation(Z, 180)
+                    tube.Target, tube.AttachmentSupport = (other, ["Edge1"]), [(other, "Edge1")]
+                    self.doc.recompute()
+                    self.held(trim, *left)
+
+    def test_a_wire_drawn_again_from_its_other_end(self):  # B2 c
+        """As the Draft command makes it: its placement is at its first point."""
+        import Draft
+
+        points = [App.Vector(*point) for point in ((0, 0, 0), (400, 0, 0), (400, 300, 0), (0, 300, 0))]
+        for keep in ("Start", "End"):
+            with self.subTest(keep=keep):
+                wires = []
+                for places in (points, points[::-1]):
+                    wire = Draft.make_wire(places, placement=App.Placement(places[0], App.Rotation()), face=False)
+                    wire.FilletRadius = 60
+                    wires.append(wire)
+                self.doc.recompute()
+                u = self.make(wires[0], SHARP)
+                trim = self.trim(u, self.wall_x(30), keep=keep)
+                ends, names = self.leg_ends(trim), u.Target[1]
+                u.Target, u.AttachmentSupport = (wires[1], names), [(wires[1], names[0])]
+                self.doc.recompute()
+                self.assertEqual(u.getStatusString(), "Valid")
+                if trim.isValid():
+                    self.assertEqual(self.leg_ends(trim), ends)
+
+    def test_a_link_to_another_sketch(self):  # B2 d
+        """Its line has the same name, g1, and is another one."""
+        for keep, left in (("End", (100, 230)), ("Start", (-230, 100))):
+            with self.subTest(keep=keep):
+                first, second = self.sketch([line(-200, 0, 200, 0)]), self.sketch([line(230, 0, -230, 0)])
+                link = self.doc.addObject("App::Link", "Path")
+                link.LinkedObject = first
+                self.doc.recompute()
+                trim = self.trim(self.tube_on(link), self.wall_x(100), keep=keep)
+                link.LinkedObject = second
+                self.doc.recompute()
+                self.held(trim, *left)
+
+    def test_the_gap_edited_before_the_path_is_recomputed(self):  # B3
+        """Turned, or turned and undone, with the recompute still to come: the panel changes the gap, not the tip."""
+        for joint, panel_class, target, low in (
+            (make_extend_cut_profile, ExtendCutTaskPanel, "wall_x", 305),
+            (make_notch_profile, NotchTaskPanel, "post_x", 325),
+        ):
+            for undone in (False, True):
+                with self.subTest(joint=joint.__name__, undone=undone):
+                    self.doc.UndoMode = 1
+                    sketch, tube = self.drawn(0, 400)
+                    trim = self.trim(tube, getattr(self, target)(300), keep="End", joint=joint)
+                    self.doc.openTransaction("draw")
+                    sketch.delGeometry(0)
+                    sketch.addGeometry(line(400, 0, 0, 0))
+                    self.doc.commitTransaction()
+                    if undone:
+                        self.doc.recompute()
+                        self.doc.undo()
+                    panel = panel_class(edited=trim)
+                    self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+                    panel.form.sb_gap.setValue(5)
+                    panel._update_preview(force=True)
+                    self.assertTrue(panel.accept(), panel._error)
+                    self.doc.recompute()
+                    self.runs(trim, low, 400)
+
+    def made_from(self, sketch, kind):
+        """A path along the line of ``sketch``, made from it."""
+        if kind == "line":
+            return make_line_between_vertices((sketch, "Vertex1"), (sketch, "Vertex2"), doc=self.doc)
+        if kind == "binder":
+            path = self.doc.addObject("PartDesign::SubShapeBinder", "Binder")
+            path.Support = [(sketch, "Edge1")]
+        else:
+            path = self.doc.addObject("Part::Extrusion", "Extrusion")
+            path.Base, path.DirMode, path.Dir, path.LengthFwd = sketch, "Custom", Z, 10
+        self.doc.recompute()
+        return path
+
+    def test_a_path_made_from_a_sketch(self):
+        """Its frame turned round changes nothing; drawn between its points the other way, it is the path the other way."""
+        for kind in ("line", "binder", "extrusion"):
+            with self.subTest(kind):
+                sketch = self.sketch([line(-200, 0, 150, 0)])
+                path = self.made_from(sketch, kind)
+                names = [f"Edge{i}" for i, edge in enumerate(path.Shape.Edges, 1) if abs(edge.Length - 350) < 1e-6]
+                (tube,) = make_profile([(path, names[:1])], **SHARP)
+                wall, faces = self.wall_x(100)
+                trim = self.trim(tube, (wall, faces), keep="End")
+                self.runs(trim, 100, 150)
+                turned = App.Placement(X * 30, App.Rotation(Z, 180))
+                sketch.Placement, wall.Placement = turned, turned.multiply(wall.Placement)
+                self.doc.recompute()
+                self.runs(trim, -120, -70, "End")
+                if kind == "line":
+                    path.Vertex1, path.Vertex2 = path.Vertex2, path.Vertex1
+                    self.doc.recompute()
+                    self.runs(trim, -120, -70, "Start")
+
+    def test_a_path_placed_apart_from_its_sketch(self):
+        """What is made turned on its own, or only the Part of its sketch, the line outside it not told of it yet."""
+        sketch = self.sketch([line(-200, 0, 150, 0)])
+        path = self.made_from(sketch, "extrusion")
+        names = [f"Edge{i}" for i, edge in enumerate(path.Shape.Edges, 1) if abs(edge.Length - 350) < 1e-6]
+        (tube,) = make_profile([(path, names[:1])], **SHARP)
+        wall, faces = self.wall_x(100)
+        trim = self.trim(tube, (wall, faces), keep="End")
+        turned = App.Placement(X * -50, App.Rotation(Z, 180))
+        path.Placement, wall.Placement = turned, turned.multiply(wall.Placement)
+        self.doc.recompute()
+        self.runs(trim, -200, -150, "End")
+        part = self.doc.addObject("App::Part", "Part")
+        sketch = self.sketch([line(-200, 0, 200, 0)])
+        part.addObject(sketch)
+        trim = self.trim(self.tube_on(self.made_from(sketch, "line")), self.wall_x(100), keep="End")
+        part.Placement = App.Placement(App.Vector(), App.Rotation(Z, 180))
+        trim.touch()
+        self.doc.recompute()
+        self.held(trim, 100, 200)
+
+    def test_another_path_told_by_its_points(self):
+        """The same one moved or turned at once, by those of its own; one drawn again in place, by those in the document."""
+        cases = {
+            "moved": ((0, 0, 400, 0), App.Placement(X * 400, App.Rotation()), (700, 800), "End"),
+            "turned": ((0, 0, 400, 0), App.Placement(Y * 90, App.Rotation(Z, 180)), (-400, -300), "End"),
+            "in place": ((-50, 0, -450, 0), App.Placement(X * 450, App.Rotation()), (300, 400), "Start"),
+        }
+        for name, (ends, place, left, keep) in cases.items():
+            with self.subTest(name):
+                _, tube = self.drawn(0, 400)
+                wall, faces = self.wall_x(300)
+                trim = self.trim(tube, (wall, faces), keep="End")
+                other = self.sketch([line(*ends)])
+                other.Placement = place
+                tube.Target, tube.AttachmentSupport = (other, ["Edge1"]), [(other, "Edge1")]
+                if name != "in place":
+                    wall.Placement = place.multiply(wall.Placement)
+                self.doc.recompute()
+                self.runs(trim, *left, keep)
+
+    def test_the_panel_recomputes_only_what_is_pending(self):
+        """Before its transaction; Flip side then takes the other side of the piece as it is."""
+        self.doc.UndoMode = 1
+        sketch, tube = self.drawn(0, 400)
+        trim = self.trim(tube, self.wall_x(300), keep="End")
+        with mock.patch.object(TrimmedProfile, "_cut", autospec=True, side_effect=TrimmedProfile._cut) as run:
+            ExtendCutTaskPanel(edited=trim).reject()
+            run.assert_not_called()
+            sketch.delGeometry(0)
+            sketch.addGeometry(line(400, 0, 0, 0))
+            steps = self.doc.UndoCount
+            panel = ExtendCutTaskPanel(edited=trim)
+            self.addCleanup(lambda: panel._closed or panel.reject())
+            run.assert_called_once()
+        self.runs(trim, 300, 400, "Start")
+        panel._flip(panel.profiles)
+        self.assertTrue(panel.accept(), panel._error)
+        self.runs(trim, 0, 300)
+        self.assertEqual(self.doc.UndoCount, steps + 1)
+        self.doc.undo()
+        self.doc.recompute()
+        self.runs(trim, 300, 400, "Start")
+
+
 class TestStillFollowed(TipCase):
     """Rules 2 to 4: an edited path keeps the tip, by its edge or by the one that did not move."""
 
@@ -267,6 +470,7 @@ class TestStillFollowed(TipCase):
             "the other tip": ({"first": (-80, 0)}, (-80, 300)),
             "both": ({"first": (-80, 0), "last": (500, 0)}, (-80, 300)),
             "moved": ({"first": (50, 0), "last": (450, 0)}, (50, 300)),
+            "moved by its own length": ({"first": (-400, 0), "last": (0, 0)}, (-400, 300)),
         }
         for name, (ends, left) in cases.items():
             with self.subTest(name):

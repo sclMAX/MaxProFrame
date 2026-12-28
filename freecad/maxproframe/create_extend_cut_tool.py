@@ -527,6 +527,10 @@ class ExtendCutTaskPanel:
         messages = []
         if edited is not None:
             self.doc = edited.Document
+            if any("Touched" in obj.State for obj in (edited, *edited.OutListRecursive)):
+                # What is read below is that of the piece as it is now: its path may run the other way.
+                with self._gate.hold():
+                    self.doc.recompute()
             self.form.setWindowTitle(self.texts()["edit_title"])
             self.form.hint_label.setText(self.texts()["edit_hint"])
             self.form.remove_button.hide()
