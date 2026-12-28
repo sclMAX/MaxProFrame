@@ -4,9 +4,13 @@ owner: sclMAX
 sources:
   - freecad/maxproframe/**
   - ci/targets.json
+  - ci/run_tests.py
+  - ci/slow_tests.json
+  - ci/affected_tests.py
+  - ci/bump_weekly.py
   - .github/workflows/**
   - tools/build_release_branch.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -15,7 +19,8 @@ status: current
 This is the one place where MaxProFrame's terms are defined. Other documents link here instead of repeating a
 definition. Each entry gives the meaning in plain English, the code that defines it, and a link to the document that
 covers it in depth. Code paths are relative to the repository root. Terms that mean different things in different
-areas (*Clearance*, *Tip*, *Flip*, *Piece*) have one entry per meaning, and each entry names its area.
+areas (*Clearance*, *Developed length*, *Tip*, *Flip*, *Piece*) have one entry per meaning, and each entry names its
+area.
 
 ## Frame and profiles
 
@@ -26,6 +31,21 @@ is `Bottom`, `Center` or `Top`. The panel offers them as nine clickable points. 
 converted by `normalize_anchor`. Code: `freecad/maxproframe/profile.py:ANCHOR_X`, `ANCHOR_Y`,
 `freecad/maxproframe/_utils.py:normalize_anchor`, `freecad/maxproframe/alignment_widget.py:AlignmentWidget`. See
 [profiles data](features/profiles/data.md).
+
+### Bending plane
+
+The plane of the first bend of a [bent piece](#bent-piece) from end A. The section lies on it whatever the tilt of the
+sketch, while a straight profile stays upright, as FreeCAD attaches it. `BendRoll` is the turn in degrees from upright
+to that plane; a profile that needs none does not have the property. Code:
+`freecad/maxproframe/profile.py:bending_roll`, `_set_roll`. See [profiles](features/profiles/README.md#bent-pieces).
+
+### Bent piece
+
+One [profile](#profile) whose path has a bend: a single open circular arc, or a [tangent chain](#tangent-chain) of
+straight edges and arcs. The section is swept along it as one solid. Not to be confused with a
+[Folded Bar](#folded-bar), which joins several straight tubes. Some tools refuse a bent piece, or take only its
+straight ends or flat sides. Code: `freecad/maxproframe/profile_chain.py:is_bent`, `is_chain`, `bent_problem`,
+`freecad/maxproframe/profile.py:bent_path`. See [profiles](features/profiles/README.md#bent-pieces).
 
 ### Catalog family
 
@@ -51,6 +71,24 @@ by every profile of that size. Code: `freecad/maxproframe/profile.py:Profile`,
 `freecad/maxproframe/section_library.py:get_or_import_section_sketch`. See [custom profiles](custom-profiles.md) and
 [profiles data](features/profiles/data.md).
 
+### Developed length (bent piece)
+
+The length of a [bent piece](#bent-piece) laid out straight: its straights and bends on the
+[neutral axis](#neutral-axis-bent-piece), `OffsetA` and `OffsetB` included. `ProfileLength` holds it. `Length` is the
+same, unless the ends are cut at an angle (see [Tape length](#tape-length)). Compare
+[Developed length (Folded Bar)](#developed-length-folded-bar). Code:
+`freecad/maxproframe/profile.py:Profile._bent_shape`, `freecad/maxproframe/_utils.py:length_along_normal`. See
+[profiles data](features/profiles/data.md#length).
+
+### End A, end B
+
+The two ends of a profile. `OffsetA`, the `BevelA…` properties and `CuttingAngleA` belong to end A, and those with
+`B` to end B. On a path of one edge, end A is normally the last point of the edge. On a bent piece over several
+edges it is the end with the greatest x, then y, then z, whatever the order or sense of the edges. The `Start` and
+`End` of [KeepEnd](#flip-side-keepend) are other names: on a bent piece `Start` is end A, but on a straight one it
+is the first point of the path edge. Code: `freecad/maxproframe/profile_chain.py:group_edges`, `Piece`,
+`freecad/maxproframe/bent_axis.py:bent_ends`. See [profiles](features/profiles/README.md#bent-pieces).
+
 ### Family
 
 The geometry family that `Profile.execute` draws, for example `Square Hollow`, `IPE`, `V-Slot` or `Custom Profile`.
@@ -71,21 +109,38 @@ The workbench MaxProFrame was forked from. The name survives in some symbols, fo
 `MaxProFrame_RecomputeFrameForgeObjects`. Documents made with FrameForge open, but their profiles do not recompute
 in MaxProFrame (`README.md`, "Coming from FrameForge").
 
+### Neutral axis (bent piece)
+
+The line through the centroid of the section, along the path. Lengths, bend radii, the offsets of the ends, and the
+distances of holes and patterns along a bend are measured on it. It has no K-factor: compare [K-factor](#k-factor),
+which places the neutral axis inside the wall of a folded corner. Code:
+`freecad/maxproframe/profile.py:Profile._bent_shape`, `freecad/maxproframe/bent_axis.py:Stretch`. See
+[profiles](features/profiles/README.md#bent-pieces).
+
+### One piece per edge
+
+The other choice of **Curved path** in the Create Profile panel (`one_piece=False` in a script): instead of one bent
+piece, one profile per straight edge and per arc, to weld them. An arc is bent all the same. `BendEdge` keeps the path
+each one belongs to, so that the sections match at the joints. Code: `freecad/maxproframe/profile_chain.py:apart`,
+`freecad/maxproframe/profile_factory.py:make_profile`. See [profiles](features/profiles/README.md#bent-pieces).
+
 ### Path, path edge
 
-The straight edge of a sketch, wire or [parametric line](#parametric-line) that a profile is extruded along. The
-profile links it through `Target` (`App::PropertyLinkSubGlobal`). A profile without a path uses `ProfileLength`
-instead. Code: `freecad/maxproframe/profile.py:Profile`,
-`freecad/maxproframe/create_profiles_tool.py:_is_path_source`. See [profiles flows](features/profiles/flows.md).
+The edge or edges of a sketch, wire, [parametric line](#parametric-line) or solid that a profile follows: one straight
+edge, one open circular arc, or a [tangent chain](#tangent-chain). The profile links them through `Target`
+(`App::PropertyLinkSubGlobal`), from end A to end B. A profile without a path uses `ProfileLength` instead. Code:
+`freecad/maxproframe/profile.py:Profile`, `freecad/maxproframe/_utils.py:is_profile_path`,
+`freecad/maxproframe/profile_factory.py:is_path_source`. See [profiles flows](features/profiles/flows.md).
 
 ### Piece
 
-Any object that ends up as one bar in the shop: a profile, a [trim](#trim), a [cutout](#cutout), a
-[drill hole](#drill-hole), an [Interlock piece](#interlock-piece), a [Folded Bar](#folded-bar) or a
-[pattern copy](#pattern-copy). The Profile Pattern panel accepts only the first five kinds listed in
-`is_piece`. For the pattern's own `Piece` link, see [Piece (Profile Pattern)](#piece-profile-pattern). Code:
+Any object that ends up as one bar in the shop: a profile, a [trim](#trim), a [cutout](#cutout), a [drill
+hole](#drill-hole), an [Interlock piece](#interlock-piece), a [Folded Bar](#folded-bar) or a [pattern
+copy](#pattern-copy). The Profile Pattern panel accepts all of them but a pattern copy. For the pattern's own
+`Piece` link, see [Piece (Profile Pattern)](#piece-profile-pattern). Code:
 `freecad/maxproframe/create_profile_pattern_tool.py:is_piece`, `freecad/maxproframe/_utils.py:is_profile`,
-`is_trimmedbody`, `is_extrudedcutout`, `is_foldedbar`. See [output](features/output/README.md#which-objects-count-as-pieces).
+`is_trimmedbody`, `is_extrudedcutout`, `is_foldedbar`. See
+[output](features/output/README.md#which-objects-count-as-pieces).
 
 ### Piece stack
 
@@ -96,9 +151,10 @@ A piece and everything it is built on, down to its profile: each trim links the 
 ### Pre-extend
 
 The *Extend* toggle of the Create Profile panel. When it is on, both ends of the profile are extended past the path
-edge by `max(width, height)`: `OffsetA` and `OffsetB` are set to that value. When it is off, both are 0. Code:
-`freecad/maxproframe/create_profiles_tool.py:CreateProfileTaskPanel.update_profile`. See
-[profiles data](features/profiles/data.md).
+edge by `max(width, height)`: `OffsetA` and `OffsetB` are set to that value. When it is off, both are 0, as they are
+on a closed bent piece, whose ends meet. Code:
+`freecad/maxproframe/create_profiles_tool.py:CreateProfileTaskPanel.update_profile`,
+`freecad/maxproframe/profile_factory.py:build_profile`. See [profiles data](features/profiles/data.md).
 
 ### Preview
 
@@ -110,18 +166,35 @@ open "Add Profile" transaction. OK makes it grey and opaque and commits it, and 
 
 ### Profile
 
-A straight structural bar: a section extruded along a [path edge](#path-path-edge) or a manual length. It is a
-`Part::FeaturePython` with the `Profile` proxy and an attach extension. Every other feature cuts, joins, patterns or
-lists profiles. Duck-typed by `ProfileWidth`, `ProfileHeight` and `ProfileLength`. Code:
-`freecad/maxproframe/profile.py:Profile`, `freecad/maxproframe/_utils.py:is_profile`. See
-[profiles](features/profiles/README.md).
+A structural bar: a section extruded along a straight [path edge](#path-path-edge) or a manual length, or swept
+along a path with bends (a [bent piece](#bent-piece)). It is a `Part::FeaturePython` with the `Profile` proxy and an
+attach extension. Every other feature cuts, joins, patterns or lists profiles. Duck-typed by `ProfileWidth`,
+`ProfileHeight` and `ProfileLength`. Code: `freecad/maxproframe/profile.py:Profile`,
+`freecad/maxproframe/_utils.py:is_profile`. See [profiles](features/profiles/README.md).
+
+### Run (bent piece)
+
+One straight or one bend of the path of a [bent piece](#bent-piece), counted from end A. The holes of a drill hole
+and the copies of a cutout pattern stay within one run. Code: `freecad/maxproframe/profile_chain.py:Run`,
+`chain_runs`, `freecad/maxproframe/bent_axis.py:Stretch`. See [cutouts and
+holes](features/cutouts-and-holes/README.md#on-a-bent-piece).
+
+### Tangent chain
+
+Edges of one object whose ends meet within 0.01 mm (`JOIN_GAP`) and are tangent within 0.05 degrees (`JOIN_KINK`).
+With at least one arc among them, they make one [bent piece](#bent-piece); a chain of straight edges only gives one
+profile per edge. It ends at a sharp corner and where more than one edge continues it. Compare [Chain,
+segment](#chain-segment). Code: `freecad/maxproframe/profile_chain.py:group_edges`, `JOIN_GAP`, `JOIN_KINK`,
+`Split`. See [profiles](features/profiles/README.md#bent-pieces).
 
 ### Tape length
 
-The `Length` of a piece as it is measured to cut it: its longest straight side along the path direction. A section
-with no straight edge along the axis (round tube or bar) keeps its tip-to-tip extent, and a tabs or finger piece runs
-to its tips. Code: `freecad/maxproframe/_utils.py:length_along_normal`, `restore_length`. See
-[profiles data](features/profiles/data.md).
+The `Length` of a piece as it is measured to cut it: its longest straight side along the path direction. A round tube
+or bar, and a custom section with no straight side outside, keep their tip-to-tip extent, and a tabs or finger piece
+runs to its tips. A bent piece has its [developed length](#developed-length-bent-piece) or, with ends cut at an angle,
+the length of the straight bar it is bent from, measured in the same way. Code:
+`freecad/maxproframe/_utils.py:length_along_normal`, `longest_side`, `restore_length`,
+`freecad/maxproframe/profile.py:Profile.mitered`. See [profiles data](features/profiles/data.md#length).
 
 ## Cuts
 
@@ -134,10 +207,25 @@ have their own version. Code: `freecad/maxproframe/create_extend_cut_tool.py:Ext
 `freecad/maxproframe/parametric_line_panel.py:ParametricLineTaskPanel.apply_and_continue`,
 `freecad/maxproframe/create_interlock_tool.py:InterlockTaskPanel`. See [cuts flows](features/cuts/flows.md).
 
+### BentMember
+
+A [bent piece](#bent-piece) as End Miter and Extend / Cut see it: two straight bars, one along the straight run at
+each end. Each end is cut as the end of its bar, and the solid is then made again. It refuses an end that finishes
+in a bend and a closed path. Code: `freecad/maxproframe/trimmed_profile.py:BentMember`, `work_out_bent_miters`. See
+[cuts](features/cuts/README.md#bent-pieces).
+
+### BentMiters
+
+A hidden property of an End Miter or Extend / Cut of a bent piece: the planes that cut its ends, those of the trims
+under it included, as its last recompute worked them out. Code:
+`freecad/maxproframe/trimmed_profile.py:keep_bent_miters`, `bent_miters`. See
+[cuts flows](features/cuts/flows.md#recompute-of-a-cut-on-a-bent-piece).
+
 ### Cut angle
 
-The angle of each end cut of a piece, stored as text in `CuttingAngleA` (start) and `CuttingAngleB` (end). For the BOM
-and the piece table it is read from the finished solid. Code: `freecad/maxproframe/cut_ends.py:cut_ends`,
+The angle of each end cut of a piece, stored as text in `CuttingAngleA` ([end A](#end-a-end-b)) and `CuttingAngleB`
+(end B). For the BOM and the piece table it is read from the finished solid or, for a bent piece, from the straight
+bar it is bent from. Code: `freecad/maxproframe/cut_ends.py:cut_ends`,
 `freecad/maxproframe/trimmed_profile.py:TrimmedProfile`. See [cuts data](features/cuts/data.md#cut-angles).
 
 ### End Miter
@@ -165,10 +253,13 @@ with an optional [trim gap](#trim-gap). Created as `<Name>_Tr`. Code:
 
 ### Flip side, KeepEnd
 
-`KeepEnd` chooses which piece stays when the target crosses the profile: `Auto`, or the piece that reaches `Start` or
-`End`. *Flip side* in the Extend / Cut panel switches it to the other end, or back to `Auto` when that is the piece Auto
-keeps. Code: `freecad/maxproframe/trimmed_profile.py:KEEP_ENDS`, `TrimmedProfile.add_keep_end`,
-`freecad/maxproframe/create_extend_cut_tool.py:ExtendCutTaskPanel._flip`. See [cuts states](features/cuts/states.md#keepend).
+`KeepEnd` chooses which piece stays when the target crosses the profile: `Auto`, or the piece that reaches `Start`
+or `End`. *Flip side* in the Extend / Cut and Notch panels switches it to the other end, or back to `Auto` when that
+is the piece Auto keeps. When the [side is not clear](#side-not-clear), and while a trim of a bent piece is edited,
+it goes between `Start` and `End`. A new Extend / Cut of a bent piece normally holds a fixed end instead of `Auto`.
+Code: `freecad/maxproframe/trimmed_profile.py:KEEP_ENDS`, `TrimmedProfile.add_keep_end`,
+`freecad/maxproframe/create_extend_cut_tool.py:ExtendCutTaskPanel._flip`. See [cuts
+states](features/cuts/states.md#keepend).
 
 ### Lost element
 
@@ -198,6 +289,21 @@ The straight path edge with each end moved to where the piece's shape really end
 whose ends an earlier trim moved. Code: `freecad/maxproframe/miter_geometry.py:real_stretch`. See
 [cuts](features/cuts/README.md).
 
+### Side asked again
+
+The error of an Extend / Cut whose path was bent and is now straight, or the other way round: `Start` and `End` may
+name other ends now, so the user must confirm the side it keeps. The hidden property `CutPath` holds the kind of
+path (`Bent` or `Straight`) the side was last chosen on. Code: `freecad/maxproframe/trimmed_profile.py:asks_side`,
+`confirm_side`, `CUT_PATH`. See [cuts states](features/cuts/states.md#side-asked-again).
+
+### Side not clear
+
+The error of an Extend / Cut of a straight piece against a whole profile when `KeepEnd` is `Auto` and the piece kept
+would go through the target. Flip side chooses the side. Code:
+`freecad/maxproframe/trimmed_profile.py:TrimmedProfile.auto_goes_through`,
+`freecad/maxproframe/create_extend_cut_tool.py:ExtendCutTaskPanel._auto_unclear`. See
+[cuts states](features/cuts/states.md#keepend).
+
 ### Skipped point
 
 A point where three or more End Miter members meet. It is not mitered, and the panel marks it. Code:
@@ -205,9 +311,11 @@ A point where three or more End Miter members meet. It is not mitered, and the p
 
 ### Target, TrimmingBoundary
 
-What a trim cuts against: a planar face or a whole profile for Extend / Cut, a profile for Notch, the partner profile
-for End Miter. It is stored in `TrimmingBoundary` (`App::PropertyLinkSubList`). The piece being cut is `TrimmedBody`.
-Code: `freecad/maxproframe/trimmed_profile.py:TrimmedProfile`. See [cuts data](features/cuts/data.md).
+What a trim cuts against: a planar face or a whole profile for Extend / Cut, a profile for Notch, one or more
+partner profiles for End Miter. Only End Miter takes a bent one. It is stored in `TrimmingBoundary`
+(`App::PropertyLinkSubList`). The piece being cut is `TrimmedBody`. Code:
+`freecad/maxproframe/trimmed_profile.py:TrimmedProfile`, `freecad/maxproframe/profile_chain.py:miter_problem`. See
+[cuts data](features/cuts/data.md).
 
 ### Trim
 
@@ -222,6 +330,14 @@ recomputes when that piece or its target changes. `TrimmedProfileType` is `Notch
 the clearance left all round the target profile. Code: `freecad/maxproframe/trimmed_profile.py:TrimmedProfile`. See
 [cuts data](features/cuts/data.md).
 
+### Whole end
+
+A beveled end that a trim extends without leaving a slot where the bevel was: the end is first cut square, then
+extended. The hidden property `WholeEnds` is on in new trims of straight pieces; trims saved without it keep the slot
+until their panel changes them. An extended end of a bent piece is always whole. Code:
+`freecad/maxproframe/trimmed_profile.py:TrimmedProfile._whole_end`, `leave_ends_whole`, `WHOLE_ENDS`. See
+[cuts flows](features/cuts/flows.md#beveled-end-that-is-extended).
+
 ## Cutouts and holes
 
 ### Base piece
@@ -233,9 +349,12 @@ cutout or drill hole, or a tube of a Folded Bar. Any `Part::FeaturePython` with 
 
 ### Cut type
 
-`CutType`: `Through All`, `Distance` (depth `ExtrusionLength`) or `One wall`. A new cutout starts at `Through All`
-and a new drill hole at `One wall`. Code: `freecad/maxproframe/extruded_cutout.py:CUT_TYPES`, `cut_tools`,
-`freecad/maxproframe/drill_hole.py:DEFAULT_CUT_TYPE`. See [cutouts states](features/cutouts-and-holes/states.md#cuttype).
+`CutType`: `Through All`, `Distance` (depth `ExtrusionLength`) or `One wall`. A cutout made from your own sketch
+starts at `Through All`; a [guided cutout](#guided-cutout) and a drill hole start at `One wall`. On a bent piece
+`Through All` stops at the far side of the section. Code: `freecad/maxproframe/extruded_cutout.py:CUT_TYPES`,
+`cut_tools`, `bent_depth`, `freecad/maxproframe/create_extruded_cutout_tool.py:GUIDED_CUT_TYPE`,
+`freecad/maxproframe/drill_hole.py:DEFAULT_CUT_TYPE`. See [cutouts
+states](features/cutouts-and-holes/states.md#cuttype).
 
 ### Cutout
 
@@ -263,6 +382,13 @@ from a [reference marker](#reference-marker). It subclasses `ExtrudedCutout`, so
 treat it as a cutout. Code: `freecad/maxproframe/drill_hole.py:DrillHole`, `make_drill_hole`. See
 [cutouts flows](features/cutouts-and-holes/flows.md#drill-holes-with-a-pattern).
 
+### Flat side
+
+A face of a bent piece that takes holes and cutouts: a flat side of a straight run, or a flat side of a bend that is
+square to the axis of the bend. Curved faces and faces across the piece, such as its ends, are refused. Code:
+`freecad/maxproframe/bent_axis.py:bent_side`, `bent_face_problem`, `BentAxis.locate_face`. See
+[cutouts and holes](features/cutouts-and-holes/README.md#on-a-bent-piece).
+
 ### Guided cutout
 
 The three-step way to create a cutout: pick a face, draw in the sketch the tool opens on it (the face outline is
@@ -272,10 +398,12 @@ already there as external geometry), then set the depth in a panel that opens wh
 
 ### Hole pattern
 
-The grid of a drill hole: a count and a pitch on each side of the first hole, along and across the profile
-(`AlongBackward`, `AlongForward`, `AcrossBackward`, `AcrossForward`). There are at most `MAX_HOLES` (1000) holes.
-Code: `freecad/maxproframe/drill_hole.py:PATTERN_SIDES`, `pattern_positions`. See
-[cutouts data](features/cutouts-and-holes/data.md).
+The grid of a drill hole: a count and a pitch on each side of the point the offsets give, along and across the
+profile (`AlongBackward`, `AlongForward`, `AcrossBackward`, `AcrossForward`). `HoleAtPoint` tells whether the point
+has a hole too. There are at most `MAX_HOLES` (1000) holes. On a bent piece the grid follows the
+[run](#run-bent-piece) of its face, and a hole past the end of that run is an error. Code:
+`freecad/maxproframe/drill_hole.py:PATTERN_SIDES`, `pattern_positions`. See [cutouts
+data](features/cutouts-and-holes/data.md).
 
 ### Measured piece
 
@@ -285,8 +413,10 @@ fingers), otherwise the trimmed profile it cuts, otherwise the profile. Code:
 
 ### Offset along, offset across
 
-`OffsetAlong` and `OffsetAcross`: the distances from the reference point to the first hole, along and across the
-profile. With `CenterAlong` or `CenterAcross` set, the distance is measured from the middle of the face. Code:
+`OffsetAlong` and `OffsetAcross`: the distances from the reference point to the point the
+[hole pattern](#hole-pattern) starts from, along and across the profile. With `CenterAlong` or `CenterAcross` set, the
+distance is measured from the middle of the face. On a bent piece, along is measured on the
+[neutral axis](#neutral-axis-bent-piece), and the middle is that of the run. Code:
 `freecad/maxproframe/drill_hole.py:DrillHole`, `_add_center_properties`. See
 [cutouts states](features/cutouts-and-holes/states.md#drill-hole-reference).
 
@@ -297,18 +427,29 @@ so a hole over a perpendicular wall does not run through the profile. Code:
 `freecad/maxproframe/extruded_cutout.py:one_wall_depth`, `wall_thickness`. See
 [cutouts states](features/cutouts-and-holes/states.md#cuttype).
 
+### Place on a bent piece
+
+Where a hole or cutout was put on a bent piece, kept in the hidden property `PathRuns`: the straights and bends of the
+path and, for a cutout, also how the section sits on the path, the side of its face and the run of its sketch. When
+the piece no longer matches, the object is in error until the user places it again. Code:
+`freecad/maxproframe/extruded_cutout.py:keep_runs`, `runs_changed`, `section_moved`, `side_changed`. See
+[cutouts states](features/cutouts-and-holes/states.md#place-on-a-bent-piece).
+
 ### Reference marker
 
 One of the clickable points the Drill Hole panel draws on the picked face: its corners, the middles of its straight
-edges and its centre. A four-sided face has nine. The filled marker is the point the offsets are measured from.
-Code: `freecad/maxproframe/create_drill_hole_tool.py:DrillHoleTaskPanel._markers`, `marker_at`. See
-[cutouts states](features/cutouts-and-holes/states.md#reference-marker).
+edges and its centre. A four-sided face has nine. On a bent piece they are those of one [run](#run-bent-piece) of
+the face. The filled marker is the point the offsets are measured from. Code:
+`freecad/maxproframe/create_drill_hole_tool.py:DrillHoleTaskPanel._markers`, `marker_at`. See [cutouts
+states](features/cutouts-and-holes/states.md#reference-marker).
 
 ### Reference snapshot
 
 A drill hole's hidden record of its reference, local to the profile: `ReferencePoint`, `ReferenceNormal`,
-`ReferenceName`, `ReferenceAnchor` and `ReferenceSide`. It lets the hole find its vertex and face again after
-FreeCAD renames them. Code: `freecad/maxproframe/drill_hole.py:DrillHole`, `_resolve_vertex`, `_resolve_face`. See
+`ReferenceName`, `ReferenceAnchor` and `ReferenceSide`. On a bent piece it is local to a run, and `ReferenceRun` tells
+which one. It lets the hole find its vertex and face again after FreeCAD renames them; the hole then links them by
+their new names. Code: `freecad/maxproframe/drill_hole.py:DrillHole`, `_resolve_vertex`, `_resolve_face`,
+`DrillHole._keep_names`. See
 [cutouts states](features/cutouts-and-holes/states.md#drill-hole-reference).
 
 ### Reference warning
@@ -406,7 +547,7 @@ with its own checks. Code: `freecad/maxproframe/interlock_geometry.py:KINDS`, `F
 
 ### Tab length
 
-`length` of a Tabs Interlock: how far the tab goes across the rail wall, measured from the rail's outer face. 0 means
+`Length` of a Tabs Interlock: how far the tab goes across the rail wall, measured from the rail's outer face. 0 means
 *Automatic*, the rail wall thickness, so the tab ends flush with the inside face. Code:
 `freecad/maxproframe/interlock_geometry.py:TabSettings`. See [joints data](features/joints/data.md).
 
@@ -439,7 +580,8 @@ docstring, `allowance`). See [folded bars](features/folded-bars/README.md#how-a-
 ### Chain, segment
 
 The ordered tubes of a Folded Bar (`Chain.segments`) and the corners between them (`Chain.corners`). A closed chain
-stays open at one corner. Each `Segment` records its profile and its current [tip](#tip-folded-bar). Code:
+stays open at one corner. Each `Segment` records its profile and its current [tip](#tip-folded-bar). Compare
+[Tangent chain](#tangent-chain), the edges of one bent piece. Code:
 `freecad/maxproframe/folded_chain.py:build_chain`, `Chain`, `Segment`, `ChainError`. See
 [folded bars states](features/folded-bars/states.md#chain-open-bar-and-closed-frame).
 
@@ -452,15 +594,17 @@ arcs. It also opens the step faces. Code: `freecad/maxproframe/unfolded_geometry
 ### Cut at a fold
 
 An End Miter, Extend / Cut or Notch between the two tubes of one folded corner. It would remove what the fold keeps.
-Extend / Cut refuses it, and the bar finds it with `cuts_at_folds`. Code:
-`freecad/maxproframe/folded_chain.py:cuts_at_folds`, `freecad/maxproframe/create_extend_cut_tool.py:fold_problem`. See
-[folded bars states](features/folded-bars/states.md).
+Only the Folded Bar, Extend / Cut and Notch panels refuse it: End Miter, the script functions and the recompute of the
+bar do not check it. Code: `freecad/maxproframe/folded_chain.py:cuts_at_folds`,
+`freecad/maxproframe/create_extend_cut_tool.py:fold_problem`. See
+[folded bars states](features/folded-bars/states.md#findings).
 
-### Developed length
+### Developed length (Folded Bar)
 
 `DevelopedLength`: the length of the bar's straight unfold. The BOM and the cut list use it as the length of the
-Folded Bar. Code: `freecad/maxproframe/folded_bar.py:FoldedBar`, `warn_if_longer_than_stock`. See
-[folded bars data](features/folded-bars/data.md).
+Folded Bar. Compare [Developed length (bent piece)](#developed-length-bent-piece). Code:
+`freecad/maxproframe/folded_bar.py:FoldedBar`, `warn_if_longer_than_stock`. See [folded bars
+data](features/folded-bars/data.md).
 
 ### Extend a folded bar
 
@@ -561,7 +705,7 @@ See [folded bars flows](features/folded-bars/flows.md#unfold-a-bar).
 The cut in the walls that are not bent at a corner. Its flanks meet when the corner folds. Code:
 `freecad/maxproframe/unfolded_geometry.py:unfold`. See [folded bars](features/folded-bars/README.md#how-a-corner-folds).
 
-## Profile pattern
+## Profile patterns
 
 ### Between faces
 
@@ -591,10 +735,10 @@ branches, the shown end is taken. Patterns and Folded Bars link it. Code:
 
 ### NewestPieceObserver
 
-The [PieceFollower](#piecefollower) that relinks every pattern's copies to the newest piece before a recompute. After
-Undo or Redo it also remembers the elements again and shows the newest piece. Code:
-`freecad/maxproframe/profile_pattern.py:NewestPieceObserver`, `follow_newest_pieces`. See
-[recompute and observers](features/recompute-and-observers/README.md).
+The [PieceFollower](#piecefollower) that relinks every pattern's copies to the newest piece at the next recompute.
+After Undo or Redo it also remembers the elements again and shows the newest piece. Code:
+`freecad/maxproframe/profile_pattern.py:NewestPieceObserver`, `follow_newest_pieces`. See [recompute and
+observers](features/recompute-and-observers/README.md).
 
 ### Pattern copy
 
@@ -627,7 +771,7 @@ FreeCAD lose or reassign their names, the pattern finds them again. The record i
 `Sense` in Count and pitch mode: `Edge sense`, `Inverted` (against the edge) or `Symmetric` (`Count` on each side).
 Code: `freecad/maxproframe/profile_pattern.py:SENSES`. See [pattern states](features/profile-pattern/states.md#mode-and-sense).
 
-## Parametric line
+## Parametric lines
 
 ### Direction
 
@@ -636,18 +780,18 @@ Code: `freecad/maxproframe/profile_pattern.py:SENSES`. See [pattern states](feat
 `freecad/maxproframe/parametric_line.py:DIRECTIONS`, `AXES`, `PLANES`. See
 [parametric line states](features/parametric-line/states.md#direction-mode).
 
+### Drag anchor
+
+The start of the newest line in the panel, where the plane squares are drawn and the drag starts. There is none until
+a line exists. Code: `freecad/maxproframe/parametric_line_panel.py:ParametricLineTaskPanel.drag_anchor`. See
+[parametric line flows](features/parametric-line/flows.md#drag-to-set-direction-and-length).
+
 ### Drag, plane squares
 
 In the panel, the global XY, XZ and YZ planes are drawn as squares at the start of the newest line. A click on one
 (or `P`) starts a drag in that plane. The angle snaps every 15° and the length to 10 mm (1 mm with Shift). Code:
 `freecad/maxproframe/parametric_line_drag.py:ViewDrag`, `snapped_direction`. See
 [parametric line states](features/parametric-line/states.md#drag-interaction-create-panel-only).
-
-### Drag anchor
-
-The start of the newest line in the panel, where the plane squares are drawn and the drag starts. There is none until
-a line exists. Code: `freecad/maxproframe/parametric_line_panel.py:ParametricLineTaskPanel.drag_anchor`. See
-[parametric line flows](features/parametric-line/flows.md#drag-to-set-direction-and-length).
 
 ### Edge-on plane
 
@@ -672,9 +816,11 @@ one vertex along a direction for a length, and its ends follow the vertices it l
 
 ### Asset provenance
 
-The `FF_Provenance` (library root), `FF_AssetId`, `FF_ObjectName` and `FF_AssetPath` properties that tag a section
-sketch imported into a project document, so the same asset is found again. Code:
-`freecad/maxproframe/section_library.py:get_or_import_section_sketch`. See [libraries data](features/libraries/data.md).
+The `FF_Provenance`, `FF_AssetId`, `FF_ObjectName` and `FF_AssetPath` properties that tag a section sketch imported
+into a project document, so the same asset is found again. `FF_Provenance` is `sha256:` and the hash of the library's
+folder path, never the path; documents saved up to v1.17.1 hold the path, which is still recognised. Code:
+`freecad/maxproframe/section_library.py:get_or_import_section_sketch`, `provenance_of`, `provenance_matches`. See
+[libraries data](features/libraries/data.md#section-imported-into-a-project-document).
 
 ### Canonical family
 
@@ -704,8 +850,9 @@ never creates one. Code: `freecad/maxproframe/library_manager.py:LibraryManager.
 
 ### Library registry
 
-`<user_dir>/.registry/folders.json`: the list of registered folder library paths. A corrupt file raises an error
-instead of being read as empty. Code: `freecad/maxproframe/library_manager.py:LibraryManager._load_registry`,
+`<user_dir>/.registry/folders.json`: the list of registered folder library paths. When it cannot be read, anything
+that writes a library raises an error; listing goes on without the folder libraries, says why and leaves the file as
+it is. Code: `freecad/maxproframe/library_manager.py:LibraryManager._load_registry`, `_read_registry`,
 `_save_registry`. See [libraries data](features/libraries/data.md).
 
 ### Library ZIP
@@ -715,6 +862,34 @@ The exchange format of a folder library: `library.json` plus exactly the declare
 `freecad/maxproframe/library_archive.py:export_library_zip`, `import_library_zip`. See [library ZIP](library-zip.md)
 and [libraries data](features/libraries/data.md#library-zip).
 
+### Name key
+
+The form in which library names are compared: normalized (NFKC), without invisible characters or outer spaces, and
+case-folded. Two names with the same key are the same name. Code:
+`freecad/maxproframe/library_manager.py:library_name_key`. See [libraries data](features/libraries/data.md).
+
+### Qualified name
+
+`<name> (<folder name>)`: how a folder library is listed when another library already has its [name key](#name-key).
+It is numbered if that is taken too. It is not written to the library's own file. Code:
+`freecad/maxproframe/library_manager.py:LibraryManager._qualified_name`, `_library_listing`. See [libraries
+data](features/libraries/data.md).
+
+### Refused asset, unreadable asset
+
+The two ways a section asset fails its [guard](#section-asset-guard). *Refused* (`SectionAssetRefused`): its content
+is not allowed, so it must not be opened. *Unreadable* (`SectionAssetUnreadable`): the file could not be read
+(missing, permissions, disk), which says nothing about its content. Code:
+`freecad/maxproframe/section_asset_guard.py:SectionAssetRefused`, `SectionAssetUnreadable`. See
+[libraries](features/libraries/README.md#where-untrusted-input-is-validated).
+
+### Repacked copy
+
+The temporary file FreeCAD opens in place of a section asset: only `Document.xml` and the members it names, written
+after the [guard](#section-asset-guard) accepts the asset, and deleted after use. Code:
+`freecad/maxproframe/section_asset_guard.py:repacked_section_asset`, `repack_section_asset`. See
+[threat model](security/threat-model.md).
+
 ### Section asset
 
 The file `sections/sec_<32 hex>.FCStd` in a folder library that holds the autonomous sketch of one Custom Profile
@@ -722,6 +897,14 @@ size. It is published once and never rewritten in place. Code:
 `freecad/maxproframe/section_capture.py:save_section_asset`,
 `freecad/maxproframe/section_library.py:resolve_and_validate_asset_path`. See
 [libraries states](features/libraries/states.md#section-asset-file).
+
+### Section asset guard
+
+The check of a section asset before FreeCAD opens it, made without FreeCAD: archive limits, sketches as the only
+objects, no Python objects and no links to other documents. Code:
+`freecad/maxproframe/section_asset_guard.py:read_section_asset`. See
+[libraries](features/libraries/README.md#where-untrusted-input-is-validated) and
+[threat model](security/threat-model.md).
 
 ### Section edit session
 
@@ -761,11 +944,19 @@ example a laser-cut part). It counts as a link in IDs and the BOM. Code: `freeca
 One cutting plan in the Cut List, shared by all stock bars whose grouped pieces are the same. Code:
 `freecad/maxproframe/create_bom.py:identical_bars`, `make_cut_list`. See [output data](features/output/data.md).
 
+### Bends column
+
+The last column of the BOM, the Cut List and the Piece Table, only when a listed piece is bent: `R<radius> <angle>°`
+for each bend from end A to end B, with the radius on the [neutral axis](#neutral-axis-bent-piece). Code:
+`freecad/maxproframe/create_bom.py:bends_text`, `write_bends`. See [output
+data](features/output/data.md#bends-column).
+
 ### BOM
 
-The *Bill of Materials* spreadsheet: one row per group of pieces with ID, family, size, length, both cut angles,
-Ends, Drill/Cutout, quantity, material, weight and unit price. Code: `freecad/maxproframe/create_bom.py:make_bom`, `traverse_assembly`. See
-[output flows](features/output/flows.md#bom-and-cut-list).
+The *Bill of Materials* spreadsheet: one row per piece, or per group of them, with ID, family, size, length, both cut
+angles, Ends, Drill/Cutout, quantity, material, weight and unit price, and the [bends](#bends-column) when a piece is
+bent. Links can be listed in a second section. Code: `freecad/maxproframe/create_bom.py:make_bom`,
+`traverse_assembly`. See [output flows](features/output/flows.md#bom-and-cut-list).
 
 ### Count suffix
 
@@ -782,21 +973,31 @@ The spreadsheet of pieces packed into [stock bars](#stock-bar-stock-length-best-
 ### Identical pieces
 
 Pieces that get the same ID when that option is set: the same material, family and size, and finished solids with
-the same measures (faces, volume, area, moments) wherever they are placed. Only pieces without a solid are compared by
-length (a Folded Bar by developed length). Code: `freecad/maxproframe/populate_ids.py:group_identical_profiles`,
-`shape_measures`. See [output flows](features/output/flows.md#populate-ids).
+the same measures (faces, volume, area, moments) wherever they are placed. Bent pieces are compared by their bends and
+by what their holes and cutouts take off, so a left-hand and a right-hand one differ. Only pieces without a solid are
+compared by length (a Folded Bar by developed length). A [piece in error](#piece-in-error) equals no other. Code:
+`freecad/maxproframe/populate_ids.py:group_identical_profiles`, `shape_measures`, `same_bends`, `same_cuts`. See
+[output data](features/output/data.md#identical-pieces).
 
 ### Kerf
 
 The saw blade width added to each piece when it is packed into a stock bar (`cut_size` = length + kerf). The default
-is 1.0 (`Kerf` preference). Code: `freecad/maxproframe/best_fit.py:CutPart`,
+is 1.0 mm. The panel keeps the last value used (`Kerf` preference); a script passes its own `kerf`. Code:
+`freecad/maxproframe/best_fit.py:CutPart`, `freecad/maxproframe/create_bom.py:make_bom_from_objects`,
 `freecad/maxproframe/create_bom_tool.py:CreateBOMTaskPanel`. See [config](operations/config.md#output).
 
 ### Legend marks
 
 The symbols explained under *Legend* in the BOM and Cut List sheets, for example `<` (the face the angle is seen on),
-`+` (compound cut), the [Ends symbols](#ends-symbol), `@`, `P` and `*`. Code:
-`freecad/maxproframe/create_bom.py:LEGEND`, `write_legend`. See [output data](features/output/data.md).
+`+` (compound cut), the [Ends symbols](#ends-symbol), `@`, `P`, `*` and `?`, and `R` (a bend) when a piece is bent.
+Code: `freecad/maxproframe/create_bom.py:LEGEND`, `BENDS_LEGEND`, `write_legend`. See
+[output data](features/output/data.md).
+
+### Lost link
+
+An `App::Link` that shows nothing: what it linked was deleted, or its file was not found. The Report view names it,
+and Populate IDs and the lists go on. Code: `freecad/maxproframe/populate_ids.py:is_lost_link`, `warn_lost_link`.
+See [output](features/output/README.md#which-objects-count-as-pieces).
 
 ### MaxProFrame balloon
 
@@ -806,9 +1007,10 @@ Code: `freecad/maxproframe/create_edit_balloons_tool.py:create_balloon`, `is_max
 
 ### Numbering scheme
 
-What Populate IDs numbers again: `fill_selection`, `fill_document`, `continue_document` or `start_at`. Code:
-`freecad/maxproframe/populate_ids_tool.py:PopulateIDsTaskPanel`, `freecad/maxproframe/populate_ids.py:populate_ids`,
-`IdGenerator`. See [output flows](features/output/flows.md#populate-ids).
+How Populate IDs chooses the next free ID: `fill_selection` and `fill_document` fill the gaps, in the selection or
+in the whole document, `continue_document` goes on after the last ID, and `start_at` starts at a given number or
+letter. Code: `freecad/maxproframe/populate_ids.py:NUMBERING_SCHEMES`, `populate_ids`, `IdGenerator`. See [output
+flows](features/output/flows.md#populate-ids).
 
 ### Numbering type
 
@@ -823,17 +1025,27 @@ cutouts and pattern copies take the ID of their profile or piece. Code:
 `freecad/maxproframe/populate_ids.py:populate_ids`, `set_profile_pid`, `freecad/maxproframe/profile.py:Profile`. See
 [output states](features/output/states.md#piece-id-pid).
 
+### Piece in error
+
+A piece whose recompute failed, or that is made from one, or that lost its path, target, sketch or section. It is
+still numbered and listed, with the values of its last valid recompute or 0, and the Report view names it with the
+reason. Code: `freecad/maxproframe/populate_ids.py:PieceInError`, `bent_shape`, `warn_if_in_error`. See
+[output](features/output/README.md#which-objects-count-as-pieces).
+
 ### Piece Table
 
-A spreadsheet with one row per ID (ID, piece, count, length, cut angles) for the pieces shown in one or more TechDraw
-views, placed on the page. Running it again on the same views refreshes it. Code:
+A spreadsheet with one row per ID (ID, piece, count, length, cut angles, and the [bends](#bends-column) when a piece
+is bent) for the pieces shown in one or more TechDraw views, placed on the page. Running it again on the same views
+refreshes it and keeps the cells the user added (see [Written list](#written-list)). Code:
 `freecad/maxproframe/piece_table.py:table_rows`, `write_table`,
-`freecad/maxproframe/create_piece_table_tool.py:create_piece_table`. See [output states](features/output/states.md#piece-table).
+`freecad/maxproframe/create_piece_table_tool.py:create_piece_table`. See [output
+states](features/output/states.md#piece-table).
 
 ### Source (of a piece)
 
 The profile that holds a piece's ID: the profile under a trim or cutout, or a profile itself. A pattern copy has the
-source of the piece it copies. Code: `freecad/maxproframe/populate_ids.py:profile_source`. See
+source of the piece it copies. When the profile was deleted, the last trim or cutout left under the piece holds the
+ID. Code: `freecad/maxproframe/populate_ids.py:profile_source`, `lost_base`. See
 [output](features/output/README.md).
 
 ### Stock bar, stock length, best fit decreasing
@@ -841,6 +1053,13 @@ source of the piece it copies. Code: `freecad/maxproframe/populate_ids.py:profil
 The Cut List packs pieces into bars of the stock length (`Stock Length`, default 6000). Pieces are taken longest first
 (length + kerf), and each goes into the open bar it leaves the least room in, or into a new bar. Code:
 `freecad/maxproframe/best_fit.py:best_fit_decreasing`, `Stock`. See [output flows](features/output/flows.md#bom-and-cut-list).
+
+### Written list
+
+The hidden property `WrittenList` of a BOM, Cut List or Piece Table sheet: the cells as MaxProFrame wrote them. The
+next run replaces that list only while it is unchanged and nothing the user wrote is in the way. Otherwise the sheet
+stays as it is and the list goes to a new one, with a warning. Code: `freecad/maxproframe/create_bom.py:write_list`,
+`why_not_replaced`. See [output data](features/output/data.md#how-a-list-is-written).
 
 ## Runtime: recompute and observers
 
@@ -859,10 +1078,27 @@ the queued work. Code: `freecad/maxproframe/recompute_gate.py:RecomputeGate.defe
 
 ### Document mark
 
-A [PieceFollower](#piecefollower)'s note that a document must be followed before its next recompute. It is set when
-piece links change, an object is removed or restored, Undo or Redo runs, or a piece is shown or hidden. Code:
-`freecad/maxproframe/observers.py:PieceFollower.wait`, `slotBeforeRecomputeDocument`. See
+A [PieceFollower](#piecefollower)'s note that a document must be followed at its next recompute. It is set when a
+Folded Bar or a pattern is made or opened, piece links change, an object is removed or restored, Undo or Redo runs,
+or a piece is shown or hidden. A follow that fails leaves the mark. Code:
+`freecad/maxproframe/observers.py:PieceFollower.wait`, `slotBeforeRecomputeDocument`, `slotRecomputedObject`. See
+[recompute
+states](features/recompute-and-observers/states.md#piecefollower-document-mark-per-follower-per-document).
+
+### Follow at the first object
+
+How a [PieceFollower](#piecefollower) works on FreeCAD 1.1.4 without the GUI, which does not announce that a recompute
+starts: it follows once the recompute has computed its first object. A bar or pattern computed before that is computed
+once more at the end. Code: `freecad/maxproframe/observers.py:PieceFollower.slotRecomputedObject`,
+`_recompute_touched_followers`. See
 [recompute states](features/recompute-and-observers/states.md#piecefollower-document-mark-per-follower-per-document).
+
+### Message helpers
+
+The shared functions of `error_messages.py` that word the errors of pieces and show them in a panel: colored, scrolled
+into sight, or as a FreeCAD notification when no panel is open. Code:
+`freecad/maxproframe/error_messages.py:failures`, `show_failures`, `tell`, `bring_into_sight`. See
+[recompute and observers](features/recompute-and-observers/README.md#message-helpers).
 
 ### Observer key
 
@@ -882,8 +1118,9 @@ selection observer, `_RecomputeEnd` and `_DepthAfterSketch`. Code:
 
 ### PieceFollower
 
-The base document observer that has an object follow the newest piece built on its piece: `follow(doc)` runs before
-the next recompute of a [marked](#document-mark) document. Code: `freecad/maxproframe/observers.py:PieceFollower`. See
+The base document observer that has an object follow the newest piece built on its piece: `follow(doc)` runs once in
+the next recompute of a [marked](#document-mark) document, before it starts or, on FreeCAD 1.1.4 without the GUI,
+[at its first object](#follow-at-the-first-object). Code: `freecad/maxproframe/observers.py:PieceFollower`. See
 [recompute and observers](features/recompute-and-observers/README.md).
 
 ### Pinned widget
@@ -903,8 +1140,18 @@ Extend / Cut, Notch and Drill Hole use it. Code: `freecad/maxproframe/recompute_
 ### Recompute MaxProFrame objects
 
 The command `MaxProFrame_RecomputeFrameForgeObjects` (`M, R`). It recomputes every profile, trim, cutout and drill
-hole of the active document, dependencies first. Code: `freecad/maxproframe/utilities.py:RecomputeFrameForgeObjectsCommand`.
-See [recompute flows](features/recompute-and-observers/flows.md#recompute-maxproframe-objects-command).
+hole of the active document, dependencies first. Folded Bars, patterns, Interlocks and parametric lines are left
+out. A script calls `recompute_frame_objects`. Code:
+`freecad/maxproframe/utilities.py:RecomputeFrameForgeObjectsCommand`,
+`freecad/maxproframe/_utils.py:recompute_frame_objects`. See [recompute
+flows](features/recompute-and-observers/flows.md#recompute-maxproframe-objects-command).
+
+### Replaced piece
+
+A piece that is hidden because another object stands for it: a trim, cutout, drill hole or Interlock piece made from
+it, or a Folded Bar that folds it. Code: `freecad/maxproframe/view_restore.py:replaced`,
+`freecad/maxproframe/_utils.py:hide`. See [recompute
+states](features/recompute-and-observers/states.md#view-of-an-object-opened-in-the-gui).
 
 ### Teardown observer
 
@@ -912,7 +1159,38 @@ The observer added after all the others. When the last open document closes, it 
 event loop). Code: `freecad/maxproframe/observers.py:Teardown`. See
 [recompute states](features/recompute-and-observers/states.md#teardown-observer).
 
+### View restore
+
+What gives an object saved without the GUI its MaxProFrame [view provider](#viewprovider) when the document opens in
+the GUI, and shows or hides it as the file saves it; a [replaced piece](#replaced-piece) is always hidden. An object
+that has its view provider is left as it is. Code: `freecad/maxproframe/view_restore.py:restore_view`,
+`saved_visibility`. See [recompute
+states](features/recompute-and-observers/states.md#view-of-an-object-opened-in-the-gui).
+
+## Scripting and agents
+
+### Agent adapter, AGENT_API
+
+`agent_tools.py`: the module through which MaxFCAgent, a separate project, offers MaxProFrame to AI agents. It turns
+plain data into calls of the [factories](#factory). `AGENT_API` is the version of that interface (1), and `TOOLS`
+lists the six tools. Code: `freecad/maxproframe/agent_tools.py:AGENT_API`, `TOOLS`, `SKILL`. See
+[scripting](scripting.md#agents-maxfcagent).
+
+### Factory
+
+A public Python function that makes what a command makes, from explicit inputs instead of the selection and a panel,
+with or without the GUI: `make_profile`, `make_end_miter_profile`, `make_drill_hole` and others. It raises
+`ValueError` for a wrong input and opens no transaction; most do not recompute. Code: for example
+`freecad/maxproframe/profile_factory.py:make_profile`, `freecad/maxproframe/drill_hole.py:make_drill_hole`. See
+[scripting](scripting.md#factories).
+
 ## Release and CI
+
+### Affected tests
+
+The native test modules whose imports reach a changed file, run locally with `ci/run_tests.py --affected`. A change it
+cannot map runs the full suite. CI does not use it: it runs whole shards. Source: `ci/affected_tests.py:select`. See
+[local setup](operations/local-setup.md#run-the-tests).
 
 ### Blocking target
 
@@ -920,10 +1198,23 @@ A CI target with `"blocking": true` in `ci/targets.json` (today `stable` and `26
 `weekly` and `windows` are informative. Source: `ci/targets.json`, `.github/workflows/ci.yml`. See
 [CI](ci.md#pinned-targets-citargetsjson).
 
+### Draft run
+
+The CI run of a draft pull request, which tests only the `stable` target. Marking the pull request as ready starts a
+new run with `stable`, `26.3` and `weekly`. Source: `.github/workflows/ci.yml`. See [CI](ci.md#draft-pull-requests).
+
 ### Gate job
 
-`Native FreeCAD (<target>)`: one job per target that waits for all its shards and decides the target's result. The
-`stable` gate is a required check. Source: `.github/workflows/ci.yml`. See [CI](ci.md#required-checks-and-gate-jobs).
+`Native FreeCAD (<target>)`: one job per target that waits for the shards of every target and for the CI policy tests.
+The gate of a [blocking target](#blocking-target) fails unless the policy tests and the shards of all blocking targets
+passed; the others never fail. The `stable` gate is a required check. Source: `.github/workflows/ci.yml`. See
+[CI](ci.md#required-checks-and-gate-jobs).
+
+### Hotfix branch
+
+A branch made at the last release tag for a fix that cannot wait for what is already on `main`. The release is built
+from its tip, and the fix goes to `main` apart. CI does not start on it by itself. Source: `.github/workflows/ci.yml`,
+`tools/build_release_branch.py:build`. See [deploy and rollback](operations/deploy-and-rollback.md#hotfix).
 
 ### Pinned target
 
@@ -959,9 +1250,9 @@ first (see [Container](#container)). Code: `freecad/maxproframe/create_profiles_
 
 ### Document restore
 
-`onDocumentRestored`: the proxy hook run when a document opens. MaxProFrame uses it to migrate old objects (add missing
-properties, restore the tape length) and to install observers. Code: `freecad/maxproframe/profile.py:Profile`,
-`freecad/maxproframe/folded_bar.py:FoldedBar`, and the other proxies. See
+`onDocumentRestored`: the proxy hook run when a document opens. MaxProFrame uses it to migrate old objects (add
+missing properties, restore the tape length), to install observers and for the [view restore](#view-restore). Code:
+`freecad/maxproframe/profile.py:Profile`, `freecad/maxproframe/folded_bar.py:FoldedBar`, and the other proxies. See
 [profiles states](features/profiles/states.md#document-restore-migrations).
 
 ### Expression (Fx)

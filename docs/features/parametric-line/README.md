@@ -10,6 +10,7 @@ sources:
   - freecad/maxproframe/init_gui.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/profile_factory.py
 verified: 8c47f7fd
 status: current
 ---
@@ -89,7 +90,7 @@ flowchart TB
   - FreeCAD preferences `User parameter:BaseApp/Preferences/Mod/MaxProFrame` (`ff_tools.py:get_param_group`). The panel reads its starting values there and stores them on OK and on Apply and continue (`remembered_values`, `_remember`). The keys and defaults are listed in [config](../../operations/config.md#parametric-line-parametric_line_panelpy).
   - FreeCAD's selection observer API (`Gui.Selection.addObserver` in `show_panel`) and the Coin event callbacks of the active 3D view (`ViewDrag.listen`). Of the shared helpers of [Recompute and observers](../recompute-and-observers/README.md) the panel uses only the Qt lifetime guards (`qt_lifetime`), and the line itself `view_restore.py:restore_view`; the panel uses neither the recompute gate nor the shared observer registry. It recomputes the document itself on each field change (`ParametricLineTaskPanel._update`).
 - **Used by**
-  - [Profiles](../profiles/README.md): a `ParametricLine` object picked whole counts as a path source (`create_profiles_tool.py:_is_path_source`). A profile then links one of its edges through `Target` (see [profiles data](../profiles/data.md)).
+  - [Profiles](../profiles/README.md): a `ParametricLine` object picked whole counts as a path source (`profile_factory.py:is_path_source`). A profile then links one of its edges through `Target` (see [profiles data](../profiles/data.md)).
   - The workbench toolbar "MaxProFrame Drawing Primitives" (`init_gui.py`, `toolbox_drawing`).
 
 Report view errors and warnings are catalogued in [errors](../../operations/errors.md#parametric-line-parametric-line); a broken line keeps its old shape (see [states](states.md#findings)).

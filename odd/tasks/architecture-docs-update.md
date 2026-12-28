@@ -33,7 +33,7 @@ Bring the grounded documents under `docs/` in line with the code at `8c47f7fd` (
 - T7 S1-S6 features/recompute-and-observers + profile-pattern + parametric-line - batch B - commit: batch B (T6-T8)
 - T8 S1-S6 architecture/ + operations/ (except errors.md) + adr/ - batch B - commit: batch B (T6-T8)
 - T9 S1-S6 operations/errors.md + scripting.md - batch C - commit: batch C (T9)
-- T10 S1-S6 glossary.md + docs/README.md + docs-check clean - inline - commit:
+- T10 S1-S6 glossary.md + docs/README.md + docs-check clean - inline - commit: batch C (T10)
 
 ## Log
 - L1 User request: "/skill:architecture-docs update"
@@ -89,3 +89,6 @@ Bring the grounded documents under `docs/` in line with the code at `8c47f7fd` (
   Code findings (read, not run): make_cutout_sketch / make_extruded_cutout take no Name; make_cutout_sketch leaves its
   sketch when the face name is wrong; make_bom_from_objects raises `Can't fit` after writing the BOM; docstring of
   make_profile_pattern on `count`.
+- L17 Commits: batch A 9c38b5f0; batch B fe4a13f9 (T6-T8), 8575fe54 + eab1a46a (T5); T9 2744ca80; T10 in the commit that
+  adds this line. T10: 33 terms added, 32 corrected, 115 checked and unchanged; docs map updated. docs-check: only ADR
+  0006 (left stale on purpose: bent pieces need a new ADR) and the 13 guides without front matter. Mermaid not rendered.

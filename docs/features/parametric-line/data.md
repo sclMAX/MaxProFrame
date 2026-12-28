@@ -7,6 +7,7 @@ sources:
   - freecad/maxproframe/parametric_line_drag.py
   - freecad/maxproframe/create_profiles_tool.py
   - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/profile_factory.py
 verified: 8c47f7fd
 status: current
 ---
@@ -42,7 +43,7 @@ erDiagram
 
 - **VERTEX_SOURCE.** A link value is `(object, ["VertexN"])`. It resolves only when the object has a `Shape`, the subname is `Vertex` followed by digits, and the index is between 1 and the number of vertices. Otherwise `_global_vertex` returns `None` and the line is "broken" (see [states](states.md)). The point is made global with the placement of the source's parent group (`_group_placement`). In the panel a click inside a Part resolves to the innermost object of the clicked path (`parametric_line_panel.py:_clicked_vertex`, `getSubObjectList(sub)[-1]`).
 - **GEO_GROUP.** An `App::Part` or other geo feature group returned by `getParentGeoFeatureGroup()`. The line computes its ends globally and then draws them in the coordinates of its own group (`ParametricLine.execute`, `_group_placement(obj).inverse()`).
-- **PROFILE.** A profile uses a line as a path. The whole object counts as a path source because `create_profiles_tool.py:_is_path_source` tests `isinstance(obj.Proxy, ParametricLine)`. How the link is held is in [profiles data](../profiles/data.md).
+- **PROFILE.** A profile uses a line as a path. The whole object counts as a path source because `profile_factory.py:is_path_source` tests `isinstance(obj.Proxy, ParametricLine)`. How the link is held is in [profiles data](../profiles/data.md).
 - **EXPRESSION_SOURCE.** Any object that an expression on `Length` or `Angle` refers to, set with the Fx button of the panel (`EXPRESSION_PROPERTIES`). In a panel session, the expressions of the first line are copied to every line (`ParametricLineTaskPanel._update`).
 
 ## Data dictionary

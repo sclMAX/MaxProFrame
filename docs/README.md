@@ -8,13 +8,13 @@ sources:
   - ci/**
   - tools/**
   - .github/workflows/**
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
 # MaxProFrame — documentation
 
-MaxProFrame is a FreeCAD workbench (Python, `freecad/maxproframe/`) for structural frames, weldments and profile work: profiles placed on skeleton edges, mitered and trimmed joints, holes, folded tubes and a cut list with real cutting angles (`package.xml`, [README](../README.md)). It ships as a single add-on installed by FreeCAD's Addon Manager from the `release` branch; there is no server, database or HTTP API.
+MaxProFrame is a FreeCAD workbench (Python, `freecad/maxproframe/`) for structural frames, weldments and profile work: profiles placed on skeleton edges, mitered and trimmed joints, holes, folded tubes and a cut list with real cutting angles (`package.xml`, [README](../README.md)). It ships as a single add-on installed by FreeCAD's Addon Manager from the `release` branch; there is no server, database or HTTP API. Every command can also be called from Python scripts and by AI agents, with or without the FreeCAD window ([scripting](scripting.md)).
 
 ## Start here
 
@@ -28,7 +28,7 @@ Each feature folder holds its components (`README.md`), its document objects and
 
 | Feature | What it does |
 |---|---|
-| [profiles](features/profiles/README.md) | Create Profiles / Edit Profile: catalog or custom sections extruded along skeleton edges. |
+| [profiles](features/profiles/README.md) | Create Profiles / Edit Profile: catalog or custom sections along skeleton edges, straight or bent over lines and arcs. |
 | [cuts](features/cuts/README.md) | End Miter, Extend / Cut and Notch, all producing Trimmed Profiles. |
 | [cutouts-and-holes](features/cutouts-and-holes/README.md) | Cutout / Hole from a sketch on a face, Drill Hole from a reference marker, with patterns. |
 | [joints](features/joints/README.md) | Interlock: fingers at folded or mitered corners, tabs and slots at T joints, joint highlight. |
@@ -37,7 +37,7 @@ Each feature folder holds its components (`README.md`), its document objects and
 | [parametric-line](features/parametric-line/README.md) | Skeleton lines from vertices, direction and length, with drag handles. |
 | [libraries](features/libraries/README.md) | Stock, user and portable folder libraries, section capture, DXF import, ZIP exchange. |
 | [output](features/output/README.md) | Piece IDs, TechDraw balloons, Piece Table, BOM and Cut List with stock bars, Export TechDraw. |
-| [recompute-and-observers](features/recompute-and-observers/README.md) | Cross-cutting runtime: the task-panel recompute gate, document observers, Qt lifetime guards. |
+| [recompute-and-observers](features/recompute-and-observers/README.md) | Cross-cutting runtime: the task-panel recompute gate, document observers, panel messages, views of documents made without the window, Qt lifetime guards. |
 
 ## Decisions
 
@@ -50,7 +50,7 @@ All ADRs were recovered from the ODD task logs (`odd/tasks/`) and the code; the 
 | [0003](adr/0003-reproducible-ci-with-pinned-freecad.md) | accepted | CI on pinned FreeCAD builds, no retries, no automatic releases. |
 | [0004](adr/0004-folder-only-custom-libraries-and-zip-exchange.md) | accepted | Custom libraries always live in their own folder and are shared as a validated ZIP. |
 | [0005](adr/0005-no-frameforge-compatibility.md) | accepted | No FrameForge aliases or migration from 1.0.0. |
-| [0006](adr/0006-piece-length-is-the-tape-length.md) | accepted | A piece's length is its tape length, the longest straight side along its axis. |
+| [0006](adr/0006-piece-length-is-the-tape-length.md) | accepted | A piece's length is its tape length, the longest straight side along its axis. Does not cover bent pieces, which use their developed length ([profiles](features/profiles/data.md)). |
 | [0007](adr/0007-recompute-gate-for-task-panels.md) | accepted | Task panels do no geometry while their own recompute runs. |
 | [0008](adr/0008-release-branch-built-by-a-local-tool.md) | accepted | The `release` branch holds only the add-on and is built by a local tool. |
 
