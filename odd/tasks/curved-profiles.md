@@ -568,3 +568,22 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   main it moves, Valid: the trim of a U to its other leg with Reverse Wire of a Draft wire, and a straight trim with a side
   chosen when its line is drawn again from the other end (on Auto it stays right). Telling the end by its point on the path
   would close them; it changes saved documents with a side chosen, so the user decides.
+- L-T7e.10 (2026-12-28, design of the describe part of T7e; branch feat/describe-bent, on main without T6b, which touches
+  describe.py too: Curvas joins them). From the Orquestador: what is None today gets a value only where it is clear on a
+  bent piece, else it stays None and is documented; no name or type of what describe returns changes, MaxFCAgent uses it.
+  So, for a face, edge or vertex of a bent piece, told in the run it is in, laid out as a straight bar (bent_axis): "role",
+  "end", "side", "layer", "wall" and "nearest_end" as on a straight piece; a curved face of a bend stays None with its
+  reason, and so does what lies over several runs. New keys, on bent pieces only: "run" (its order from end A and whether
+  it is "straight" or "bend") and "distance" (mm from end A on the neutral axis, bevels and miters not counted) on the
+  subelement and on each hole and cutout of the piece. "axes", "start", "end" and "path" of the piece stay None.
+- L-T7e.11 (describe on bent pieces, gentle-ai-worker): 26 tests, RED before; 336 of the affected modules on 1.1.4, 26.3 and
+  weekly. Straight pieces, before and after: 18365 json outputs of 242 pieces, 0 differences. The curved inner and outer
+  sides of a bend are clear and told as the side of the section they are swept from. None: an element over several runs,
+  "run" where two meet, the ends of a closed piece, a piece in error. 0.06 s more per call with a subelement.
+- L-T7e.12 (native review of b5deb0b, review-586d1c5f2c9f79e3, approved, with three notes): an element was told by a path
+  changed since the last recompute, and a cutout by a sketch changed since. Both are None now, and the reason of an element
+  names what changed. The changelog no longer says that a hole or cutout has a reason.
+- L-T7e.13 (gentle-ai-verify of b5deb0b, 26.3 and a smaller pass on 1.1.4): 28554 calls on 665 straight pieces, 0
+  differences; the new values right on every face, hole and cutout measured. One blocker, the piece not recomputed, fixed in
+  L-T7e.12 and checked with its cases on both. Left: a face of a ring of two half circles has no run, with the reason of
+  several runs, though it is in one. Measured, a call takes about 0.1 s more with a subelement on a piece with 5 holes.
