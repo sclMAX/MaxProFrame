@@ -736,3 +736,12 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   were closed; #282 has the details in the odd document of its branch, L71 to L81. Limit, with its way out: after a line is drawn
   again from its other end, a wire is reversed or a trimmed bent piece is left straight, look at the piece and press Flip side if
   it kept the other part. So B2 of L68 is that limit; B1 of L68 is to be closed here.
+- L72 (T6b, what is left of L68, decided 2026-12-28: "a Notch remembers which leg cut it"). B1: TargetPlace of a Notch keeps, with the
+  end, the runs of the bent target that took material off the bar, told as those of a face are (the edges of the path, not their
+  numbers). At a recompute, a run that was not one of them and is not next to one (the bar moved along into the bend or out of it)
+  taking material off what stays, or none of them taking any, is an error with the text of _notch_kept_start; it recovers when the
+  target is back, and picking the target again takes it as it is now. F1: a face told with the side of the run, not its direction,
+  so the edges of Target in reverse find the same face or are an error. F2: the normal of the face counts too. F3 and F4 are false
+  errors to take away only if it is simple and safe: a drilled target with a new size, and the end face of a target once that end
+  gets a bevel; else a noted limit. No new texts if one that exists says it. A record of a document of this branch saved before is of
+  a draft: no migration.
