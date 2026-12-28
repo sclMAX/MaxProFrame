@@ -79,7 +79,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   - T7c Drill Hole panel, with its own check instead of trimmed_body_problem of Extend / Cut. commit=f768e1c [x]
   - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46), in branch feat/bent-cutouts.
     commit=b51149d and the commits after it [x]
-  - T7e describe, Populate IDs time (L45), docs and translations after T6. commit=
+  - T7e describe, docs and translations after T6. commit=
+    - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
@@ -496,3 +497,13 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
   544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
   the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
+- L-T7e.1 (Populate IDs time, on b69870c; seconds for 400 pieces in 26.3 / 1.1.4). One cause: cut_moments, a boolean per
+  bent piece with cuts, over 80% of the time. Straight pieces and bent ones without cuts take 0.6 to 2.4 s, and comparing
+  each piece with all the groups about 1 s: nothing to change there. Bent tube with a hole: 16.6 / 27.9 all different,
+  18.3 / 27.2 all equal, 18.8 / 33.6 equal but for the place of the hole. Round pipe with a hole in its bend: 131 / 177
+  and 49.7 / 59.8.
+  - A, done: measure only what a piece of the same family, material, size and bends is compared by. All different: 1.2 / 1.0
+    the tube and 1.0 / 0.9 the pipe; the rest as before. The rule does not change, so the IDs do not either.
+  - B, discarded by the Orquestador: before the boolean, take as equal two finished pieces whose vertices and edges are
+    within 0.0001 mm. All equal: 4.4 / 3.5 the tube and 17 / 19 the pipe; but 27.9 / 39.7 with the hole in another place, and
+    a second rule to keep.

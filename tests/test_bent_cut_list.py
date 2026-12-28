@@ -11,6 +11,7 @@ from test_cut_list import LEGEND_MARKS, cell
 from test_profile_chain import ANGLE, BEND, FRAME, TUBE, ChainCase, line
 
 from freecad.maxproframe import cut_ends as cut_ends_module
+from freecad.maxproframe import populate_ids as populate_ids_module
 from freecad.maxproframe import profile_factory
 from freecad.maxproframe._utils import get_profiles_and_links_from_document
 from freecad.maxproframe.create_bom import bends_text, make_bom_from_objects
@@ -566,6 +567,42 @@ class TestCutPieces(BentListCase):
         bom, cuts = self.lists(cut)
         self.assertEqual(self.rows(bom, 3, "BEFGHIJO"), [["1", "520.0", "45.0 <40", "0.0", "|_/", "Yes", "1", ""]])
         self.assertEqual(self.rows(cuts, 2, "CDEFGHI"), [["1", "520.0", "45.0 <40", "0.0", "|_/", "1", ""]])
+
+
+class TestWhatIsMeasured(BentListCase):
+    """What the cuts take off is measured with a boolean, 0.05 to 0.4 s per piece: only for the pieces it may tell
+    apart (T7e, L45)."""
+
+    def measured(self, *pieces):
+        """(the IDs of ``pieces``, the pieces whose cuts were measured to give them)."""
+        with mock.patch.object(populate_ids_module, "cut_moments", wraps=populate_ids_module.cut_moments) as measure:
+            ids = self.number(*pieces)
+        return ids, [call.args[0].Name for call in measure.call_args_list]
+
+    def drilled(self, length, along=0.0):
+        """A bent tube that starts with ``length`` mm straight, with a hole ``along`` mm further from its corner."""
+        hole = self.hole(self.bent([length, (100, 90, 0), 150]))
+        hole.OffsetAlong = hole.OffsetAlong.Value + along
+        self.doc.recompute()
+        return hole
+
+    def test_not_the_pieces_no_other_is_bent_as(self):
+        pieces = [self.drilled(length) for length in (100, 110, 120)]
+        self.assertEqual(self.measured(*pieces, self.bent([130, (100, 90, 0), 150])), (["1", "2", "3", "4"], []))
+
+    def test_each_of_the_others_once(self):
+        """Two equal ones, one with its hole elsewhere and one without a hole; another bent piece among them."""
+        pieces = [self.drilled(100), self.drilled(200), self.drilled(100), self.drilled(100, 5)]
+        ids, measured = self.measured(*pieces, self.bent([100, (100, 90, 0), 150]))
+        self.assertEqual(ids, ["1", "2", "1", "3", "4"])
+        self.assertEqual(sorted(measured), sorted(piece.Name for piece in (pieces[0], *pieces[2:])))
+
+    def test_one_in_error_with_no_other_like_it_is_still_named(self):
+        lost, sound = (self.cutout(self.bent([(radius, 90, 0)]), TestCutPieces.MIDDLE) for radius in (500, 500))
+        self.doc.removeObject(lost.Sketch.Name)
+        with mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.measured(lost, sound), (["1", "2"], []))
+        warning.assert_called_once_with(WARNING.format(lost.Label, f"{lost.Label}: its sketch is gone"))
 
 
 class TestSquareEnds(BentListCase):

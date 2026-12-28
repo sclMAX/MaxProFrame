@@ -814,15 +814,22 @@ def group_identical_profiles(profiles):
     A piece in error is named on the console and is a group of its own.
     Objects without a solid are grouped by their length, cutting angles and cutout flag, as before.
     """
-    groups = []
+    groups, measured = [], {}
+
+    def cuts_of(piece, shape):
+        """The ``cut_moments`` of ``piece``, each measured once and only when it is asked: it is a slow boolean."""
+        if not is_extrudedcutout(piece):
+            return None
+        if piece not in measured:
+            measured[piece] = cut_moments(piece, shape)
+        return measured[piece]
+
     for obj in profiles:
-        bends, cuts = bent_shape(obj), None
+        bends = bent_shape(obj)
         warn_if_in_error(obj, bends)
         measures = shape_measures(obj) if bends is None else None
         if bends is not None:
             key = (profile_family(obj), obj.Material, obj.SizeName)
-            if isinstance(bends, BentShape) and is_extrudedcutout(obj):
-                cuts = cut_moments(obj, bends)
         elif measures is None and is_foldedbar(obj):
             # A Folded Bar has no cutting angles: its developed length tells it apart.
             key = (profile_family(obj), round(float(obj.DevelopedLength.Value), 1), obj.Material, obj.SizeName)
@@ -833,17 +840,20 @@ def group_identical_profiles(profiles):
             )  # fmt: skip
         else:
             key = (profile_family(obj), obj.Material, obj.SizeName)
-        for group_key, group_bends, group_measures, group_cuts, members in groups:
+        for group_key, group_bends, group_measures, members in groups:
             if measures and group_measures:
                 same_shape = same_measures(measures, group_measures)
             else:
                 same_shape = measures is group_measures
             same_shape = same_shape and group_key == key and same_bends(bends, group_bends)
-            if same_shape and (bends is None or same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))):
+            if same_shape and bends is not None:
+                cuts, group_cuts = cuts_of(obj, bends), cuts_of(members[0], group_bends)
+                same_shape = same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))
+            if same_shape:
                 members.append(obj)
                 break
         else:
-            groups.append((key, bends, measures, cuts, [obj]))
+            groups.append((key, bends, measures, [obj]))
     return [members for *_, members in groups]
 
 
