@@ -113,6 +113,23 @@ class TestTapeLength(TapeLengthFixture):
                         self.assertEqual(notch.getStatusString(), "Valid")
                         self.assertAlmostEqual(notch.Length.Value, self.tip_to_tip(notch), places=4)
 
+    def test_an_extended_round_piece_notched_over_a_thicker_one(self):
+        """The saddle the notch leaves is a cylinder too, across the piece: it says nothing of the line along it."""
+        for name in ("BevelACutY", "BevelBCutY"):
+            for way in (App.Vector(0, 200, 0), App.Vector(0, 0, 200)):
+                with self.subTest(bevel=name, way=tuple(way)):
+                    body = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, **{name: 20.0})
+                    # The beveled end is the one extended: the line along the piece stays in parts.
+                    x = 375 if (body.Placement.Base.x > 1) == (name == "BevelACutY") else -75
+                    wall, rail = (self.doc.addObject("Part::Feature", label) for label in ("Wall", "Rail"))
+                    wall.Shape = Part.makePlane(400, 400, App.Vector(x, -200, 200), App.Vector(1, 0, 0))
+                    longer = self.valid_extend_cut(body, wall, ("Face1",))
+                    rail.Shape = Part.makeLine(App.Vector(x, 0, 0) - way, App.Vector(x, 0, 0) + way)
+                    notch = make_notch_profile(longer, self.tube(rail, family="Pipe", width=90.0, height=90.0))
+                    self.doc.recompute()
+                    self.assertEqual(notch.getStatusString(), "Valid")
+                    self.assertAlmostEqual(notch.Length.Value, notch.Shape.optimalBoundingBox(False).XLength, places=4)
+
     def test_a_round_piece_beveled_any_way_is_tip_to_tip(self):
         """The line FreeCAD leaves along a cylinder is anywhere on it: its ends are not the tips."""
         for family in ("Pipe", "Round Bar"):
