@@ -779,3 +779,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   drawing). Draft wires, Part lines, Part features and the edges of a solid have no names. So a leg is told by its line and the arc
   it is joined to, its tip by being the free end, a side by the inside or the outside of the bend; at a 180 degree bend the side
   it is cut from counts too. A path without names is the same while it is moved as a whole; any change of its lines asks.
+- L78 (tests/test_bent_record.py, 80 tests, 18 RED, the same on 1.1.4 and 26.3): of the 28 faults 7 are RED today (8, 22, 24, 25, 26,
+  27 and the class of 22 in two more shapes), 2 are limits, the rest held by a test. Both cases of the Orquestador: a rounded corner
+  holds; the last leg and its arc drawn again with both names is Valid on the new leg. 252 plain edits: 232 right, 4 Valid and wrong
+  (a hole at a corner of the target, another height), 16 in error, 12 of them one edit (a drilled target made narrower, 12 of 34).
+- L79 (a Valid piece cut wrong that no class explains; told to the Orquestador, work stopped until the answer): a trim whose target is a
+  piece in error stays Valid with its old length. It is in main with every piece straight, Extend / Cut and Notch, 1.1.4 and 26.3:
+  FreeCAD does not recompute what depends on an object in error, and leaves it Up-to-date. The piece in error is shown as such.
