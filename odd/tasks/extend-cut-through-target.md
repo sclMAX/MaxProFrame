@@ -75,3 +75,8 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   centred on the bar has no flat face on the axis, which was an error before the edge was looked at. Saved documents, 360
   trims made with v1.17.4: 35 differ, all S7 or S8. A hole measured from the end that moves moves with it, and S8 may leave
   one without piece: told in CHANGELOG.
+- L13 (S7, second pass on d79580b: 1047 straight setups, 9423 cuts, and 290 bent ones on 26.3; 85 on stable) Nothing changed
+  but S7 and S8. Two more blocking findings, fixed with their tests: a toe rounded from one side to its end (angle 40x40x3)
+  has no sharp edge, so it is cut as before; and with an opening on the axis Auto was Valid through the beam once its other
+  side was found by a rounded edge: it asks for the side, as with a sharp one. Left: a gap that leaves nothing of the piece
+  gives the raw text of Python or a sliver, the same as with the near face picked.

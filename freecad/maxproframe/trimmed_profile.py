@@ -921,15 +921,21 @@ class TrimmedProfile:
         end = member.end(far_start)[2]
         if (end - origin).dot(normal) >= 0 or not fp.TrimmedBody.isValid():
             return None
+        at_start = not far_start
+        _, inward, _ = member.end(at_start)
         try:
             near, near_normal = self._crossed_face(member, target, far_start, shape)
         except MiterError:
-            return None
-        at_start = not far_start
-        _, inward, _ = member.end(at_start)
-        reach = (abs((origin - end).dot(normal)) - gap) / abs(inward.dot(normal))
-        if reach <= abs((near - end).dot(near_normal)) / abs(inward.dot(near_normal)) + CROSSING_TOLERANCE:
-            return None
+            # An opening on the axis, seen from here. The other side is a face the axis crosses, or that of a rounded edge
+            # it enters by, crossed off the target: only then is a piece through the target looked for.
+            crossing = end + inward * ((origin - end).dot(normal) / inward.dot(normal))
+            if shape.distToShape(Part.Vertex(crossing))[0] <= CROSSING_TOLERANCE:
+                return None
+            near, near_normal = origin, normal
+        else:
+            reach = (abs((origin - end).dot(normal)) - gap) / abs(inward.dot(normal))
+            if reach <= abs((near - end).dot(near_normal)) / abs(inward.dot(near_normal)) + CROSSING_TOLERANCE:
+                return None
         towards = normal if normal.dot(inward) > 0 else -normal
         plane = MiterPlane(origin, towards, inward, member.section_at(at_start), at_start)
         body, removed = self._up_to(plane.shifted(gap), fp.TrimmedBody.Shape)
@@ -1131,16 +1137,22 @@ class TrimmedProfile:
         if edge is None:
             return None
         # The sides the edge rounds are tangent to it: beside it there may also be the walls of a slot.
-        beside, surface = [], edge.Surface
+        sides, surface = [], edge.Surface
         for face in shape.Faces:
-            if not is_flat_face(face):
-                continue
-            point, normal = face.CenterOfMass, face_normal(face)
-            along = normal.dot(axis)
-            off = (point - surface.Center).dot(normal) - surface.Radius
-            if along < -TOLERANCE and abs(normal.dot(surface.Axis)) < TOLERANCE and abs(off) < FACE_TOLERANCE:
-                beside.append((normal.dot(point - far) / along, point, normal))
-        return max(beside, key=lambda item: item[0])[1:] if beside else None
+            if is_flat_face(face):
+                point, normal = face.CenterOfMass, face_normal(face)
+                off = (point - surface.Center).dot(normal) - surface.Radius
+                if abs(normal.dot(surface.Axis)) < TOLERANCE and abs(off) < FACE_TOLERANCE:
+                    sides.append((point, normal))
+        # A toe rounded from one side to its end, or a round between two parallel sides, has no sharp edge.
+        if all(normal.cross(sides[0][1]).Length < FACE_TOLERANCE for _, normal in sides):
+            return None
+        crossed = [
+            (normal.dot(point - far) / normal.dot(axis), point, normal)
+            for point, normal in sides
+            if normal.dot(axis) < -TOLERANCE
+        ]
+        return max(crossed, key=lambda item: item[0])[1:] if crossed else None
 
     def miter_planes(self, fp, member=None):
         """One miter plane per trimming boundary, from the real profile positions; after them, those of the boundaries

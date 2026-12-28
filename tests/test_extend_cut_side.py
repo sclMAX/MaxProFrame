@@ -258,6 +258,47 @@ class TestRoundedEdge(SideCase):
                     self.assertAlmostEqual(trim.Length.Value, whole.Length.Value, places=5)
                     self.assertAlmostEqual(trim.Shape.common(slotted.Shape).Volume, 0, places=4)
 
+    def across(self, up, **section):
+        """A profile of a catalog section across the X axis at 150, ``up`` mm above it."""
+        line = self.doc.addObject("Part::Feature", "Line")
+        line.Shape = Part.makeLine(App.Vector(150, -300, up), App.Vector(150, 300, up))
+        (made,) = make_profile([(line, ["Edge1"])], **section)
+        self.doc.recompute()
+        return made
+
+    def start(self, target):
+        trim = self.extend_cut(self.profile(0, 400), target)
+        trim.KeepEnd = "Start"
+        self.doc.recompute()
+        self.assertEqual(trim.getStatusString(), "Valid")
+        return trim
+
+    def test_a_toe_without_a_flat_tip(self):
+        """It rounds one side only: there is no sharp edge to end on."""
+        for turn, up in ((100, 20.28), (165, -21.69), (175, -21.17)):
+            with self.subTest(turn=turn):
+                angle = dict(family="Equal Leg Angles", size="40x40x3", rotation=turn)
+                rounded, sharp = self.across(up, **angle), self.across(up, make_fillet=False, **angle)
+                self.assertAlmostEqual(self.start(sharp).Shape.common(sharp.Shape).Volume, 0, places=3)
+                self.assertAlmostEqual(self.start(rounded).Shape.common(rounded.Shape).Volume, 0, places=3)
+
+    def test_auto_through_a_hole_and_a_rounded_edge(self):
+        """No face is seen through the hole, but the piece goes through the beam: Auto asks for the side."""
+        dims = dict(width=100, height=100, thickness=8, radius1=20, radius2=12)
+        beam = self.across(-23.92, family="Square Hollow", dims=dims, make_fillet=True, rotation=251.146)
+        entry = min(beam.Shape.common(Part.makeLine(App.Vector(), X * 400)).Vertexes, key=lambda v: v.X)
+        face = next(i for i, f in enumerate(beam.Shape.Faces, 1) if f.distToShape(entry)[0] < 1e-6)
+        corner = beam.Shape.Faces[face - 1].Vertexes[0].Point
+        name = next(f"Vertex{i}" for i, v in enumerate(beam.Shape.Vertexes, 1) if v.Point.isEqual(corner, 1e-6))
+        hole = make_drill_hole((beam, (f"Face{face}",)), name)
+        reach = entry.Point - corner
+        hole.Diameter, hole.OffsetAlong = 7.5, abs(reach.y)
+        hole.OffsetAcross = App.Vector(reach.x, 0, reach.z).Length
+        self.doc.recompute()
+        self.assertEqual(hole.getStatusString(), "Valid")
+        trim = self.extend_cut(self.profile(0, 400), hole)
+        self.assert_unclear(trim, self.doc.getObject(trim.TrimmedBody.Name), hole)
+
 
 class TestLargeGap(SideCase):
     def test_with_a_side_chosen_the_gap_is_from_the_face_that_looks_at_it(self):
