@@ -7,6 +7,8 @@ section has no such edge and keeps the tip-to-tip extent.
 import math
 import unittest
 
+import FreeCAD as App
+import Part
 from test_cut_ends import ALONG_X, SLANTED_TARGET
 from test_cut_list import KERF, CutListFixture, cell
 from test_end_miter_geometry import CENTER
@@ -67,6 +69,39 @@ class TestTapeLength(TapeLengthFixture):
         pipe = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, BevelBCutY=30.0)
         self.assertAlmostEqual(pipe.Length.Value, PATH + slant(30.0, 20.0), places=6)
         self.assertAlmostEqual(pipe.Length.Value, self.tip_to_tip(pipe), places=6)
+
+    def test_a_round_piece_beveled_any_way_is_tip_to_tip(self):
+        """The line FreeCAD leaves along a cylinder is anywhere on it: its ends are not the tips."""
+        for family in ("Pipe", "Round Bar"):
+            for bevels in ({"BevelBCutX": 30.0}, {"BevelACutX": -30.0, "BevelBCutY": 20.0}):
+                with self.subTest(family=family, bevels=bevels):
+                    piece = self.tube(self.make_sketch(ALONG_X), family=family, width=SIDE, height=SIDE, **bevels)
+                    tips = PATH + sum(slant(abs(angle), 20.0) for angle in bevels.values())
+                    self.assertAlmostEqual(piece.Length.Value, tips, places=4)
+
+    def test_a_round_piece_extended_is_tip_to_tip(self):
+        """Where the bevel or the extension was joined FreeCAD may leave a line along the cylinder: it is no side."""
+        for family in ("Pipe", "Round Bar"):
+            for name in (None, "BevelACutY", "BevelBCutY"):
+                for x in (-75, 375):
+                    with self.subTest(family=family, bevel=name, x=x):
+                        bevels = {name: 20.0} if name else {}
+                        body = self.tube(self.make_sketch(ALONG_X), family=family, width=SIDE, height=SIDE, **bevels)
+                        wall = self.doc.addObject("Part::Feature", "Wall")
+                        wall.Shape = Part.makePlane(400, 400, App.Vector(x, -200, 200), App.Vector(1, 0, 0))
+                        obj = self.valid_extend_cut(body, wall, ("Face1",))
+                        # The bevel stays at the end that is not extended, and its tip is half the slant further.
+                        extended = "BevelACutY" if (body.Placement.Base.x > 1) == (x > 0) else "BevelBCutY"
+                        tips = PATH + 75 + (slant(20.0, 20.0) if name not in (None, extended) else 0)
+                        self.assertAlmostEqual(obj.Length.Value, tips, places=4)
+
+    def test_a_round_piece_is_measured_along_its_path_wherever_it_goes(self):
+        for end in ((100, 200, 200), (0, 0, 300), (0, 0, -300), (-300, 0, 0)):
+            with self.subTest(end=end):
+                path = self.doc.addObject("Part::Feature", "Line")
+                path.Shape = Part.makeLine(App.Vector(), App.Vector(*end))
+                pipe = self.tube(path, family="Pipe", width=SIDE, height=SIDE, BevelBCutX=30.0, BevelACutY=20.0)
+                self.assertAlmostEqual(pipe.Length.Value, PATH + slant(30.0, 20.0) + slant(20.0, 20.0), places=4)
 
     def test_a_trimmed_piece_is_as_long_as_its_longest_side(self):
         # The Extend Cut end, 30 off square, tilts the same way as the 30 bevel of the other end.
