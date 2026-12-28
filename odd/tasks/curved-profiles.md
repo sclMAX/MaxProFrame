@@ -496,3 +496,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7.16 (last pass of gentle-ai-verify, on 077dbf9): nothing blocking. Rounded paths of 4 and 3 decimals: 544 cutouts and
   544 holes right on stable and weekly, no false error; legs 2 and 4 mm apart never taken one for the other. 587 tests of
   the affected modules pass on 1.1.4, weekly and 26.3. Ready to merge as PR #253.
+- L-T7e.1 (2026-12-28, design of the describe part of T7e; branch feat/describe-bent, on main without T6b, which touches
+  describe.py too: Curvas joins them). From the Orquestador: what is None today gets a value only where it is clear on a
+  bent piece, else it stays None and is documented; no name or type of what describe returns changes, MaxFCAgent uses it.
+  So, for a face, edge or vertex of a bent piece, told in the run it is in, laid out as a straight bar (bent_axis): "role",
+  "end", "side", "layer", "wall" and "nearest_end" as on a straight piece; a curved face of a bend stays None with its
+  reason, and so does what lies over several runs. New keys, on bent pieces only: "run" (its order from end A and whether
+  it is "straight" or "bend") and "distance" (mm from end A on the neutral axis, bevels and miters not counted) on the
+  subelement and on each hole and cutout of the piece. "axes", "start", "end" and "path" of the piece stay None.
