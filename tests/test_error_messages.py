@@ -42,8 +42,10 @@ def notified():
     menu = Gui.getMainWindow().findChild(QtWidgets.QPushButton, "notificationArea").menu()
     menu.aboutToShow.emit()
     (tree,) = menu.findChildren(QtWidgets.QTreeWidget)
-    items = [tree.topLevelItem(index) for index in range(tree.topLevelItemCount())]
-    return [item.text(column) for item in items for column in range(4)]
+    # From the model, not from the rows: an error raised in the event loop above keeps this frame, and FreeCAD deletes
+    # the rows past 1000 messages while PySide still takes their wrappers as valid.
+    model = tree.model()
+    return [model.index(row, column).data() or "" for row in range(model.rowCount()) for column in range(4)]
 
 
 def reported(text):

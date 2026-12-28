@@ -232,7 +232,9 @@ create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
   the two neighbours. Its Name is `<body>_Mt`.
 - `make_notch_profile` fits the body around the whole `target` profile, `gap` mm all around.
 - `make_extend_cut_profile` extends or cuts the body up to `target`: `(object, "Face3")` for a face, or
-  `(object, ())` for the whole profile.
+  `(object, ())` for the whole profile. `KeepEnd` (`"Start"`, `"End"`) then keeps that side of a target that crosses
+  a straight body, up to the face that looks at it. With `"Auto"`, near the middle, a cut that would leave the body
+  going through the target is in error at the recompute and asks for the side.
 - `make_target_joint` makes any of the three, `joint` being `"Notch"`, `"End Miter"` or `"Extend Cut"`, with the
   `target` form of `make_extend_cut_profile`. The Notch and Extend / Cut Names are `<body>_Tr`.
 
@@ -260,6 +262,8 @@ create_extruded_cutout_tool.make_extruded_cutout(sketch, selected_face, *, point
   On a bent piece the face is a side of a straight run or a flat side of a bend, and the vertex one in that run; the
   offsets and the pattern along a bend are measured on the axis through the section's centroid. A curved face or an end
   raises `ValueError`, and a hole past the end of its run is in error at the recompute.
+  A hole that cuts nothing, or a pattern in which none cuts, is in error at the recompute; when only some cut nothing it
+  is valid and its `ReferenceWarning` says which.
 - `make_cutout_sketch` makes a sketch on `face` of `obj`, holding the face outline as construction geometry. Draw the
   closed wires to cut in it, then `make_extruded_cutout(sketch, (obj, "Face3"))` cuts them. On a bent piece the sketch
   is parallel to a flat side of a straight run or of a bend, and is cut straight in; its pattern goes along the run the
@@ -461,7 +465,7 @@ A piece (a Profile, or a trim, cutout or hole made from one) adds:
 | `path` | The path edge (reference with `sub`), its `length`, and `points` `{"A": [...], "B": [...]}`. |
 | `ends` | `{"A": [...], "B": [...]}`: the treatments of each end, from the profile up: `bevel` (`angle_y`, `angle_x`), `miter` (`boundary`, `angle` from a square cut, `gap`, `extend`), `extend_cut` (`boundary`, `angle`, `gap`), `notch` (`boundary`, `gap`), each with `by`, the object making it. |
 | `unresolved_treatments` | Treatments whose end cannot be read, each with a `reason`. Empty on a well-formed frame. |
-| `cutouts`, `holes` | `{by, type, face, sketch, cut_type}` and `{by, face, vertex, diameter, count, cut_type}`. |
+| `cutouts`, `holes` | `{by, type, face, sketch, cut_type}` and `{by, face, vertex, diameter, count, cut_type}`. On a bent piece each one also has `run` and `distance` (below). |
 | `reason` | Why fields are None (no profile under the piece, no shape yet: recompute; a bent piece has no one straight axis: its `axes`, `start`, `end` and `path` are None, and its `ends` hold its bevels, miters and Extend / Cuts). |
 
 **End A** is the end the cut list and the `BevelACut` properties call A: the lower position along the piece's axis
@@ -483,6 +487,24 @@ With `subelement` (`"Face2"`, `"Edge5"`, `"Vertex1"`, or a path such as `"Profil
 
 An edge or a vertex adds `faces` (each face it bounds, with its `sub` in the same form as the given one and the
 fields above), `end` (the end of its end faces, if one), `sides` and `walls`.
+
+On a **bent piece** the face, edge or vertex is told in the straight or bend it is in, laid out as a straight bar: the
+section is carried along the path without turning, so all of the above means the same. The curved outer and inner faces
+of a bend have the `side`, `layer` and `wall` of the side of the section they are bent from; a rounded edge, a pipe or a
+round hole has the same None values and `reason` as on a straight piece. `nearest_end` goes by the length on the neutral
+axis, and a closed piece has no ends: its `end` and `nearest_end` are None. An element of a bent piece adds two keys
+that a straight piece does not have:
+
+| Key | Value |
+|---|---|
+| `run` | `{"index": 1, "kind": "bend"}`: the straight or bend it is in, in order from end A (0), and its `kind`, `"straight"` or `"bend"`. None for an element over several of them (a face of a trimmed piece may be), or where two of them meet. |
+| `distance` | mm from end A to its center, on the neutral axis. End A is that of the piece with `OffsetA`, before its bevels, miters and trims: past it, the distance is negative. None for an element over several straights or bends, and all around a bend of a whole turn. |
+
+In each of the `holes` and `cutouts` of a bent piece they are those of the point the pattern of the hole is measured from
+(its first hole at the point) and of the middle of the outlines of the sketch of the cutout, not of the copies of a
+pattern. Both are None when they cannot be told: an object in error or not recomputed, or a sketch with outlines in several
+straights or bends. The elements of a piece in error, without its path, or with something it is made from changed and not
+recomputed, are all None, with a `reason`.
 
 References round-trip: give `(ref["name"], ref["sub"])` from any reference in the result back to a factory, or
 `ref["name"]` alone where it takes an object.
