@@ -1,0 +1,373 @@
+"""An Extend / Cut asks for its side again when its bent piece is left straight, or bent again (curved profiles, #276)."""
+
+import itertools
+import os
+import shutil
+import tempfile
+import unittest
+
+import FreeCAD as App
+from miter_helpers import keep_auto_preview
+from test_bent_bevels import SHARP
+from test_bent_trims import TrimCase
+from test_profile_chain import arc, line
+
+from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_extend_cut_profile
+from freecad.maxproframe.create_notch_tool import make_notch_profile
+from freecad.maxproframe.profile_factory import make_profile
+
+WAYS = tuple(itertools.product((0, 1), repeat=2))
+ASKS = (
+    "{}: its path was bent and now is straight, or the other way round: edit this cut, check the side it keeps and press "
+    "OK, or change it with Flip side"
+)
+
+
+class TestTheSideIsAskedAgain(TrimCase):
+    def setUp(self):
+        super().setUp()
+        keep_auto_preview(self, False)
+
+    def bent_on_sketch(self, *ways):
+        """An L: a leg of 200 along X to its tip at 0, and one of 300 along Y; each line drawn from its tip or to it."""
+        curves = [line(0, 0, 200, 0), arc(200, 100, 100, 270, 360), line(300, 100, 300, 400)]
+        curves[0] = curves[0] if ways[0] else line(200, 0, 0, 0)
+        curves[2] = curves[2] if ways[1] else line(300, 400, 300, 100)
+        return self.make(self.sketch(curves), SHARP)
+
+    def leg(self, piece, tip):
+        """The name of the edge of the path of ``piece`` that ends at ``tip``: FreeCAD numbers them along the path."""
+        path = piece.Target[0]
+        ends = {f"Edge{i}": edge.Vertexes for i, edge in enumerate(path.Shape.Edges, 1)}
+        return next(name for name, points in ends.items() if min((at.Point - tip).Length for at in points) < 1e-6)
+
+    def tip_at(self, piece, point):
+        """Which end of ``piece`` is at ``point``: 0, A, or 1, B."""
+        return next(at for at, (tip, _) in enumerate(self.tips(piece)) if (tip - point).Length < 1e-6)
+
+    def follow(self, piece, names):
+        """``piece`` over the edges ``names`` of its path."""
+        path = piece.Target[0]
+        piece.Target, piece.AttachmentSupport = (path, names), [(path, names[0])]
+        self.doc.recompute()
+
+    def trimmed(self, ways, tip, out):
+        """(the bent piece, its trim ``out`` ahead of ``tip``, the edge of the cut)."""
+        bent = self.bent_on_sketch(*ways)
+        at = self.tip_at(bent, tip)
+        trim = self.trim(bent, self.wall_at(bent, at, out), keep="Start" if at else "End")
+        return bent, trim, self.leg(bent, tip)
+
+    def assert_length(self, trim, length):
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.assertAlmostEqual(trim.Length.Value, length, places=4)
+
+    def assert_asks(self, trim, before):
+        """In error for its side, with KeepEnd and the shape it had ``before``."""
+        self.assertEqual(trim.getStatusString(), ASKS.format(trim.TrimmedBody.Label))
+        self.assertEqual((trim.KeepEnd, trim.Length.Value), before)
+
+    def left(self, ways, tip=App.Vector()):
+        """(bent piece, its trim in error now that it is left with the leg of the cut, all its edges)."""
+        bent, trim, leg = self.trimmed(ways, tip, -30)
+        names, before = bent.Target[1], (trim.KeepEnd, trim.Length.Value)
+        self.follow(bent, [leg])
+        self.assert_asks(trim, before)
+        return bent, trim, names
+
+    def panel(self, trim):
+        panel = ExtendCutTaskPanel(edited=trim)
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        return panel
+
+    def test_it_recovers_when_the_path_is_back(self):
+        for ways in WAYS:
+            with self.subTest(ways=ways):
+                bent, trim, leg = self.trimmed(ways, App.Vector(), -30)
+                whole, before, names = trim.Shape.copy(), (trim.KeepEnd, trim.Length.Value), bent.Target[1]
+                other = self.leg(bent, App.Vector(300, 400, 0))
+                for edge in (leg, other):
+                    self.follow(bent, [edge])
+                    self.assert_asks(trim, before)
+                    self.same(trim.Shape, whole)
+                    self.follow(bent, names)
+                    self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", before[0]))
+                    self.same(trim.Shape, whole)
+
+    def test_ok_flip_side_and_keep_end_confirm_it(self):
+        for undo, ways in itertools.product((1, 0), WAYS):
+            for how in ("ok", "flip", "keep"):
+                with self.subTest(undo=undo, ways=ways, how=how):
+                    self.doc.UndoMode = undo
+                    bent, trim, names = self.left(ways)
+                    before = trim.KeepEnd, trim.Length.Value
+                    if how == "keep":
+                        self.doc.openTransaction("keep")
+                        trim.KeepEnd = "End" if trim.KeepEnd == "Start" else "Start"
+                        self.doc.commitTransaction()
+                        self.doc.recompute()
+                    else:
+                        panel = self.panel(trim)
+                        if how == "flip":
+                            panel._flip(panel.profiles)
+                        self.assertTrue(panel.accept(), panel._error)
+                    # The name of an end of the line as it runs: from the tip when it was drawn so.
+                    named = {"Start": 30, "End": 170}[before[0]] if ways[0] else {"Start": 170, "End": 30}[before[0]]
+                    self.assert_length(trim, named if how == "ok" else 200 - named)
+                    trim.touch()
+                    self.doc.recompute()
+                    self.assert_length(trim, named if how == "ok" else 200 - named)
+                    if undo:
+                        confirmed = trim.KeepEnd, trim.Length.Value
+                        self.doc.undo()
+                        self.doc.recompute()
+                        self.assertFalse(trim.isValid())
+                        self.assertEqual(trim.KeepEnd, before[0])
+                        self.doc.redo()
+                        self.doc.recompute()
+                        self.assertEqual((trim.KeepEnd, trim.Length.Value), confirmed)
+                    self.follow(bent, names)
+                    self.assertFalse(trim.isValid())
+
+    def test_the_panel_opens_with_the_piece_ok_leaves(self):
+        keep_auto_preview(self, True)
+        _, trim, _ = self.left((1, 1))
+        panel = self.panel(trim)
+        self.assert_length(trim, 30)
+        self.assertEqual(len(panel.form.profiles_list.selectedItems()), 1)
+        panel._flip(panel.profiles)
+        self.assert_length(trim, 170)
+        self.assertTrue(panel.accept(), panel._error)
+        self.assert_length(trim, 170)
+
+    def test_cancel_leaves_it_asking(self):
+        for undo in (1, 0):
+            with self.subTest(undo=undo):
+                self.doc.UndoMode = undo
+                bent, trim, names = self.left((1, 1))
+                keep = trim.KeepEnd
+                panel = self.panel(trim)
+                panel._flip(panel.profiles)
+                panel._update_preview(force=True)
+                self.assertTrue(trim.isValid())
+                panel.reject()
+                trim.touch()
+                self.doc.recompute()
+                self.assertEqual((trim.isValid(), trim.KeepEnd), (False, keep))
+                self.follow(bent, names)
+                self.assertEqual(trim.getStatusString(), "Valid")
+
+    def test_cancel_on_one_saved_without_the_record(self):
+        for undo in (1, 0):
+            with self.subTest(undo=undo):
+                self.doc.UndoMode = undo
+                bent, trim, leg = self.trimmed((1, 1), App.Vector(), -30)
+                before = trim.KeepEnd, trim.Length.Value
+                trim.removeProperty("CutPath")
+                panel = self.panel(trim)
+                panel.form.sb_gap.setValue(5)
+                panel._update_preview(force=True)
+                panel.reject()
+                trim.touch()
+                self.doc.recompute()
+                self.follow(bent, [leg])
+                self.assert_asks(trim, before)
+
+    def test_keep_end_set_to_the_value_it_has(self):
+        for ways in WAYS:
+            with self.subTest(ways=ways):
+                _, trim, _ = self.left(ways)
+                keep = trim.KeepEnd
+                trim.KeepEnd = keep
+                trim.touch()
+                self.doc.recompute()
+                self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+
+    def test_undo_with_the_recomputes_out_of_the_steps(self):
+        self.doc.UndoMode = 1
+        bent, trim, leg = self.trimmed((1, 1), App.Vector(), -30)
+        path, names, keep, whole = *bent.Target, trim.KeepEnd, trim.Length.Value
+
+        def edges(names):
+            bent.Target, bent.AttachmentSupport = (path, names), [(path, names[0])]
+
+        other = "End" if keep == "Start" else "Start"
+        steps = (lambda: edges([leg]), lambda: setattr(trim, "KeepEnd", other), lambda: edges(names))
+        states = [(True, keep)]
+        for step in steps:
+            self.doc.openTransaction("step")
+            step()
+            self.doc.commitTransaction()
+            self.doc.recompute()
+            states.append((trim.isValid(), trim.KeepEnd))
+        self.assertEqual(states, [(True, keep), (False, keep), (True, other), (False, other)])
+        for count in (1, 2, 3):
+            for move, at in ((self.doc.undo, -1 - count), (self.doc.redo, -1)):
+                for _ in range(count):
+                    move()
+                self.doc.recompute()
+                self.assertEqual((trim.isValid(), trim.KeepEnd), states[at])
+        for _ in steps:
+            self.doc.undo()
+        self.doc.recompute()
+        self.assert_length(trim, whole)
+
+    def test_saved_opened_and_copied(self):
+        bent, trim, names = self.left((1, 1))
+        copied = self.doc.copyObject([bent.Target[0], bent, trim.TrimmingBoundary[0][0], trim], False)[-1]
+        copied.touch()
+        self.doc.recompute()
+        self.assertFalse(copied.isValid())
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        opened = bent.Name, trim.Name
+        self.doc.saveAs(os.path.join(folder, "asks.FCStd"))
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(os.path.join(folder, "asks.FCStd"))
+        self.addCleanup(App.closeDocument, self.doc.Name)
+        bent, trim = (self.doc.getObject(name) for name in opened)
+        trim.touch()
+        self.doc.recompute()
+        self.assertFalse(trim.isValid())
+        self.follow(bent, names)
+        self.assertEqual(trim.getStatusString(), "Valid")
+
+    def born_straight(self, keep):
+        """(tube on the first leg of a U, its trim 30 mm into the tip of that leg, the attachment of the whole U)."""
+        curves = [line(0, 0, 200, 0), arc(200, 60, 60, 270, 360), line(260, 60, 260, 160)]
+        sketch = self.sketch(curves + [arc(200, 160, 60, 0, 90), line(200, 220, 0, 220)])
+        whole = self.make(sketch, SHARP)
+        bent = whole.Target[1], whole.MapReversed, whole.MapPathParameter
+        leg = self.leg(whole, App.Vector())
+        self.doc.removeObject(whole.Name)
+        (tube,) = make_profile([(sketch, [leg])], **SHARP)
+        self.doc.recompute()
+        trim = make_extend_cut_profile(tube, (self.wall(App.Vector(30, 0, 0), App.Vector(1, 0, 0)), ("Face1",)))
+        trim.KeepEnd = keep
+        self.doc.recompute()
+        self.assertEqual((trim.getStatusString(), hasattr(trim, "CutPath")), ("Valid", False))
+        return tube, trim, bent
+
+    def bend(self, tube, bent):
+        names, tube.MapReversed, tube.MapPathParameter = bent
+        self.follow(tube, names)
+        self.assertEqual(tube.getStatusString(), "Valid")
+
+    def test_a_piece_trimmed_straight_and_bent_later(self):
+        """With End, main cut the other leg of the U, Valid and of the right length."""
+        for undo, keep in itertools.product((1, 0), ("Auto", "Start", "End")):
+            for how in ("ok", "keep"):
+                with self.subTest(undo=undo, keep=keep, how=how):
+                    self.doc.UndoMode = undo
+                    tube, trim, bent = self.born_straight(keep)
+                    straight = tube.Target[1], tube.MapReversed, tube.MapPathParameter
+                    before = trim.KeepEnd, trim.Length.Value
+                    self.bend(tube, bent)
+                    if keep == "Auto":  # It is worked out anew, as always, also back.
+                        self.assertEqual(trim.getStatusString(), "Valid")
+                        self.bend(tube, straight)
+                        self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+                        self.assertAlmostEqual(trim.Length.Value, before[1], places=4)
+                        continue
+                    self.assert_asks(trim, before)
+                    self.bend(tube, straight)
+                    self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+                    self.bend(tube, bent)
+                    self.assert_asks(trim, before)
+                    if how == "ok":
+                        self.assertTrue(self.panel(trim).accept())
+                    else:
+                        trim.KeepEnd = keep
+                        trim.touch()
+                        self.doc.recompute()
+                    self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+
+    def test_a_confirmation_cancelled_or_undone_asks_again(self):
+        for undo in (1, 0):
+            with self.subTest(undo=undo):
+                self.doc.UndoMode = undo
+                tube, trim, bent = self.born_straight("End")
+                before = trim.KeepEnd, trim.Length.Value
+                self.bend(tube, bent)
+                panel = self.panel(trim)
+                panel._update_preview(force=True)
+                self.assertTrue(trim.isValid())
+                panel.reject()
+                trim.touch()
+                self.doc.recompute()
+                self.assertEqual((trim.isValid(), trim.KeepEnd), (False, "End"))
+        self.doc.UndoMode = 1
+        tube, trim, bent = self.born_straight("End")
+        self.bend(tube, bent)
+        self.assert_asks(trim, before)
+        self.doc.openTransaction("keep")
+        trim.KeepEnd = "End"
+        self.doc.commitTransaction()
+        trim.touch()
+        self.doc.recompute()
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.doc.undo()
+        trim.touch()
+        self.doc.recompute()
+        self.assertEqual((trim.isValid(), trim.KeepEnd), (False, "End"))
+
+    def test_one_of_an_earlier_version_left_straight_at_once(self):
+        for ways in WAYS:
+            with self.subTest(ways=ways):
+                bent, trim, leg = self.trimmed(ways, App.Vector(), -30)
+                before, names = (trim.KeepEnd, trim.Length.Value), bent.Target[1]
+                trim.removeProperty("CutPath")
+                self.follow(bent, [leg])
+                self.assert_asks(trim, before)
+                self.follow(bent, names)
+                self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", before[0]))
+
+    def test_auto_chosen_once_straight_stays_when_opened(self):
+        """What it kept while it was bent says nothing of the straight piece."""
+        bent, trim, _ = self.left((1, 1))
+        trim.KeepEnd = "Auto"
+        self.doc.recompute()
+        self.assert_length(trim, 170)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.doc.saveCopy(os.path.join(folder, "auto.FCStd"))
+        opened = App.openDocument(os.path.join(folder, "auto.FCStd"))
+        self.addCleanup(App.closeDocument, opened.Name)
+        trim = opened.getObject(trim.Name)
+        trim.touch()
+        opened.recompute()
+        self.assertEqual(trim.KeepEnd, "Auto")
+        self.assert_length(trim, 170)
+
+    def test_one_made_by_an_earlier_version_on_a_bent_piece(self):
+        """It lacks the record, and is right: no error, opened and recomputed."""
+        for ways in WAYS:
+            with self.subTest(ways=ways):
+                _, trim, _ = self.trimmed(ways, App.Vector(), -30)
+                whole, keep, name = trim.Shape.copy(), trim.KeepEnd, trim.Name
+                trim.removeProperty("CutPath")
+                folder = tempfile.mkdtemp()
+                self.addCleanup(shutil.rmtree, folder, True)
+                self.doc.saveCopy(os.path.join(folder, "main.FCStd"))
+                opened = App.openDocument(os.path.join(folder, "main.FCStd"))
+                self.addCleanup(App.closeDocument, opened.Name)
+                for obj in opened.Objects:
+                    obj.touch()
+                opened.recompute()
+                trim = opened.getObject(name)
+                self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+                self.same(trim.Shape, whole)
+
+    def test_nothing_on_a_piece_always_straight(self):
+        sketch = self.sketch([line(0, 0, 400, 0)])
+        tube = self.make(sketch, SHARP)
+        wall = self.wall(App.Vector(300, 0, 0), App.Vector(1, 0, 0))
+        post = self.bar(App.Vector(300, -200, 0), App.Vector(300, 200, 0), SHARP)
+        for trim in (make_extend_cut_profile(tube, (wall, ("Face1",))), make_notch_profile(tube, post)):
+            trim.KeepEnd = "End"
+            self.doc.recompute()
+            self.assertEqual((trim.getStatusString(), hasattr(trim, "CutPath")), ("Valid", False))
+
+
+if __name__ == "__main__":
+    unittest.main()
