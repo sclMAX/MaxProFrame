@@ -88,14 +88,15 @@ stateDiagram-v2
 When the panel writes Start or End on a trim saved without KeepEnd, `_retarget` first adds the property
 (`TrimmedProfile.add_keep_end`).
 
-Start and End name the ends of the path as it runs; what the trim holds is the tip it cuts, kept in the hidden property
-`KeptTips` (`path_tips`) by each recompute that works. When the path runs the other way, `end_held` tells it
-(`_runs_as_before`) and `execute` changes KeepEnd to the other name, the same tip. A path made from another object is
-told in the frame of that one (`_path_origin`); a path on another object by its points in its own frame and beside the
-piece, which may not say different things. A tip that is gone, or that cannot be told, is an error, and KeepEnd and
-`KeptTips` stay. A KeepEnd that is not the one kept was chosen since; Auto, and a KeepEnd with an expression, keep
-nothing. The edit panel recomputes what is pending before it reads the trim.
-Code: `trimmed_profile.py:end_held`, `path_tips`, `_path_origin`, `_runs_as_before`.
+Start and End name the ends of the path as it runs. The trim keeps in the hidden property `KeptTips` the two tips its last
+good recompute saw (`path_tips`), only on a path its own object draws: a sketch without external geometry, a Draft line or
+wire, a Part line (`_draws_itself`). `end_held` finds the tip that is cut in the path as it runs now (`_tip_now`): by its
+edge, which FreeCAD names in a sketch, or by the two points of the path, each where the other one was. At the other end,
+`execute` changes KeepEnd to the other name, the same tip. When it cannot be known KeepEnd stays, and names an end of the
+path as it runs; no error comes from it. A KeepEnd that is not the one kept was chosen since; Auto, and a KeepEnd with an
+expression, keep nothing. A path made from another object is left out on purpose: FreeCAD does not tell which object an
+edge was drawn from, and one turned with its source looks like one that runs the other way.
+Code: `trimmed_profile.py:end_held`, `path_tips`, `_tip_now`.
 
 ## Extend Cut target face
 

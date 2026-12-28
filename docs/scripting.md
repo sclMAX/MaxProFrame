@@ -235,15 +235,14 @@ create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
   `(object, ())` for the whole profile. `KeepEnd` (`"Start"`, `"End"`) then keeps that side of a target that crosses
   a straight body, up to the face that looks at it. With `"Auto"`, near the middle, a cut that would leave the body
   going through the target is in error at the recompute and asks for the side.
-- `KeepEnd` of an Extend / Cut or a Notch, once `"Start"` or `"End"`, holds the tip that is cut, not the name: when the
-  path runs the other way (a line drawn again from its other end, a reversed wire) the recompute changes it to the other
-  name and cuts the same tip. Set it to choose an end of the path as it runs then; set to `"Auto"` it holds nothing. When
-  the tip is gone, or which one it is cannot be known, the trim is in error, "<profile>: the end this cut was made at is
-  no longer in its path: put it back, or edit the cut and choose its end again", and keeps its last shape and `KeepEnd`
-  until the path is back or `KeepEnd` is set to another value. One driven by an expression is never changed.
-  One case is not told apart: a line of a sketch deleted, the file saved and opened, and another one drawn elsewhere
-  from its other end, with neither end where it was. FreeCAD may give it the number of the deleted one, and the trim may
-  then cut the other end: check it after such a change.
+- `KeepEnd` of an Extend / Cut or a Notch, once `"Start"` or `"End"`, holds the tip that is cut when its path is a sketch
+  without external geometry, a Draft line or wire, or a Part line without expressions: when the path is turned round (a
+  sketch line deleted and drawn again between the same two points from the other one, a reversed wire, a bent piece on a
+  sketch left with the edge of the cut) the recompute changes it to the other name and cuts the same tip. On any other
+  path, or when neither the edge nor both points tell the tip, it names the start or the end of the path as it runs: check
+  the piece after turning such a path round, and set the other `KeepEnd` (**Flip side** in the panel) if it is cut at the
+  other end. One case looks the same as a line turned round and is taken for one: new sketch lines or points that turn the
+  path exactly onto itself, start on end. Set to `"Auto"`, or driven by an expression, it holds nothing.
 - `make_target_joint` makes any of the three, `joint` being `"Notch"`, `"End Miter"` or `"Extend Cut"`, with the
   `target` form of `make_extend_cut_profile`. The Notch and Extend / Cut Names are `<body>_Tr`.
 

@@ -687,3 +687,14 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   saved documents. Tests: report of the verifier, class TestFramesOfWhatIsLinked. Proposed: tell a reversed path only when it is
   drawn by the object itself (sketch without external geometry, Draft line or wire, Part line); any other path as in main, by the
   name of its end, without a guess and without a new error.
+- L78 (the Orquestador, on L77: yes to the smaller design, last attempt; everything else identical to main; it has to close #276 and
+  its three right cases; if the verifier brings another wrong Valid piece that main cuts right, #282 is dropped, only #276 is fixed
+  and #259 and #275 go on with the limit noted).
+- L79 (done). It replaces L71 to L76: `_draws_itself` (a sketch without external geometry, a Draft line or wire without a base, a
+  Part line; the last two without expressions) says where the tip is followed; `_tip_now` finds it by the edge of the sketch, or by
+  the two points each where the other one was; anything else is main: KeepEnd names an end, no new error, no new text. The path is
+  told by name and ID, so a sketch with the name of a deleted one is another path (B4). KeptTips and KeepEnd are written together,
+  so several undos keep them in step (B5). RED on main and GREEN here: a bent piece on a sketch left with the leg of its cut (30 for
+  170 and for 270, #276), a line drawn again, Reverse Wire, undo, panel. Right in main and here: B1 to B3 and the three cases of
+  #276. Known limits, with the way out (look, then Flip side): any other path; a line drawn again with other ends; a bent piece on
+  a Draft wire left with one edge; new lines that turn a path exactly onto itself are taken for one turned round.

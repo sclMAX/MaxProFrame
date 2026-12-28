@@ -41,7 +41,7 @@ from freecad.maxproframe.ff_tools import (
 from freecad.maxproframe.folded_bar import bar_chain, release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar, whole_bar_target_message
 from freecad.maxproframe.folded_chain import base_profile
-from freecad.maxproframe.miter_geometry import TOLERANCE, MiterError
+from freecad.maxproframe.miter_geometry import TOLERANCE
 from freecad.maxproframe.profile_chain import bent_problem, is_chain, miter_problem, refuse_bent
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
@@ -272,21 +272,13 @@ def _auto_end(trim, boundary):
     return START if start else END
 
 
-def _end_now(trim):
-    """The KeepEnd of ``trim`` as its path runs now (end_held); None when the tip it cuts is gone."""
-    try:
-        return end_held(trim)[0]
-    except MiterError:
-        return None
-
-
 def _held_end(trim):
     """The KeepEnd of the end the Extend Cut ``trim`` of a bent piece cuts, which it keeps when it is edited: also of one
-    in error, saved on Auto. The one Auto cuts when its own is gone. AUTO on a straight piece."""
+    in error, saved on Auto. AUTO on a straight piece."""
     if trim.TrimmedProfileType != "Extend Cut" or not is_chain(_base_profile(trim.TrimmedBody)):
         return AUTO
-    now, auto = _end_now(trim), _auto_end(trim, trim.TrimmingBoundary[0])
-    return auto if now is None else next((end for end in (now, saved_end(trim), auto) if end != AUTO), AUTO)
+    ends = (end_held(trim)[0], saved_end(trim), _auto_end(trim, trim.TrimmingBoundary[0]))
+    return next((end for end in ends if end != AUTO), AUTO)
 
 
 def _end_taken(trim, target, keep_end):
@@ -501,8 +493,6 @@ class ExtendCutTaskPanel:
         self.keep_ends = {}
         # The end an edited trim of a bent piece keeps, whatever its target: only Flip side changes it.
         self._held = AUTO
-        # Whether the end an edited trim cut is no longer in its path: the panel then chooses one anew.
-        self._end_gone = False
         self._closed = False
         self._syncing = False
         # Held while the panel recomputes: the previews, highlights, clicks and buttons asked for meanwhile wait.
@@ -527,7 +517,9 @@ class ExtendCutTaskPanel:
         messages = []
         if edited is not None:
             self.doc = edited.Document
-            if any("Touched" in obj.State for obj in (edited, *edited.OutListRecursive)):
+            if getattr(edited, KEPT_TIPS, "") and any(
+                "Touched" in obj.State for obj in (edited, *edited.OutListRecursive)
+            ):
                 # What is read below is that of the piece as it is now: its path may run the other way.
                 with self._gate.hold():
                     self.doc.recompute()
@@ -540,9 +532,8 @@ class ExtendCutTaskPanel:
             self.target = (obj, tuple(sub for sub in subs if sub))
             self.profiles = [edited.TrimmedBody]
             self.form.sb_gap.setValue(edited.TrimGap.Value)
-            keep_end, self._held = _end_now(edited), _held_end(edited)
-            self._end_gone = keep_end is None
-            if keep_end not in (None, AUTO) and self._held == AUTO:
+            keep_end, self._held = end_held(edited)[0], _held_end(edited)
+            if keep_end != AUTO and self._held == AUTO:
                 self.keep_ends[edited.TrimmedBody.Name] = keep_end
             # The values Cancel puts back, also when undo is disabled.
             self._edit_before = self._edit_values(edited)
@@ -1061,11 +1052,10 @@ class ExtendCutTaskPanel:
         # A trim saved before KeepEnd existed gains it only when a side is chosen.
         if not hasattr(obj, "KeepEnd") and keep_end != AUTO:
             TrimmedProfile.add_keep_end(obj)
-        if getattr(obj, "KeepEnd", AUTO) != keep_end:
-            obj.KeepEnd = keep_end
-        if self._end_gone:
+        if end_held(obj)[0] != keep_end:
+            # Named as the path runs now, which a trim in error has not kept yet.
             forget_tips(obj)
-            obj.touch()
+            obj.KeepEnd = keep_end
 
     def _preview_trims(self):
         """The trims showing the panel: the edited one, or the previews."""

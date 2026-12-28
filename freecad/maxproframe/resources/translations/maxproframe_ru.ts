@@ -280,10 +280,6 @@
         <translation>{}: рез на конце {} не доходит до цели: {}, сделанный раньше, укоротил этот конец: измените или удалите его</translation>
     </message>
     <message>
-        <source>{}: the end this cut was made at is no longer in its path: put it back, or edit the cut and choose its end again</source>
-        <translation>{}: конца, на котором сделан этот рез, больше нет в пути: верните его или измените рез и снова выберите конец</translation>
-    </message>
-    <message>
         <source>{} is a bent piece: this tool does not follow its bends yet.</source>
         <translation>{} — гнутая деталь: этот инструмент пока не следует её изгибам.</translation>
     </message>

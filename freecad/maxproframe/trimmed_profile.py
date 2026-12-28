@@ -504,162 +504,88 @@ def keep_saved_end(fp):
         fp.KeepEnd = saved_end(fp)
 
 
-def _linked(value):
-    """The objects in the ``value`` of a link property, of any kind."""
-    if isinstance(value, (list, tuple)):
-        return {obj for item in value for obj in _linked(item)}
-    return {value} if hasattr(value, "OutList") else set()
-
-
-def _made_from(obj):
-    """The first placed object ``obj`` links to be drawn from it, or None: not those that only give it a number, by an
-    expression, or a direction."""
-    links = set()
-    for name in obj.PropertiesList:
-        if "Link" in obj.getTypeIdOfProperty(name) and name not in ("AttachmentSupport", "DirLink"):
-            links |= _linked(getattr(obj, name))
-    return next((other for other in obj.OutList if other in links and hasattr(other, "Placement")), None)
-
-
-def _path_origin(obj):
-    """(the placement in the document of the frame in which what ``obj`` draws is told, the object of that frame).
-
-    What is made from another object, as a Parametric Line, an extrusion or a binder, is drawn where that one is, and its
-    own placement stays: its frame is that of the object it comes from. A sketch, a Link, what is attached and what
-    comes from none have their own.
+def _draws_itself(path):
+    """Whether the object ``path`` draws its edges on its own: a sketch without external geometry, a Draft line or wire, or
+    a Part line. One made from another object turns with it, and that is not told from a path that runs the other way.
     """
-    container, own = _container_placement(obj), _own_placement(obj)
-    whole = obj.isDerivedFrom("Sketcher::SketchObject") or obj.getLinkedObject(True) != obj
-    source = None
-    if not whole and getattr(obj, "MapMode", "Deactivated") == "Deactivated":
-        source = _made_from(obj)
-    # A Pad takes the placement of its sketch, and is drawn from there.
-    if source is None or not own.isIdentity() and own.isSame(_own_placement(source), TOLERANCE):
-        return container.multiply(own), obj
-    frame, origin = _path_origin(source)
-    return container.multiply(own).multiply(container.inverse()).multiply(frame), origin
+    if path.isDerivedFrom("Sketcher::SketchObject"):
+        return not path.ExternalGeometry
+    if path.ExpressionEngine:
+        return False
+    if path.isDerivedFrom("Part::Line"):
+        return True
+    wire = getattr(getattr(path, "Proxy", None), "Type", None) == "Wire"
+    return wire and not getattr(path, "Base", None) and not getattr(path, "Tool", None)
 
 
 def path_tips(profile):
     """What tells the two tips of the path of ``profile`` from each other, the start (end A when it is bent) first; None
-    when it has no path, or a closed one.
+    when the path is closed or not drawn by its own object (_draws_itself).
 
-    ``path`` tells the path from another one, ``edges`` how many it has. Of each tip, ``drawn``: the geometry of its edge,
-    which FreeCAD names in a sketch only, whatever number the edge has, and whether it is the first point of that edge;
-    and its point and the direction out of the path, in the frame of the object the path comes from (``origin``,
-    _path_origin), in that of the object drawn (``own``) and beside the piece (``place``), in its container.
+    Of each tip: its point, in the coordinates of the path without its placement; and in a sketch the geometry of its
+    edge, which FreeCAD names whatever number the edge has, and whether the tip is the first point of that edge.
     """
-    source, names = getattr(profile, "Target", None) or (None, ())
-    if source is None or not any(names):
+    source, names = profile.Target
+    if not _draws_itself(source):
         return None
     edges, senses = [(name, source.getSubObject(name)) for name in names], [True]
     if len(edges) > 1:
         if chain_runs(edges, profile.MapReversed, profile.MapPathParameter == 0.5)[1]:
             return None
         senses = _senses(edges, profile.MapReversed)
-    holder, own = source.getSubObject(names[0], 1), source.getSubObject(names[0], 3).inverse()
-    drawn = holder.getLinkedObject(True)
-    frame, origin = _path_origin(drawn)
-    placed = _container_placement(drawn).multiply(_own_placement(drawn))
-    frames = {
-        "origin": frame.inverse().multiply(placed).multiply(own),
-        "own": own,
-        "place": _container_placement(profile).inverse().multiply(_container_placement(source)),
-    }
-    path = [obj.Name if obj.Document == profile.Document else obj.FullName for obj in (holder, drawn, origin)]
-    tips = {"path": path, "edges": len(edges), "drawn": [], **{name: [] for name in frames}}
+    own, sketch = source.Placement.inverse(), source.isDerivedFrom("Sketcher::SketchObject")
+    tips = []
     for (name, edge), first in ((edges[0], senses[0]), (edges[-1], not senses[-1])):
-        point, inward = path_end(edge, first)
-        geometry = None
-        if drawn.isDerivedFrom("Sketcher::SketchObject"):
-            # What follows the name of the geometry (g5;SKT;:H,E) changes with the other lines of the sketch.
-            geometry = drawn.Shape.getElementMappedName(name.rsplit(".", 1)[-1]).split(";")[0] or None
-        tips["drawn"].append([geometry, first])
-        for told, move in frames.items():
-            tips[told].append([[*move.multVec(point)], [*move.Rotation.multVec(-inward)]])
-    return tips
+        # What follows the name of the geometry (g5;SKT;:H,E) changes with the other lines of the sketch.
+        geometry = source.Shape.getElementMappedName(name).split(";")[0] if sketch else ""
+        tips.append(
+            {"point": [*own.multVec(path_end(edge, first)[0])], "edge": [geometry, first] if geometry else None}
+        )
+    return {"path": [source.Name, source.ID], "tips": tips}
 
 
-def _runs_as_before(before, now, cut):
-    """Whether the path ``now`` (path_tips) runs as ``before``, or the other way (False), told for its tip ``cut`` (0:
-    the start, 1: the end) of ``before``; None when that tip is gone or which one it is cannot be known."""
+def _tip_now(before, now, cut):
+    """Which tip of the path ``now`` (path_tips) is the tip ``cut`` (0: the start, 1: the end) of ``before``; None when
+    it cannot be known: the path is another object, or neither the edge of the tip nor both points tell it."""
     if before["path"] != now["path"]:
-        # Another one: moved or turned as a whole, or drawn again in its place. They may not say different things.
-        told = {_told(before, now, cut, frame) for frame in ("origin", "place")} - {None}
-        return told.pop() if len(told) == 1 else None
-    told = _told(before, now, cut, "origin")
-    # The object it comes from was turned, not the path: it is still to be recomputed.
-    return None if told is False and _told(before, now, cut, "own") else told
+        return None
+    old, new = before["tips"], now["tips"]
+    edges = [tip["edge"] for tip in new]
+    if old[cut]["edge"] in edges and old[cut]["edge"] is not None:
+        return edges.index(old[cut]["edge"])
 
+    def on(was, at):
+        return (App.Vector(*old[was]["point"]) - App.Vector(*new[at]["point"])).Length <= MOVED_TOLERANCE
 
-def _told(before, now, cut, frame):
-    """As _runs_as_before, by the points of ``frame``."""
-    old, new = before[frame], now[frame]
-
-    def apart(a, b, what=0):
-        return (App.Vector(*a[what]) - App.Vector(*b[what])).Length
-
-    # The two tips of a loop with a sharp corner are at one point: there they are told by their directions.
-    loop = min(apart(*old), apart(*new)) <= MOVED_TOLERANCE
-
-    def on(a, b):
-        return apart(a, b) <= MOVED_TOLERANCE and not (loop and apart(a, b, 1) > MOVED_TOLERANCE)
-
-    kept = [(was, at) for was in (0, 1) for at in (0, 1) if on(old[was], new[at])]
-    if kept in ([(0, 0), (1, 1)], [(0, 1), (1, 0)]):
-        return kept[0] == (0, 0)
-    same_path, as_many, drawn = before["path"] == now["path"], before["edges"] == now["edges"], before["drawn"][cut]
-    told, by_point, clear = None, None, False
-    # The same end of the same edge was moved. Without geometries to tell it, the path runs about the same way.
-    if same_path and drawn[0] is None:
-        ways = [App.Vector(*end[0]) - App.Vector(*start[0]) for start, end in (old, new)]
-        if as_many and ways[0].dot(ways[1]) > 0:
-            told = True
-    elif same_path and drawn in now["drawn"]:
-        told = now["drawn"][cut] == drawn
-    # One tip where it was: the cut one, or the other one of a path of as many edges. It is clear when the path leaves
-    # it to the same side, else it may be that of the next edge; or when it is the same point of a line without geometries.
-    if len(kept) == 1 and (kept[0][0] == cut or as_many):
-        was, at = kept[0]
-        by_point = was == at
-        clear = App.Vector(*old[was][1]).dot(App.Vector(*new[at][1])) > TOLERANCE
-        clear = clear or (by_point and same_path and as_many and drawn[0] is None)
-    if told is None:
-        return by_point if clear else None
-    # A tip moved to where the other one was, or a new line with the name of a deleted one: it cannot be known. A line
-    # moved along itself by its length is still told by its geometry.
-    return told if by_point in (None, told) or drawn[0] is not None and not clear else None
+    if on(0, 0) and on(1, 1):
+        return cut
+    return 1 - cut if on(0, 1) and on(1, 0) else None
 
 
 def end_held(fp):
-    """(the KeepEnd of the piece the trim ``fp`` keeps as its path runs now, what to keep in KEPT_TIPS or None).
+    """(the KeepEnd of the piece the trim ``fp`` keeps as its path runs now, the KEPT_TIPS to keep).
 
-    A path that runs the other way changes the name of the tip, not the tip. A KeepEnd that is not the one kept was
-    chosen since, for the path as it is. An expression that drives KeepEnd always names an end of the path as it runs.
-    MiterError when the tip it cuts is gone.
+    A path that runs the other way changes the name of the tip, not the tip. Where that cannot be known, KeepEnd names an
+    end of the path as it runs. A KeepEnd that is not the one kept was chosen since, for the path as it is.
     """
     keep_end = getattr(fp, "KeepEnd", AUTO)
     if keep_end == AUTO or expression_of(fp, "KeepEnd") is not None:
-        return keep_end, None
+        return keep_end, ""
+    kept = _kept_tips(fp)
     try:
-        profile = get_profile_from_trimmedbody(fp.TrimmedBody)
-        now = path_tips(profile)
+        now = path_tips(get_profile_from_trimmedbody(fp.TrimmedBody))
     except Exception:  # The recompute reports what is wrong with the path.
-        now = None
+        return keep_end, kept
     if now is None:
-        return keep_end, None
-    before = json.loads(_kept_tips(fp) or "{}")
+        return keep_end, ""
+    before = json.loads(kept or "{}")
     if before.get("KeepEnd") == keep_end:
-        same = _runs_as_before(before, now, 1 if keep_end == START else 0)
-        if same is None:
-            raise MiterError(
-                translate(
-                    "MaxProFrame",
-                    "{}: the end this cut was made at is no longer in its path: put it back, or edit the cut and choose "
-                    "its end again",
-                ).format(profile.Label)
-            )
-        if not same:
+        cut = 1 if keep_end == START else 0
+        tip = _tip_now(before, now, cut)
+        if tip is None and before["path"] == now["path"] and before["tips"][cut]["edge"] is not None:
+            # Its edge may come back, as that of a bent piece left with one edge for a while.
+            return keep_end, kept
+        if tip == 1 - cut:
             keep_end = END if keep_end == START else START
     return keep_end, json.dumps({"KeepEnd": keep_end, **now})
 
@@ -669,17 +595,20 @@ def _kept_tips(fp):
 
 
 def _keep_tips(fp, kept):
+    if _kept_tips(fp) == kept == getattr(fp, KEPT_TIPS, ""):
+        return
     if KEPT_TIPS not in fp.PropertiesList:
         fp.addProperty("App::PropertyString", KEPT_TIPS, "TrimmedProfile", "", 0, True, True)
-    if getattr(fp, KEPT_TIPS) != kept:
-        setattr(fp, KEPT_TIPS, kept)
+    # Empty, those read on opening would count.
+    setattr(fp, KEPT_TIPS, kept or "{}")
+    # Both in one undo step: apart, a KeepEnd changed here would pass for one the user chose.
+    fp.KeepEnd = fp.KeepEnd
 
 
 def forget_tips(fp):
     """Have the trim ``fp`` take the tip its KeepEnd names now, not the one it was made at."""
     if _kept_tips(fp):
-        # Empty, those read on opening would count.
-        _keep_tips(fp, "{}" if (fp.Document.Name, fp.Name) in _SAVED_TIPS else "")
+        _keep_tips(fp, "")
 
 
 class TrimmedProfile:
@@ -828,7 +757,7 @@ class TrimmedProfile:
         keep_saved_end(fp)
         if not getattr(fp, KEPT_TIPS, "") and fp.TrimmedBody is not None:
             kept = end_held(fp)[1]
-            if kept is not None:
+            if kept:
                 _SAVED_TIPS[(fp.Document.Name, fp.Name)] = kept
         restore_view(fp)
 
@@ -851,8 +780,6 @@ class TrimmedProfile:
             return
         chosen = getattr(fp, "KeepEnd", AUTO)
         held, tips = end_held(fp)
-        if chosen == AUTO or expression_of(fp, "KeepEnd") is not None:
-            forget_tips(fp)
         try:
             if held != chosen:
                 fp.KeepEnd = held
@@ -861,8 +788,10 @@ class TrimmedProfile:
             if held != chosen:
                 fp.KeepEnd = chosen
             raise
-        if tips is not None:
+        if tips:
             _keep_tips(fp, tips)
+        else:
+            forget_tips(fp)
 
     def _cut(self, fp):
         profile = get_profile_from_trimmedbody(fp.TrimmedBody)
