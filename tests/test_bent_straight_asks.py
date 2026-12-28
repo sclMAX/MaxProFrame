@@ -148,7 +148,8 @@ class TestTheSideIsAskedAgain(TrimCase):
                 self.assert_length(trim, 30)
                 self.assertEqual(len(panel.form.profiles_list.selectedItems()), 1)
                 panel._flip(panel.profiles)
-                panel._update_preview(force=True)
+                if not auto:
+                    panel._update_preview(force=True)
                 self.assert_length(trim, 170)
                 self.assertTrue(panel.accept(), panel._error)
                 self.assert_length(trim, 170)
@@ -281,16 +282,17 @@ class TestTheSideIsAskedAgain(TrimCase):
                     self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
                     self.bend(tube, bent)
                     self.assert_asks(trim, before)
+                    expected = keep
                     if how == "ok":
                         self.assertTrue(self.panel(trim).accept())
                         if keep == "Auto":  # The panel holds the end it shows.
                             self.assertNotEqual(trim.KeepEnd, "Auto")
-                            keep = trim.KeepEnd
+                            expected = trim.KeepEnd
                     else:
                         trim.KeepEnd = keep
                         trim.touch()
                         self.doc.recompute()
-                    self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+                    self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", expected))
 
     def leg_cut(self, trim):
         """The leg of the U of born_straight that is cut: 0, that of the piece trimmed straight, or 1."""
@@ -480,6 +482,8 @@ class TestTheSideIsAskedAgain(TrimCase):
         self.bend(tube, bent)
         self.assertFalse(lower.isValid())
         self.panel(upper).accept()
+        self.assertFalse(lower.isValid())
+        self.assert_length(upper, 140)  # Not cut again: FreeCAD skips what hangs from a piece in error.
         self.assertTrue(self.panel(lower).accept())
         self.assertEqual((lower.getStatusString(), upper.isValid()), ("Valid", False))
         self.assertEqual(upper.getStatusString(), ASKS.format(tube.Label))
