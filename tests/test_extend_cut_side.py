@@ -364,7 +364,7 @@ class TestPanel(SideCase):
         panel = ExtendCutTaskPanel(edited=trim)
         self.addCleanup(lambda: panel._closed or panel.reject())
         self.assertIn(UNCLEAR.format(body.Label, target.Label), panel.form.message_label.text())
-        panel.form.profiles_list.item(0).setSelected(True)
+        self.assertTrue(panel.form.flip_button.isEnabled())
         panel.form.flip_button.click()
         self.assertTrue(panel.accept(), panel._error)
         self.assertEqual((trim.getStatusString(), trim.KeepEnd, self.kept(trim)), ("Valid", "End", (205, 400)))
