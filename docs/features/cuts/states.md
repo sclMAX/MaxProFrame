@@ -88,6 +88,12 @@ stateDiagram-v2
 When the panel writes Start or End on a trim saved without KeepEnd, `_retarget` first adds the property
 (`TrimmedProfile.add_keep_end`).
 
+Start and End name the ends of the path as it runs. An Extend Cut of a bent piece left with one straight edge, or bent
+again, could keep the other part, so it asks: the hidden property `CutPath` holds the kind of path the side was chosen on
+(`path_kind`), and `execute` fails while the path is of the other kind, with the last shape. `confirm_side` takes the path as
+it is now, when the panel applies its values or `KeepEnd` is changed by hand, in the same undo step; a recompute never does.
+Not told: a line drawn again from its other end, a reversed wire, and a piece straight since its first cut that is bent later.
+
 ## Extend Cut target face
 
 An Extend Cut that ends on a face links it by name (`TrimmingBoundary = [(target, ("FaceN",))]`). It also remembers

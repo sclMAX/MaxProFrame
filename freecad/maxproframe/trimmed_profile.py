@@ -73,6 +73,9 @@ _NOTCH_KEPT_START = {}
 # Hidden property of an End Miter or an Extend / Cut of a bent piece: what its last recompute worked out
 # (keep_bent_miters).
 BENT_MITERS = "BentMiters"
+# Hidden property of an Extend / Cut of a bent piece: whether the path was "Bent" or "Straight" when the side it keeps was
+# last chosen (path_kind). A recompute only writes the first one, the user the others: a path of the other kind asks again.
+CUT_PATH = "CutPath"
 # Hidden property of a trim: whether a beveled end of a straight piece it extends is left whole. Those saved before it
 # lack it and leave a slot where the bevel was, until the panel changes them: a hole or a cutout made on one stands on
 # its faces and vertices, which change with the slot.
@@ -527,6 +530,17 @@ def leave_ends_whole(fp, whole=True):
         setattr(fp, WHOLE_ENDS, whole)
 
 
+def path_kind(fp):
+    """Whether the path of the piece the trim ``fp`` cuts is "Bent" or "Straight"."""
+    return "Bent" if is_bent(get_profile_from_trimmedbody(fp.TrimmedBody)) else "Straight"
+
+
+def confirm_side(fp):
+    """Take the side the trim ``fp`` keeps for the one chosen on its path as it is now (CUT_PATH)."""
+    if getattr(fp, CUT_PATH, "") not in ("", path_kind(fp)):
+        setattr(fp, CUT_PATH, path_kind(fp))
+
+
 class TrimmedProfile:
     def __init__(self, obj):
         ensure_observer()
@@ -653,7 +667,11 @@ class TrimmedProfile:
             if fp.TrimmedBody is not None and getattr(fp, "ViewObject", None) is None:
                 hide_trimmed_body(fp)
             return
-        if prop != "TrimmingBoundary" or doc is None or doc.Recomputing or doc.Restoring:
+        if doc is None or doc.Recomputing or doc.Restoring:
+            return
+        if prop == "KeepEnd" and not doc.Transacting:
+            confirm_side(fp)
+        if prop != "TrimmingBoundary":
             return
         # A target set by hand, by the panel or by Undo: its face is the one the link names now (Undo reads
         # it again once every shape is back). FreeCAD renaming a face, and the trim linking a face found
@@ -690,6 +708,15 @@ class TrimmedProfile:
         _TRIM_MOVES[(fp.Document.Name, fp.Name)] = _target_moves(fp)
 
         profile = get_profile_from_trimmedbody(body)
+        if joint == "Extend Cut" and getattr(fp, CUT_PATH, "") not in ("", path_kind(fp)):
+            # KeepEnd names an end of the path as it runs, which may be the other one now.
+            raise MiterError(
+                translate(
+                    "MaxProFrame",
+                    "{}: its path was bent and now is straight, or the other way round: edit this cut, check the side it "
+                    "keeps and press OK, or change it with Flip side",
+                ).format(profile.Label)
+            )
         if is_bent(profile):
             # Made again with its ends cut as those of straight bars: no other leg of the piece is touched.
             miters = work_out_bent_miters(fp)
@@ -697,6 +724,9 @@ class TrimmedProfile:
             keep_bent_miters(fp, miters)
             if joint == "Extend Cut":
                 self._keep_target_face(fp)
+                if CUT_PATH not in fp.PropertiesList:
+                    fp.addProperty("App::PropertyString", CUT_PATH, "TrimmedProfile", "", 0, True, True)
+                    setattr(fp, CUT_PATH, "Bent")
             self._update_structure_data(fp, length)
             return
 

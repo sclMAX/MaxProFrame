@@ -47,11 +47,13 @@ from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import (
     AUTO,
+    CUT_PATH,
     END,
     START,
     WHOLE_ENDS,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
+    confirm_side,
     ends_whole_once_changed,
     face_normal,
     in_frame_of,
@@ -961,9 +963,9 @@ class ExtendCutTaskPanel:
 
     @staticmethod
     def _edit_values(obj):
-        """(boundary, gap, KeepEnd or None when missing) of the trim ``obj``."""
+        """(boundary, gap, KeepEnd or None when missing, CUT_PATH) of the trim ``obj``."""
         gap = obj.TrimGap.Value if hasattr(obj, "TrimGap") else 0.0
-        return list(obj.TrimmingBoundary), gap, getattr(obj, "KeepEnd", None)
+        return list(obj.TrimmingBoundary), gap, getattr(obj, "KeepEnd", None), getattr(obj, CUT_PATH, "")
 
     def _open_edit_transaction(self):
         if not self._transaction_open:
@@ -1024,7 +1026,7 @@ class ExtendCutTaskPanel:
         leave_ends_whole(obj, self._whole_before)
         restored = self._edit_values(obj) != self._edit_before
         if restored:
-            boundary, gap, keep_end = self._edit_before
+            boundary, gap, keep_end, path = self._edit_before
             obj.TrimmingBoundary = boundary
             if hasattr(obj, "TrimGap"):
                 obj.TrimGap = gap
@@ -1032,6 +1034,8 @@ class ExtendCutTaskPanel:
                 obj.KeepEnd = keep_end
             elif hasattr(obj, "KeepEnd"):
                 obj.KeepEnd = AUTO
+            if hasattr(obj, CUT_PATH):
+                setattr(obj, CUT_PATH, path)
         if aborted or restored or expressions_restored:
             doc.recompute()
 
@@ -1050,6 +1054,7 @@ class ExtendCutTaskPanel:
             TrimmedProfile.add_keep_end(obj)
         if getattr(obj, "KeepEnd", AUTO) != keep_end:
             obj.KeepEnd = keep_end
+        confirm_side(obj)
         if obj is self.edited:  # One saved before it is as a new one once it is changed.
             changed = self._edit_values(obj) != self._edit_before
             leave_ends_whole(obj, self._whole_before or changed and ends_whole_once_changed(obj))

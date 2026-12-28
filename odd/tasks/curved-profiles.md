@@ -673,3 +673,11 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   own, 738 cutouts with 2575 copies on 1.1.4 and 26.3: 0 false, 0 missing. The same shape, length, angles and state as
   main in 594; 4 documents of v1.17.4 with 68 cutouts right on both. Drill holes: one change against main, where main was
   wrong ("none of the 14 holes drills", and 4 did). Pattern of 50: One wall 2.11 to 2.30 s, Through All 0.87 to 1.36 s.
+- L71 (2026-12-28, the Orquestador, for L69): do not look for the tip any more, ask. Three tries that followed or told it, PRs #276,
+  #282 and #288, each left some piece cut wrong that main cuts right, and were closed. "El recorte de una curvada recuerda solo
+  cuantos tramos tenia su recorrido; si pasa a ser recta (o de recta a curvada), queda en ERROR, conserva la forma y pide confirmar
+  el lado. Confirmar es Flip side, abrir el panel y OK, o elegir KeepEnd. Si el recorrido vuelve a como era, se recupera solo. Nunca
+  elige una punta ni toca KeepEnd." An error too many in a rare sequence is accepted; a Valid piece of 30 for 170 is not. One try.
+- L72 (L71 done, PR fix/bent-straight-asks): CutPath, "Bent" or "Straight", written by the first recompute of a bent piece and from
+  then on only by the user, in the undo step of the panel or of KeepEnd. RED on main, GREEN on 1.1.4 and 26.3. Limits: a line drawn
+  again from its other end, a reversed wire, a piece straight since its first cut and bent later.
