@@ -322,23 +322,21 @@ def normalize_anchor(val):
 PARALLEL_TOLERANCE = 1e-6
 # Straight edges whose lines are this close lie on one side of the piece.
 COLLINEAR_TOLERANCE = 1e-6
-# A round piece this much longer (mm) than its vertices tell has its tip between them.
-TIP_TOLERANCE = 1e-4
+# Families without a side along the axis: FreeCAD leaves a line along the cylinder, which is none.
+ROUND_FAMILIES = ("Pipe", "Round Bar")
+# That line may be this much shorter (mm) than the piece at its angle and still go from end to end.
+WHOLE_LINE_TOLERANCE = 1e-4
 
 
 def longest_side(shape, axis):
     """Length of the longest side of ``shape`` along the unit vector ``axis``, as a tape measures it.
 
     A side is a line of straight edges parallel to ``axis``; a side left in several edges on one line
-    (split by a trim) is measured from its first to its last end. None when no straight edge runs along ``axis``. The
-    line FreeCAD leaves along a cylinder, one or several where a trim joined it, is no side.
+    (split by a trim) is measured from its first to its last end. None when no straight edge runs along ``axis``.
     """
-    seams = _lines_along_cylinders(shape)
     sides = []  # [point of the line off the axis, lowest projection, highest projection]
     for edge in shape.Edges:
         if not isinstance(edge.Curve, Part.Line) or edge.Curve.Direction.cross(axis).Length > PARALLEL_TOLERANCE:
-            continue
-        if any(edge.isSame(seam) for seam in seams):
             continue
         start, end = (vertex.Point.dot(axis) for vertex in (edge.Vertexes[0], edge.Vertexes[-1]))
         offset = edge.Vertexes[0].Point - axis * start
@@ -351,24 +349,24 @@ def longest_side(shape, axis):
     return max((high - low for _, low, high in sides), default=None)
 
 
-def _lines_along_cylinders(shape):
-    """The straight edges of ``shape`` that are within one cylinder: the faces on both sides are parts of it."""
-    beside = {}  # hash of an edge -> [edge, the faces it is of]
-    for face in shape.Faces:
-        for edge in face.Edges:
-            if isinstance(edge.Curve, Part.Line):
-                beside.setdefault(edge.hashCode(), [edge, []])[1].append(face.Surface)
-    return [edge for edge, surfaces in beside.values() if _one_cylinder(surfaces)]
+def _goes_along(shape, axis, line):
+    """Whether ``line``, the length of the longest straight edge of the round ``shape``, goes from end to end of it: not
+    where a bevel, an extension or a notch left it in parts, which tell no length."""
+    rounds = [face for face in shape.Faces if isinstance(face.Surface, Part.Cylinder)]
+    # Not the saddle a notch leaves over another round piece.
+    rounds = [face for face in rounds if face.Surface.Axis.cross(axis).Length <= PARALLEL_TOLERANCE]
+    outer = max((face.Surface.Radius for face in rounds), default=None)
+    walls = [face for face in rounds if face.Surface.Radius > outer - COLLINEAR_TOLERANCE]
+    along = [vertex.Point.dot(axis) for wall in walls for vertex in wall.Vertexes]
+    return not along or line > max(along) - min(along) - WHOLE_LINE_TOLERANCE
 
 
-def _one_cylinder(surfaces):
-    """Whether ``surfaces`` are all the same cylinder."""
-    first = surfaces[0]
-    return all(isinstance(surface, Part.Cylinder) for surface in surfaces) and all(
-        abs(other.Radius - first.Radius) <= COLLINEAR_TOLERANCE
-        and (other.Center - first.Center).cross(first.Axis).Length <= COLLINEAR_TOLERANCE
-        for other in surfaces[1:]
-    )
+def _tip_to_tip(shape, axis):
+    """Extent of ``shape`` along the unit vector ``axis``: the tip of an oblique cut of a cylinder is seldom at a vertex."""
+    turned = shape.copy()
+    along = FreeCAD.Rotation(FreeCAD.Vector(), FreeCAD.Vector(), axis, "ZXY")
+    turned.Placement = FreeCAD.Placement(FreeCAD.Vector(), along).inverse().multiply(turned.Placement)
+    return turned.optimalBoundingBox(False).ZLength
 
 
 def length_along_normal(obj):
@@ -411,6 +409,8 @@ def length_along_normal(obj):
     n = dir_vec.normalize()
 
     side = longest_side(obj.Shape, n)
+    if side is not None and getattr(obj, "Family", "") in ROUND_FAMILIES and not _goes_along(obj.Shape, n, side):
+        return _tip_to_tip(obj.Shape, n)
     if side is not None:
         return side
 
@@ -419,12 +419,7 @@ def length_along_normal(obj):
     projections = [v.Point.dot(n) for v in vertices]
 
     length = max(projections) - min(projections)
-    # The tip of an oblique cut of a cylinder is seldom at a vertex.
-    turned = obj.Shape.copy()
-    along = FreeCAD.Rotation(FreeCAD.Vector(), FreeCAD.Vector(), n, "ZXY")
-    turned.Placement = FreeCAD.Placement(FreeCAD.Vector(), along).inverse().multiply(turned.Placement)
-    tips = turned.optimalBoundingBox(False).ZLength
-    return tips if tips > length + TIP_TOLERANCE else length
+    return length
 
 
 def restore_length(obj, measured=lambda obj: obj):

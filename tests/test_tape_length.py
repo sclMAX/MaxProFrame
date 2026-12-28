@@ -14,6 +14,8 @@ from test_cut_list import KERF, CutListFixture, cell
 from test_end_miter_geometry import CENTER
 from test_piece_table import PieceTableFixture
 
+from freecad.maxproframe.create_notch_tool import make_notch_profile
+
 # Every fixture path runs 300 mm along X; the bevels tilt the ends about the height axis.
 PATH = 300.0
 SIDE = 40.0
@@ -70,15 +72,6 @@ class TestTapeLength(TapeLengthFixture):
         self.assertAlmostEqual(pipe.Length.Value, PATH + slant(30.0, 20.0), places=6)
         self.assertAlmostEqual(pipe.Length.Value, self.tip_to_tip(pipe), places=6)
 
-    def test_a_round_piece_beveled_any_way_is_tip_to_tip(self):
-        """The line FreeCAD leaves along a cylinder is anywhere on it: its ends are not the tips."""
-        for family in ("Pipe", "Round Bar"):
-            for bevels in ({"BevelBCutX": 30.0}, {"BevelACutX": -30.0, "BevelBCutY": 20.0}):
-                with self.subTest(family=family, bevels=bevels):
-                    piece = self.tube(self.make_sketch(ALONG_X), family=family, width=SIDE, height=SIDE, **bevels)
-                    tips = PATH + sum(slant(abs(angle), 20.0) for angle in bevels.values())
-                    self.assertAlmostEqual(piece.Length.Value, tips, places=4)
-
     def test_a_round_piece_extended_is_tip_to_tip(self):
         """Where the bevel or the extension was joined FreeCAD may leave a line along the cylinder: it is no side."""
         for family in ("Pipe", "Round Bar"):
@@ -95,13 +88,52 @@ class TestTapeLength(TapeLengthFixture):
                         tips = PATH + 75 + (slant(20.0, 20.0) if name not in (None, extended) else 0)
                         self.assertAlmostEqual(obj.Length.Value, tips, places=4)
 
-    def test_a_round_piece_is_measured_along_its_path_wherever_it_goes(self):
-        for end in ((100, 200, 200), (0, 0, 300), (0, 0, -300), (-300, 0, 0)):
-            with self.subTest(end=end):
-                path = self.doc.addObject("Part::Feature", "Line")
-                path.Shape = Part.makeLine(App.Vector(), App.Vector(*end))
-                pipe = self.tube(path, family="Pipe", width=SIDE, height=SIDE, BevelBCutX=30.0, BevelACutY=20.0)
-                self.assertAlmostEqual(pipe.Length.Value, PATH + slant(30.0, 20.0) + slant(20.0, 20.0), places=4)
+    def test_a_round_piece_extended_is_measured_along_its_path_wherever_it_goes(self):
+        for way in ((1, 2, 2), (0, 0, 3), (0, 0, -3), (-3, 0, 0)):
+            with self.subTest(way=way):
+                ahead, path = App.Vector(*way) / 3, self.doc.addObject("Part::Feature", "Line")
+                path.Shape = Part.makeLine(App.Vector(), ahead * PATH)
+                body = self.tube(path, family="Pipe", width=SIDE, height=SIDE, BevelACutY=20.0)
+                wall, out = self.doc.addObject("Part::Feature", "Wall"), 375 if body.Placement.Base.Length < 1 else -75
+                wall.Shape = Part.Face(Part.Wire(Part.makeCircle(200, ahead * out, ahead)))
+                obj = self.valid_extend_cut(body, wall, ("Face1",))
+                self.assertAlmostEqual(obj.Length.Value, PATH + 75 + slant(20.0, 20.0), places=4)
+
+    def test_a_round_piece_notched_over_a_flat_sided_rail(self):
+        """The notch leaves short straight edges, and may cut the line along the cylinder."""
+        for family in ("Pipe", "Round Bar"):
+            for side in (20.0, 25.0):
+                for way in (App.Vector(0, 150, 0), App.Vector(0, 0, 150), App.Vector(0, -150, 0)):
+                    with self.subTest(family=family, side=side, way=tuple(way)):
+                        body = self.tube(self.make_sketch(ALONG_X), family=family, width=SIDE, height=SIDE)
+                        path = self.doc.addObject("Part::Feature", "Rail")
+                        path.Shape = Part.makeLine(way * -1, way)
+                        notch = make_notch_profile(body, self.tube(path, width=side, height=side))
+                        self.doc.recompute()
+                        self.assertEqual(notch.getStatusString(), "Valid")
+                        self.assertAlmostEqual(notch.Length.Value, self.tip_to_tip(notch), places=4)
+
+    def test_an_extended_round_piece_notched_over_a_thicker_one(self):
+        """The saddle the notch leaves is a cylinder too, across the piece: it says nothing of the line along it."""
+        for name in ("BevelACutY", "BevelBCutY"):
+            for way in (App.Vector(0, 200, 0), App.Vector(0, 0, 200)):
+                with self.subTest(bevel=name, way=tuple(way)):
+                    body = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, **{name: 20.0})
+                    # The beveled end is the one extended: the line along the piece stays in parts.
+                    x = 375 if (body.Placement.Base.x > 1) == (name == "BevelACutY") else -75
+                    wall, rail = (self.doc.addObject("Part::Feature", label) for label in ("Wall", "Rail"))
+                    wall.Shape = Part.makePlane(400, 400, App.Vector(x, -200, 200), App.Vector(1, 0, 0))
+                    longer = self.valid_extend_cut(body, wall, ("Face1",))
+                    rail.Shape = Part.makeLine(App.Vector(x, 0, 0) - way, App.Vector(x, 0, 0) + way)
+                    notch = make_notch_profile(longer, self.tube(rail, family="Pipe", width=90.0, height=90.0))
+                    self.doc.recompute()
+                    self.assertEqual(notch.getStatusString(), "Valid")
+                    self.assertAlmostEqual(notch.Length.Value, notch.Shape.optimalBoundingBox(False).XLength, places=4)
+
+    def test_a_round_piece_with_its_line_whole_is_measured_as_before(self):
+        """By that line, wherever it is: 300 and not 311.5 tip to tip with this bevel."""
+        pipe = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, BevelBCutX=30.0)
+        self.assertAlmostEqual(pipe.Length.Value, PATH, places=6)
 
     def test_a_trimmed_piece_is_as_long_as_its_longest_side(self):
         # The Extend Cut end, 30 off square, tilts the same way as the 30 bevel of the other end.
