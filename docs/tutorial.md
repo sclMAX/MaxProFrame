@@ -341,7 +341,7 @@ Each leg is 80 mm longer, up to the face of the beam, and the bends do not chang
 - **A sharp corner ends the piece**. The path is split there and the panel names the edges.
 - **Only arcs of a circle are followed**. Whole circles, ellipses and splines are left out, and the panel names them.
 - **Bevels, miters and Extend / Cut need a straight end** longer than the cut. At an end that finishes in a bend, draw a straight line after the arc.
-- **Holes**: [Drill Hole](#drill-hole) drills the flat faces of the straight runs and of the bends.
+- **Holes and cutouts**: [Drill Hole](#drill-hole) and [Cutout / Hole](#cutout--hole) work on the flat faces of the straight runs and of the bends, and a pattern on a bend follows it. After adding or removing lines or arcs of the path they are in error until you check them.
 - Other commands may not follow the bends: [Commands](commands.md) says which ones, and they tell you so when you click a bent piece. With **One piece per edge** the straight tubes are ordinary profiles, which every command takes.
 
 See About Bends in the [BOM Tool](#bom-tool) for how the lists tell bent pieces apart, and **Curved path** in [Commands](commands.md) for every message of the panel.
