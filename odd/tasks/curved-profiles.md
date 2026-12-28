@@ -675,3 +675,5 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   counts, so an extrusion turned on its own is not a reversed path; a Pad takes the placement of its sketch. "In the document" of
   L74 is beside the piece, in the container of the profile. A source turned whose path is not recomputed yet is an error. Known:
   a frame turned and the vertices of its line swapped in one recompute is an error, the document looks the same.
+- L76 (native review of L75): the object a path comes from is one it links to be drawn from, not one that only gives it a number by
+  an expression, nor the direction of an extrusion: a post whose height a line used, turned, put the trim in error.

@@ -289,6 +289,24 @@ class TestAnotherFrame(TipCase):
                     self.doc.recompute()
                     self.held(trim, *left)
 
+    def test_what_only_gives_a_number_is_turned(self):
+        """A line as long as a post says is not made from it: turning the post leaves the line where it is."""
+        post = self.doc.addObject("Part::Box", "Post")
+        post.Height, post.Placement.Base = 1000, App.Vector(100, 50, 0)
+        path = self.doc.addObject("Part::Line", "Line")
+        path.X1 = path.Y1 = path.Z1 = path.Y2 = path.Z2 = 0
+        path.setExpression("X2", "Post.Height")
+        self.doc.recompute()
+        for keep, low, high in (("Start", 0, 400), ("End", 400, 1000)):
+            with self.subTest(keep=keep):
+                trim = self.trim(self.tube_on(path), self.wall_x(400), keep=keep)
+                self.runs(trim, low, high)
+                for turn in (180, 90, 0):
+                    post.Placement.Rotation = App.Rotation(Z, turn)
+                    path.touch()
+                    self.doc.recompute()
+                    self.runs(trim, low, high, keep)
+
     def test_a_path_in_another_sketch(self):  # B2 a, b
         """The line of a sketch that looks the other way: its points say nothing of those of the first one."""
         for ends in ((200, 0, -200, 0), (-200, 0, 200, 0)):  # From -200 to 200 in the document, and back.

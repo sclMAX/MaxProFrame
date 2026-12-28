@@ -504,6 +504,23 @@ def keep_saved_end(fp):
         fp.KeepEnd = saved_end(fp)
 
 
+def _linked(value):
+    """The objects in the ``value`` of a link property, of any kind."""
+    if isinstance(value, (list, tuple)):
+        return {obj for item in value for obj in _linked(item)}
+    return {value} if hasattr(value, "OutList") else set()
+
+
+def _made_from(obj):
+    """The first placed object ``obj`` links to be drawn from it, or None: not those that only give it a number, by an
+    expression, or a direction."""
+    links = set()
+    for name in obj.PropertiesList:
+        if "Link" in obj.getTypeIdOfProperty(name) and name not in ("AttachmentSupport", "DirLink"):
+            links |= _linked(getattr(obj, name))
+    return next((other for other in obj.OutList if other in links and hasattr(other, "Placement")), None)
+
+
 def _path_origin(obj):
     """(the placement in the document of the frame in which what ``obj`` draws is told, the object of that frame).
 
@@ -515,7 +532,7 @@ def _path_origin(obj):
     whole = obj.isDerivedFrom("Sketcher::SketchObject") or obj.getLinkedObject(True) != obj
     source = None
     if not whole and getattr(obj, "MapMode", "Deactivated") == "Deactivated":
-        source = next((other for other in obj.OutList if hasattr(other, "Placement")), None)
+        source = _made_from(obj)
     # A Pad takes the placement of its sketch, and is drawn from there.
     if source is None or not own.isIdentity() and own.isSame(_own_placement(source), TOLERANCE):
         return container.multiply(own), obj
