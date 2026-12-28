@@ -692,3 +692,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   too. A cut always on Auto has no side chosen and never asks, bent or put back. The kind is written before the error, so a
   confirmation cancelled or undone asks again. What a trim kept while bent no longer sets KeepEnd on opening once its piece is
   straight (30 for 170, in main too). The panel opens with the piece OK leaves, not with the last shape.
+- L75 (gentle-ai-verify on 84d658c, the one pass on the whole): cuts of main on bent pieces never ask nor change (17 kinds of document,
+  and 76 saved cuts recomputed), born straight and bent later asks 480 of 480 times and can always be confirmed, straight pieces as in
+  main; 670 random steps without a difference. One case left, a wrong part that is Valid in main too: a piece cut while straight with
+  End, KeepEnd set to Auto, bent, both undone, bent again: the U is cut at its other leg without asking. Undo leaves the BentMiters
+  written by a recompute out of its step. To be decided by the Orquestador: a limit, or a third value of CutPath for Auto.
