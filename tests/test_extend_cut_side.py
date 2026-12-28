@@ -275,7 +275,7 @@ class TestPanel(SideCase):
         row = panel.form.profiles_list.item(0).text()
         panel.form.profiles_list.item(0).setSelected(True)
         panel.form.flip_button.click()
-        self.assertNotEqual(panel.form.message_label.text(), "")
+        self.assertTrue(panel.form.message_label.text().startswith(f"{body.Label}_Tr: "))  # The failed trim's own.
         self.assertEqual(panel.form.profiles_list.item(0).text(), row)
 
 

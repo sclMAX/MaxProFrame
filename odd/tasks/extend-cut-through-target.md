@@ -36,3 +36,6 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   axis, may still touch it.
 - L5 Another defect, on main too, not touched: when the axis enters the target by a rounded edge of a tube, no flat face
   is crossed there and the cut ends on the inner wall opposite, inside the target, with any KeepEnd.
+- L6 CI: test_keep_end_geometry pinned the defect (Auto kept 0 to 260 through faces at 210 and 260). It was written in
+  November to leave Auto as it was (odd/tasks/keep-end.md, S2 and L9, "los archivos existentes no cambian"); the decision of
+  S1 is later and replaces it for this case only. The test asks for the error and both sides now.
