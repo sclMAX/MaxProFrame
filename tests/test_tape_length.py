@@ -7,6 +7,8 @@ section has no such edge and keeps the tip-to-tip extent.
 import math
 import unittest
 
+import FreeCAD as App
+import Part
 from test_cut_ends import ALONG_X, SLANTED_TARGET
 from test_cut_list import KERF, CutListFixture, cell
 from test_end_miter_geometry import CENTER
@@ -67,6 +69,30 @@ class TestTapeLength(TapeLengthFixture):
         pipe = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, BevelBCutY=30.0)
         self.assertAlmostEqual(pipe.Length.Value, PATH + slant(30.0, 20.0), places=6)
         self.assertAlmostEqual(pipe.Length.Value, self.tip_to_tip(pipe), places=6)
+
+    def test_a_round_piece_beveled_any_way_is_tip_to_tip(self):
+        """The line FreeCAD leaves along a cylinder is anywhere on it: its ends are not the tips."""
+        for family in ("Pipe", "Round Bar"):
+            for bevels in ({"BevelBCutX": 30.0}, {"BevelACutX": -30.0, "BevelBCutY": 20.0}):
+                with self.subTest(family=family, bevels=bevels):
+                    piece = self.tube(self.make_sketch(ALONG_X), family=family, width=SIDE, height=SIDE, **bevels)
+                    tips = PATH + sum(slant(abs(angle), 20.0) for angle in bevels.values())
+                    self.assertAlmostEqual(piece.Length.Value, tips, places=4)
+
+    def test_a_round_piece_extended_is_tip_to_tip(self):
+        """Where the bevel or the extension was joined FreeCAD may leave a line along the cylinder: it is no side."""
+        for family in ("Pipe", "Round Bar"):
+            for bevels, tips in (({}, 375), ({"BevelACutY": 20.0}, None), ({"BevelBCutY": 20.0}, None)):
+                for x in (-75, 375):
+                    with self.subTest(family=family, bevels=bevels, x=x):
+                        body = self.tube(self.make_sketch(ALONG_X), family=family, width=SIDE, height=SIDE, **bevels)
+                        wall = self.doc.addObject("Part::Feature", "Wall")
+                        corner = App.Vector(x, -200, 200)
+                        wall.Shape = Part.makePlane(400, 400, corner, App.Vector(1, 0, 0))
+                        obj = self.valid_extend_cut(body, wall, ("Face1",))
+                        self.assertAlmostEqual(
+                            obj.Length.Value, tips or obj.Shape.optimalBoundingBox(False).XLength, places=4
+                        )
 
     def test_a_trimmed_piece_is_as_long_as_its_longest_side(self):
         # The Extend Cut end, 30 off square, tilts the same way as the 30 bevel of the other end.
