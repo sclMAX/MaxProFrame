@@ -88,3 +88,10 @@ other end had been trimmed first: the limit for two equal volumes was absolute a
 relative now. A drill hole on a saved trim that went by a corner of the slot slid 87 mm without a warning once the panel changed
 the trim: under a drill hole the slot stays too. Not a regression, left: a round piece with lines on it gets another ID than an
 equal one without them.
+
+Fourth gentle-ai-verify (7c0e82a): large sections, saved trims, holes and cutouts right (433 + 128 cases). One case of the same
+family left, so work stops here until it is decided: a pipe or round bar beveled at both ends, one end cut back into the piece
+first and the other one extended then, keeps its slot, as in main, in 26 of 45 pieces made so; none of 237 other round pieces.
+Valid, with the right length and lists. Cause: the volume of round solids is rounded up to 5e-7 of itself, above the limit of
+`_same_solid`; its center check would also fail far from the origin. Suggested: 2e-6 for round sections, and each center divided
+by its own volume.
