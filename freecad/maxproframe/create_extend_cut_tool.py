@@ -52,6 +52,7 @@ from freecad.maxproframe.trimmed_profile import (
     WHOLE_ENDS,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
+    ends_whole_once_changed,
     face_normal,
     in_frame_of,
     is_flat_face,
@@ -1050,7 +1051,8 @@ class ExtendCutTaskPanel:
         if getattr(obj, "KeepEnd", AUTO) != keep_end:
             obj.KeepEnd = keep_end
         if obj is self.edited:  # One saved before it is as a new one once it is changed.
-            leave_ends_whole(obj, self._whole_before or self._edit_values(obj) != self._edit_before)
+            changed = self._edit_values(obj) != self._edit_before
+            leave_ends_whole(obj, self._whole_before or changed and ends_whole_once_changed(obj))
 
     def _preview_trims(self):
         """The trims showing the panel: the edited one, or the previews."""

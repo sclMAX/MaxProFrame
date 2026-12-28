@@ -1,5 +1,6 @@
 """An extension of a beveled end leaves alone what stands on the piece, its length and the saved ones (PR #272)."""
 
+import math
 import unittest
 
 import FreeCAD as App
@@ -77,6 +78,45 @@ class TestWhatElseIsOnThePiece(BevelCase):
                 self.doc.recompute()
                 trim = self.cut_at(pipe, 475 if pipe.Placement.Base.x > 200 else -75)  # Past end A.
                 self.assertAlmostEqual(trim.Length.Value, trim.Shape.optimalBoundingBox(False).XLength, places=2)
+
+    def test_a_pipe_is_left_whole(self):
+        """FreeCAD cannot always merge the faces of a pipe, nor compare two equal ones by a cut."""
+        dims = {"width": 48.0, "height": 48.0, "thickness": 3.0}
+        area = math.pi * (24**2 - 21**2)
+        for length, bevels in (
+            (400, {"BevelACutX": 20, "BevelBCutY": 30}),
+            (600, {"BevelBCutX": -45}),
+            (600, {"BevelACutY": 30, "BevelBCutX": -45}),
+        ):
+            for x in (-75, length + 75):
+                with self.subTest(bevels=bevels, x=x):
+                    pipe = make_profile([(self.line((0, 0, 0), (length, 0, 0)), ["Edge1"])], "Pipe", dims=dims)[0]
+                    for name, value in bevels.items():
+                        setattr(pipe, name, value)
+                    self.doc.recompute()
+                    self.assertAlmostEqual(self.cut_at(pipe, x).Shape.Volume, area * (length + 75), delta=0.5)
+
+    def test_a_saved_trim_with_a_cutout_on_it_keeps_its_slot_once_changed(self):
+        """The cutout goes by a face whose name would be lost with the slot."""
+        keep_auto_preview(self, True)
+        for on_it in (True, False):
+            with self.subTest(cutout=on_it):
+                trim = self.cut_at(self.beveled(BevelBCutY=30), -75)
+                whole = trim.Shape.Volume
+                trim.removeProperty("WholeEnds")
+                trim.touch()
+                self.doc.recompute()
+                slot = whole - trim.Shape.Volume
+                self.assertGreater(slot, 100)
+                cutout = self.cutout(trim, 200) if on_it else None
+                length = trim.Length.Value
+                panel = ExtendCutTaskPanel(edited=trim)
+                panel.form.sb_gap.setValue(2)
+                self.assertTrue(panel.accept(), panel._error)
+                section = whole / length
+                self.assertAlmostEqual(trim.Shape.Volume, whole - 2 * section - (slot if on_it else 0), delta=0.5)
+                if on_it:
+                    self.assertEqual(cutout.getStatusString(), "Valid")
 
     def test_ok_without_a_change_keeps_a_saved_slot_whatever_its_gap(self):  # B4
         """The field shows 1.59 for a gap of 1.5875 (1/16 in)."""

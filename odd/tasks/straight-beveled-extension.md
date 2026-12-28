@@ -74,3 +74,11 @@ extension gave back the holes in it, and a notch in the bevel was filled: the en
 goes on from there, only while that end is as the profile makes it. OK without a change rounded a saved gap (1.5875 to 1.59) and
 took the trim for changed: an untouched gap is kept as it was, in both panels. "Too far" named End Miter in Extend / Cut. The
 length of pipes: an older fault, PR #284, that this branch needs.
+
+Second gentle-ai-verify (27bfe34): not ready, fixed. Merging the faces (`removeSplitter`) raises an error without text on some
+pipes, in main too (20 of 216 beveled pipes extended, 1.1.4 and 26.3): the solid is then used with its lines (`_merged`). Two equal
+pipes cut one by the other may leave all of one, so an end was taken for changed and kept its slot: told by volume and center now
+(`_same_solid`). A saved trim changed in its panel left 18 of 18 cutouts on it in error: with a cutout on it, it keeps its slot
+(`ends_whole_once_changed`); drill holes keep their place by themselves since PR #274. Known: a short piece whose bevels overlap
+keeps the slot, as in main; a gap set by an expression with the preview off keeps it until the next change; a cutout made where
+the bevel had taken the wall is covered when the end is filled.

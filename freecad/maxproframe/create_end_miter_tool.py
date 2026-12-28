@@ -34,6 +34,7 @@ from freecad.maxproframe.trimmed_profile import (
     BentMember,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
+    ends_whole_once_changed,
     ensure_observer,
     leave_ends_whole,
 )
@@ -768,7 +769,7 @@ class EndMiterTaskPanel:
         try:
             # The joint gap is shared: each side of the joint cuts back half of it.
             for obj in miters:
-                if (obj.MiterExtend, obj.MiterGap.Value) != (extend, gap):
+                if (obj.MiterExtend, obj.MiterGap.Value) != (extend, gap) and ends_whole_once_changed(obj):
                     leave_ends_whole(obj)
                 obj.MiterExtend = extend
                 obj.MiterGap = gap
