@@ -80,7 +80,7 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   - T7d Cutout on the flat faces of a chain, its patterns and its panel (L44, L46), in branch feat/bent-cutouts.
     commit=b51149d and the commits after it [x]
   - T7e describe, docs and translations after T6. commit=
-    - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=
+    - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=c00d35a [x]
 - T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
@@ -507,3 +507,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   - B, discarded by the Orquestador: before the boolean, take as equal two finished pieces whose vertices and edges are
     within 0.0001 mm. All equal: 4.4 / 3.5 the tube and 17 / 19 the pipe; but 27.9 / 39.7 with the hole in another place, and
     a second rule to keep.
+- L-T7e.2 (gentle-ai-verify on c00d35a): the same groups, order and warnings as main on 2840 lists in 26.3. One difference,
+  accepted by the Orquestador: OCC gives no shape for the boolean of some sound pieces (1 of 52 holes at random: diameter 1
+  at a vertex of the face), and that stopped Populate IDs with "Null shape", without a name or an ID. Now it only does when
+  another piece matches that one. Next, in its own PR: name the piece, give it an ID of its own and go on.
