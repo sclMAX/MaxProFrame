@@ -9,7 +9,8 @@ sources:
   - freecad/maxproframe/piece_table.py
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/create_bom_tool.py
-verified: 0e7f30c
+  - freecad/maxproframe/_utils.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -17,7 +18,8 @@ status: current
 
 No Output object has a status field or enum. The lifecycles below are read from what each command writes:
 the value of `PID`, whether a balloon or table exists, and whether a sheet is new or overwritten. Every
-transition runs inside one document transaction, so Undo goes back one step.
+transition made by a command runs inside one document transaction, so Undo goes back one step. The functions a script
+calls open no transaction.
 
 ## Piece ID (`PID`)
 
@@ -38,7 +40,7 @@ stateDiagram-v2
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
-| NoID | Numbered | OK in Populate IDs | piece was selected when the panel opened; prefixes and first letter valid | `PopulateIDsTaskPanel.accept` → `populate_ids.populate_ids` → `set_profile_pid` / `l.PID = …` |
+| NoID | Numbered | OK in Populate IDs | piece was selected when the panel opened; prefixes and first value valid (`check_prefix`, `check_start`) | `PopulateIDsTaskPanel.accept` → `populate_ids.populate_ids` → `set_profile_pid` / `l.PID = …` |
 | Numbered | Numbered (new value) | OK in Populate IDs | *Keep existing IDs* off (with it on, pieces with an ID are dropped from the selection) | `populate_ids` (`if keep_existing`) |
 | any | Counted | OK in Populate IDs | *Group IDs* and *Include Count* both on | `populate_ids` → `update_counts` → `set_piece_pid`, `set_link_pid` |
 | Counted (unselected piece) | Counted (new count) | Populate IDs on other pieces | piece carries an ID just assigned, or an ID the selection left and it shows a count | `update_counts` (`base in assigned or base in vacated and pid != base`) |
@@ -51,6 +53,10 @@ Where the value lives:
   `profile_source`) and the selected piece; the other trims and cutouts copy it on their next recompute
   (`_update_structure_data`). Populate IDs and Reset IDs do not recompute (`# App.ActiveDocument.recompute()` is
   commented out in both).
+- A trim or cutout whose profile was deleted has no source left: the last piece under it holds the ID
+  (`populate_ids.py:lost_base`, `profile_source`).
+- A piece in error, or one that cannot be measured, is numbered too, with an ID of its own
+  ([identical pieces](data.md#identical-pieces)).
 - A Profile Pattern copy never gets its own ID: selecting it numbers its piece, then `sync_copies` copies the value
   (`set_profile_pid`, `originals`).
 - A link's ID is its own `PID`. An `App::Link` without that property would read the linked object's `PID`, so
@@ -116,8 +122,23 @@ version), when a cell of `WrittenList` has another content now (edited, moved, o
 removed or sorted), or when a cell of the old or the new list is merged or bound to other cells, or the new list
 needs one the user wrote in. An empty sheet has none. The BOM and the Cut List decide apart.
 
+The record is the hidden [`WrittenList`](data.md#how-a-list-is-written). A list made by a version without it is
+therefore Kept the first time it is made again.
+
 ## Findings
 
+- **The record does not say which list it holds.** `accept` gives the first selected object to the BOM and the
+  second to the Cut List, each when it is a sheet, and `why_not_replaced` compares only cells. With *Generate Cut
+  List* on, a BOM sheet selected second (after a piece) is replaced by the Cut List without a warning, and so is any
+  other list MaxProFrame wrote.
+- **Two sheets and no piece empty the lists.** `accept` drops the sheets from the selection and `all()` of nothing is
+  true, so the BOM, and the Cut List when asked for, are replaced by lists without pieces
+  (`create_bom_tool.py:CreateBOMTaskPanel.accept`). Undo brings them back.
+- **A trim that lost its profile does not reserve its ID.** `_utils.py:get_profiles_and_links_from_document` lists
+  profiles, pattern copies and Folded Bars, not trims or cutouts, so numbering other pieces can give the same ID again.
+- **A plain link to a profile gets no `PID` of its own.** `populate_ids.py:add_link_properties` tests `hasattr`, and an
+  `App::Link` answers with the `PID` of what it links (`own_pid`).
+  > Inferred: Populate IDs then writes the ID of the link on the linked profile. Not run.
 - **A Piece Table with no IDs is not refreshed.** After Reset IDs, running Piece Table on the same views shows "No
   piece with ID." and leaves the old rows in the existing table (`create_piece_table`, `if rows:`).
 - **Refresh writes an empty balloon.** After Reset IDs, Refresh Balloons sets `Text = piece_id(obj)`, that is `""`;

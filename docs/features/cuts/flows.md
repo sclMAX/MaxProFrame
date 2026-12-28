@@ -7,8 +7,12 @@ sources:
   - freecad/maxproframe/create_notch_tool.py
   - freecad/maxproframe/trimmed_profile.py
   - freecad/maxproframe/miter_geometry.py
+  - freecad/maxproframe/miter_joints.py
+  - freecad/maxproframe/error_messages.py
+  - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/recompute_gate.py
-verified: 0e7f30c
+  - freecad/maxproframe/_utils.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -19,8 +23,8 @@ All three panels share these rules:
 - **Previews are the real objects.** The preview trims live inside one open transaction. OK commits it and Cancel
   aborts it (`EndMiterTaskPanel` and `ExtendCutTaskPanel` docstrings, `_rebuild_preview`, `_abort_preview`).
 - **A failed recompute does not raise.** The panels read each trim's status with
-  `create_end_miter_tool.py:_failures` (`"<Label>: <getStatusString()>"`), discard the whole preview, and show the
-  reason.
+  `error_messages.py:failures` (`"<Label>: <getStatusString()>"`, the label once when the status already starts with
+  it), discard the whole preview, and show the reason.
 - **Work waits while the panel recomputes.** Clicks, previews, highlights and dialog buttons that arrive during the
   panel's own recompute wait on `RecomputeGate` (`wait`, `defer`, `hold`) and run once the recompute ends. See
   [recompute and observers](../recompute-and-observers/README.md).
@@ -31,6 +35,20 @@ All three panels share these rules:
 
 Error texts are collected in [errors](../../operations/errors.md); the states referenced below are in
 [states](states.md).
+
+### What the panels select, show and scroll to
+
+| Panel | In the 3D view | In the panel |
+|---|---|---|
+| End Miter | selects every listed member, or its preview, as a whole object (`EndMiterTaskPanel._highlight_members`); blue markers at joints, red ones at skipped points (`MARKER_COLORS`). When a new miter panel closes by OK or Cancel, nothing stays selected | the plan, the notes and the error in one label (`_show_messages`); it does not scroll |
+| Extend / Cut, Notch | outlines the target in orange, the profiles or their previews in blue and the pieces cut off in red (`HIGHLIGHT_COLORS`, `ExtendCutTaskPanel._draw_highlights`); the selection is left alone | a new message scrolls into sight, and a value being typed stays in sight too (`_show_messages`, `error_messages.py:bring_into_sight`) |
+
+When an Extend / Cut fails because the [side to keep is not clear](states.md#keepend), the panel selects the rows that
+ask for it, so Flip side is ready. It does so only while no row is selected: a selection is never changed
+(`_select_unclear`). A trim opened for editing shows its error at once.
+
+One that [asks for its side again](states.md#side-asked-again) opens with its row selected and a preview of the piece OK
+leaves, even with "Update automatically" unchecked (`ExtendCutTaskPanel.__init__`).
 
 ## End Miter: create
 
@@ -81,7 +99,12 @@ What the panel tells the user before any recompute (`EndMiterTaskPanel._plan`):
 - With fewer than two members: "Select two or more profiles to miter."
 - Corners where three or more profiles meet are skipped and drawn as red markers (`miter_joints.py:find_joints`,
   `SKIPPED`): "Skipped (x, y, z): three or more profiles meet here and are not mitered (names)."
-- A member whose path cannot be measured is listed as "Label: error" (`analysis`).
+- A member whose path cannot be measured is listed as "Label: error" (`analysis`), and a bent one that End Miter does not
+  take with [its refusal](README.md#bent-pieces).
+
+A straight piece and a bent one, or two bent ones, may meet at two pairs of ends, as a bar that closes a U. The second
+pair makes a joint only when it is as close as the closest pair, or its ends are within half the diagonal of the smaller
+section (`miter_joints.py:_corners`). The partner is still one boundary (`_plan`).
 
 Geometry failures raised during `execute`, as `miter_geometry.py:MiterError`:
 
@@ -111,7 +134,7 @@ sequenceDiagram
     P-->>U: "Extend and Gap apply to (miter and partner miters)"
     U->>P: OK with Extend and Gap
     P->>D: openTransaction "Edit End Miter"
-    P->>D: MiterExtend and MiterGap on miters_to_edit, then recompute
+    P->>D: MiterExtend, MiterGap and WholeEnds on miters_to_edit, then recompute
     alt a miter is invalid
         P->>D: abortTransaction and recompute
         P-->>U: panel stays open with the error
@@ -122,7 +145,8 @@ sequenceDiagram
 
 The edit panel has no preview. Cancel changes nothing because nothing was written before OK (`reject`).
 `miters_to_edit` adds every End Miter whose body is a partner of the edited miter and whose boundary points back at
-it, so both sides of a joint keep the same gap.
+it, so both sides of a joint keep the same gap. A Gap the user does not touch keeps its exact value: the field shows two
+decimals (`accept_edit`).
 
 ## Extend / Cut: create, with Apply and continue
 
@@ -145,10 +169,10 @@ sequenceDiagram
     P->>D: openTransaction "Make Extend Cut" (first preview only)
     P->>D: make_extend_cut_profile per profile, KeepEnd
     P->>D: recompute
-    D->>T: execute, _extend_cut (extend_cut_plane, target_face)
+    D->>T: execute, _extend_cut (auto_goes_through, extend_cut_plane, target_face)
     alt a trim is invalid
         P->>D: abortTransaction, remove previews
-        P-->>U: reason
+        P-->>U: reason, rows whose side is not clear selected
     else valid
         P->>P: _cut_off_pieces, draw them in red
     end
@@ -175,23 +199,103 @@ The panel refuses a target or profile before anything is built, with these messa
 | target is a sketch face | "{}: a sketch cannot be the target" | `_target_faces` |
 | picked element is not a face | "{}: {} is not a face" | `_target_faces` |
 | picked face is not flat | "{}: {} is not a planar face" | `_target_faces`, `is_flat_face` |
+| target is bent, or a profile is bent and [not taken](README.md#bent-pieces) | "{} is a bent piece: this tool does not follow its bends yet." | `_set_target`, `_bent_body_problem` |
+| picked object is no profile, as a profile to cut or a whole target | "{} is not a profile" | `_add_profile`, `piece_problem` |
 | target and profile are one chain, or a Folded Bar folds it | "{} cannot trim itself" | `_related`, `_folds` |
 | profile and target meet at a folded corner | "{} cannot be cut at its folded corner with {}." | `fold_problem` |
-| profile already has this joint against this target | "{} is already cut against this target" | `_already_cut` |
-| target face runs along the profile axis | "{} runs parallel to the target: it cannot reach it" | `parallel_problem` |
+| profile already has this joint against this target (a bent piece: at both ends) | "{} is already cut against this target" | `_already_cut`, `_end_taken` |
+| target face runs along the profile axis (straight pieces; a bent one is judged at recompute) | "{} runs parallel to the target: it cannot reach it" | `parallel_problem` |
 | no target yet at OK | "Select the target face or profile." | `texts()["missing_target"]` |
+| no profiles yet at OK | "Select the profiles to extend or cut." | `texts()["missing_profiles"]` |
 | whole Folded Bar picked as target | text of `folded_bar_ends.whole_bar_target_message` | `_picks` |
 
 Recompute failures (`MiterError` in `trimmed_profile.py`):
 
-- "Extend / Cut: the target plane is parallel to the profile axis." (`_extend_cut_side`)
-- "Extend / Cut: the profile axis crosses no face of {}." (whole target, `_crossed_face`)
+- "Extend / Cut: the target plane is parallel to the profile axis." (`_extend_cut_side`, `_bent_cut_side`)
+- "Extend / Cut: the profile axis crosses no face of {}." (whole target, `_crossed_face`, `_check_seen`)
+- The side to keep is not clear, or is asked again ([states](states.md#keepend))
+- An end of a bent piece that takes no cut, or that another trim stops ([README](README.md#bent-pieces))
 - "Extend / Cut: the target face {} of {} is not planar." (lost face, see [states](states.md#extend-cut-target-face))
 - "Extend / Cut: the joint is too far to extend the profile (…)." (`MiterPlane.extension`)
 
 Change target arms the next click as the new target (`_on_change_target_toggled`). Flip side changes KeepEnd
 ([states](states.md#keepend)); when the previews are missing it first forces them, because the Auto piece comes from
-the trims (`_flip`).
+the trims (`_flip`). When a side that is not clear, or an end of a bent piece that cannot be cut, leaves no preview, it
+works the sides out without a trim (`_unmade_trim`).
+
+### Which face of a whole target
+
+With a face as the target, the cut ends on that face. With a whole profile, a straight piece ends on the flat face its
+axis crosses first, seen from the end it keeps, or on Auto from the end farthest from the target
+(`trimmed_profile.py:TrimmedProfile._crossed_face`); for a bent one, along the straight run being cut. The Gap goes from
+that face toward the piece ([near or far face](states.md#keepend)).
+
+- **Rounded edges.** When the axis enters by the rounded edge of a tube, the cut ends where it would if the edge were
+  sharp: of the flat sides that edge rounds, the last one whose plane the axis crosses (`_face_beside_round`). An edge
+  whose sides are parallel, such as the toe of a flange, does not count.
+- **Openings.** A piece that would be left inside the target, because its axis goes through an opening and crosses no
+  flat face, is refused (`_check_seen`). It may stay in the hollow of an open profile (`_is_open`).
+
+### Beveled end that is extended
+
+An Extend / Cut or End Miter that extends a beveled end of a straight piece first cuts that end square, as far in as the
+bevel goes, and extends from there (`trimmed_profile.py:TrimmedProfile._whole_end`). The slot the bevel used to leave is
+filled. The body stays as it is, slot included, when:
+
+- the trim was saved before this (no `WholeEnds`). Changing it in its panel fills the slot, unless a cutout or drill
+  hole stands on the trim (`ends_whole_once_changed`): its face or corner could go with the slot;
+- a trim, hole or cutout already changed that end, or the offset of that end is negative;
+- the two bevels of a short piece overlap along it.
+
+When the cut falls inside the piece, the end keeps what is left of its bevel. An end of a bent piece that is extended is
+always whole (`BentMember.go_on`, `work_out_bent_miters`).
+
+## Recompute of a cut on a bent piece
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant D as Document
+    participant T as TrimmedProfile
+    participant B as BentMember
+    participant P as Profile proxy
+    D->>T: execute
+    T->>T: miter_problem, bent_problem on the body and targets
+    alt refused piece, or Extend Cut whose side is asked again
+        T-->>D: MiterError, last shape kept
+    end
+    T->>B: work_out_bent_miters: the planes at each end
+    B->>B: check_end, go_on, check_reach
+    alt end takes no cut, or an earlier trim stops it
+        B-->>D: MiterError, last shape kept
+    end
+    T->>P: mitered(planes): straight end bars cut, then swept with the bends
+    alt cut longer than the straight run
+        P-->>D: ValueError, last shape kept
+    end
+    T->>D: Shape, BentMiters, Length, cut angles
+```
+
+`BentMiters` holds the planes of the trims under this one too, so a trim reads those of its body and never works them out
+again. A body that was never recomputed is an error: "{}: its cut is not worked out yet, recompute it"
+(`trimmed_profile.py:bent_miters`).
+
+## Created from a script
+
+`make_end_miter_profile`, `make_extend_cut_profile`, `make_notch_profile` and `make_target_joint` need no GUI. They open
+no transaction and do not recompute. They raise `ValueError` before anything is made; how to call them is in
+[scripting](../../scripting.md).
+
+| Check | Code |
+|---|---|
+| the body, target or boundary is an object, or the Name or unique Label of one | `_utils.py:resolve_object` |
+| the body is a profile or a piece made from one: "{} is not a profile" | `create_extend_cut_tool.py:piece_problem` |
+| a bent body, target or boundary is [one the joint takes](README.md#bent-pieces) | `profile_chain.py:miter_problem`, `refuse_bent` |
+| a sub-element exists; for a target it is a face | `_utils.py:check_subelement` |
+| the joint is `Notch`, `End Miter` or `Extend Cut` (`make_target_joint`) | `_utils.py:check_choice` |
+
+The panel checks on the pair (one chain, folded corner, already cut, parallel, flat face) are not made here. A curved or
+parallel target face fails at the recompute.
 
 ## Extend / Cut and Notch: edit
 
@@ -206,6 +310,7 @@ sequenceDiagram
     V->>P: setEdit, panel(edited), show_panel
     P->>D: openTransaction "Edit Extend Cut" or "Edit Notch"
     P->>P: remember values and Gap expression (_edit_before)
+    P-->>U: the error of the trim, if it has one
     loop each change (click sets the target, Gap, Flip side)
         P->>D: _preview_edit: _retarget the edited trim, recompute
         P-->>U: discarded piece in red, or the error
@@ -226,8 +331,9 @@ sequenceDiagram
     end
 ```
 
-`_put_back_edit` covers undo being disabled: it rewrites `TrimmingBoundary`, `TrimGap` and `KeepEnd`, and restores
-expressions first. When the trim was deleted while the panel was open, it leaves the document alone, because aborting
+`_put_back_edit` covers undo being disabled: it rewrites `TrimmingBoundary`, `TrimGap`, `KeepEnd`, `CutPath` and
+`WholeEnds`, and restores expressions first. When the trim was deleted while the panel was open, it leaves the document
+alone, because aborting
 there would bring the trim back and recomputing would crash FreeCAD.
 
 ## Notch: create
@@ -235,7 +341,7 @@ there would bring the trim back and recomputing would crash FreeCAD.
 The Notch reuses the Extend / Cut panel (`NotchTaskPanel(ExtendCutTaskPanel)`), with these differences:
 
 - The target is a whole profile. A click on any face or edge picks the whole profile (`_target_faces` returns no
-  face, `face_target = False`).
+  face, `face_target = False`). Neither it nor the profiles to notch may be bent.
 - "Update automatically" is off by default (`auto_preview_default = False`, parameter `Notch Auto Preview`), so OK
   builds the notches on demand (`accept`: `_update_preview(force=True)`).
 - The transaction is "Make Notch", and the factory is `make_notch_profile`.
@@ -261,7 +367,7 @@ sequenceDiagram
     end
     T->>O: BOPTools slice body with cutter
     T->>T: keep the piece nearest the far end section, cut the others
-    T->>D: Shape, structure data (CuttingAngle "P")
+    T->>D: Shape, structure data (cut angle "@ P")
 ```
 
 ## Part moved

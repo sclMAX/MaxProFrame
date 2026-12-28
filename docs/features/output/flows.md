@@ -13,7 +13,9 @@ sources:
   - freecad/maxproframe/create_link.py
   - freecad/maxproframe/utilities.py
   - freecad/maxproframe/folded_bar.py
-verified: 0e7f30c
+  - freecad/maxproframe/_utils.py
+  - freecad/maxproframe/resources/ui/create_bom.ui
+verified: 8c47f7fd
 status: current
 ---
 
@@ -42,9 +44,10 @@ sequenceDiagram
     else options valid
         P->>Pref: save options
         P->>D: list document profiles and links
-        P->>D: add PID, MaxProFrameVersion to links lacking them
+        P->>D: add PID, MaxProFrameVersion to selected links lacking them
         P->>G: populate_ids(selection, document, options)
-        G->>G: reserved IDs, strategy, IdGenerator per kind
+        G->>G: check prefixes and start, reserved IDs, IdGenerator per kind
+        G-->>U: Report warning per lost link, piece in error or not measured
         G->>D: write PID on sources, selected pieces, pattern copies
         opt Group IDs and Include Count
             G->>D: write count on every piece carrying an assigned ID
@@ -63,11 +66,16 @@ sequenceDiagram
   existing*. Profiles and links share one set when both use numbers or both letters.
 - Strategy: `fill_gaps` for both "Fill" schemes, `continue` (max + 1), or `start_at` the first number or letter
   (`IdGenerator`). Taken values are skipped in all three.
-- With *Group IDs*, identical profiles share one ID (`group_identical_profiles`: same family, material and size,
-  and solids with the same face count, volume, area and principal moments within `SHAPE_TOLERANCE = 1e-6`); links
-  share one per (linked label, price).
-- > Inferred: an exception inside `populate_ids` (for example `ValueError("Wrong numbering_type")`) leaves
-  > `accept` without a commit; the transaction stays open until Cancel aborts it.
+- With *Group IDs*, [identical pieces](data.md#identical-pieces) share one ID (`group_identical_profiles`); the left-hand
+  and the right-hand version of a bent piece get two. Links share one per (linked label, price); a link that lost what
+  it shows gets its own.
+- A bent piece whose holes or cutouts cannot be measured does not stop the run: it gets an ID of its own and a warning
+  (`warn_not_measured`). They are measured only when another piece is bent alike.
+- Refused values: the panel checks prefixes and first letter first, and the number box starts at 1. `populate_ids`
+  checks them again, with the numbering type, the scheme and the object names, and raises `ValueError` before it writes
+  anything (`check_prefix`, `check_start`, `_utils.py:check_choice`, `resolve_object`).
+- > Inferred: an unexpected exception inside `populate_ids` leaves `accept` without a commit; the transaction stays
+  > open until Cancel aborts it.
 
 ## Reset IDs
 
@@ -137,6 +145,8 @@ sequenceDiagram
 - A piece without ID gets no balloon. It is counted as "Without ID: n (run Populate IDs)." and its label goes to the
   Report view (`create_balloons`).
 - Pieces selected together with the view (or before clicking the command) limit the balloons to those pieces.
+  **Finding:** a Folded Bar does not: `is_balloon_piece` leaves it out, so a view selected with only a Folded Bar gets
+  balloons on all its pieces.
 - The view must be a `TechDraw::DrawViewPart` that is not a detail view and that sits on a page, directly or through
   a projection group or clip (`is_usable_view`, `find_page`).
 - **Refresh Balloons** uses the same picker. It takes selected balloons, else all balloons of the selected views,
@@ -165,7 +175,14 @@ sequenceDiagram
         alt no table yet
             D->>D: add PieceTable sheet and PieceTableView on page of first view
         end
-        D->>D: write_table, CellStart A1, CellEnd, recompute sheet and view
+        T->>R: write_table, by write_list
+        alt nothing of the user at risk
+            R->>D: replace the old table in its sheet
+        else
+            R->>D: leave the sheet, write a new PieceTable sheet
+            R-->>U: Report warning "... was kept as it is"
+        end
+        T->>D: Source, CellStart A1, CellEnd, recompute sheet and view
         alt exception
             D-->>U: abort, Report error, status "Piece Table: error"
         else done
@@ -180,6 +197,10 @@ sequenceDiagram
 The picker is the one of Create Balloons; on a detail view it shows "A detail view gets no table: click another
 view (Esc to cancel)." Selected views are used as they are; the picker always gives one view.
 
+A refresh keeps what the user wrote beside or below the table ([how a list is written](data.md#how-a-list-is-written)).
+When the table goes to a new sheet, the view on the page shows that one, the old sheet stays in the document, and the
+status bar still says "refreshed".
+
 ## BOM and Cut List
 
 ```mermaid
@@ -187,7 +208,7 @@ sequenceDiagram
     autonumber
     actor U as User
     participant P as CreateBOMTaskPanel
-    participant B as create_bom
+    participant B as make_bom_from_objects
     participant F as best_fit
     participant D as Document
     U->>P: Create BOM
@@ -198,19 +219,19 @@ sequenceDiagram
         P->>D: abortTransaction, accept returns False
     else frame objects only
         P->>P: save options to preferences
-        P->>B: traverse_assembly per object
-        B-->>P: profile rows, link rows (Folded Bar warns if over stock)
-        P->>B: group (optional), make_bom
-        B->>D: write BOM sheet and Legend
+        P->>B: objects, options, target sheets
+        B->>B: check objects, traverse_assembly per object, group (optional)
+        B-->>U: Report warning per piece in error, lost link, Folded Bar over stock
+        B->>D: make_bom, write_list: replace the old list, or a new sheet
         opt Generate Cut List
-            P->>F: best_fit_decreasing(stock length, parts) per material-family-size
+            B->>F: best_fit_decreasing(stock length, parts) per material-family-size
             alt a piece plus kerf longer than stock
                 F-->>P: ValueError "Can't fit ..." (not caught)
             else packed
-                P->>B: make_cut_list(stocks)
-                B->>D: write blocks, statistics, Legend
+                B->>D: make_cut_list, write_list: replace the old list, or a new sheet
             end
         end
+        B-->>P: the sheets written
         P->>D: commitTransaction, recompute
     end
     U->>P: Cancel
@@ -219,11 +240,19 @@ sequenceDiagram
 
 - The selection is read on OK, unlike Populate IDs. A Folded Bar longer than `Stock Length` prints a warning while
   the rows are read (`traverse_assembly` → `folded_bar.warn_if_longer_than_stock`), even without a Cut List.
+- To make the lists again, the BOM sheet is selected first and the Cut List sheet second. Each list replaces its own old
+  one, or goes to a new sheet with a warning when something of the user could be lost
+  ([states](states.md#bom-and-cut-list-sheets)); the two decide apart.
+- A selection the BOM cannot list, such as a sheet alone, closes nothing and shows no message
+  (`CreateBOMTaskPanel.accept` returns False). `make_bom_from_objects` raises `ValueError` for it, and for one sheet
+  given for both lists, before it writes anything.
+- A piece in error does not stop the lists; `traverse_assembly` names it once per run, also with Profile Pattern copies
+  (`create_bom.py:listed`).
 - Stock length and kerf come from the panel (`stock_length_sb`, an integer box from 0 to 999999999, and `kerf_sb`);
   their saved defaults are in [config](../../operations/config.md#output).
 - **Failure path, not handled.** `Stock.add_part` raises when `length + kerf` exceeds the stock length, so a Folded
   Bar over the stock, any piece with a stock length of 0, or a long piece stops `accept` after the BOM sheet was
-  written.
+  written or replaced. A script gets the `ValueError` at the same point.
   > Inferred: FreeCAD reports the traceback and keeps the panel open with the transaction still open; Cancel aborts
   > it and removes the BOM sheet.
 - > Inferred: after the "other objects" path, the transaction is already aborted but the panel stays open; a second
@@ -258,14 +287,19 @@ two labels that clean to the same name write to the same file.
 ## Attached Link
 
 `LinkCommand.Activated` opens "Create Links", makes one link per distinct root (`_utils.getRootObject`: a PartDesign
-feature becomes its Body), recomputes, opens the attachment editor for each, then commits.
+feature becomes its Body) with `makeLink`, which recomputes, opens the attachment editor for each, then commits.
 > Inferred: with several roots the loop asks FreeCAD to show a second task dialog while the first is open, which
 > FreeCAD refuses; selecting one root at a time avoids it.
 
 ## Messages
 
-Messages this feature shows that the [error catalog](../../operations/errors.md) does not list yet (all
-`translate("MaxProFrame", …)`):
+No Output command uses `error_messages.py`. Populate IDs shows its refusals in its own panel label
+(`PopulateIDsTaskPanel._show_message`), not in the Report view, and OK stays enabled. The balloon and table commands
+have no panel: their results go to the status bar for 10 s, their failures there and to the Report view. Warnings about
+pieces and sheets go only to the Report view, while the command goes on.
+
+Messages this feature shows that the [error catalog](../../operations/errors.md) does not list yet
+(`translate("MaxProFrame", …)` unless noted):
 
 | Message | Code | Channel |
 |---|---|---|
@@ -277,6 +311,13 @@ Messages this feature shows that the [error catalog](../../operations/errors.md)
 | `Click a TechDraw view (Esc to cancel).` / `Cancelled.` / `A detail view gets no balloons: …` | `ViewPicker` | status bar, no timeout while waiting |
 | `Piece table created. Rows: {}. Pieces: {}.` / `Piece table refreshed. …` / `No piece with ID.` | `create_piece_table` | status bar |
 | `<title>: <error>` for "Piece Table" too | `apply_in_transaction` | Report error, status bar |
+| `{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.` | `populate_ids.py:warn_if_in_error` (Populate IDs, BOM, Piece Table) | Report warning |
+| `{}: what this link shows was deleted, or its file was not found.` | `populate_ids.py:warn_lost_link` (the same three) | Report warning |
+| `{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.` | `populate_ids.py:warn_not_measured` | Report warning |
+| `{} was kept as it is: {}. The new list is in {}.`, with the reason: `it has cells and no record of a list made by MaxProFrame`, `cell {} of its list was changed`, `cell {} is merged or bound to other cells` or `you wrote in cell {}, which the new list needs` | `create_bom.py:write_list`, `why_not_replaced` (BOM, Cut List, Piece Table) | Report warning |
+| `The {profiles or links} prefix '{}' cannot end in a letter …` / `… cannot end in " x" when its IDs use numbers: …` (not translated) | `populate_ids.py:check_prefix` | `ValueError`, scripts |
+| `start number must be a whole number ≥ 1, got …` / `start letter must be letters A-Z, such as A or AA, got …` (not translated) | `populate_ids.py:check_start` | `ValueError`, scripts |
+| `Not a piece, group, Part or fusion: {}. …` / `The sheet '{}' is given for both lists: …` (not translated) | `create_bom.py:make_bom_from_objects` | `ValueError`, scripts |
 | `Can't fit {name} ({length}) in {stock}` (not translated) | `best_fit.py:Stock.add_part` | uncaught `ValueError` |
 
 ## Open questions
