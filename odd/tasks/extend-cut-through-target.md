@@ -20,11 +20,16 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
 - S8 (user, same day) With a chosen side and a gap larger than the beam, the gap is measured from the face that looks at
   the piece. In documents of v1.17.4 only the cases of S7 and S8 change; CHANGELOG tells how to know them.
 
+- S9 (Orquestador, 2026-12-28) A cut that was in error before S7 and would now be Valid inside a target of closed section
+  stays in error. One that enters the hollow of an open profile stays Valid. A tube with sharp edges is not changed: count
+  how many are like that in v1.17.4.
+
 ## Tasks
 - T1 [S1-S5] route=inline; commit=see git log "extend-cut-through-target"
 - T2 [S6] branch feat/extend-cut-selects-unclear, own PR. route=inline; commit=see git log "S6"
 - T3 [S7, S8] branch fix/extend-cut-rounded-edge, own PR, after telling the Curvas session which functions it changes.
   route=inline; commit=see git log "S7"
+- T4 [S9] branch fix/extend-cut-rounded-inside, own PR. route=inline; commit=see git log "S9"
 
 ## Log
 - L1 Found while checking bent trims: a bar from 0 to 400 against a whole 50 mm beam centred at 180 was valid from 0 to 205,
@@ -80,3 +85,7 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   has no sharp edge, so it is cut as before; and with an opening on the axis Auto was Valid through the beam once its other
   side was found by a rounded edge: it asks for the side, as with a sharp one. Left: a gap that leaves nothing of the piece
   gives the raw text of Python or a sliver, the same as with the near face picked.
+- L14 (S9) 13 of the 63 cuts of the last pass on #283: 12 with a side chosen and an opening on the axis, 1 on Auto with a gap
+  larger than the wall. Rule: when the axis crosses no flat face, seen from the far end, which was the error before S7, a
+  piece left inside a closed section gives that same error. Closed: no edge of the outline, taken as chords when it is
+  curved, has material on both sides. Auto that asks for the side goes on asking.

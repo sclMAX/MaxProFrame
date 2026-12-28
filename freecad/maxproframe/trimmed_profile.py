@@ -495,6 +495,21 @@ def keep_saved_end(fp):
         fp.KeepEnd = saved_end(fp)
 
 
+def _open_outline(section):
+    """Whether the outline of the flat face ``section`` goes inward somewhere: it has points on both sides of one of its
+    edges, taken as chords when they are curved."""
+    normal = section.normalAt(0, 0)
+    edges = [edge.discretize(2 if isinstance(edge.Curve, Part.Line) else 9) for edge in section.OuterWire.Edges]
+    points = [point for chords in edges for point in chords]
+    for chords in edges:
+        for start, end in zip(chords, chords[1:]):
+            aside = normal.cross(end - start).normalize()
+            off = [(point - start).dot(aside) for point in points]
+            if min(off) < -FACE_TOLERANCE and max(off) > FACE_TOLERANCE:
+                return True
+    return False
+
+
 def _merged(shape):
     """``shape`` with its faces on one surface made one; as it is, with lines on them, when FreeCAD cannot do it, as on
     some pipes."""
@@ -874,8 +889,38 @@ class TrimmedProfile:
         plane = self.extend_cut_plane(fp)
         body_shape = self._whole_end(fp, plane, body_shape, translate("MaxProFrame", "Extend / Cut"))
         body_shape, removed = self._up_to(plane, body_shape)
+        self._check_seen(fp, body_shape, removed)
         self._keep_target_face(fp)
         return body_shape, [removed]
+
+    def _check_seen(self, fp, body_shape, removed):
+        """Refuse a straight piece left inside a whole target whose flat faces its axis does not cross: a rounded edge gave
+        the plane, but an opening on the axis let the piece in. One in the hollow of an open profile may be there."""
+        target, subs = fp.TrimmingBoundary[0]
+        member = self._cut_member(fp.TrimmedBody)
+        if isinstance(member, BentMember) or (subs and subs[0]):
+            return
+        shape = in_frame_of(fp.TrimmedBody, target, target.Shape)
+        if self._flat_crossed(member, self._far_end_is_start(member, target, shape), shape) or self._is_open(target):
+            return
+        inside = body_shape.cut(removed).common(shape)
+        if not inside.isNull() and inside.Volume > CROSSING_TOLERANCE:
+            raise self._no_face(target)
+
+    def _is_open(self, target):
+        """Whether the profile ``target`` has a section with a hollow open to the outside. False for what is no straight
+        profile."""
+        try:
+            section = self._miter_member(target).section
+        except (MiterError, RuntimeError):
+            return False
+        return bool(section.Faces) and _open_outline(section.Faces[0])
+
+    @staticmethod
+    def _no_face(target):
+        return MiterError(
+            translate("MaxProFrame", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
+        )
 
     @staticmethod
     def _up_to(plane, body_shape):
@@ -1229,8 +1274,9 @@ class TrimmedProfile:
         start, end = (shape.distToShape(Part.Vertex(member.end(at_start)[2]))[0] for at_start in (True, False))
         return start >= end
 
-    def _crossed_face(self, member, target, far_start, shape):
-        """(point, normal) of the flat face of ``shape`` (of ``target``) the axis crosses first, seen from the far end."""
+    @staticmethod
+    def _flat_crossed(member, far_start, shape):
+        """(distance, point, normal) of the flat faces of ``shape`` the axis crosses, seen from the far end."""
         far, axis = member.far_point(not far_start), member.end(not far_start)[1]  # Towards the far end.
         crossed = []
         for face in shape.Faces:
@@ -1244,12 +1290,16 @@ class TrimmedProfile:
             crossing = far + axis * (normal.dot(point - far) / along)
             if face.isInside(crossing, CROSSING_TOLERANCE, True):
                 crossed.append(((crossing - far).Length, point, normal))
+        return crossed
+
+    def _crossed_face(self, member, target, far_start, shape):
+        """(point, normal) of the flat face of ``shape`` (of ``target``) the axis crosses first, seen from the far end."""
+        far, axis = member.far_point(not far_start), member.end(not far_start)[1]
+        crossed = self._flat_crossed(member, far_start, shape)
         length, *plane = min(crossed, key=lambda item: item[0]) if crossed else (math.inf,)
         found = self._face_beside_round(shape, far, axis * -1.0, length) or plane
         if not found:
-            raise MiterError(
-                translate("MaxProFrame", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
-            )
+            raise self._no_face(target)
         return tuple(found)
 
     @staticmethod
