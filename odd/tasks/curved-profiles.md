@@ -552,3 +552,25 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   pieces recomputed one by one the document does not say it recomputes; the piece under the hole does. Tests added for it,
   for a cutout under the hole and for another length. Seen on the way, as before and not of holes: a cutout on a straight
   profile loses its own face when a bevel is set and taken away, and is in error with its last shape.
+- L-T7.23 (independent verification of ca8d5c5, with origin/main right in B1 to B3). B1, a pick ignored: after a rename the
+  hole kept the numbers it was made with, of another corner or face by then, and picking that one changed nothing. B4, a
+  hole on a plain bar in error at 15 after bevels 20 and 0, saved and opened after each: the link had drifted. At bevel 20
+  FreeCAD left it at Face3, by then the end of the bar, though the hole went by its plane; from there it followed the end,
+  Face10, and on opening made it Face3 again without telling onChanged, which counted as a pick. One cause: what was stored
+  was not where the hole was measured from. DrillHole._keep_names now writes the names the face and the vertex have when
+  they are found, in baseObject, ReferenceVertex and ReferenceName, on straight and bent pieces; a property with an
+  expression is left as it is, and so is a hole that warns. The panel takes the new names unless another one was picked
+  since, and Cancel without undo puts back the reference with its names. Before, it did not open on a bar whose link had
+  drifted. B2 (another face set by another object or an observer, the vertex keeping its name) was right since bf95cb8:
+  the observer test fails on ca8d5c5 in 3 of 3 cases, on 1.1.4 and 26.3, and passes on fcf3bc4. After a recompute the hole
+  is not Touched and a second one recomputes nothing; undo and redo of the bevel, with the recompute in the transaction
+  or after it, leave it in place; its label and the hidden base stay.
+  RED on fcf3bc4: 41 failed cases on 26.3 and 43 on 1.1.4, before the bent one, which fails too. GREEN: the 11 modules
+  of drill holes, 273 tests each on 1.1.4, 26.3 and weekly.
+  Correction of L-T7.21, measured on 6ca51f6, 1.1.4 and 26.3 (bar of 400 cut at 380, holes from (0,-20,20) and (0,20,20) at
+  40/9, bevel 20, 0, 20, 0): not "for good". At 20 one hole is in error and the other Valid at 340; at 0 both are Valid
+  at 40 again, and the same the second time. What is so: a document saved with the hole moved keeps it there from now on,
+  also when the bevel is taken away (B3, left to the user); so does one saved in error on a plain bar, in most cases.
+  Left: a face set by an observer of the Shape of the very piece the hole links, while that piece is being recomputed, is
+  still taken for a rename of FreeCAD (origin/main takes it as a pick). A document of v1.17.4 opens with its old names until
+  the hole is recomputed: a pick before that of the corner with the old number is not seen.
