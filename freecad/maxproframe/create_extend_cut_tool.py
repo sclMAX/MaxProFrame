@@ -48,15 +48,16 @@ from freecad.maxproframe.trimmed_profile import (
     AUTO,
     END,
     START,
-    BentMember,
+    TARGET_PLACE,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
-    _between,
     _profile_of,
     face_normal,
     in_frame_of,
     is_flat_face,
+    pick_target,
     saved_end,
+    whole_bent_problem,
 )
 from freecad.maxproframe.ui_forms import load_form
 
@@ -165,10 +166,11 @@ def make_target_joint(
     default the active document); the target Name is looked up in the document of the body. ``target`` is (object or
     its Name, face names): one face ("Face3", ("Face3",), or a path such as "Box.Face3" into a Part or link), or none
     (()) for a whole profile. ``joint``: one of JOINTS. ValueError, before anything is made, for a Name in no object,
-    a body that is no profile, a bent target of an End Miter, a bent body an Extend Cut cannot take (one over a single
-    arc, or with holes or cutouts) or of another joint, a sub-element that is no face of the target, an unknown joint
-    (the message names the valid ones) or a bent body whose ends are already cut against the target. An Extend Cut of a
-    bent body takes the end that is not cut against the target yet, and keeps it (KeepEnd).
+    a body that is no profile, a bent target of an End Miter, or of an Extend Cut without one of its faces, a bent body an
+    Extend Cut cannot take (one over a single arc, or with holes or cutouts) or of another joint, a sub-element that is no
+    face of the target, an unknown joint (the message names the valid ones) or a bent body whose ends are already cut
+    against the target. An Extend Cut of a bent body takes the end that is not cut against the target yet, and keeps it
+    (KeepEnd).
     No transaction, no recompute.
     """
     body = resolve_object(body, doc)
@@ -177,9 +179,12 @@ def make_target_joint(
         raise ValueError(problem)
     target_obj, faces = target
     target_obj = resolve_object(target_obj, body.Document)
+    faces = [faces] if isinstance(faces, str) else list(faces)
     if joint == "End Miter":
         refuse_bent(target_obj)
-    faces = [faces] if isinstance(faces, str) else list(faces)
+    problem = whole_bent_problem(target_obj, faces) if joint == "Extend Cut" else None
+    if problem is not None:
+        raise ValueError(problem)
     target = (target_obj, [check_subelement(target_obj, face, "Face") for face in faces])
     check_choice(joint, JOINTS, "joint")
     keep_end = AUTO
@@ -231,41 +236,34 @@ def _already_cut(body, target, joint):
     one would be, the KeepEnd the new one needs).
 
     A target is the same whatever face of it was picked, whole or as a trim built on it: the profile end
-    it cuts is the same. Both ends may be cut against one target when either piece is bent (_by_end): when Auto would
-    cut the same one again, the other one is cut if it can end on it.
+    it cuts is the same. Not for a straight piece from one leg of a bent target to another: each face is one target.
+    Both ends of a bent piece may be cut against one target: when Auto would cut the same one again, the other one is cut
+    if it is in a straight run.
     """
-    cuts = _cuts_against(body, target[0], joint)
-    if not cuts or not _by_end(body, target[0], joint):
-        return bool(cuts), AUTO
-    kept = _kept_ends(cuts)
-    if len(kept) > 1:
-        return True, AUTO
-    trim, boundary = _unmade_trim(body, joint), (target[0], tuple(target[1]) or ("",))
-    try:
-        # Its ends are those of the profile, whatever trims are under a trim.
-        start, choosable = trim.Proxy.kept_end(trim, boundary, AUTO)
-        if start not in kept:
-            return False, AUTO
-        return not (choosable and _other_end_left(trim, boundary, start)), END if start else START
-    except Exception:  # The recompute of the trim says what is wrong.
-        return False, AUTO
-
-
-def _cuts_against(body, obj, joint):
-    """The ``joint`` trims ``body`` is made of against ``obj``, or what it is built on or from."""
-    return [
-        link
+    faces = tuple(target[1]) or ("",)
+    cuts = [
+        (link, tuple(subs))
         for link in _trim_chain(body)
         if is_trimmedbody(link) and getattr(link, "TrimmedProfileType", None) == joint
-        for boundary, _subs in getattr(link, "TrimmingBoundary", None) or ()
-        if boundary is not None and _related(boundary, obj)
+        for boundary, subs in getattr(link, "TrimmingBoundary", None) or ()
+        if boundary is not None and _related(boundary, target[0])
     ]
-
-
-def _by_end(body, obj, joint):
-    """Whether ``body`` may have a ``joint`` trim against ``obj`` at each end: it is bent, or ``obj`` is, which a
-    straight piece may go across from one leg to another one."""
-    return is_chain(_base_profile(body)) or joint == "Extend Cut" and is_bent(_profile_of(obj))
+    if not is_chain(_base_profile(body)):
+        by_face = joint == "Extend Cut" and is_bent(_profile_of(target[0]))
+        return any(not by_face or subs == faces for _, subs in cuts), AUTO
+    kept = _kept_ends([link for link, _ in cuts])
+    if len(kept) > 1:
+        return True, AUTO
+    trim = _unmade_trim(body, joint)
+    try:
+        # Its ends are those of the profile, whatever trims are under a trim.
+        start, choosable = trim.Proxy.kept_end(trim, (target[0], faces), AUTO)
+        if start not in kept:
+            return False, AUTO
+        other = trim.Proxy._cut_member(body).ends[0 if start else 1]
+        return not (choosable and other.edges), END if start else START
+    except Exception:  # The recompute of the trim says what is wrong.
+        return False, AUTO
 
 
 def _kept_ends(cuts):
@@ -277,17 +275,6 @@ def _kept_ends(cuts):
         except Exception:
             kept.add({START: True, END: False}.get(getattr(link, "KeepEnd", AUTO)))
     return kept - {None}
-
-
-def _other_end_left(trim, boundary, start):
-    """Whether the end the Extend Cut ``trim`` keeps with Auto (``start``: the start) can be cut against ``boundary``
-    too: that of a bent piece on a straight run, that of a straight one where some of the piece is left."""
-    member = trim.Proxy._cut_member(trim.TrimmedBody)
-    if isinstance(member, BentMember):
-        return bool(member.ends[0 if start else 1].edges)
-    _, origin, normal, _ = trim.Proxy._extend_cut_side(trim, member, boundary, not start)
-    left = trim.Proxy._stretch_member(trim.TrimmedBody)
-    return _between([left.end(at_start)[2] for at_start in (True, False)], origin, normal)
 
 
 def _already_cut_message(body):
@@ -324,29 +311,25 @@ def _auto_end(trim, boundary):
 
 def _held_end(trim):
     """The KeepEnd of the end the Extend Cut ``trim`` of a bent piece cuts, which it keeps when it is edited: also of one
-    in error, saved on Auto. AUTO on a straight piece, but for one of the two trims of a bar between legs of a bent target:
-    Auto could take the end of the other one on another target."""
-    if trim.TrimmedProfileType != "Extend Cut":
+    in error, saved on Auto. So does one of a straight piece to a bent target. AUTO on another one."""
+    bent = is_chain(_base_profile(trim.TrimmedBody)) or is_bent(_profile_of(trim.TrimmingBoundary[0][0]))
+    if trim.TrimmedProfileType != "Extend Cut" or not bent:
         return AUTO
-    if not is_chain(_base_profile(trim.TrimmedBody)):
-        kept = _kept_ends([trim]) if is_bent(_profile_of(trim.TrimmingBoundary[0][0])) and _other_trims(trim) else ()
-        return next((START if start else END for start in kept), AUTO)
     ends = (getattr(trim, "KeepEnd", AUTO), saved_end(trim), _auto_end(trim, trim.TrimmingBoundary[0]))
     return next((end for end in ends if end != AUTO), AUTO)
-
-
-def _other_trims(trim):
-    """The other Extend Cuts of the piece of ``trim``, under and over it."""
-    others = [*_trim_chain(trim.TrimmedBody), *(link for link in trim.InListRecursive if trim in _trim_chain(link))]
-    return [
-        link for link in others if getattr(link, "TrimmedProfileType", "") == "Extend Cut" and link.TrimmingBoundary
-    ]
 
 
 def _end_taken(trim, target, keep_end):
     """Whether another trim of the piece of ``trim``, under or over it, cuts the end KeepEnd ``keep_end`` leaves to cut
     against ``target``."""
-    against = [link for link in _other_trims(trim) if _related(link.TrimmingBoundary[0][0], target)]
+    others = [*_trim_chain(trim.TrimmedBody), *(link for link in trim.InListRecursive if trim in _trim_chain(link))]
+    against = [
+        link
+        for link in others
+        if getattr(link, "TrimmedProfileType", "") == "Extend Cut"
+        and link.TrimmingBoundary
+        and _related(link.TrimmingBoundary[0][0], target)
+    ]
     return {START: True, END: False}.get(keep_end) in _kept_ends(against)
 
 
@@ -484,8 +467,7 @@ class ExtendCutTaskPanel:
 
     Flip side keeps the other piece of the selected profiles when the target crosses them: their
     KeepEnd becomes the other end, or Auto again when that is the piece Auto keeps. On a bent profile the trim keeps the
-    end Auto takes too (_auto_end), which is no side flipped; an edited one keeps the end it cuts
-    (_held).
+    end Auto takes too (_auto_end), which is no side flipped.
 
     A click on a Folded Bar stands for its tube under the clicked point (``_from_bar``), and a trim of a
     tube of a bar is folded into the bar at once, its preview included (odd/tasks/folded-bar-tools.md).
@@ -545,6 +527,8 @@ class ExtendCutTaskPanel:
         self.keep_ends = {}
         # The end an edited trim of a bent piece keeps, whatever its target: only Flip side changes it.
         self._held = AUTO
+        # Whether the target of the edited trim was picked again, by the link it has.
+        self._again = False
         self._closed = False
         self._syncing = False
         # Held while the panel recomputes: the previews, highlights, clicks and buttons asked for meanwhile wait.
@@ -641,7 +625,7 @@ class ExtendCutTaskPanel:
             if not is_flat_face(face):
                 return (), translate("MaxProFrame", "{}: {} is not a planar face").format(obj.Label, faces[0])
             return tuple(faces[:1]), None
-        return (), piece_problem(None, obj)
+        return (), whole_bent_problem(obj, ()) or piece_problem(None, obj)
 
     def _picks(self, obj, subs, point, target):
         """[(object, sub-element names, problem or None)] the pick of ``subs`` of ``obj`` at ``point`` stands for.
@@ -705,6 +689,12 @@ class ExtendCutTaskPanel:
             # end that is not cut against it yet; an edited trim of a bent piece keeps its end (_held).
             self.keep_ends = {name: keep for name, keep in keep_ends.items() if keep != AUTO}
         self.target = (obj, faces)
+        # The same link picked again names what is there now, of a target that is or was bent.
+        kept = getattr(self.edited, TARGET_PLACE, None) or self.edited is not None and is_bent(_profile_of(obj))
+        self._again = bool(kept) and self.edited.TrimmingBoundary == [self._boundary()]
+        if self._again:
+            pick_target(self.edited)
+            self._previewed = ()
         return []
 
     def set_target(self, obj, subs=()):
@@ -799,14 +789,8 @@ class ExtendCutTaskPanel:
                 auto_start, choosable = trim.Proxy.kept_end(trim, boundary, AUTO)
                 # The end kept of a bent piece may not meet the target any more: that of Auto does.
                 moved = keep_end == (END if auto_start else START)
-                choosable = choosable or moved and is_chain(_base_profile(profile))
+                choosable = choosable or moved and (self._held != AUTO or is_chain(_base_profile(profile)))
                 kept_start = auto_start != (choosable and moved)
-                flipped = END if kept_start else START
-                if self._held != AUTO:
-                    again = _end_taken(self.edited, self.target[0], flipped)
-                else:
-                    cuts = _cuts_against(profile, self.target[0], self.joint)
-                    again = _by_end(profile, self.target[0], self.joint) and (not kept_start) in _kept_ends(cuts)
             except Exception as error:
                 messages.append(f"{profile.Label}: {error}")
                 continue
@@ -816,14 +800,16 @@ class ExtendCutTaskPanel:
                         "MaxProFrame", "{}: the target does not cross the profile, there is no side to choose."
                     ).format(profile.Label)
                 )
-            elif again:
-                messages.append(_already_cut_message(profile))
             elif self._held != AUTO:
-                self._held = flipped
+                flipped = END if kept_start else START
+                if _end_taken(self.edited, self.target[0], flipped):
+                    messages.append(_already_cut_message(profile))
+                else:
+                    self._held = flipped
             elif (not kept_start) == auto_start:
                 self.keep_ends.pop(profile.Name, None)
             else:
-                self.keep_ends[profile.Name] = flipped
+                self.keep_ends[profile.Name] = START if not kept_start else END
         self._show(messages)
         for profile in profiles:
             if profile in self.profiles:
@@ -992,9 +978,9 @@ class ExtendCutTaskPanel:
 
     @staticmethod
     def _edit_values(obj):
-        """(boundary, gap, KeepEnd or None when missing) of the trim ``obj``."""
+        """(boundary, gap, KeepEnd or None when missing, TARGET_PLACE) of the trim ``obj``."""
         gap = obj.TrimGap.Value if hasattr(obj, "TrimGap") else 0.0
-        return list(obj.TrimmingBoundary), gap, getattr(obj, "KeepEnd", None)
+        return list(obj.TrimmingBoundary), gap, getattr(obj, "KeepEnd", None), getattr(obj, TARGET_PLACE, None)
 
     def _open_edit_transaction(self):
         if not self._transaction_open:
@@ -1010,7 +996,8 @@ class ExtendCutTaskPanel:
         self._error = ""
         self._discarded = {}
         try:
-            self._retarget(self.edited, self.form.sb_gap.value(), self._keep_end(self.edited.TrimmedBody))
+            keep_end = self._keep_end(self.edited.TrimmedBody)
+            self._retarget(self.edited, self.form.sb_gap.value(), keep_end)
             doc.recompute()
             self._error = _failures([self.edited])
             if not self._error:
@@ -1053,7 +1040,7 @@ class ExtendCutTaskPanel:
         expressions_restored = restore_expressions(obj, self._edit_expressions)
         restored = self._edit_values(obj) != self._edit_before
         if restored:
-            boundary, gap, keep_end = self._edit_before
+            boundary, gap, keep_end, place = self._edit_before
             obj.TrimmingBoundary = boundary
             if hasattr(obj, "TrimGap"):
                 obj.TrimGap = gap
@@ -1061,12 +1048,14 @@ class ExtendCutTaskPanel:
                 obj.KeepEnd = keep_end
             elif hasattr(obj, "KeepEnd"):
                 obj.KeepEnd = AUTO
+            if hasattr(obj, TARGET_PLACE):
+                setattr(obj, TARGET_PLACE, place)
         if aborted or restored or expressions_restored:
             doc.recompute()
 
     def _retarget(self, obj, gap, keep_end):
         """Point the trim ``obj`` at the target, ``gap`` and ``keep_end``; unchanged values are left alone, so not recomputed."""
-        boundary = [self._boundary()]
+        boundary = [(self.target[0], self.target[1] or ("",))]
         if obj.TrimmingBoundary != boundary:
             obj.TrimmingBoundary = boundary
         # An expression drives the gap on its own: the field only shows its value.
@@ -1492,6 +1481,8 @@ class ExtendCutTaskPanel:
             # go in a new edit transaction.
             self._restore_edit()
             self._open_edit_transaction()
+            if self._again:
+                pick_target(self.edited)
             self._show([error])
             self._draw_highlights()
             return False

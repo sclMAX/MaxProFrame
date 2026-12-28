@@ -545,3 +545,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   place of the face are kept in a hidden property of the trim, as PathRuns: opened, undone or redone and not the same, it
   is an error. Notch keeps the whole piece; B1 and B2 are tried there too, and refused where they happen. One more
   verifier, on this only: if the family comes back, #259 stays a draft for the user.
+- L66 (T6b after L65, gentle-ai-worker): whole_bent_problem refuses a whole bent target of Extend / Cut; what chose a face
+  or a leg is gone and that code is main's again. TargetPlace, a hidden property of the trims to bent targets only, keeps the
+  object of the path, the run and place of the face, and the end cut: saved, undone and copied with the trim. A straight bar
+  to a leg's face could move to its other end too once the target passed its middle: it holds its end now. B1 and B2 did
+  happen in Notch, Valid: an end it had cut and no longer cuts is an error, until the target is back or picked again. RED 11
+  failures; GREEN 524 tests on stable and on 26.3. A Notch to a straight target that is bent later keeps no end until its
+  first recompute.
