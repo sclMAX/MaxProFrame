@@ -34,7 +34,7 @@ from freecad.maxproframe.miter_geometry import (
     real_stretch,
 )
 from freecad.maxproframe.miter_joints import meeting_pairs
-from freecad.maxproframe.profile import _reach_across
+from freecad.maxproframe.profile import _reach_across, cut_normals, cut_slope
 from freecad.maxproframe.profile_chain import bent_problem, is_bent, is_chain, miter_problem, refuse_bent, refuse_chain
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
@@ -762,7 +762,7 @@ class TrimmedProfile:
             for plane in planes:
                 extension = plane.extension()
                 if extension is not None:
-                    body_shape = body_shape.fuse(extension)
+                    body_shape = body_shape.fuse(self._over_bevel(fp.TrimmedBody, plane, extension))
             body_shape = body_shape.removeSplitter()
         return body_shape, [plane.removal_volume(body_shape) for plane in planes]
 
@@ -771,9 +771,55 @@ class TrimmedProfile:
         plane = self.extend_cut_plane(fp)
         extension = plane.extension(tool=translate("MaxProFrame", "Extend / Cut"))
         if extension is not None:
-            body_shape = body_shape.fuse(extension).removeSplitter()
+            body_shape = body_shape.fuse(self._over_bevel(fp.TrimmedBody, plane, extension)).removeSplitter()
         self._keep_target_face(fp)
         return body_shape, [plane.removal_volume(body_shape)]
+
+    @staticmethod
+    def _over_bevel(body, plane, extension):
+        """``extension``, that of the straight ``body`` to ``plane``, with what the bevel of the profile took off that end:
+        an end that goes on is whole, as that of a bent piece (BentMember.go_on).
+
+        As it is when the cut is all inside the piece, which keeps its bevel, and when the bevel is not whole any more: what
+        a trim, a hole or a cutout took there is not given back.
+        """
+        profile = get_profile_from_trimmedbody(body)
+        start, frame = plane.section.CenterOfMass, profile.Placement
+        at = 0 if abs(frame.inverse().multVec(start).z) < TOLERANCE else 1
+        offset, bevel = (profile.OffsetA, profile.OffsetB)[at], cut_normals(profile)[at]
+        slope = abs(cut_slope(bevel))
+        if (
+            slope < TOLERANCE
+            or offset < 0
+            or extension.cut(plane.removal_volume(extension)).Volume < CROSSING_TOLERANCE
+        ):
+            return extension
+        normal = frame.Rotation.multVec(bevel)
+        cuts, left = (
+            [
+                face
+                for face in shape.Faces
+                if is_flat_face(face) and face_normal(face).isEqual(normal, FACE_ANGLE_TOLERANCE)
+            ]
+            for shape in (profile.Shape, body.Shape)
+        )
+        if not all(
+            any(
+                abs(face.Area - other.Area) < TOLERANCE and face.CenterOfMass.isEqual(other.CenterOfMass, TOLERANCE)
+                for other in left
+            )
+            for face in cuts
+        ):
+            return extension
+        # In one with what the bevel took, for no seam to stay: from as far inwards as the bevel goes, wherever the anchor
+        # puts the section, less the bar.
+        section, box = plane.section, plane.section.BoundBox
+        depth = 2 * slope * (box.DiagonalLength + (box.Center - start).Length)
+        whole = section.translated(plane.inward * depth)
+        whole = whole.extrude(-plane.inward * (depth + extension.Volume / section.Area)).cut(profile.Shape)
+        # Not what the bevel of the other end took, of a short bar.
+        added = [solid for solid in whole.Solids if solid.distToShape(extension)[0] < TOLERANCE]
+        return added[0].fuse(added[1:]) if added[1:] else added[0] if added else extension
 
     def _keep_target_face(self, fp):
         """Link the face the Extend Cut ``fp`` ends on by its name now, and remember it."""

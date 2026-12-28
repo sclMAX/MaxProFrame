@@ -1,0 +1,66 @@
+# Extending a beveled end of a straight profile leaves a slot
+
+Status: DRAFT, waits for the user (see Open question). Fixed in branch fix/beveled-extension: the end whole, lengths and
+angles as they were; but it moves holes of saved documents.
+Not a fault of the curved profiles: v1.17.4 does the same.
+
+## Case (measured on FreeCAD 1.1.4, main b69870c and v1.17.4, same numbers)
+
+- Profile: square tube 50x50x2, centered on its path, straight, 0 to 400 mm along X. Area 384 mm2.
+- Bevel at the end at X = 0: `BevelBCutY` = 30 degrees. It turns about the axis: one side of the tube goes to -14.43 mm, the
+  other one is cut back to +14.43 mm.
+- Extend / Cut, by face, up to the face at X = -75 of a square beam across it.
+
+| | Expected | Got |
+|---|---|---|
+| Length | 475.0 | 475.0 |
+| Volume | 182400.0 mm3 | 180403.5 mm3 (1996.5 less) |
+| Shape | whole tube, square end | whole at both ends, with a triangular slot from X = 0 to 14.43, in half of the section |
+| Side Y+ (middle of its wall) | 475.0 mm of metal | 461.43 mm |
+| Sides Y-, Z-, Z+ (middle of the wall) | 475.0 | 475.0 |
+| Status | Valid | Valid, one solid |
+| Piece table, `cut_ends` | 475.0, 0.0 / 0.0 | 475.0, 0.0 / 0.0 |
+
+At 45 degrees: 178942.0 for 182400.0 mm3, slot up to X = 25. `BevelBCutX`, -30 degrees and a target 5 mm past the end behave the
+same. Without a bevel, or when the other end is extended, the piece is right.
+
+## Effect
+
+The list asks for a plain 475 mm bar with square cuts, which is what the user wants to make. The model shows a slot nobody asked
+for, and its volume is short by about 1 to 2 %; the weight goes by the length of the profile and is not touched.
+
+## Cause (read, not tried)
+
+`MiterPlane.extension` adds a prism from the end of the path outwards; the bevel cut into the piece past that point is left.
+An End Miter that extends uses the same prism: not measured. A bent piece leaves the bevel out when it is extended
+(`EndCuts.extended`) and gives the expected volume.
+
+## Fix
+
+`TrimmedProfile._over_bevel`: an extension takes with it what the bevel of the profile had taken off that end. End Miter with
+**Extend** had the same slot (1996.5 mm3 less in the case above) and is fixed too. Not filled, as before: when the cut is all
+inside the piece, which keeps its bevel; when a trim, a hole or a cutout already cut the face of the bevel, not to give back what
+it took; when the offset of that end is negative.
+
+Checked on 1.1.4 and 26.3: 108 random pieces of nine families, with other anchors, rotations, offsets, bevels at both ends and
+oblique targets, against the same piece without that bevel: the same solid, the same length. Left: on pipes, round bars and some
+double bevels FreeCAD does not join all the faces, so a line stays on the surface where the bevel was.
+
+The 39 documents of v1.17.4 of the session of E2 (5343 objects, none with a beveled end extended): identical on 1.1.4 and 26.3,
+shapes, links and lists.
+
+## Open question: documents saved with the slot
+
+A Drill Hole goes by a vertex of its piece and a Cutout by a face. Where one was made ON a piece with the slot, its faces and
+vertices change when the slot goes. Four documents were made with main (64 holes and 8 cutouts on 64 such pieces) and
+recomputed with the fix: in the two read before the probe stopped, 10 holes moved, up to 400 mm, and stayed Valid, most of them
+without the warning "The reference vertex changed"; 4 holes and cutouts went into error. Documents without a hole or cutout on
+such a piece only lose the slot.
+
+Options:
+1. (Recommended) Only trims made from now on leave the end whole; saved ones keep their slot until they are edited, told by a
+   hidden mark on the new ones. No saved project changes. Cost: one more property, and old pieces keep the slot, which does not
+   change their length nor their list.
+2. Fix them all when recomputed, and say in the release notes to check the holes on extended beveled ends. Simple, but it moves
+   holes without a word.
+3. Leave it as it is: the lists are right, only the drawing is wrong.
