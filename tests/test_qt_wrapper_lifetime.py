@@ -12,14 +12,17 @@ import gc
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
 import shiboken6
+from AttachmentEditor import TaskAttachmentEditor
 from PySide import QtCore, QtWidgets
 from test_error_messages import notified
 
 from freecad.maxproframe.create_bom_tool import CreateBOMTaskPanel
+from freecad.maxproframe.create_link import LinkCommand
 from freecad.maxproframe.library_manager import LibraryManager
 from freecad.maxproframe.library_manager_dialog import ManageProfileLibrariesCommand, ProfileLibraryManagerDialog
 
@@ -82,6 +85,29 @@ class TestQtWrapperLifetime(unittest.TestCase):
                 registry_path=os.path.join(temp, "registry.json"),
             )
             self.assert_survives_gc_and_dies_with_qt(ProfileLibraryManagerDialog(library_manager=manager))
+
+    def test_the_attachment_editor_of_link_leaves_no_wrapper_once_closed(self):
+        """The editor is of FreeCAD. An event allocated where its form was reached an event filter as that form: SIGSEGV."""
+        doc = App.newDocument("LinkEditorWrapper")
+        self.addCleanup(App.closeDocument, doc.Name)
+        self.addCleanup(Gui.Selection.clearSelection)
+        self.addCleanup(Gui.Control.closeDialog)
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.addObject("App::FeaturePython", "Piece"))
+        panels = []
+        build = TaskAttachmentEditor.AttachmentEditorTaskPanel
+        with patch.object(
+            TaskAttachmentEditor, "AttachmentEditorTaskPanel", lambda link: panels.append(build(link)) or panels[0]
+        ):
+            LinkCommand().Activated()
+        # Only its own OK and Cancel stop the editor from watching the selection.
+        self.addCleanup(Gui.Selection.removeObserver, panels[0])
+        self.assertTrue(Gui.Control.activeDialog())
+
+        Gui.Control.closeDialog()
+
+        # At once, with no event processed: what is allocated next can already take the place of the form.
+        self.assertEqual(sorted(set(stale_wrappers()) - self.baseline), [])
 
     def test_loadui_form_dropped_by_python_is_deleted_only_by_qt(self):
         panel = CreateBOMTaskPanel()

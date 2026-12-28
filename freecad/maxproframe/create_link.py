@@ -75,6 +75,8 @@ class LinkCommand:
         import AttachmentEditor.TaskAttachmentEditor as TaskAttachmentEditor
         import FreeCADGui as Gui
 
+        from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy
+
         sel = Gui.Selection.getSelection()
         if not sel:
             return
@@ -86,7 +88,9 @@ class LinkCommand:
 
         for root in roots:
             link = makeLink(root)
-            Gui.Control.showDialog(TaskAttachmentEditor.AttachmentEditorTaskPanel(link))
+            panel = TaskAttachmentEditor.AttachmentEditorTaskPanel(link)
+            invalidate_wrapper_on_destroy(panel.form)
+            Gui.Control.showDialog(panel)
         App.ActiveDocument.commitTransaction()
 
 
