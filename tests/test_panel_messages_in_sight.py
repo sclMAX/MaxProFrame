@@ -60,32 +60,14 @@ class TestExtendCut(SightCase, SideCase):
         self.addCleanup(Gui.Control.closeDialog)
         return panel
 
-    def test_the_reason_and_the_row_to_flip(self):
+    def test_the_reason_a_panel_opens_with(self):
         self.doc.UndoMode = 1
-        body, other, target = self.profile(0, 400), self.profile(0, 500), self.beam(180)
-        panel = self.open([(target, ("",)), (other, ("",)), (body, ("",))])
+        body, target = self.profile(0, 400), self.beam(180)
+        panel = self.open([(target, ("",)), (body, ("",))])
         label = panel.form.message_label
         self.assertIn(UNCLEAR.format(body.Label, target.Label), label.text())
         self.show_dock(label)
         self.wait_for(lambda: self.in_sight(label))
-        # The button the text names is ready for the profile that asks for its side.
-        self.assertTrue(panel.form.flip_button.isEnabled())
-        self.assertEqual(
-            [item.text() for item in panel.form.profiles_list.selectedItems()], [f"{body.Label} ({body.Name})"]
-        )
-        panel.form.flip_button.click()
-        self.assertEqual(label.text(), "")
-        self.assertEqual(panel.keep_ends, {body.Name: "End"})
-
-    def test_a_row_the_user_selected_stays(self):
-        body, other, target = self.profile(0, 400), self.profile(0, 500), self.beam(180)
-        panel = self.open([(target, ("",)), (other, ("",))])
-        panel.form.profiles_list.item(0).setSelected(True)
-        panel._add_profile(body)
-        panel._changed()
-        panel._update_preview()
-        self.assertIn("the side to keep is not clear", panel.form.message_label.text())
-        self.assertNotIn(1, [index.row() for index in panel.form.profiles_list.selectedIndexes()])
 
 
 class TestDrillHole(SightCase, DrillHolePanelFixture):

@@ -105,5 +105,4 @@ Order: Specs, Tasks, Log.
 - L20 (E6, looking at the new panels in the virtual KWin, dark and light, stable 1.1.4 and weekly 2026-12-23) On a 1600x1000
   window the warning and the error of Drill Hole and the error of Extend / Cut were below the visible part of the panel, with
   nothing to tell there was one. They scroll into sight as those of Create Profile do; while a number is typed its field
-  stays in sight first. Extend / Cut also selects the profiles that ask for their side, so that Flip side, which the text
-  names, is enabled. The cutout panel fits and needed nothing. RED and GREEN on stable, 26.3 and weekly.
+  stays in sight first. The cutout panel fits and needed nothing. RED and GREEN on stable, 26.3 and weekly.

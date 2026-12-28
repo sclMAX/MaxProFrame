@@ -843,11 +843,6 @@ class ExtendCutTaskPanel:
         label.setText(text)
         if new:
             bring_into_sight(label, editing=True)
-        if self._error and not self.form.profiles_list.selectedItems():
-            # The profiles that ask for their side are ready for Flip side.
-            for row, profile in enumerate(self.profiles):
-                if profile.Name not in self.keep_ends and self._auto_unclear(profile):
-                    self.form.profiles_list.item(row).setSelected(True)
 
     def _show_status(self):
         if self._previewed != self._wanted():
