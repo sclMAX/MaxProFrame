@@ -324,8 +324,6 @@ PARALLEL_TOLERANCE = 1e-6
 COLLINEAR_TOLERANCE = 1e-6
 # Families without a side along the axis: FreeCAD leaves a line along the cylinder, which is none.
 ROUND_FAMILIES = ("Pipe", "Round Bar")
-# That line may be this much shorter (mm) than the piece at its angle and still go from end to end.
-WHOLE_LINE_TOLERANCE = 1e-4
 
 
 def longest_side(shape, axis):
@@ -347,15 +345,6 @@ def longest_side(shape, axis):
         else:
             sides.append([offset, min(start, end), max(start, end)])
     return max((high - low for _, low, high in sides), default=None)
-
-
-def _goes_along(shape, axis, line):
-    """Whether ``line``, the length of the longest straight edge of the round ``shape``, goes from end to end of it: not
-    where a bevel, an extension or a notch left it in parts, which tell no length."""
-    outer = max((face.Surface.Radius for face in shape.Faces if isinstance(face.Surface, Part.Cylinder)), default=None)
-    walls = [f for f in shape.Faces if isinstance(f.Surface, Part.Cylinder) and f.Surface.Radius == outer]
-    along = [vertex.Point.dot(axis) for wall in walls for vertex in wall.Vertexes]
-    return not along or line > max(along) - min(along) - WHOLE_LINE_TOLERANCE
 
 
 def _tip_to_tip(shape, axis):
@@ -405,9 +394,9 @@ def length_along_normal(obj):
     dir_vec = (edge.Vertexes[-1].Point.sub(edge.Vertexes[0].Point)).normalize()
     n = dir_vec.normalize()
 
-    side = longest_side(obj.Shape, n)
-    if side is not None and getattr(obj, "Family", "") in ROUND_FAMILIES and not _goes_along(obj.Shape, n, side):
+    if getattr(obj, "Family", "") in ROUND_FAMILIES:
         return _tip_to_tip(obj.Shape, n)
+    side = longest_side(obj.Shape, n)
     if side is not None:
         return side
 

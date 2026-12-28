@@ -113,10 +113,14 @@ class TestTapeLength(TapeLengthFixture):
                         self.assertEqual(notch.getStatusString(), "Valid")
                         self.assertAlmostEqual(notch.Length.Value, self.tip_to_tip(notch), places=4)
 
-    def test_a_round_piece_with_its_line_whole_is_measured_as_before(self):
-        """By that line, wherever it is: 300 and not 311.5 tip to tip with this bevel."""
-        pipe = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, BevelBCutX=30.0)
-        self.assertAlmostEqual(pipe.Length.Value, PATH, places=6)
+    def test_a_round_piece_beveled_any_way_is_tip_to_tip(self):
+        """The line FreeCAD leaves along a cylinder is anywhere on it: its ends are not the tips."""
+        for family in ("Pipe", "Round Bar"):
+            for bevels in ({"BevelBCutX": 30.0}, {"BevelACutX": -30.0, "BevelBCutY": 20.0}):
+                with self.subTest(family=family, bevels=bevels):
+                    piece = self.tube(self.make_sketch(ALONG_X), family=family, width=SIDE, height=SIDE, **bevels)
+                    tips = PATH + sum(slant(abs(angle), 20.0) for angle in bevels.values())
+                    self.assertAlmostEqual(piece.Length.Value, tips, places=4)
 
     def test_a_trimmed_piece_is_as_long_as_its_longest_side(self):
         # The Extend Cut end, 30 off square, tilts the same way as the 30 bevel of the other end.
