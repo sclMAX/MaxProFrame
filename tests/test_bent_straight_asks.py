@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 import FreeCAD as App
+import Part
 from miter_helpers import keep_auto_preview
 from test_bent_bevels import SHARP
 from test_bent_trims import TrimCase
@@ -254,7 +255,7 @@ class TestTheSideIsAskedAgain(TrimCase):
         self.assertEqual(tube.getStatusString(), "Valid")
 
     def test_a_piece_trimmed_straight_and_bent_later(self):
-        """With End, main cut the other leg of the U, Valid and of the right length."""
+        """With End, or on Auto with legs of two lengths or a target that leans, the other leg was cut, Valid."""
         for undo, keep in itertools.product((1, 0), ("Auto", "Start", "End")):
             for how in ("ok", "keep"):
                 with self.subTest(undo=undo, keep=keep, how=how):
@@ -263,12 +264,6 @@ class TestTheSideIsAskedAgain(TrimCase):
                     straight = tube.Target[1], tube.MapReversed, tube.MapPathParameter
                     before = trim.KeepEnd, trim.Length.Value
                     self.bend(tube, bent)
-                    if keep == "Auto":  # It is worked out anew, as always, also back.
-                        self.assertEqual(trim.getStatusString(), "Valid")
-                        self.bend(tube, straight)
-                        self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
-                        self.assertAlmostEqual(trim.Length.Value, before[1], places=4)
-                        continue
                     self.assert_asks(trim, before)
                     self.bend(tube, straight)
                     self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
@@ -276,11 +271,89 @@ class TestTheSideIsAskedAgain(TrimCase):
                     self.assert_asks(trim, before)
                     if how == "ok":
                         self.assertTrue(self.panel(trim).accept())
+                        if keep == "Auto":  # The panel holds the end it shows.
+                            self.assertNotEqual(trim.KeepEnd, "Auto")
+                            continue
                     else:
                         trim.KeepEnd = keep
                         trim.touch()
                         self.doc.recompute()
                     self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+
+    def leg_cut(self, trim):
+        """The leg of the U of born_straight that is cut: 0, that of the piece trimmed straight, or 1."""
+        full = trim.TrimmedBody.Shape
+        boxes = [Part.makeBox(200, 60, 60, App.Vector(-50, y - 30, -30)) for y in (0, 220)]
+        cut = [abs(trim.Shape.common(box).Volume - full.common(box).Volume) > 100 for box in boxes]
+        self.assertEqual(sum(cut), 1)
+        return cut.index(True)
+
+    def test_a_target_that_leans_never_moves_it_to_the_other_leg(self):
+        """On Auto it went there when the target leaned, before or after the piece was bent."""
+        for lean, before in itertools.product((2, 6, -2, -6), (True, False)):
+            with self.subTest(lean=lean, before=before):
+                tube, trim, bent = self.born_straight("Auto")
+                wall = trim.TrimmingBoundary[0][0]
+                leaned = App.Placement(wall.Placement.Base, App.Rotation(App.Vector(0, 0, 1), lean))
+                if before:
+                    wall.Placement = leaned
+                    self.doc.recompute()
+                    self.assertEqual(trim.getStatusString(), "Valid")
+                length = trim.Length.Value
+                self.bend(tube, bent)
+                self.assert_asks(trim, ("Auto", length))
+                panel = self.panel(trim)
+                panel._update_preview(force=True)
+                if self.leg_cut(trim):
+                    panel._flip(panel.profiles)
+                self.assertTrue(panel.accept(), panel._error)
+                self.assertEqual(self.leg_cut(trim), 0)
+                for turn in (leaned.Rotation, App.Rotation(), leaned.Rotation.inverted()):
+                    wall.Placement = App.Placement(wall.Placement.Base, turn)
+                    self.doc.recompute()
+                    self.assertEqual((trim.getStatusString(), self.leg_cut(trim)), ("Valid", 0))
+
+    def test_auto_set_by_hand_on_a_bent_piece_goes_on_choosing(self):
+        """Also undone and redone: what tells it from that of a straight piece is kept in the same step."""
+        self.doc.UndoMode = 1
+        bent, trim, _ = self.trimmed((1, 1), App.Vector(), -30)
+        self.doc.openTransaction("auto")
+        trim.KeepEnd = "Auto"
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        for move in (None, self.doc.undo, self.doc.redo):
+            if move is not None:
+                move()
+            bent.touch()
+            trim.touch()
+            self.doc.recompute()
+            self.assertEqual(trim.getStatusString(), "Valid")
+        self.assertEqual(trim.KeepEnd, "Auto")
+
+    def test_a_side_chosen_straight_brought_back_by_undo_asks(self):
+        """End, then Auto, then bent; both undone and bent again: a U was cut at its other leg, Valid."""
+        for between in (0, 1):
+            with self.subTest(between=between):
+                self.doc.UndoMode = 1
+                tube, trim, bent = self.born_straight("End")
+                self.doc.openTransaction("auto")
+                trim.KeepEnd = "Auto"
+                self.doc.commitTransaction()
+                self.doc.recompute()
+                self.doc.openTransaction("bend")
+                names, tube.MapReversed, tube.MapPathParameter = bent
+                tube.Target, tube.AttachmentSupport = (tube.Target[0], names), [(tube.Target[0], names[0])]
+                self.doc.commitTransaction()
+                self.doc.recompute()
+                self.assertFalse(trim.isValid())
+                for _ in range(2):
+                    self.doc.undo()
+                    if between:
+                        self.doc.recompute()
+                self.doc.recompute()
+                self.assertEqual((len(tube.Target[1]), trim.KeepEnd, trim.getStatusString()), (1, "End", "Valid"))
+                self.bend(tube, bent)
+                self.assertEqual((trim.isValid(), trim.KeepEnd), (False, "End"))
 
     def test_a_confirmation_cancelled_or_undone_asks_again(self):
         for undo in (1, 0):
