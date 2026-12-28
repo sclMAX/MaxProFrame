@@ -70,6 +70,23 @@ class TestLengthRestore(LengthRestoreFixture):
         self.assert_nothing_to_recompute(opened)
         self.assert_shape_kept(obj, piece)
 
+    def test_a_round_piece_saved_too_short_opens_tip_to_tip(self):
+        """A pipe on its own and one extended, saved with the length of the line along the cylinder."""
+        pipe = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, BevelBCutX=45.0)
+        body = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, BevelBCutY=20.0)
+        wall = self.doc.addObject("Part::Feature", "Wall")
+        wall.Shape = Part.makePlane(400, 400, App.Vector(375, -200, 200), App.Vector(1, 0, 0))
+        longer = self.valid_extend_cut(body, wall, ("Face1",))
+        right = {obj.Name: obj.Length.Value for obj in (pipe, longer)}
+        self.assertAlmostEqual(right[pipe.Name], PATH + SIDE / 2, places=4)
+        self.assertGreater(right[longer.Name], PATH + 70)
+        self.saved_before_tape_length(pipe, PATH)
+        self.saved_before_tape_length(longer, 75.0)
+        opened = self.reopen()
+        for name, length in right.items():
+            self.assertAlmostEqual(opened.getObject(name).Length.Value, length, places=4)
+        self.assert_nothing_to_recompute(opened)
+
     def test_a_trimmed_piece_and_its_cutout_open_with_the_longest_side(self):
         body = self.square_tube(BevelBCutY=30.0)
         target = self.make_profile(self.make_sketch(SLANTED_TARGET), "Edge1", **CENTER)

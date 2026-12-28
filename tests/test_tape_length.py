@@ -158,6 +158,26 @@ class TestTapeLength(TapeLengthFixture):
                     self.assertEqual(piece.getStatusString(), "Valid")
                     self.assertAlmostEqual(piece.Length.Value, PATH + 20.0, places=4)
 
+    def test_a_mitered_round_section_of_your_own_is_tip_to_tip(self):
+        section = self.doc.addObject("Part::Feature", "Section")
+        section.Shape = Part.Wire(Part.makeCircle(20))
+        for turn in (0, 90):
+            with self.subTest(turn=turn):
+                sides = []
+                for end in (App.Vector(300, 0, 0), App.Vector(0, 300, 0)):
+                    path = self.doc.addObject("Part::Feature", "Side")
+                    path.Shape = Part.makeLine(App.Vector(), end)
+                    side = self.tube(path, width=SIDE, height=SIDE)
+                    side.CustomProfile = section
+                    side.Family = "Custom Profile"
+                    side.RotationAngle = turn
+                    sides.append(side)
+                self.doc.recompute()
+                miter = make_end_miter_profile(sides[0], [sides[1]])
+                self.doc.recompute()
+                self.assertEqual(miter.getStatusString(), "Valid")
+                self.assertAlmostEqual(miter.Length.Value, PATH + 20.0, places=4)
+
     def test_the_four_sides_of_a_round_frame_are_one_piece(self):
         """However each one is turned: same length, same ID, same bar used."""
         corners = [App.Vector(*xy, 0) for xy in ((0, 0), (400, 0), (400, 400), (0, 400))]
