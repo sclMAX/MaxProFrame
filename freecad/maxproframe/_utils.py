@@ -322,6 +322,8 @@ def normalize_anchor(val):
 PARALLEL_TOLERANCE = 1e-6
 # Straight edges whose lines are this close lie on one side of the piece.
 COLLINEAR_TOLERANCE = 1e-6
+# A spline this close to its chord is drawn as a line; an arc of 0.1 mm of a pipe is further.
+STRAIGHT_TOLERANCE = 1e-5
 # Families without a side along the axis: FreeCAD leaves a line along the cylinder, which is none.
 ROUND_FAMILIES = ("Pipe", "Round Bar")
 
@@ -359,10 +361,22 @@ def _is_round(obj):
 
 
 def _is_straight(edge):
-    """Whether ``edge`` is straight, also when it is drawn as a spline."""
-    if isinstance(edge.Curve, (Part.BSplineCurve, Part.BezierCurve)):
-        return edge.Length - (edge.Vertexes[-1].Point - edge.Vertexes[0].Point).Length < COLLINEAR_TOLERANCE
+    """Whether ``edge`` is straight, or a spline with a straight stretch: a drawing may bring a whole outline in one."""
+    if isinstance(edge.Curve, Part.BSplineCurve):
+        curve = edge.Curve.copy()
+        curve.segment(*edge.ParameterRange)
+        return any(_in_line(stretch.getPoles()) for stretch in curve.toBezier())
+    if isinstance(edge.Curve, Part.BezierCurve):
+        return _in_line(edge.Curve.getPoles())
     return isinstance(edge.Curve, Part.Line)
+
+
+def _in_line(points):
+    """Whether ``points`` lie on the line from the first to the last, which are not the same."""
+    along = points[-1] - points[0]
+    return along.Length > STRAIGHT_TOLERANCE and all(
+        (point - points[0]).cross(along).Length <= STRAIGHT_TOLERANCE * along.Length for point in points
+    )
 
 
 def _tip_to_tip(shape, axis):
