@@ -1,5 +1,88 @@
 ## Changelog
 
+* v1.18.0 (2026-12-28)
+
+  This version bends profiles along the arcs of a sketch, tells you in the panel why a piece cannot be made, and can be used from Python scripts and by AI agents. It also corrects cuts and holes that came out wrong without a warning. **Some of those corrections change projects you already have: read the first section before you update.**
+
+  **What changes in projects you already have**
+
+  Only the length of the oval sections named below changes when you open a project; the rest changes when its pieces are recomputed. Keep a copy of the ones that matter, and make their BOM and cut list again after updating.
+
+  - **Before you update: drill holes over a cut piece.** This is for holes made on a trim, a cutout or another hole, on a profile with a bevel. In earlier versions such a hole could jump to the other end of the piece, or go into error, when the bevel or the length changed. If it is in its right place and not in error, there is nothing to do. If not, set the bevel to 0 with the version you have, recompute and save; after updating, set the bevel again. If you have already updated, pick the point of the hole again.
+  - **Extend / Cut: profiles that went through the piece they are cut against.** It happened when that piece, selected whole, crossed the profile near its middle.
+    - **To find them before you update**: look in the 3D view for profiles that go through their target.
+    - **If you never chose the side** (**KeepEnd** on Auto): the cut is in error, "the side to keep is not clear", and asks you to press **Flip side**. Its shape and length do not change until you do, nor does what is made over it.
+    - **If you had chosen the side** (**KeepEnd** on Start or End): the profile now ends on the near face, so **its length changes**, usually by the thickness of the target, or more if the target leans.
+  - **Extend / Cut to a tube with rounded edges, turned on its own axis.** The profile could end inside the tube or beyond it. It now ends on its outside, so **it gets shorter**, by about the size of the tube. Some of these cuts were in error and now come out.
+  - **Extend / Cut with the side chosen and a Gap larger than what it meets**: the whole target if it is a tube or a bar, or the flange if it is an angle, a channel or a beam. The gap was measured from the far face: 51 mm to a 50 mm tube, or 4 mm to a 3 mm flange, left 1 mm. It is now measured from the near face, so **the profile gets shorter by that thickness**: 50 mm or 3 mm in those examples. Check the holes and cuts made near that end: they may be left without material.
+  - **The length of oval and other curved sections of your own.** Pieces whose section has no straight side outside (an ellipse, a circle drawn as a spline, curves that meet) and that have a bevel, a miter, a slanted Extend / Cut or a Notch could say too short a length: 300 for an oval bar of 310. They are now measured tip to tip, as round tubes are since v1.17.5. The right length shows as soon as you open the project; make its BOM, cut list and Piece Table again before you cut. Sections with a straight side do not change.
+  - **Profiles on an arc become bent.** They were a straight bar of the length of the arc. Now they follow it, and their length is that of the axis through the center of the section.
+  - **Drill holes that drill nothing are in error.** They were valid without a word, for example off the piece or inside a larger hole. If only some holes of a pattern miss the piece, it stays valid with a warning. No hole moves or changes its shape.
+  - **Cutouts that cut nothing have a warning.** Their shape does not change.
+  - **`CuttingAngleA` and `CuttingAngleB` are now those of ends A and B** ([#221](https://github.com/sclMAX/MaxProFrame/issues/221)). On mitered or cut pieces the two values could be swapped. The cut list was right.
+  - **The first BOM or cut list you make again goes to a new sheet.** The old one is left as it is, because earlier versions did not record which cells were theirs.
+
+  **New: bent pieces**
+
+  See the [bent pieces tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#bent-pieces).
+
+  - **One tube bent over lines and arcs**: select in Create Profile straight lines and arcs that meet without a corner, and choose under the list **One bent piece**, one tube with its bends, or **One piece per edge**, to weld them. The panel tells you where a sharp corner or a fork splits the path. Whole circles, ellipses and splines are still left out, by name.
+  - **It follows its sketch**: change a length, a radius or an angle and the piece follows. If the path is broken, crosses itself, or has a bend too tight for the section, the piece is in error, says why, and keeps its last shape.
+  - **Bevels, End Miter and Extend / Cut** work at the ends that finish in a straight line, if it is longer than the cut. Both legs of a U can end on one beam, as long as the beam is straight.
+  - **Drill Hole and Cutout / Hole** work on the flat faces of the straight lines and of the bends. Distances and patterns follow the bend.
+  - **In the lists**: the length is that of the bar before bending, and a new last column, **Bends**, gives the radius and the angle of each bend. Populate IDs tells a left-hand piece from a right-hand one. Lists without bent pieces do not change.
+  - **Not yet**: Notch and Interlock on a bent piece, Extend / Cut up to one, and Folded Bar. They tell you so.
+  - **A cut asks for its side when a bent piece becomes straight, or a straight one is bent**: the Extend / Cut is in error and keeps its last shape until you check it. Edit it and press OK, press **Flip side**, or change its **KeepEnd**. If the path goes back to what it was, the cut recovers by itself.
+  - **Look at the cuts after drawing a line again from its other end, or reversing a wire**: a cut goes with the start or the end of the path, so it may move to the other end of the piece.
+
+  **Panels and messages**
+
+  - **Create Profile and Edit Profile say why a profile cannot be made**, in the panel and until you correct it. For a bend too tight it gives the radius and how far the section reaches.
+  - **Extend / Cut, Notch and Drill Hole scroll to their errors and warnings**, which were below the part of the panel you could see.
+  - **Extend / Cut selects the profiles that ask for their side**, if you have none selected, so that **Flip side** is ready.
+  - **Fewer windows to close**: one opens only when you have to decide something or changes were lost. Other messages are shown in the panel or as a FreeCAD notification.
+  - **The orange messages can be read on dark themes.**
+  - **Create Profile keeps working after an OK that failed.** The panel stayed open but did not react.
+  - **Changing the language right after closing the attachment editor of Attached Link no longer can crash FreeCAD.**
+
+  **Holes and cuts**
+
+  - **Drill holes stay measured from their corner** when the piece under them is cut, drilled, beveled or saved and opened again. Only picking another face or point changes that corner.
+  - **Extend / Cut and End Miter leave no slot when they extend a beveled end.** A triangular slot stayed where the bevel had been. Lengths and weights do not change.
+    - **Pieces already made** keep the slot until you change them in the panel. If they have a cutout or a drill hole on them, they keep it also then: make the cut again to take it out.
+    - **The slot still stays** on a short piece whose two bevels overlap, and on some pipes and round bars beveled at both ends, when one end is cut back first and the other one is then extended.
+  - **Extending a beveled pipe no longer fails without a message.** It depended on its size and place.
+  - **A pattern says how many of its holes or cutouts miss the piece, and where.** The warning is in the panel and in the **Reference Warning** or **Cutout Warning** of the object.
+
+  **Lists**
+
+  - **Making a BOM or a cut list again replaces the whole old list.** With fewer pieces, old rows were left below the new ones. Your notes and formats beside and below the list stay. If something of yours could be lost, the list goes to a new sheet and the Report view says why.
+  - **Refreshing a Piece Table keeps what you wrote in its spreadsheet.**
+  - **Populate IDs does not stop at a piece it cannot measure**: it gives it an ID of its own.
+
+  **Faster**
+
+  - **End Miters**: tests with many miters and joints went from 191 s to 88 s.
+  - **Populate IDs with bent pieces**: 400 different bent tubes with a hole take about 1 s.
+
+  **Scripts and AI agents**
+
+  - **Every command can be called from Python**, without selecting anything or opening a panel, and also without the FreeCAD window (`freecadcmd`). `describe` tells what a piece, a face, an edge or a vertex is. See the [scripting guide](https://github.com/sclMAX/MaxProFrame/blob/main/docs/scripting.md).
+  - **AI agents** such as [MaxFCAgent](https://github.com/sclMAX/MaxFCAgent) can build frames with MaxProFrame, through [AGENT_API v1](https://github.com/sclMAX/MaxFCAgent/blob/main/docs/adr/0001-agent-api-v1.md) (`agent_tools.py`).
+  - **Projects made without the window open as any other**: with their icons, their tree and their colors. On FreeCAD 1.1.4, Folded Bars and Profile Patterns also follow there the cuts and holes made on their pieces.
+  - **If you already call the functions of MaxProFrame**, this changes:
+    - `make_profile` makes a bent profile on an arc, and one bent piece of lines and arcs that meet without a corner; `one_piece=False` gives one profile per edge. It refuses other curves before creating anything. Edges without arcs give the same profiles as before.
+    - `populate_ids` refuses, before writing any ID, a prefix that would read back as part of the ID, and a start that is not a whole number from 1 or letters from A to Z.
+    - `make_bom` and `make_cut_list` return the sheet they wrote.
+    - `make_interlock` leaves the document as it was when it refuses its values.
+    - `make_profile_pattern` makes the pattern in the document of the piece, and refuses a piece that is not in `doc`.
+    - The functions of End Miter, Notch, Extend / Cut, Drill Hole, Interlock and Folded Corner refuse wrong values with `ValueError` and create nothing.
+
+  **Known limits**
+
+  - **Extend / Cut to a whole beam with a hole or a slot just where the profile meets it**: the piece may end inside the beam. Pick the outer face of the beam as the target instead.
+  - **Miters of your own sections drawn with splines** may give a wrong length: draw them with lines and arcs.
+
 * v1.17.5 (2026-12-28)
 
   **Fixes**

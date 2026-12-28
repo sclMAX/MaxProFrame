@@ -3,6 +3,7 @@
 import FreeCAD as App
 from PySide import QtCore, QtWidgets
 
+from freecad.maxproframe.error_messages import color_errors
 from freecad.maxproframe.ff_tools import translate
 
 
@@ -85,6 +86,14 @@ class DXFSectionReview(QtWidgets.QDialog):
         self.le_description = QtWidgets.QLineEdit()
         form.addRow(translate("MaxProFrame", "Description (optional):"), self.le_description)
         layout.addWidget(profile)
+        self.label_errors = QtWidgets.QLabel()
+        self.label_errors.setObjectName("label_errors")
+        self.label_errors.setTextFormat(QtCore.Qt.PlainText)
+        self.label_errors.setWordWrap(True)
+        self.label_errors.hide()
+        color_errors(self.label_errors)
+        self.le_code.textChanged.connect(self.label_errors.hide)
+        layout.addWidget(self.label_errors)
         buttons = QtWidgets.QHBoxLayout()
         buttons.addStretch()
         self.btn_add = QtWidgets.QPushButton(translate("MaxProFrame", "Add as Custom"))

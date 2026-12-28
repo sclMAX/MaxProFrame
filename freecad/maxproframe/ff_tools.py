@@ -81,7 +81,12 @@ COMMANDS = {}
 
 
 def add_command(name, cmd_obj):
-    """Register a command under the given name."""
+    """Register a command under the given name.
+
+    Does nothing without the GUI (freecadcmd), so scripts can import the modules that register commands.
+    """
+    if not FreeCAD.GuiUp:
+        return
     try:
         import FreeCADGui as Gui
     except ImportError:

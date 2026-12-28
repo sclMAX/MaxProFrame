@@ -224,6 +224,78 @@
         <translation>Проигнорировано %s: выберите эскиз, проводник или отдельные ребра.</translation>
     </message>
     <message>
+        <source>Curved edges are skipped: %s</source>
+        <translation>Криволинейные рёбра пропущены: %s</translation>
+    </message>
+    <message>
+        <source>Curved path</source>
+        <translation>Криволинейный путь</translation>
+    </message>
+    <message>
+        <source>One bent piece</source>
+        <translation>Одна гнутая деталь</translation>
+    </message>
+    <message>
+        <source>One piece per edge</source>
+        <translation>Отдельная деталь на каждое ребро</translation>
+    </message>
+    <message>
+        <source>Straight edges and arcs joined tangent: bend them from one tube, or make one piece per edge and weld them.</source>
+        <translation>Прямые рёбра и дуги, соединённые по касательной: согните их из одной трубы или сделайте отдельную деталь на каждое ребро и сварите их.</translation>
+    </message>
+    <message>
+        <source>Editing %s pieces</source>
+        <translation>Редактирование деталей: %s</translation>
+    </message>
+    <message>
+        <source>Remove piece</source>
+        <translation>Удалить деталь</translation>
+    </message>
+    <message>
+        <source>Split into separate pieces at sharp corners: %s</source>
+        <translation>Разделено на отдельные детали в острых углах: %s</translation>
+    </message>
+    <message>
+        <source>Split into separate pieces where more than one edge continues the path: %s</source>
+        <translation>Разделено на отдельные детали там, где путь продолжает более одного ребра: %s</translation>
+    </message>
+    <message>
+        <source>Separate pieces where edges nearly meet or are nearly tangent: %s</source>
+        <translation>Отдельные детали там, где рёбра почти соединяются или почти касательны: %s</translation>
+    </message>
+    <message>
+        <source>{}: its end {} finishes in a bend: an end is cut on a straight run only, add one there</source>
+        <translation>{}: конец {} заканчивается изгибом: конец режется только на прямом участке, добавьте его там</translation>
+    </message>
+    <message>
+        <source>{}: its path is closed: its two ends meet at one joint, where no cut can be made</source>
+        <translation>{}: путь замкнут: его концы сходятся в одном стыке, где сделать рез нельзя</translation>
+    </message>
+    <message>
+        <source>{}: the cut at end {} goes {} mm into the piece, which has {} mm of straight there: an end is cut on a straight run only, make it longer</source>
+        <translation>{}: рез на конце {} заходит в деталь на {} мм, а прямой участок там {} мм: конец режется только на прямом участке, удлините его</translation>
+    </message>
+    <message>
+        <source>{}: the cut at end {} does not reach its target: {}, made before it, left that end shorter: change or delete it</source>
+        <translation>{}: рез на конце {} не доходит до цели: {}, сделанный раньше, укоротил этот конец: измените или удалите его</translation>
+    </message>
+    <message>
+        <source>{} is a bent piece: this tool does not follow its bends yet.</source>
+        <translation>{} — гнутая деталь: этот инструмент пока не следует её изгибам.</translation>
+    </message>
+    <message>
+        <source>{name}: the section reaches the axis of the bend at {edge}: the radius is {radius} mm and the section reaches just as far toward the center. Make the radius larger or move the section away from the center.</source>
+        <translation>{name}: сечение достигает оси изгиба на {edge}: радиус равен {radius} мм, и профиль доходит точно до центра. Увеличьте радиус или сместите профиль наружу.</translation>
+    </message>
+    <message>
+        <source>{name}: the section reaches the axis of the bend at {edge}: the radius is {radius} mm and the section reaches {reach} mm toward the center. Make the radius larger or move the section away from the center.</source>
+        <translation>{name}: сечение достигает оси изгиба на {edge}: радиус равен {radius} мм, а профиль доходит до {reach} мм в сторону центра. Увеличьте радиус или сместите профиль наружу.</translation>
+    </message>
+    <message>
+        <source>{} more in error</source>
+        <translation>Ещё с ошибкой: {}</translation>
+    </message>
+    <message>
         <source>Pending changes</source>
         <translation>Ожидающие изменения</translation>
     </message>
@@ -922,10 +994,6 @@ Material: %s (%s g/cm³)</source>
         <translation>Расчетный вес: %s кг/м (%s)</translation>
     </message>
     <message>
-        <source>Could not calculate weight: %s</source>
-        <translation>Не удалось рассчитать вес: %s</translation>
-    </message>
-    <message>
         <source>Error calculating weight: %s</source>
         <translation>Ошибка при расчёте веса: %s</translation>
     </message>
@@ -940,10 +1008,6 @@ Material: %s (%s g/cm³)</source>
     <message>
         <source>Duplicate size codes found: %s. Each size must have a unique code.</source>
         <translation>Обнаружены повторяющиеся коды размеров: %s. Каждый размер должен иметь уникальный код.</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation>Ошибка</translation>
     </message>
     <message>
         <source>Warning</source>
@@ -972,10 +1036,6 @@ Material: %s (%s g/cm³)</source>
     <message>
         <source>Folder libraries require an empty folder on disk. Existing legacy data is not automatically moved.</source>
         <translation>Для библиотек папок требуется пустая папка на диске. Имеющиеся устаревшие данные не переносятся автоматически.</translation>
-    </message>
-    <message>
-        <source>Failed to load libraries: %s</source>
-        <translation>Не удалось загрузить библиотеки: %s</translation>
     </message>
     <message>
         <source>Error loading libraries: %s</source>
@@ -1096,10 +1156,6 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>Selected row does not have a linked section geometry asset.</source>
         <translation>Для выбранной строки не задан связанный геометрический объект сечения.</translation>
-    </message>
-    <message>
-        <source>Security Warning</source>
-        <translation>Предупреждение о безопасности</translation>
     </message>
     <message>
         <source>Invalid asset path: %s</source>
@@ -1738,6 +1794,14 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Удлинение / Обрезка: целевая плоскость параллельна оси профиля.</translation>
     </message>
     <message>
+        <source>{}: its path was bent and now is straight, or the other way round: edit this cut, check the side it keeps and press OK, or change it with Flip side</source>
+        <translation>{}: траектория была изогнутой, а теперь прямая, или наоборот: откройте эту обрезку, проверьте оставляемую сторону и нажмите OK или измените её кнопкой «Обратная сторона»</translation>
+    </message>
+    <message>
+        <source>{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side.</source>
+        <translation>{}: неясно, какую сторону оставить: при такой обрезке профиль проходил бы сквозь {}. Выберите сторону кнопкой «Обратная сторона».</translation>
+    </message>
+    <message>
         <source>Extend / Cut: the profile axis crosses no face of {}.</source>
         <translation>Продлить / Обрезать: ось профиля не пересекает ни одной грани {}.</translation>
     </message>
@@ -1988,6 +2052,106 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Отверстие: нет поверхности, в которую можно было бы сверлить.</translation>
     </message>
     <message>
+        <source>The face {} of {} is curved: on a bent piece, holes and cutouts go on the flat sides only.</source>
+        <translation>Грань {} детали {} криволинейная: на гнутой детали отверстия и вырезы делаются только на плоских сторонах.</translation>
+    </message>
+    <message>
+        <source>The face {} of {} goes across the bent piece, as its ends do: holes and cutouts go on the flat sides only.</source>
+        <translation>Грань {} детали {} проходит поперёк гнутой детали, как и её торцы: отверстия и вырезы делаются только на плоских сторонах.</translation>
+    </message>
+    <message>
+        <source>{} is in error.</source>
+        <translation>В {} есть ошибка.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the sketch is not parallel to the face {} of {}, as it must be on a bent piece.</source>
+        <translation>Вырез / Отверстие: эскиз не параллелен грани {} детали {}, как это нужно на гнутой детали.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the pattern has no direction: its face does not go along the straight or bend.</source>
+        <translation>Вырез / Отверстие: у узора нет направления: его грань не идёт вдоль прямого участка или изгиба.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: a cutout is past the end of its straight or bend: check the counts and pitches.</source>
+        <translation>Вырез / Отверстие: один из вырезов выходит за конец своего прямого участка или изгиба: проверьте количество и шаг.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the path of {} has other straights and bends now. Double-click the cutout, check where it is and press OK.</source>
+        <translation>Вырез / Отверстие: у траектории {} теперь другие прямые участки и изгибы. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the sketch cuts nothing of {}: check where it is.</source>
+        <translation>Вырез / Отверстие: эскиз ничего не вырезает из {}: проверьте, где он находится.</translation>
+    </message>
+    <message>
+        <source>Set when the sketch, or some cutouts of the pattern, cut nothing of the piece</source>
+        <translation>Заполняется, когда эскиз или часть вырезов массива ничего не вырезает из детали</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: none of the {} cutouts cuts anything of {}: check the sketch and the pattern.</source>
+        <translation>Вырез / Отверстие: ни один из вырезов ({}) ничего не вырезает из {}: проверьте эскиз и массив.</translation>
+    </message>
+    <message>
+        <source>Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm.</source>
+        <translation>Вырезы, которые ничего не вырезают из {}: {} из {}. Вдоль профиля от эскиза: {} мм.</translation>
+    </message>
+    <message>
+        <source>Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm, and {} more.</source>
+        <translation>Вырезы, которые ничего не вырезают из {}: {} из {}. Вдоль профиля от эскиза: {} мм, и ещё {}.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.</source>
+        <translation>Вырез / Отверстие: теперь он на другой стороне {}. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the section of {} was moved on its path. Double-click the cutout, check where it is and press OK.</source>
+        <translation>Вырез / Отверстие: сечение {} сдвинуто относительно траектории. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: {} follows another path than the sketch of the cutout: attach the sketch again.</source>
+        <translation>Вырез / Отверстие: {} следует другой траектории, чем эскиз выреза: прикрепите эскиз заново.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex.</source>
+        <translation>Отверстие: там нет материала {}, который можно сверлить: проверьте смещения, грань и вершину.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern.</source>
+        <translation>Отверстие: ни одно из отверстий ({}) ничего не сверлит в {}: проверьте смещения и массив.</translation>
+    </message>
+    <message>
+        <source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm.</source>
+        <translation>Отверстия, которые ничего не сверлят в {}: {} из {}. Вдоль и поперёк от точки: {} мм.</translation>
+    </message>
+    <message>
+        <source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.</source>
+        <translation>Отверстия, которые ничего не сверлят в {}: {} из {}. Вдоль и поперёк от точки: {} мм, и ещё {}.</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: the pattern goes along one straight or bend, and the sketch has shapes in more than one: use a cutout for each.</source>
+        <translation>Вырез / Отверстие: узор идёт вдоль одного прямого участка или изгиба, а в эскизе есть фигуры на нескольких: сделайте отдельный вырез для каждого.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again.</source>
+        <translation>Отверстие: у траектории {} теперь другие прямые участки и изгибы. Выберите грань и вершину отверстия заново.</translation>
+    </message>
+    <message>
+        <source>Straights and bends of the bent piece when this was placed on it, from its end A</source>
+        <translation>Прямые участки и изгибы гнутой детали в момент размещения на ней, начиная с её конца A</translation>
+    </message>
+    <message>
+        <source>Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.</source>
+        <translation>Отверстие: одно из отверстий выходит за конец своего прямого участка или изгиба: проверьте смещения и массив.</translation>
+    </message>
+    <message>
+        <source>Drill Hole: the straight or bend the hole was on is gone. Pick its face and its vertex again.</source>
+        <translation>Отверстие: прямого участка или изгиба, где было отверстие, больше нет. Выберите грань и вершину заново.</translation>
+    </message>
+    <message>
+        <source>Straight or bend of the bent piece the reference is on, from 0 at its end A</source>
+        <translation>Прямой участок или изгиб гнутой детали, на котором находится база, начиная с 0 у её конца A</translation>
+    </message>
+    <message>
         <source>The reference vertex changed: check the hole.</source>
         <translation>База изменилась; проверьте отверстие.</translation>
     </message>
@@ -2036,8 +2200,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Грань и вершина, используемые в качестве опорных элементов</translation>
     </message>
     <message>
-        <source>Set when the reference vertex is gone and the hole kept its place</source>
-        <translation>Процесс завершается, когда опорная вершина исчезает, а отверстие сохраняет свое положение</translation>
+        <source>Set when the reference vertex is gone and the hole kept its place, or some of its holes drill nothing</source>
+        <translation>Заполняется, когда базовая вершина исчезла и отверстие сохранило своё место или когда часть отверстий ничего не сверлит</translation>
     </message>
     <message>
         <source>Pattern</source>
@@ -2105,11 +2269,11 @@ All files and sketches on disk will be kept intact.</source>
     </message>
     <message>
         <source>Cutout / Hole: the face is square to the profile axis, the pattern has no direction.</source>
-        <translation>Вырез / отверстие: плоскость расположена перпендикулярно оси профиля, рисунок не имеет направленности.</translation>
+        <translation>Вырез / Отверстие: плоскость расположена перпендикулярно оси профиля, рисунок не имеет направленности.</translation>
     </message>
     <message>
         <source>Cutout / Hole: {} no longer has the face {}.</source>
-        <translation>Вырез / отверстие: {} больше не содержит грань {}.</translation>
+        <translation>Вырез / Отверстие: {} больше не содержит грань {}.</translation>
     </message>
     <message>
         <source>Cutout / Hole: no face to cut.</source>
@@ -2348,6 +2512,26 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Ассортимент</translation>
     </message>
     <message>
+        <source>{} was kept as it is: {}. The new list is in {}.</source>
+        <translation>{} оставлен без изменений: {}. Новый список — в {}.</translation>
+    </message>
+    <message>
+        <source>it has cells and no record of a list made by MaxProFrame</source>
+        <translation>в нём есть ячейки, но нет записи о списке, созданном MaxProFrame</translation>
+    </message>
+    <message>
+        <source>cell {} of its list was changed</source>
+        <translation>ячейка {} его списка изменена</translation>
+    </message>
+    <message>
+        <source>cell {} is merged or bound to other cells</source>
+        <translation>ячейка {} объединена или связана с другими ячейками</translation>
+    </message>
+    <message>
+        <source>you wrote in cell {}, which the new list needs</source>
+        <translation>вы заполнили ячейку {}, которая нужна новому списку</translation>
+    </message>
+    <message>
         <source>CutPart ID</source>
         <translation>Идентификатор вырезаемой детали</translation>
     </message>
@@ -2410,6 +2594,32 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>Can't compute the angle, do it yourself !</source>
         <translation>Угол рассчитать невозможно: вычислите его вручную!</translation>
+    </message>
+    <message>
+        <source>Bends</source>
+        <translation>Гибы</translation>
+    </message>
+    <message>
+        <source>Bends: radius on the neutral axis (mm) and angle of each bend, from one end to the other</source>
+        <translation>Гибы: радиус по нейтральной оси (мм) и угол каждого гиба, от одного конца к другому</translation>
+    </message>
+    <message>
+        <source>{}: what this link shows was deleted, or its file was not found.
+</source>
+        <translation>{}: то, что показывает эта ссылка, удалено, или её файл не найден.
+</translation>
+    </message>
+    <message>
+        <source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
+</source>
+        <translation>{}: эта деталь содержит ошибку ({}): её длина, резы и гибы здесь указаны по последнему успешному пересчёту или равны 0.
+</translation>
+    </message>
+    <message>
+        <source>{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.
+</source>
+        <translation>{}: не удалось измерить, что удаляют её отверстия и вырезы ({}): деталь не сравнивалась с другими и имеет собственный ID.
+</translation>
     </message>
     <message>
         <source>Create BOM</source>
@@ -2486,6 +2696,10 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>Between faces moves the piece by the offsets of its profile, across the piece: click an edge across it, not along it, or use Count and pitch.</source>
         <translation>Перемещение детали между гранями осуществляется путем задания смещений ее профиля; для перемещения детали поперек нее выберите ребро (в поперечном, а не продольном направлении) либо воспользуйтесь параметрами «Количество» (Count) и «Шаг» (Pitch).</translation>
+    </message>
+    <message>
+        <source>Between faces moves the piece by the offsets of its profile, and in the plane of its bend they would bend {} to another radius: click an edge along the axis of the bend, or use Count and pitch.</source>
+        <translation>«Между гранями» перемещает деталь смещениями её профиля, и в плоскости гиба они изменили бы радиус {}: щёлкните ребро вдоль оси гиба или используйте «Количество и шаг».</translation>
     </message>
     <message>
         <source>Between faces moves the piece by the offsets of its profile, and an expression sets {} of {}.</source>
@@ -3294,14 +3508,6 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Не удалось создать профиль</translation>
     </message>
     <message>
-        <source>Not Accepting CreateProfile
-Select Edges or set Length
-</source>
-        <translation>Создание профиля не принято
-Выберите ребра или задайте длину
-</translation>
-    </message>
-    <message>
         <source>Offset</source>
         <translation>Смещение</translation>
     </message>
@@ -3320,12 +3526,6 @@ Select Edges or set Length
     <message>
         <source>Section alignment</source>
         <translation>Выравнивание сечения</translation>
-    </message>
-    <message>
-        <source>Select Edges or set Length to create a profile
-</source>
-        <translation>Выберите ребра или задайте длину для создания профиля
-</translation>
     </message>
     <message>
         <source>Where the anchor put the section when the reference was taken, local to the profile</source>

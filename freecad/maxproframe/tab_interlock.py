@@ -47,11 +47,14 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe._utils import (
+    check_subelement,
     get_childrens_from_extrudedcutout,
+    hide,
     is_foldedbar,
     is_tab_piece,
     is_trimmedbody,
     piece_stack,
+    resolve_object,
     restore_custom_profile_link,
 )
 from freecad.maxproframe.drill_hole import MISSING_ELEMENT_PREFIX, _element, _on_plane, _show_unless_built_on
@@ -75,6 +78,7 @@ from freecad.maxproframe.interlock import (
 )
 from freecad.maxproframe.interlock_geometry import TABS, InterlockError, TabSettings
 from freecad.maxproframe.profile import section_shift
+from freecad.maxproframe.profile_chain import refuse_bent
 from freecad.maxproframe.profile_pattern import container_placement, newest_piece
 from freecad.maxproframe.tab_geometry import TJoint, _Layout, check, make_tabs
 from freecad.maxproframe.trimmed_profile import face_normal, in_frame_of
@@ -118,6 +122,12 @@ def _same_tube(label):
             "Both faces are on {}: click a wall of the crossbar and the face of the rail it butts against.",
         ).format(label)
     )
+
+
+def refuse_bent_tubes(*tubes):
+    """Raise InterlockError for the first of ``tubes`` that is bent: a joint is laid out along their straight axes."""
+    for tube in tubes:
+        refuse_bent(tube, InterlockError)
 
 
 def _alive(obj):
@@ -311,8 +321,9 @@ def tab_faces(obj):
 def interlock_joint(obj):
     """The ``TJoint`` of the Tabs Interlock ``obj``, in the coordinates of the container of its crossbar piece.
 
-    Raises InterlockError when a face it was made on is gone, and as ``_joint``.
+    Raises InterlockError when a tube is bent or a face it was made on is gone, and as ``_joint``.
     """
+    refuse_bent_tubes(obj.PieceA, obj.PieceB)
     (crossbar, crossbar_face), (rail, rail_face) = tab_faces(obj)
     return _joint(_names(crossbar, rail), crossbar, crossbar_face, rail, rail_face)
 
@@ -435,8 +446,7 @@ class _InterlockPiece(ExtrudedCutout):
         if under is None:
             return
         for child in get_childrens_from_extrudedcutout(under):
-            if getattr(child, "ViewObject", None) is not None:
-                child.ViewObject.Visibility = False
+            hide(child)
         made = None
         links = _detach_faces(fp)
         try:
@@ -506,8 +516,8 @@ class ViewProviderInterlockPiece(ViewProviderExtrudedCutout):
         """The piece under it, hidden; the tabs piece shows its Interlock too."""
         obj = self.Object
         base = obj.baseObject[0] if obj.baseObject else None
-        if base is not None and getattr(base, "ViewObject", None) is not None:
-            base.ViewObject.Visibility = False
+        if base is not None:
+            hide(base)
         children = [base] if base is not None else []
         if obj.InterlockRole == TABS_ROLE and obj.Interlock is not None:
             children.append(obj.Interlock)
@@ -687,14 +697,15 @@ _Located = namedtuple(
 def _located(crossbar_piece, crossbar_sub, rail_piece, rail_sub, crossbar_point=None, rail_point=None):
     """The two faces of a Tabs Interlock (``make_tab_interlock``), found on the newest piece of each tube.
 
-    Raises InterlockError for a click on a bend of a bar, a face that is no flat face of a tube, both faces on one
-    tube."""
+    Raises InterlockError for a click on a bend of a bar, a bent tube, a face that is no flat face of a tube, both
+    faces on one tube."""
     crossbar_piece, crossbar_sub = _on_bar(crossbar_piece, crossbar_sub, crossbar_point)
     rail_piece, rail_sub = _on_bar(rail_piece, rail_sub, rail_point)
     names = _names(crossbar_piece, rail_piece)
     crossbar_profile, rail_profile = base_profile(crossbar_piece), base_profile(rail_piece)
     if crossbar_profile is None or rail_profile is None:
         raise _no_faces(names)
+    refuse_bent_tubes(crossbar_profile, rail_profile)
     if crossbar_profile.Name == rail_profile.Name:
         raise _same_tube(crossbar_profile.Label)
     crossbar, rail = newest_piece(crossbar_piece), newest_piece(rail_piece)
@@ -770,22 +781,40 @@ def tab_order(first, second, **settings):
 
 
 def make_tab_interlock(
-    crossbar_piece, crossbar_sub, rail_piece, rail_sub, crossbar_point=None, rail_point=None, **settings
-):
+    crossbar_piece: "App.DocumentObject | str",
+    crossbar_sub: str,
+    rail_piece: "App.DocumentObject | str",
+    rail_sub: str,
+    crossbar_point: "App.Vector | None" = None,
+    rail_point: "App.Vector | None" = None,
+    *,
+    doc: "App.Document | None" = None,
+    **settings,
+) -> "App.DocumentObject":
     """A Tabs Interlock between the face ``crossbar_sub`` of ``crossbar_piece`` (the wall that carries the tabs) and
     the face ``rail_sub`` of ``rail_piece`` (the rail face the slots go through), with its _Tb and _Sl pieces.
+
+    Each piece is an object or its Name (``crossbar_piece`` in ``doc``, by default the active document, ``rail_piece``
+    in the document of the crossbar piece), each face a name such as "Face3"; ValueError naming the valid ones for a
+    Name in no object or a sub-element its piece has not. Lengths in mm, points in global coordinates.
 
     The faces are found on the newest piece of each tube, which the new pieces go on. A piece may be a Folded Bar: the
     face clicked on it, at the clicked global point ``crossbar_point`` or ``rail_point`` (the 3D view gives it; without
     it the center of the face), stands for the face of the tube of the bar under that point (``folded_bar.segment_at``).
     ``settings`` are by property name (``Count=3``, ``Length=3.0``: ``interlock.TAB_PROPERTIES``). Raises
-    InterlockError, before anything is made, for a click on a bend of a bar, two faces of one tube, when the faces make
-    no T joint the tabs fit (``tab_geometry.check``), when the crossbar is a tube of a Folded Bar and the joint is not
-    at a free end of the bar, or when the two faces already have tabs. Run it in the caller's transaction and
-    recompute the document afterwards: a bar folds the new pieces then. ``tab_order`` tells which of two faces
-    clicked is the crossbar's.
+    InterlockError, before anything is made, for a sub-element that is no flat face of a tube (an edge: the refusal the
+    Interlock panel shows), a click on a bend of a bar, two faces of one tube, when the faces make no T joint the tabs
+    fit (``tab_geometry.check``), when the crossbar is a tube of a Folded Bar and the joint is not at a free end of the
+    bar, when a tube is a bent piece, or when the two faces already have tabs. Run it in the caller's transaction and
+    recompute the document afterwards: a bar folds the new pieces then. ``tab_order`` tells which of two faces clicked
+    is the crossbar's. No transaction.
     """
     _unknown_settings(settings)
+    crossbar_piece = resolve_object(crossbar_piece, doc)
+    rail_piece = resolve_object(rail_piece, crossbar_piece.Document)
+    # Any kind: on a Folded Bar an edge stands for the face under its point; elsewhere _located refuses it.
+    crossbar_sub = check_subelement(crossbar_piece, crossbar_sub)
+    rail_sub = check_subelement(rail_piece, rail_sub)
     located = _located(crossbar_piece, crossbar_sub, rail_piece, rail_sub, crossbar_point, rail_point)
     _check(located, settings)
 

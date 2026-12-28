@@ -1,5 +1,8 @@
 """Drill Hole: round holes on a planar face of a profile, placed from a vertex of that face.
 
+On a bent piece the face is that of a straight run or the flat side of a bend. Its run is laid out as a straight bar along
+Z (bent_axis.Stretch.lay), its length that of the neutral axis: the holes are placed there and carried back.
+
 A drill hole is a cutout without a sketch: it keeps ``baseObject`` and the profile data of a cutout,
 so the cut list, the IDs and the trims treat it as one.
 """
@@ -11,24 +14,39 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe._utils import (
+    check_choice,
+    check_subelement,
     get_childrens_from_extrudedcutout,
     get_profile_from_extrudedcutout,
+    hide,
     is_extrudedcutout,
     is_foldedbar,
+    is_profile,
     is_trimmedbody,
-    restore_length,
+    name_and_label,
+    resolve_object,
 )
+from freecad.maxproframe.bent_axis import PLACED_TOLERANCE, bent_face_problem, bent_path, not_a_side
+from freecad.maxproframe.expression_fields import expression_of
 from freecad.maxproframe.extruded_cutout import (
+    REFERENCE_TOLERANCE,
     ExtrudedCutout,
     ViewProviderExtrudedCutout,
-    _uncut_shape,
+    _on_plane,
     axis_positions,
+    bent_depth,
     cut_tools,
-    measured_piece,
+    cuts_nothing,
+    idle_text,
+    idle_tools,
+    keep_runs,
+    restore_cut_length,
+    runs_changed,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, place_in_container_of, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
 from freecad.maxproframe.profile import section_shift
+from freecad.maxproframe.view_restore import restore_view
 
 # Depth of a new drill hole: the wall under the face.
 DEFAULT_CUT_TYPE = "One wall"
@@ -41,17 +59,88 @@ MAX_HOLES = 1000
 PATTERN_SIDES = ("AlongBackward", "AlongForward", "AcrossBackward", "AcrossForward")
 # Below this a component of a direction is zero.
 TOLERANCE = 1e-9
-# Distance (mm) within which a vertex or a face plane is where the reference snapshot was taken.
-REFERENCE_TOLERANCE = 0.001
 # Prefix FreeCAD gives a linked element it cannot find any more after the linked shape changed.
 MISSING_ELEMENT_PREFIX = "?"
+# Axis of a run of a bent piece laid out as a straight bar (bent_axis.Stretch.lay).
+LAID_AXIS = App.Vector(0, 0, 1)
+# Distance (mm) a hole may be past the end of its run on a bent piece: rounding.
+END_TOLERANCE = 1e-6
 
 
-def make_drill_hole(selected_face, vertex):
-    """A drill hole on the face ``selected_face`` (object, (face name,)) placed from ``vertex``.
-
-    It is in the folder or Part/Body holding the object of the face.
+def bent_face_vertices(path, piece, face_name):
+    """{vertex name: run (bent_axis.Stretch) of ``path``} of the vertices a hole on the face ``face_name`` of the bent
+    ``piece`` can be placed from, and the run it is in then: that of the middle of the face when it has the vertex, else
+    another one the face goes along. ValueError for a face that is no flat side.
     """
+    problem = bent_face_problem(path, piece, face_name)
+    if problem is not None:
+        raise ValueError(problem)
+    face = piece.Shape.getElement(face_name)
+    normal, runs, found = face.normalAt(0, 0), path.runs_of(face), {}
+    for index, vertex in enumerate(piece.Shape.Vertexes, 1):
+        if _on_plane(face, normal, vertex.Point, path.slack):
+            run = next((run for run in runs if path.holds(run, vertex.Point)), None)
+            if run is not None:
+                found[f"Vertex{index}"] = run
+    return found
+
+
+def bent_face_run(path, piece, face_name, vertex_name):
+    """The run a hole on the face ``face_name`` of the bent ``piece`` is in when placed from ``vertex_name``.
+
+    ValueError for a face that is no flat side and for a vertex off the plane of the face or in none of its runs.
+    """
+    found = bent_face_vertices(path, piece, face_name)
+    return found[check_choice(vertex_name, found, _vertex_of(piece, face_name))]
+
+
+def _vertex_of(piece, face_name):
+    return f"vertex on the plane of {face_name} of {name_and_label(piece)}"
+
+
+def _checked_face(selected_face, vertex, doc):
+    """((object, (face name,)), vertex name) of ``selected_face`` and ``vertex`` once checked (``make_drill_hole``)."""
+    selected_object, faces = selected_face
+    selected_object = resolve_object(selected_object, doc)
+    if not (is_profile(selected_object) or is_trimmedbody(selected_object) or is_extrudedcutout(selected_object)):
+        raise ValueError(translate("MaxProFrame", "{} is not a profile").format(selected_object.Label))
+    path = bent_path(selected_object)
+    faces = [faces] if isinstance(faces, str) else list(faces)
+    if len(faces) != 1:
+        raise ValueError(f"expected one face name such as 'Face3', got {faces}")
+    face = check_subelement(selected_object, faces[0], "Face")
+    vertex = check_subelement(selected_object, vertex, "Vertex")
+    if path is not None:
+        bent_face_run(path, selected_object, face, vertex)
+        return (selected_object, (face,)), vertex
+    shape = selected_object.Shape
+    face_shape = shape.getElement(face)
+    if not isinstance(face_shape.Surface, Part.Plane):
+        # Made as before: its recompute fails with the reason (DrillHole.reference).
+        return (selected_object, (face,)), vertex
+    normal = face_shape.normalAt(0, 0)
+    on_plane = [
+        f"Vertex{index}" for index, found in enumerate(shape.Vertexes, 1) if _on_plane(face_shape, normal, found.Point)
+    ]
+    check_choice(vertex, on_plane, _vertex_of(selected_object, face))
+    return (selected_object, (face,)), vertex
+
+
+def make_drill_hole(selected_face: "tuple", vertex: str, *, doc: "App.Document | None" = None) -> "App.DocumentObject":
+    """A drill hole on the face ``selected_face`` placed from ``vertex``.
+
+    ``selected_face``: (object or its Name in ``doc``, by default the active document; "Face3" or ("Face3",)), a
+    planar face of a profile, or of a trim, cutout or drill hole made from one. ``vertex``: "Vertex5", a vertex of
+    that object on the plane of the face (a corner of the face, or of another face in its plane). The hole is
+    ``DEFAULT_DIAMETER`` mm across, at the vertex until its offsets (mm) are set. It is in the folder or Part/Body
+    holding the object of the face. ValueError, before anything is made, for a Name in no object, an object that is
+    no profile, more than one face name, a sub-element that is not one or a vertex off the plane of a planar face
+    (the message names the valid ones). A face that is not planar is made, and its recompute fails with the reason.
+    A bent piece takes holes on the flat sides of its straight runs and of its bends, placed from a vertex in the same
+    run and measured along the neutral axis; ValueError for a curved face, an end or a piece in error. No
+    transaction, no recompute.
+    """
+    selected_face, vertex = _checked_face(selected_face, vertex, doc)
     selected_object = selected_face[0]
     obj = selected_object.Document.addObject("Part::FeaturePython", f"{selected_object.Name}_Dh")
     # Named after the object, labelled after its label, as cutouts are (_Ex).
@@ -117,6 +206,15 @@ def offset_origin(face, vertex, along, across, center_along, center_across):
     return origin
 
 
+def bent_face_origin(path, run, face, vertex, center_along, center_across):
+    """As ``offset_origin`` for the point ``vertex`` of ``face``, in the ``run`` of a piece bent along ``path``: in the
+    middle of what of the face is in the run, along on the neutral axis."""
+    laid, vertex = path.lay_face(run, face), run.lay(vertex)
+    normal = run.frame.Rotation.inverted().multVec(face.normalAt(0, 0))
+    axes = _plane_axes(normal, LAID_AXIS, vertex, laid.CenterOfMass, center_along, center_across)
+    return run.place(offset_origin(laid, vertex, *axes, center_along, center_across))
+
+
 def _add_reference_anchor(obj, shift=None):
     """Give ``obj`` the anchor shift of its section when the reference was taken, unless it has it."""
     if hasattr(obj, "ReferenceAnchor"):
@@ -146,13 +244,26 @@ def _add_reference_side(obj, side):
     obj.ReferenceSide = side
 
 
+def _set_reference_run(obj, run):
+    """Give ``obj``, a hole on a bent piece, the ``run`` its reference is in: its index from end A."""
+    if not hasattr(obj, "ReferenceRun"):
+        obj.addProperty(
+            "App::PropertyInteger",
+            "ReferenceRun",
+            "DrillHole",
+            translate("MaxProFrame", "Straight or bend of the bent piece the reference is on, from 0 at its end A"),
+        )
+        obj.setEditorMode("ReferenceRun", ["ReadOnly", "Hidden"])
+    obj.ReferenceRun = run
+
+
 def _side(point, face, axis):
     """1 or -1 when ``point`` is on the end of ``face`` along ``axis`` or on the other one; 0 in its middle."""
     shift = (point - face.CenterOfMass).dot(axis)
     return 0.0 if abs(shift) <= REFERENCE_TOLERANCE else (1.0 if shift > 0 else -1.0)
 
 
-def _follow_along(face, point, axis, side):
+def _follow_along(face, point, axis, side, slack=0):
     """Point of the vertex of ``face`` the reference vertex at ``point`` slid to along ``axis``, or None.
 
     An end of the piece moved along the profile (a longer or shorter piece, another trim): the vertex is on
@@ -160,7 +271,9 @@ def _follow_along(face, point, axis, side):
     a side, the vertex on the line nearest ``point``.
     """
     on_line = [
-        vertex.Point for vertex in face.Vertexes if (vertex.Point - point).cross(axis).Length <= REFERENCE_TOLERANCE
+        vertex.Point
+        for vertex in face.Vertexes
+        if (vertex.Point - point).cross(axis).Length <= REFERENCE_TOLERANCE + slack
     ]
     if side:
         ends = [candidate for candidate in on_line if _side(candidate, face, axis) == side]
@@ -307,41 +420,101 @@ def _element(elements, name, prefix):
     return None
 
 
-def _resolve_vertex(shape, name, point):
+def _name_now(elements, name, prefix, same):
+    """``name`` when its element of ``elements`` is ``same``, else the name of the first that is, or None."""
+    named = _element(elements, name, prefix)
+    if named is not None and same(named):
+        return name
+    return next((f"{prefix}{index}" for index, element in enumerate(elements, 1) if same(element)), None)
+
+
+def _resolve_vertex(shape, name, point, slack=0):
     """The point of vertex ``name`` of ``shape`` when it is at ``point``, else of the nearest vertex at ``point``.
 
     None when no vertex of ``shape`` is at ``point`` any more.
     """
     named = _element(shape.Vertexes, name, "Vertex")
-    if named is not None and named.Point.distanceToPoint(point) <= REFERENCE_TOLERANCE:
+    if named is not None and named.Point.distanceToPoint(point) <= REFERENCE_TOLERANCE + slack:
         return named.Point
     nearest = min(shape.Vertexes, key=lambda vertex: vertex.Point.distanceToPoint(point), default=None)
-    if nearest is not None and nearest.Point.distanceToPoint(point) <= REFERENCE_TOLERANCE:
+    if nearest is not None and nearest.Point.distanceToPoint(point) <= REFERENCE_TOLERANCE + slack:
         return nearest.Point
     return None
 
 
-def _on_plane(face, normal, point):
-    """Whether ``face`` is planar, faces along ``normal`` and its plane holds ``point``."""
-    return (
-        isinstance(face.Surface, Part.Plane)
-        and face.normalAt(0, 0).getAngle(normal) < TOLERANCE**0.5
-        and abs((point - face.CenterOfMass).dot(normal)) <= REFERENCE_TOLERANCE
-    )
+def _resolve_face(shape, name, normal, point, usable=lambda face: True, slack=0):
+    """Face ``name`` of ``shape`` when it is on the reference plane, else the nearest face on it, else None.
 
-
-def _resolve_face(shape, name, normal, point):
-    """Face ``name`` of ``shape`` when it is on the reference plane, else the nearest face on it, else None."""
+    Only the faces that are ``usable`` count.
+    """
     named = _element(shape.Faces, name, "Face")
-    if named is not None and _on_plane(named, normal, point):
+    if named is not None and _on_plane(named, normal, point, slack) and usable(named):
         return named
-    faces = [face for face in shape.Faces if _on_plane(face, normal, point)]
+    faces = [face for face in shape.Faces if _on_plane(face, normal, point, slack) and usable(face)]
     return min(faces, key=lambda face: face.distToShape(Part.Vertex(point))[0], default=None)
 
 
 def _profile_axis(profile):
     """Direction ``profile`` is extruded along: its local Z."""
     return profile.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+
+
+def _hole_centers(fp, vertex, normal, axis, center, face):
+    """Centers of the holes of ``fp`` on the plane of ``normal`` (see DrillHole.centers), on a bar along ``axis``."""
+    # A drill hole saved before the centers has not got them until it is restored.
+    center_along, center_across = getattr(fp, "CenterAlong", False), getattr(fp, "CenterAcross", False)
+    along, across = _plane_axes(normal, axis, vertex, center, center_along, center_across)
+    origin = offset_origin(face, vertex, along, across, center_along, center_across)
+    point = origin + along * fp.OffsetAlong.Value + across * fp.OffsetAcross.Value
+    return [point + along * a + across * b for a, b in pattern_positions(*_pattern(fp))]
+
+
+def _other_runs(piece):
+    return FrameForgeException(
+        translate(
+            "MaxProFrame",
+            "Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again.",
+        ).format(piece.Label)
+    )
+
+
+def _run_gone():
+    return FrameForgeException(
+        translate(
+            "MaxProFrame",
+            "Drill Hole: the straight or bend the hole was on is gone. Pick its face and its vertex again.",
+        )
+    )
+
+
+def _drills_nothing(piece, holes):
+    """The error of a drill hole when none of its ``holes``, how many it makes, takes anything off ``piece``."""
+    if holes == 1:
+        message = translate(
+            "MaxProFrame",
+            "Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex.",
+        ).format(piece.Label)
+    else:
+        message = translate(
+            "MaxProFrame", "Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern."
+        ).format(holes, piece.Label)
+    return FrameForgeException(message)
+
+
+def _idle_warning(fp, idle):
+    """The warning of ``fp`` when only its holes ``idle``, by their place in the pattern, take nothing off its piece."""
+    # Plus 0.0: no "-0".
+    places = ["({:g}, {:g})".format(along + 0.0, across + 0.0) for along, across in pattern_positions(*_pattern(fp))]
+    return idle_text(
+        translate("MaxProFrame", "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm."),
+        translate(
+            "MaxProFrame",
+            "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.",
+        ),
+        fp.baseObject[0],
+        idle,
+        places,
+    )
 
 
 def _builds_on(obj, base):
@@ -367,7 +540,20 @@ def _relabel(fp, left, base):
         fp.Label = f"{base.Label}_Dh"
 
 
+def _is_recomputing(obj):
+    """Whether ``obj`` itself is recomputed now, with its document or on its own: what else changes a link while the
+    document recomputes (an expression, a script) is a pick."""
+    return "Recompute" in obj.State
+
+
+def _reference_name(face, vertex):
+    """What ReferenceName says of a reference taken from ``face`` and ``vertex``."""
+    return f"{face.removeprefix(MISSING_ELEMENT_PREFIX)}/{vertex}"
+
+
 class DrillHole(ExtrudedCutout):
+    WARNING = "ReferenceWarning"
+
     def __init__(self, obj, selected_face, vertex):
         super().__init__(obj, None, selected_face)
         obj.setEditorMode("Sketch", 2)
@@ -425,7 +611,10 @@ class DrillHole(ExtrudedCutout):
             "App::PropertyString",
             "ReferenceWarning",
             "DrillHole",
-            translate("MaxProFrame", "Set when the reference vertex is gone and the hole kept its place"),
+            translate(
+                "MaxProFrame",
+                "Set when the reference vertex is gone and the hole kept its place, or some of its holes drill nothing",
+            ),
         )
         obj.setEditorMode("ReferenceWarning", 1)
         _add_center_properties(obj)
@@ -457,23 +646,33 @@ class DrillHole(ExtrudedCutout):
                 if face is not None:
                     _add_reference_side(obj, _side(point, face, _profile_axis(profile)))
         # Saved before the tape length: the length of the piece it cuts, as a cutout gets it.
-        restore_length(obj, measured_piece)
+        restore_cut_length(obj)
+        restore_view(obj)
 
     def onBeforeChange(self, fp, prop):
         if prop == "baseObject" and fp.baseObject:
             # A name, not the object: the proxy is saved with the document.
             self._left_base = fp.baseObject[0].Name
+            self._left_face = fp.baseObject[1][0] if fp.baseObject[1] else ""
 
     def onChanged(self, fp, prop):
         super().onChanged(fp, prop)
         if prop == "baseObject":
-            name = getattr(self, "_left_base", None)
-            self._left_base = None
+            name, face = getattr(self, "_left_base", None), getattr(self, "_left_face", None)
+            self._left_base = self._left_face = None
             left = fp.Document.getObject(name) if name else None
             if left is not None and (not fp.baseObject or fp.baseObject[0] != left):
                 _show_unless_built_on(left, fp)
                 if fp.baseObject:
                     _relabel(fp, left, fp.baseObject[0])
+            elif left is not None and face and fp.baseObject[1] and _is_recomputing(left):
+                self._face_renamed(fp, face)
+
+    def _face_renamed(self, fp, left):
+        """FreeCAD gave the face of ``fp``, ``left`` until now, another name as it recomputed what is under it: the
+        reference is still the one it was. Only what the user picks, or a script, takes a new one (``reference``)."""
+        if getattr(fp, "ReferenceName", "") == _reference_name(left, fp.ReferenceVertex):
+            fp.ReferenceName = _reference_name(fp.baseObject[1][0], fp.ReferenceVertex)
 
     def _snapshot(self, fp, profile):
         """(point, normal, face or None, shape) of the snapshot of ``fp`` on its base shape as it is now."""
@@ -514,15 +713,14 @@ class DrillHole(ExtrudedCutout):
                 )
             vertex = shape.getElement(fp.ReferenceVertex).Point
             normal = face.normalAt(0, 0)
-            fp.ReferencePoint = placement.inverse().multVec(vertex)
-            fp.ReferenceNormal = placement.Rotation.inverted().multVec(normal)
-            fp.ReferenceName = name
-            fp.ReferenceAnchor = section_shift(profile)
-            side = _side(vertex, face, _profile_axis(profile))
-            _add_reference_side(fp, side)
-            fp.ReferenceSide = side
-            self._warn(fp, "")
+            local = placement.inverse().multVec(vertex), placement.Rotation.inverted().multVec(normal)
+            self._take(fp, name, *local, section_shift(profile), _side(vertex, face, _profile_axis(profile)))
+            if hasattr(fp, "ReferenceRun"):  # The piece was bent.
+                fp.ReferenceRun = 0
+            keep_runs(fp, None)
             return vertex, normal, face.CenterOfMass, face
+        if runs_changed(fp, None, True):
+            raise _other_runs(selected_object)
         point, normal, face, shape = self._snapshot(fp, profile)
         vertex = _resolve_vertex(shape, fp.ReferenceVertex, point)
         if vertex is None and face is not None:
@@ -534,14 +732,93 @@ class DrillHole(ExtrudedCutout):
             self._warn(fp, translate("MaxProFrame", "The reference vertex changed: check the hole."))
         else:
             self._warn(fp, "")
+            self._keep_names(fp, face, vertex)
         center = face.CenterOfMass if face is not None else shape.BoundBox.Center
         return (vertex if vertex is not None else point), normal, center, face
 
-    def _warn(self, fp, warning):
-        if warning:
-            App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
-        if fp.ReferenceWarning != warning:
-            fp.ReferenceWarning = warning
+    def _keep_names(self, fp, face, vertex, slack=0):
+        """Give ``fp`` the names ``face`` and the vertex at ``vertex``, its reference, have now: what it links is where it
+        is measured from, and another name is always a pick. What an expression says stays."""
+        piece, (linked, *_) = fp.baseObject
+        shape = piece.Shape
+        name = _name_now(shape.Faces, linked, "Face", face.isSame)
+        if name not in (None, linked) and expression_of(fp, "baseObject") is None:
+            fp.baseObject = (piece, [name])
+        name = _name_now(
+            shape.Vertexes,
+            fp.ReferenceVertex,
+            "Vertex",
+            lambda found: found.Point.distanceToPoint(vertex) <= REFERENCE_TOLERANCE + slack,
+        )
+        if name not in (None, fp.ReferenceVertex) and expression_of(fp, "ReferenceVertex") is None:
+            fp.ReferenceVertex = name
+        name = _reference_name(fp.baseObject[1][0], fp.ReferenceVertex)
+        if fp.ReferenceName != name:
+            fp.ReferenceName = name
+
+    def _take(self, fp, name, point, normal, anchor, side):
+        """Take a new snapshot: the ``point`` and ``normal`` of ``name``, local to the profile or laid out with it."""
+        fp.ReferencePoint = point
+        fp.ReferenceNormal = normal
+        fp.ReferenceName = name
+        fp.ReferenceAnchor = anchor
+        _add_reference_side(fp, side)
+        fp.ReferenceSide = side
+        self._warn(fp, "")
+
+    def _bent_reference(self, fp, path):
+        """(run, vertex point, face normal, extents, face or None) of a hole on a piece bent along ``path``, laid out
+        with the run it is in (Stretch.lay), as ``reference`` gives them on a straight one, and the face as it is or
+        None. ``extents``: the face, or all there is of the piece in the run without one.
+
+        The snapshot is that of the layout and the run is kept with it, ReferenceRun; a hole made on a straight bar has
+        its snapshot local to the profile, which is the layout of the first run.
+        """
+        anchor = section_shift(get_profile_from_extrudedcutout(fp))
+        _add_reference_anchor(fp, anchor)
+        piece, (face_name, *_) = fp.baseObject
+        face_name = face_name.removeprefix(MISSING_ELEMENT_PREFIX)
+        shape = piece.Shape
+        name = f"{face_name}/{fp.ReferenceVertex}"
+        if fp.ReferenceName != name:
+            try:
+                run = bent_face_run(path, piece, face_name, fp.ReferenceVertex)
+            except ValueError as problem:
+                raise FrameForgeException(str(problem)) from problem
+            face = shape.getElement(face_name)
+            vertex = run.lay(shape.getElement(fp.ReferenceVertex).Point)
+            normal = run.frame.Rotation.inverted().multVec(face.normalAt(0, 0))
+            laid = path.lay_face(run, face)
+            self._take(fp, name, vertex, normal, anchor, _side(vertex, laid, LAID_AXIS))
+            _set_reference_run(fp, path.stretches.index(run))
+            keep_runs(fp, path)
+            return run, vertex, normal, laid, laid, face
+        if runs_changed(fp, path, True):
+            raise _other_runs(piece)
+        run = path.stretches[getattr(fp, "ReferenceRun", 0)]
+        point, normal = fp.ReferencePoint + anchor - fp.ReferenceAnchor, App.Vector(fp.ReferenceNormal)
+        outward = run.frame.Rotation.multVec(normal)
+        across = abs(normal.dot(LAID_AXIS)) > PLACED_TOLERANCE
+        if across or (run.run.bent and run.run.axis.cross(outward).Length > PLACED_TOLERANCE):
+            raise FrameForgeException(not_a_side(piece, face_name, not across))
+        place = run.place(point)
+        face = _resolve_face(
+            shape, face_name, outward, place, lambda found: path.lay_face(run, found) is not None, path.slack
+        )
+        laid = path.lay_face(run, face) if face is not None else None
+        vertex = _resolve_vertex(shape, fp.ReferenceVertex, place, path.slack)
+        vertex = run.lay(vertex) if vertex is not None and path.holds(run, vertex) else None
+        if vertex is None and laid is not None:
+            _add_reference_side(fp, _side(point, laid, LAID_AXIS))
+            vertex = _follow_along(laid, point, LAID_AXIS, fp.ReferenceSide, path.slack)
+        lost = vertex is None or laid is None
+        self._warn(fp, translate("MaxProFrame", "The reference vertex changed: check the hole.") if lost else "")
+        if not lost:
+            self._keep_names(fp, face, run.place(vertex), path.slack)
+        around = laid or path.lay_face(run, shape)
+        if around is None:  # A trim left nothing of the run.
+            raise _run_gone()
+        return run, (vertex if vertex is not None else point), normal, around, laid, face
 
     def centers(self, fp):
         """(face normal, centers of the holes on the face plane).
@@ -553,29 +830,66 @@ class DrillHole(ExtrudedCutout):
         """
         vertex, normal, center, face = self.reference(fp)
         axis = _profile_axis(get_profile_from_extrudedcutout(fp))
-        # A drill hole saved before the centers has not got them until it is restored.
-        center_along, center_across = getattr(fp, "CenterAlong", False), getattr(fp, "CenterAcross", False)
-        along, across = _plane_axes(normal, axis, vertex, center, center_along, center_across)
-        origin = offset_origin(face, vertex, along, across, center_along, center_across)
-        point = origin + along * fp.OffsetAlong.Value + across * fp.OffsetAcross.Value
-        positions = pattern_positions(*_pattern(fp))
-        return normal, [point + along * a + across * b for a, b in positions]
+        return normal, _hole_centers(fp, vertex, normal, axis, center, face)
+
+    def bent_centers(self, fp, path):
+        """(face normal, centers of the holes, how deep they go through all of the run) on a piece bent along ``path``.
+
+        As ``centers``, along the neutral axis within the run of the face: FrameForgeException for a hole past its end.
+        """
+        run, vertex, normal, extents, laid_face, face = self._bent_reference(fp, path)
+        laid = _hole_centers(fp, vertex, normal, LAID_AXIS, extents.CenterOfMass, laid_face)
+        ends = [end.Point.z for end in extents.Vertexes]
+        low, high = min(ends) - END_TOLERANCE, max(ends) + END_TOLERANCE
+        if not all(low <= center.z <= high for center in laid):
+            raise FrameForgeException(
+                translate(
+                    "MaxProFrame",
+                    "Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.",
+                )
+            )
+        centers, outward = [run.place(center) for center in laid], run.frame.Rotation.multVec(normal)
+        if face is not None:
+            # On the face itself: a path with rounded coordinates carries it a hair off, where no wall starts.
+            outward = face.normalAt(0, 0)
+            centers = [center + outward * (face.CenterOfMass - center).dot(outward) for center in centers]
+        return outward, centers, bent_depth(path, normal, laid[0])
 
     def execute(self, fp):
         """Drill the holes when the object is recomputed."""
         if fp.baseObject is None or not fp.baseObject[1]:
             raise FrameForgeException(translate("MaxProFrame", "Drill Hole: no face to drill."))
+        path = bent_path(fp.baseObject[0], FrameForgeException)
+        # One line each: that of the reference and that of the holes.
+        warned = fp.ReferenceWarning.split("\n")
         for child in get_childrens_from_extrudedcutout(fp.baseObject[0]):
-            if getattr(child, "ViewObject", None) is not None:
-                child.ViewObject.Visibility = False
-        normal, centers = self.centers(fp)
+            hide(child)
+        cut_type, depth = fp.CutType, fp.ExtrusionLength.Value
+        if path is None:
+            normal, centers = self.centers(fp)
+        else:
+            normal, centers, through = self.bent_centers(fp, path)
+            if cut_type == "Through All":
+                cut_type, depth = "Distance", through
         radius = fp.Diameter.Value / 2
         disks = [Part.Face(Part.Wire(Part.makeCircle(radius, center, normal))) for center in centers]
         shape = fp.baseObject[0].Shape
         middle = sum(centers, App.Vector()) * (1.0 / len(centers))
-        tools = cut_tools(shape, disks, -normal, fp.CutType, fp.ExtrusionLength.Value, middle)
+        tools = [cut_tools(shape, [disk], -normal, cut_type, depth, middle) for disk in disks]
+        solids = [solid for tool in tools if tool is not None for solid in tool.Solids]
         # Cut the way a cutout is, so both sit where their base is.
-        fp.Shape = shape.cut(tools) if tools is not None else _uncut_shape(shape)
+        drilled = shape.cut(Part.Compound(solids)) if solids else shape
+        # What a small hole takes off a large piece is lost in the rounding of its volume: told on the hole then.
+        idle = idle_tools(shape, tools) if solids and (len(tools) > 1 or cuts_nothing(shape, drilled)) else []
+        if not solids or len(idle) == len(tools):
+            raise _drills_nothing(fp.baseObject[0], len(tools))
+        if idle:
+            warning = _idle_warning(fp, idle)
+            if warning not in warned:
+                App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
+            # After the one of the reference, set above.
+            fp.ReferenceWarning = f"{fp.ReferenceWarning}\n{warning}".lstrip()
+        fp.Shape = drilled
         self._update_structure_data(fp)
 
 
@@ -584,8 +898,7 @@ class ViewProviderDrillHole(ViewProviderExtrudedCutout):
         base = self.Object.baseObject[0] if self.Object.baseObject else None
         if base is None:
             return []
-        if getattr(base, "ViewObject", None) is not None:
-            base.ViewObject.Visibility = False
+        hide(base)
         return [base]
 
     def onDelete(self, fp, sub):

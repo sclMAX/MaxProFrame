@@ -1,3 +1,4 @@
+import cmath
 import math
 
 import FreeCAD as App
@@ -8,12 +9,17 @@ from pivy import coin
 from freecad.maxproframe._utils import (
     add_custom_profile_link,
     get_readable_cutting_angles,
+    is_circular_arc,
+    is_profile_path,
     length_along_normal,
+    longest_side,
     normalize_anchor,
     restore_custom_profile_link,
     restore_length,
 )
+from freecad.maxproframe.bent_axis import bent_ends
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
+from freecad.maxproframe.error_messages import axis_reached
 from freecad.maxproframe.expression_fields import expression_of
 from freecad.maxproframe.extrusions import (
     tslot20x20,
@@ -26,7 +32,15 @@ from freecad.maxproframe.extrusions import (
     vslot20x60,
     vslot20x80,
 )
+from freecad.maxproframe.ff_tools import translate
+from freecad.maxproframe.miter_geometry import MiterPlane
+from freecad.maxproframe.profile_chain import JOIN_GAP, above, carried_up, chain_runs, edge_run, overlap
 from freecad.maxproframe.version import __version__ as ff_version
+from freecad.maxproframe.view_restore import restore_view
+
+# Shape colour of a profile once made: the Create Profile panel, make_profile and a profile opened from a file saved
+# without the GUI (view_restore) give it.
+PROFILE_COLOR = (0.44, 0.47, 0.5)
 
 # Anchor enumerations for path alignment (PropertyEnumeration; index 0,1,2 used in formulas)
 ANCHOR_X = ("Left", "Center", "Right")
@@ -74,6 +88,20 @@ vec = App.Base.Vector
 
 # Match the modeling tolerance when adjacent fillets leave no straight segment.
 EDGE_EPSILON = 1e-7
+# Roll (degrees) of a section below which it lies on its bending plane.
+ROLL_EPSILON = 1e-7
+# Share of its volume (section area by developed length) a bent solid may miss: more is a solid that failed.
+VOLUME_TOLERANCE = 1e-3
+# Distance (mm) within which the edges of two runs of a bent solid are one: that of FreeCAD's sewShape, or less.
+SEW_TOLERANCE = 5e-7
+# Distance (mm) from a face within which a point is on it.
+SIDE_TOLERANCE = 1e-5
+# Mean thickness (mm) above which what the tip of a beveled end shares with another run of its piece is not contact.
+TIP_DEPTH = 0.025
+# Sine below which a cut is square to the piece.
+SQUARE_CUT = 1e-9
+# Distance (mm) the two ends of a closed path are kept apart when they do not match.
+JOINT_OPENING = 1e-3
 
 
 def _line_if_distinct(start, end):
@@ -84,6 +112,354 @@ def _line_if_distinct(start, end):
 
 def _compact_edges(*edges):
     return [edge for edge in edges if edge is not None]
+
+
+def target_edge(obj):
+    """The path edge of the profile ``obj``, or None when it has none that resolves."""
+    try:
+        return obj.Target[0].getSubObject(obj.Target[1][0])
+    except Exception:
+        return None
+
+
+def bent_path(obj):
+    """(runs, closed) of the path the profile ``obj`` is bent along, in the coordinates of its container.
+
+    The runs (profile_chain.Run) go from end A to end B, without OffsetA and OffsetB: one for a profile on a circular
+    arc, from the end of the arc to its start; those of its chain for a profile over several edges. ([], False) for a
+    profile that is not bent. ValueError naming ``obj`` when its edges are no longer one tangent chain, or when it is
+    not attached at its end A.
+    """
+    target = getattr(obj, "Target", None)
+    was_bent = hasattr(obj, "BendRadii") or hasattr(obj, "BendRadius")
+    if not target or target[0] is None:
+        if was_bent:
+            raise ValueError(f"{obj.Label}: the path of this bent piece is gone")
+        return [], False
+    source, names = target
+    if was_bent and not any(names):
+        raise ValueError(f"{obj.Label}: its Target names no edge of {source.Label} to follow")
+    gone = "{}: {} has no straight edge or circular arc {} any more"
+    if len(names) < 2:
+        edge = target_edge(obj)
+        if not is_circular_arc(edge):
+            if was_bent and not is_profile_path(edge):
+                raise ValueError(gone.format(obj.Label, source.Label, *names))
+            return [], False
+        _check_attached(obj)
+        return [edge_run(edge, obj.MapReversed)], False
+    edges = []
+    for name in names:
+        try:
+            edge = source.getSubObject(name)
+        except Exception:
+            edge = None
+        if not is_profile_path(edge):
+            raise ValueError(gone.format(obj.Label, source.Label, name))
+        edges.append((name, edge))
+    middle = obj.MapPathParameter == 0.5
+    try:
+        runs, closed = chain_runs(edges, obj.MapReversed, middle)
+    except ValueError as error:
+        cause = " (MapPathParameter 0.5)" if middle else ""
+        raise ValueError(f"{obj.Label}: the path of this bent piece is broken: {error}{cause}") from None
+    # The profile_chain.Piece it was made from: at an end of its first edge, or in the middle of it.
+    _check_attached(obj, middle=True)
+    if getattr(obj, "ClosedPath", False) and not closed:
+        raise ValueError(f"{obj.Label}: the path of this bent piece is broken: it was closed and is open now")
+    return runs, closed
+
+
+def _check_attached(obj, middle=False):
+    """ValueError when ``obj`` is not attached at end A of its path: at an end of its first edge, or in the ``middle``."""
+    end = 0 if obj.MapReversed else 1
+    if obj.MapPathParameter != end and not (middle and obj.MapPathParameter == 0.5):
+        raise ValueError(
+            f"{obj.Label}: its section is away from end A of its path: with MapReversed "
+            f"{'on' if obj.MapReversed else 'off'} its MapPathParameter must be {end}, not {obj.MapPathParameter:g}"
+        )
+    along = obj.AttachmentOffset.Base.z
+    if obj.MapMode != "Deactivated" and abs(along) > EDGE_EPSILON:
+        raise ValueError(
+            f"{obj.Label}: its AttachmentOffset moves it {along:g} mm along its path, away from end A: set the Z of its "
+            "position to 0, and use OffsetA and OffsetB to lengthen or shorten the bent piece"
+        )
+
+
+def _upward(obj, axis):
+    """``axis`` or its opposite: the one that looks up in the source of the path of ``obj`` (``above``), so that a section
+    keeps its side of a sketch wherever the sketch is. A sketch has its normal up."""
+    frame = obj.Target[0].getSubObject(obj.Target[1][0], 3).Rotation
+    return frame.multVec(above(frame.inverted().multVec(axis)))
+
+
+def _welded_up(obj):
+    """Where the section of ``obj`` looks up as a piece to weld into the bent path of its BendEdge, or None: it is none,
+    or its edge is not joined tangent to a bend of that path any more."""
+    path, target = getattr(obj, "BendEdge", None), obj.Target
+    if not path or path[0] != target[0] or target[1][0] not in path[1]:
+        return None
+
+    def edge_of(name):
+        try:
+            return path[0].getSubObject(name)
+        except Exception:
+            return None
+
+    edges = [(name, edge_of(name)) for name in path[1]]
+    return carried_up(edges, target[1][0], obj.MapReversed, lambda axis: _upward(obj, axis))
+
+
+def _leave_path(obj, roll):
+    """``obj`` is not joined to a bend of the path it was made for (BendEdge): it is a profile on its own, turned by
+    ``roll``. It keeps the path while its edge is one of it, to match it once joined again."""
+    path = getattr(obj, "BendEdge", None)
+    if not path:
+        return
+    left = path[0] != obj.Target[0] or obj.Target[1][0] not in path[1]
+    if left:
+        obj.removeProperty("BendEdge")
+    if left or roll != getattr(obj, "BendRoll", 0.0):
+        App.Console.PrintWarning(
+            f"{obj.Label}: its edge is not joined to the bends it was made to match: its section is that of a profile on "
+            "its own.\n"
+        )
+
+
+def bending_roll(obj, up):
+    """(roll, placement): how much the section of the profile ``obj`` turns about its path to look ``up`` (degrees), and
+    the placement it has then.
+
+    FreeCAD attaches a profile upright, which rolls its section against the plane of a tilted sketch. The frame its
+    offsets and its rotation start from is turned until its Y looks along ``up``: on the bending plane (L21), or as the
+    bent piece it is welded into has it there (L33). It does so already in a level sketch: no roll. An AttachmentOffset
+    with expressions of the user stays as it is, with a warning when it turns the section otherwise.
+    """
+    before = getattr(obj, "BendRoll", 0.0)
+    if obj.MapMode == "Deactivated":
+        return before, obj.Placement
+    frame = obj.Placement.multiply(obj.AttachmentOffset.inverse())
+    ahead, now = (frame.Rotation.multVec(unit) for unit in (vec(0, 0, 1), vec(0, 1, 0)))
+    roll = math.degrees(math.atan2(now.cross(up).dot(ahead), now.dot(up)))
+    # The roll it has already, or none, but for the rounding.
+    roll = next((same for same in (0.0, before) if abs(roll - same) < ROLL_EPSILON), roll)
+    if not _drives_attachment(obj):
+        if not obj.AttachmentOffset.Rotation.isSame(_turned_offset(obj, roll).Rotation, 1e-7):
+            App.Console.PrintWarning(
+                f"{obj.Label}: its AttachmentOffset does not follow RotationAngle, OffsetX and OffsetY: it is left as it "
+                "is, and the section is not turned to the plane of the bend.\n"
+            )
+        return before, obj.Placement
+    if _is_turned(obj, roll):
+        return roll, obj.Placement
+    return roll, frame.multiply(_turned_offset(obj, roll))
+
+
+def _turned(angle):
+    return App.Placement(vec(), App.Rotation(vec(0, 0, 1), angle))
+
+
+def _turned_offset(obj, roll):
+    """The AttachmentOffset the rotation and the offsets of ``obj`` give, turned by ``roll`` degrees."""
+    base = obj.AttachmentOffset.Base
+    if hasattr(obj, "OffsetX"):
+        base = vec(obj.OffsetX.Value, obj.OffsetY.Value, base.z)
+    else:
+        base = _turned(-getattr(obj, "BendRoll", 0.0)).multVec(base)
+    # About +Z also past 180 degrees: the expression of its angle turns about the axis the rotation has.
+    return App.Placement(_turned(roll).multVec(base), App.Rotation(vec(0, 0, 1), obj.RotationAngle + roll))
+
+
+def _attachment_expressions(obj, roll):
+    """{path: expression} that drive the AttachmentOffset of ``obj``: longer ones when it has a ``roll``."""
+    turn = "BendRoll * 1 deg"
+    angle, x, y = (
+        (
+            "RotationAngle + BendRoll",
+            f"OffsetX * cos({turn}) - OffsetY * sin({turn})",
+            f"OffsetX * sin({turn}) + OffsetY * cos({turn})",
+        )
+        if roll
+        else ("RotationAngle", "OffsetX", "OffsetY")
+    )
+    expressions = {".AttachmentOffset.Rotation.Angle": angle}
+    if hasattr(obj, "OffsetX"):  # Profiles saved before the offsets have none.
+        expressions.update({".AttachmentOffset.Base.x": x, ".AttachmentOffset.Base.y": y})
+    return expressions
+
+
+def _drives_attachment(obj):
+    """Whether every expression of the AttachmentOffset of ``obj`` is one of _attachment_expressions, not the user's.
+    One that moves it along its path does not turn it."""
+    current = dict(obj.ExpressionEngine)
+    plain, longer = (_attachment_expressions(obj, roll) for roll in (False, True))
+    others = {path for path in current if path.lstrip(".").startswith("AttachmentOffset")} - {*plain}
+    return others <= {".AttachmentOffset.Base.z"} and all(
+        current.get(path) in (plain[path], longer[path]) for path in plain
+    )
+
+
+def _is_turned(obj, roll):
+    """Whether ``obj`` has its attachment turned by ``roll`` degrees, with the expressions that keep it."""
+    wanted = _attachment_expressions(obj, roll).items()
+    return roll == getattr(obj, "BendRoll", 0.0) and wanted <= dict(obj.ExpressionEngine).items()
+
+
+def _set_roll(obj, roll):
+    """Turn the attachment of ``obj`` by ``roll`` degrees (bending_roll), its expressions included, unless the user
+    drives it. A profile without roll has neither the property nor the longer expressions."""
+    if _is_turned(obj, roll) or not _drives_attachment(obj):
+        return
+    obj.AttachmentOffset = _turned_offset(obj, roll)
+    if roll:
+        if not hasattr(obj, "BendRoll"):
+            obj.addProperty(
+                "App::PropertyFloat", "BendRoll", "Bend", "Turn of the section to its bending plane (degrees)"
+            )
+            obj.setEditorMode("BendRoll", 1)
+        obj.BendRoll = roll
+    for path, expression in _attachment_expressions(obj, roll).items():
+        obj.setExpression(path, expression)
+    if not roll and hasattr(obj, "BendRoll"):
+        obj.removeProperty("BendRoll")
+
+
+# Read-only properties of a bent profile only: the cut list reads its bend (S4). The first two are those of a profile on
+# one arc; one over a chain of edges has the lists instead, one value per bend from end A to end B.
+BEND_PROPERTIES = (
+    ("BendRadius", "App::PropertyLength", "Bend radius on the axis through the section centroid"),
+    ("BendAngle", "App::PropertyAngle", "Bend angle, OffsetA and OffsetB included"),
+    (
+        "BendRadii",
+        "App::PropertyFloatList",
+        "Radius (mm) of each bend from end A to end B, on the axis through the section centroid",
+    ),
+    (
+        "BendAngles",
+        "App::PropertyFloatList",
+        "Angle (degrees) of each bend from end A to end B, OffsetA and OffsetB included in a bend at that end",
+    ),
+)
+
+
+def _set_bend(obj, values):
+    """Give ``obj`` the bend properties ``values`` ({name: value}) and take away the other ones."""
+    for name, kind, doc in BEND_PROPERTIES:
+        if name not in values:
+            if name in obj.PropertiesList:
+                obj.removeProperty(name)
+            continue
+        if name not in obj.PropertiesList:
+            obj.addProperty(kind, name, "Bend", doc)
+            obj.setEditorMode(name, 1)
+        setattr(obj, name, values[name])
+
+
+def bevel_turns(obj):
+    """The turns ((axis, degrees), ...), one after the other, that take the square cut of end A of the profile ``obj``,
+    and that of end B, to its bevels: about the point of its path there, in the frame of its section.
+
+    Within the 60 degrees ``execute`` keeps them in: an expression leaves its property past them."""
+    x, y, z = vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)
+
+    def bevel(name):
+        return max(-60, min(60, getattr(obj, f"Bevel{name}")))
+
+    if hasattr(obj, "BevelStartCut"):
+        start = (y, bevel("StartCut")), (z, -bevel("StartRotate"))
+        return start, ((y, -bevel("EndCut")), (z, -bevel("EndRotate")))
+    return ((y, bevel("ACutY")), (x, -bevel("ACutX"))), ((y, -bevel("BCutY")), (x, bevel("BCutX")))
+
+
+def cut_normals(obj):
+    """Outward unit normals of the cuts of ends A and B of the profile ``obj``, each in the frame of its section there:
+    those of the straight bar, also for a profile that is bent afterwards."""
+    normals = []
+    for normal, turns in zip((vec(0, 0, -1), vec(0, 0, 1)), bevel_turns(obj)):
+        for axis, degrees in turns:
+            normal = App.Rotation(axis, degrees).multVec(normal)
+        normals.append(normal)
+    return normals
+
+
+def cut_slope(normal):
+    """Mm an end goes further per mm across its section (x + iy), cut with the outward ``normal``, in its frame."""
+    return complex(-normal.x, -normal.y) / abs(normal.z)
+
+
+def _reach_across(section, slope):
+    """How far (mm) a cut of ``slope`` (cut_slope) goes into the piece at the edge of ``section``, from its path."""
+    turned = section.copy()
+    turned.rotate(vec(), vec(0, 0, 1), -math.degrees(cmath.phase(-slope)))
+    return turned.optimalBoundingBox(False).XMax * abs(slope)
+
+
+def _bar_maker(section, turns, size, corner, miters=None):
+    """bar(low, high, *ends): ``section`` along a straight bar, Z ``low`` to ``high``, with the cuts of ``ends`` (0: A,
+    1: B): the bevels ``turns`` (as _bevel_box takes them, with ``size`` and ``corner``), and the ``miters``.
+
+    These are {end: ([(slope, past)], extended)}: planes past the end by ``past`` mm on the path and by ``slope``
+    (cut_slope) across the section. ``extended``: the bar goes on to them, and its bevel there is not cut.
+    """
+    miters, box = miters or {}, section.BoundBox
+    radius = math.hypot(max(abs(box.XMin), abs(box.XMax)), max(abs(box.YMin), abs(box.YMax)))
+
+    def bar(low, high, *ends):
+        at, more = (low, high), [0, 0]
+        for end in ends:
+            planes, extended = miters.get(end, ((), False))
+            far = [past + abs(slope) * radius for slope, past in planes] if extended else []
+            more[end] = size / 4 + max([0, *far])
+        solid = section.copy()
+        solid.translate(vec(0, 0, low - more[0]))
+        whole = solid = solid.extrude(vec(0, 0, high - low + sum(more)))
+        for end in ends:
+            planes, extended = miters.get(end, ((), False))
+            if not extended:
+                solid = solid.cut(_bevel_box(turns[end], end, at[end], size, corner))
+            way = 1 if end else -1
+            for slope, past in planes:
+                if not solid.Solids:  # All of it is cut off already: a null shape cannot be cut.
+                    return solid
+                kept = vec(slope.real, slope.imag, -way).normalize()
+                plane = MiterPlane(vec(0, 0, at[end] + way * past), kept, None, None)
+                solid = solid.cut(plane.removal_volume(whole))
+        return solid
+
+    return bar
+
+
+def _sides_at(wire, swept, faces):
+    """Those of ``faces``, the sides of a beveled end, that start at the ``wire`` of its joint with the bend, in the order
+    of the ``swept`` ones of a square end."""
+    middles = [edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2) for edge in wire.Edges]
+    found = []
+    for side in swept:
+        for middle in map(Part.Vertex, middles):
+            if side.distToShape(middle)[0] <= SIDE_TOLERANCE:
+                found += [face for face in faces if face.distToShape(middle)[0] <= SIDE_TOLERANCE][:1]
+    return found
+
+
+def _by_order(solid):
+    """``solid`` with its faces and edges named by their order only, as those of a straight profile.
+
+    FreeCAD gives the repeated faces of a bent piece other names at every recompute: it lost what is attached to one once
+    the path changed, or linked it to another, and a hole was then measured from the wrong corner.
+    """
+    solid = solid.copy()
+    solid.ElementMap = {}
+    return solid
+
+
+def _bevel_box(turns, end, at, size, corner):
+    """The box of ``size`` that cuts off all there is past the end ``end`` (0: A, 1: B) of a bar along Z, ``at`` its Z,
+    beveled by ``turns`` (bevel_turns); ``corner``: where the anchor puts the section."""
+    box = Part.makeBox(size, size, size)
+    box.translate(vec(-size / 2 + corner.x, -size / 2 + corner.y, at if end else at - size))
+    for axis, degrees in turns:
+        box.rotate(vec(0, 0, at), axis, degrees)
+    return box
 
 
 class Profile:
@@ -476,15 +852,19 @@ class Profile:
         if getattr(obj, "Family", None) == "Custom Profile":
             custom_section_face = self._validate_and_build_custom_section(obj)
 
-        try:
-            L = obj.Target[0].getSubObject(obj.Target[1][0]).Length
-            L += obj.OffsetA + obj.OffsetB
-            obj.ProfileLength = L
-        except Exception:
-            L = obj.ProfileLength + obj.OffsetA + obj.OffsetB
+        runs, closed = bent_path(obj)
+        bent = bool(runs)
+        if not bent:  # A bent profile gets its length from its section (_bent_shape).
+            edge = target_edge(obj)
+            try:
+                L = edge.Length
+                L += obj.OffsetA + obj.OffsetB
+                obj.ProfileLength = L
+            except Exception:
+                L = obj.ProfileLength + obj.OffsetA + obj.OffsetB
 
-        obj.ApproxWeight = obj.LinearWeight * L / 1000
-        obj.Price = obj.UnitPrice * L / 1000
+            obj.ApproxWeight = obj.LinearWeight * L / 1000
+            obj.Price = obj.UnitPrice * L / 1000
 
         W = obj.ProfileWidth
         H = obj.ProfileHeight
@@ -525,13 +905,6 @@ class Profile:
             if obj.BevelBCutX < -60:
                 obj.BevelBCutX = -60
 
-            B1Y = obj.BevelACutY
-            B2Y = -obj.BevelBCutY
-            B1X = -obj.BevelACutX
-            B2X = obj.BevelBCutX
-            B1Z = 0
-            B2Z = 0
-
         if self.bevels_combined == True:
             if obj.BevelStartCut > 60:
                 obj.BevelStartCut = 60
@@ -550,13 +923,6 @@ class Profile:
                 obj.BevelEndRotate = 60
             if obj.BevelEndRotate < -60:
                 obj.BevelEndRotate = -60
-
-            B1Y = obj.BevelStartCut
-            B1Z = -obj.BevelStartRotate
-            B2Y = -obj.BevelEndCut
-            B2Z = -obj.BevelEndRotate
-            B1X = 0
-            B2X = 0
 
         w, h = anchor_shift(obj.AnchorX, obj.AnchorY, W, H)
 
@@ -1193,12 +1559,6 @@ class Profile:
             p = p.copy()
             p.translate(vec(w - p.BoundBox.XMin, h - p.BoundBox.YMin, 0))
 
-        if _section_only:
-            # The 2D panel supplies a detached parameter snapshot. Return the same
-            # complete section used by extrusion (including bores), not wire1 or
-            # the legacy zero-length preview. Never attach or recompute a document.
-            return p.copy()
-
         mirror_h = getattr(obj, "MirrorH", False)
         mirror_v = getattr(obj, "MirrorV", False)
         center_pt = vec(W / 2 + w, H / 2 + h, 0)
@@ -1207,38 +1567,55 @@ class Profile:
         if mirror_v:
             p = p.mirror(center_pt, vec(0, 1, 0))
 
-        if L:
+        if _section_only:
+            # The 2D panel supplies a detached parameter snapshot, without mirrors. Return
+            # the same complete section used by extrusion (including bores), not wire1 or
+            # the legacy zero-length preview. Never attach or recompute a document.
+            return p.copy()
+
+        turns, corner, hc = bevel_turns(obj), vec(w, h, 0), 10 * max(H, W)
+        taped = None
+        if bent:
+            bar = _bar_maker(p, turns, hc, corner)
+            obj.positionBySupport()
+            try:
+                # The path in the profile's frame: the section sits at its end A.
+                up = welded = _welded_up(obj)
+                if up is None:
+                    up = _upward(obj, next(run.axis for run in runs if run.bent))
+                roll, placement = bending_roll(obj, up)
+                local = placement.inverse()
+                runs = [run.placed(local) for run in runs]
+                solid, developed, bends, taped = self._bent_shape(obj, p, runs, closed, bar)
+            except Exception:
+                obj.Placement = pl
+                raise
+            if welded is None:
+                _leave_path(obj, roll)
+            _set_roll(obj, roll)
+            obj.ProfileLength = developed
+            obj.ApproxWeight = obj.LinearWeight * developed / 1000
+            obj.Price = obj.UnitPrice * developed / 1000
+            radii, angles = zip(*bends)
+            if len(runs) == 1:
+                _set_bend(obj, {"BendRadius": radii[0], "BendAngle": angles[0]})
+            else:
+                _set_bend(obj, {"BendRadii": list(radii), "BendAngles": list(angles)})
+            obj.Shape = solid
+
+        elif L:
             p = p.copy()
             p.translate(vec(0, 0, -obj.OffsetA))
             ProfileFull = p.extrude(vec(0, 0, L))
 
-            if B1Y or B2Y or B1X or B2X or B1Z or B2Z:  # make the bevels:
-
-                hc = 10 * max(H, W)
-
+            if any(degrees for end in turns for _, degrees in end):  # make the bevels:
                 # "B" side
                 ProfileExt = ProfileFull.fuse(p.extrude(vec(0, 0, L + hc / 4)))
-                box = Part.makeBox(hc, hc, hc)
-                box.translate(vec(-hc / 2 + w, -hc / 2 + h, L - obj.OffsetA))
-                pr = vec(0, 0, L - obj.OffsetA)
-                box.rotate(pr, vec(0, 1, 0), B2Y)
-                if self.bevels_combined == True:
-                    box.rotate(pr, vec(0, 0, 1), B2Z)
-                else:
-                    box.rotate(pr, vec(1, 0, 0), B2X)
-                ProfileCut = ProfileExt.cut(box)
+                ProfileCut = ProfileExt.cut(_bevel_box(turns[1], 1, L - obj.OffsetA, hc, corner))
 
                 # "A" side
                 ProfileExt = ProfileCut.fuse(p.extrude(vec(0, 0, -hc / 4)))
-                box = Part.makeBox(hc, hc, hc)
-                box.translate(vec(-hc / 2 + w, -hc / 2 + h, -hc - obj.OffsetA))
-                pr = vec(0, 0, -obj.OffsetA)
-                box.rotate(pr, vec(0, 1, 0), B1Y)
-                if self.bevels_combined == True:
-                    box.rotate(pr, vec(0, 0, 1), B1Z)
-                else:
-                    box.rotate(pr, vec(1, 0, 0), B1X)
-                ProfileCut = ProfileExt.cut(box)
+                ProfileCut = ProfileExt.cut(_bevel_box(turns[0], 0, -obj.OffsetA, hc, corner))
 
                 ProfileFull = ProfileCut.removeSplitter()
 
@@ -1261,11 +1638,237 @@ class Profile:
                 wire1 = wire1.mirror(center_pt, vec(0, 1, 0))
             obj.Shape = Part.Face(wire1)
 
-        self._update_structure_data(obj)
+        if not bent:
+            _set_bend(obj, {})
+            if is_profile_path(edge):  # Else its path is gone: it stays as it was.
+                roll, up = 0.0, _welded_up(obj)
+                if up is None:
+                    _leave_path(obj, roll)
+                else:
+                    obj.positionBySupport()
+                    roll, _ = bending_roll(obj, up)
+                _set_roll(obj, roll)
+
+        self._update_structure_data(obj, taped)
 
         obj.Placement = pl
         obj.positionBySupport()
         obj.recompute()
+
+    def bent_parts(self, obj):
+        """(section, runs, closed) of the bent profile ``obj``, as ``execute`` sweeps them: in its frame, without its
+        offsets. Its last recompute left it valid."""
+        runs, closed = bent_path(obj)
+        local = obj.Placement.inverse()
+        return self.execute(obj, _section_only=True), [run.placed(local) for run in runs], closed
+
+    def end_bar(self, obj, section, miters):
+        """The bar(low, high, *ends) (_bar_maker) of the bent profile ``obj``, its ends cut by ``miters`` too."""
+        size = 10 * max(obj.ProfileWidth, obj.ProfileHeight)
+        return _bar_maker(section, bevel_turns(obj), size, section_shift(obj), miters)
+
+    def mitered(self, obj, miters):
+        """(solid, taped length) of the bent profile ``obj`` with its ends cut by ``miters`` (_bar_maker), the solid in
+        the coordinates of its container. ValueError as _bent_shape. Sets nothing."""
+        section, runs, closed = self.bent_parts(obj)
+        solid, _, _, taped = self._bent_shape(obj, section, runs, closed, self.end_bar(obj, section, miters), miters)
+        solid.transformShape(obj.Placement.toMatrix(), True)
+        return solid, taped
+
+    def _bent_shape(self, obj, section, runs, closed, bar, miters=None):
+        """(solid, developed length, bends, taped length) of ``section`` swept along ``runs`` (bent_path, in the frame
+        of the profile), the first one longer by OffsetA and the last one by OffsetB. The bends are (radius, angle in
+        degrees), from end A to end B; consecutive arcs of one bend (Run.goes_on) are one. The taped length is that of
+        the longest side of the straight bar with its bevels, None without them; ``bar`` (execute) makes that bar, or an
+        end of it, and cuts the ``miters`` too (_bar_maker). Sets nothing.
+
+        The offsets are lengths on the neutral axis: they add to the cut length as on a straight profile (L12).
+        ValueError naming ``obj`` when they leave nothing of an end or a bend of more than a full turn, or make the
+        ends of a closed path overlap; when the section reaches the axis of a bend; when the path crosses itself; when a
+        bevel does not fit in the straight of its end (_beveled_ends).
+        """
+        faces = section.Faces
+        area = sum(face.Area for face in faces)
+        centroid = sum((face.CenterOfMass * face.Area for face in faces), App.Vector()) * (1 / area)
+        texts = [f"{name} ({getattr(obj, name):g} mm)" for name in ("OffsetA", "OffsetB")]
+        both = f"{obj.Label}: {texts[0]} and {texts[1]}"
+        if closed and obj.OffsetA + obj.OffsetB > EDGE_EPSILON:
+            raise ValueError(f"{both} overlap at the joint of its closed path")
+        names = obj.Target[1]  # A closed path starts and ends in the middle of its first edge.
+        last = len(runs) - 1
+        flat, first, frame = section, section, App.Placement()
+        bends, swept, developed = [], [], 0
+        for index, run in enumerate(runs):
+            if not run.clears(section):
+                raise ValueError(axis_reached(obj.Label, names[index % len(names)], run, section))
+            # Neutral axis (L4): the axis through the section centroid, at its distance from the arc axis.
+            radius = run.radius_of(centroid)
+            centroid = run.point(centroid, run.size)
+            before = obj.OffsetA if index == 0 else 0
+            after = obj.OffsetB if index == last else 0
+            length = radius * run.size + before + after
+            if length <= EDGE_EPSILON:
+                if last == 0:
+                    raise ValueError(
+                        f"{both} leave no bend: together they take off its {radius * run.size:g} mm or more"
+                    )
+                raise ValueError(
+                    f"{obj.Label}: {texts[0 if before else 1]} takes off all of the {radius * run.size:g} mm of the "
+                    f"path edge {names[index % len(names)]}"
+                )
+            if run.bent and length - radius * 2 * math.pi > EDGE_EPSILON:
+                subject = f"{both} leave" if last == 0 else f"{obj.Label}: {texts[0 if before else 1]} leaves"
+                raise ValueError(f"{subject} a bend of more than 360 degrees")
+            swept.append(run.extended(before, after, radius))
+            if index == 0:
+                first, frame = run.carry(section, -before / radius), run.carry_frame(frame, -before / radius)
+            section = run.carry(section, run.size)
+            if run.bent:
+                angle = swept[-1].size
+                if index and run.goes_on(runs[index - 1]):
+                    # One bend drawn as several arcs: its length over its angle.
+                    before, turned = bends.pop()
+                    angle += turned
+                    radius = (before * turned + length) / angle
+                bends.append((radius, angle))
+            developed += length
+        end = runs[last].point(runs[last].start, runs[last].size)
+        loop = (end - runs[0].start).Length <= JOIN_GAP
+        beveled = self._beveled_ends(obj, flat, bent_ends(swept, frame), closed, bar, miters or {})
+        crossed = overlap(swept, first, loop) or self._tip_overlap(first, swept, beveled, loop, bar)
+        if crossed is not None:
+            at = " and ".join(names[index % len(names)] for index in crossed)
+            raise ValueError(f"{obj.Label}: its path crosses or overlaps itself: the bent piece goes through {at}")
+        solid = self._swept_solid(first, swept, closed and abs(obj.OffsetA + obj.OffsetB) <= EDGE_EPSILON, beveled)
+        volume, taped = area * developed, None
+        if beveled:
+            whole = bar(0, developed, 0, 1)
+            volume = whole.Volume
+            if all(edge.isClosed() for edge in flat.Edges):  # A round section has no side: it is taped tip to tip.
+                taped = whole.optimalBoundingBox(False).ZLength
+            else:
+                taped = longest_side(whole, vec(0, 0, 1))
+        if solid is None or abs(solid.Volume / volume - 1) > VOLUME_TOLERANCE:
+            raise ValueError(f"{obj.Label}: no valid solid of its section can be made along its path")
+        return _by_order(solid), developed, [(radius, math.degrees(angle)) for radius, angle in bends], taped
+
+    def _beveled_ends(self, obj, section, ends, closed, bar, miters):
+        """{end: (BentEnd, solid)} of the ``ends`` (0: A, 1: B) of a bent piece that have a bevel or one of the ``miters``
+        (_bar_maker): ``solid`` is all of the straight run there, with its cuts, as that of a straight profile (``bar``),
+        in the frame of the end.
+
+        ValueError naming ``obj`` when the piece is ``closed``, and when a cut does not fit in the straight run.
+        """
+        beveled = {}
+        for index, (name, end, normal) in enumerate(zip("AB", ends, cut_normals(obj))):
+            planes, extended = miters.get(index, ((), False))
+            for slope, past in planes:
+                depth = _reach_across(section, slope) - past
+                # A square cut as long as the straight run leaves the end in the bend.
+                if depth > end.straight + (EDGE_EPSILON if abs(slope) > SQUARE_CUT else -EDGE_EPSILON):
+                    raise ValueError(
+                        translate(
+                            "MaxProFrame",
+                            "{}: the cut at end {} goes {} mm into the piece, which has {} mm of straight there: "
+                            "an end is cut on a straight run only, make it longer",
+                        ).format(obj.Label, name, f"{depth:g}", f"{end.straight:g}")
+                    )
+            tilt = 0 if extended else math.hypot(normal.x, normal.y)
+            if tilt < SQUARE_CUT and not planes:
+                continue
+            if closed:
+                raise ValueError(
+                    f"{obj.Label}: its path is closed: its two ends meet at one joint, where a bevel at end {name} "
+                    "cannot be cut"
+                )
+            depth = max(_reach_across(section, cut_slope(normal)), 0) if tilt else 0
+            if not end.edges or depth > end.straight + EDGE_EPSILON:
+                raise ValueError(
+                    f"{obj.Label}: the bevel at end {name} goes {depth:g} mm into the piece, which has "
+                    f"{end.straight:g} mm of straight there: a bevel is cut on a straight run only, make it longer"
+                )
+            low, high = (-end.straight, 0) if index else (0, end.straight)
+            beveled[index] = end, bar(low, high, index)
+        return beveled
+
+    def _tip_overlap(self, section, runs, beveled, loop, bar):
+        """Indexes of the end run and of another one of ``runs`` that the tip a bevel leaves past its end goes into, or
+        None. As ``overlap``, which looks at the path without its ``beveled`` ends (_beveled_ends)."""
+        if not beveled:
+            return None
+        solids = []
+        for run in runs:
+            solids.append(run.sweep(section))
+            section = run.carry(section, run.size)
+        own = {}
+        for index, (end, solid) in beveled.items():
+            own[index] = range(len(runs) - end.edges, len(runs)) if index else range(end.edges)
+            for at in own[index]:
+                solids[at] = solid.transformed(end.frame.toMatrix())
+        for index, (end, _) in beveled.items():
+            tip = bar(0, 0, index).transformed(end.frame.toMatrix())
+            for at, other in enumerate(solids):
+                corner = own.get(1 - index, (0 if index else len(runs) - 1,))  # Where the two ends of a loop meet.
+                if at in own[index] or loop and at in corner:
+                    continue
+                if not tip.Solids or not tip.BoundBox.intersect(other.BoundBox):
+                    continue
+                shared = tip.common(other)
+                if 2 * shared.Volume > TIP_DEPTH * shared.Area:
+                    return tuple(sorted((at, len(runs) - 1 if index else 0)))
+        return None
+
+    def _swept_solid(self, section, runs, closed, beveled):
+        """The solid of ``section`` along ``runs``, with no end faces when ``closed``, and the runs of its ``beveled``
+        ends (_beveled_ends) as they are there; None when it is not valid.
+
+        Sewn from its faces, which share the edges of the section between two runs: a fusion of the runs would look for
+        intersections of faces that only touch, and may never end (B1). The faces are given in one order, side by side
+        of the section along the path, so their names stay across recomputes; also those of a beveled end, whose cut goes
+        last as its square face does.
+        """
+        if len(runs) == 1:
+            solid = runs[0].sweep(section)
+        else:
+            sections = [section]
+            for run in runs:
+                sections.append(run.carry(sections[-1], run.size))
+            corners = zip(section.Vertexes, sections[-1].Vertexes)
+            if closed and any((a.Point - b.Point).Length > SEW_TOLERANCE for a, b in corners):
+                # Round a path in space the section comes back turned: its ends face each other across the joint.
+                run = runs[-1].extended(0, -JOINT_OPENING, runs[-1].radius_of(sections[-2].Faces[0].CenterOfMass))
+                runs, closed = [*runs[:-1], run], False
+                sections[-1] = run.carry(sections[-2], run.size)
+            caps, inner = [section.Faces, sections[-1].Faces], [0, len(runs)]
+            for index, (end, solid) in beveled.items():
+                joint = -end.straight if index else end.straight
+                # Without the face it has at the joint with the bend.
+                faces = [face for face in solid.Faces if abs(face.CenterOfMass.z - joint) > SEW_TOLERANCE]
+                caps[index] = [face.transformed(end.frame.toMatrix()) for face in faces]
+                inner[index] += -end.edges if index else end.edges
+            sides = []
+            for index in range(len(section.Wires)):
+                swept = [run.sweep(at.Wires[index]).Faces for run, at in zip(runs, sections)]
+                kept = swept[slice(*inner)]
+                for end in beveled:
+                    # The run next to the bend: the sides of the whole end start there.
+                    whole = swept[inner[1] if end else inner[0] - 1]
+                    own = _sides_at(sections[inner[end]].Wires[index], whole, caps[end])
+                    caps[end] = [face for face in caps[end] if not any(face.isSame(side) for side in own)]
+                    kept.insert(len(kept) if end else 0, own)
+                sides += kept
+            ends = [] if closed else [*caps[0], *caps[1]]
+            shell = Part.Compound([face for faces in sides for face in faces] + ends)
+            shell.sewShape()
+            if not shell.Shells or not all(part.isClosed() for part in shell.Shells):
+                return None
+            # A closed path leaves the outline and each hole a shell of its own: the holes face inward.
+            outer, *holes = sorted((Part.Solid(part) for part in shell.Shells), key=lambda part: -part.Volume)
+            if holes:
+                holes = [hole.Shells[0].reversed() for hole in holes]
+                outer = Part.Solid(Part.Compound([outer.Shells[0], *holes]))
+            solid = outer
+        return solid if solid.isValid() and len(solid.Solids) == 1 else None
 
     def _validate_and_build_custom_section(self, obj):
         source = getattr(obj, "CustomProfile", None)
@@ -1307,7 +1910,7 @@ class Profile:
                 f"exceeds available leg length min(ProfileWidth={W}, ProfileHeight={H}) - Thickness ({TW}) = {available}"
             )
 
-    def _update_structure_data(self, obj):
+    def _update_structure_data(self, obj, taped=None):
         if obj.Family == "Custom Profile":
             obj.ProfileWidth = obj.CustomProfile.Shape.BoundBox.XLength
             obj.ProfileHeight = obj.CustomProfile.Shape.BoundBox.YLength
@@ -1315,7 +1918,8 @@ class Profile:
         obj.Width = obj.ProfileWidth
         obj.Height = obj.ProfileHeight
 
-        obj.Length = length_along_normal(obj)
+        # ``taped``: the length of a bent piece whose bevels leave it longer than its path.
+        obj.Length = length_along_normal(obj) if taped is None else taped
         cut_angles = get_readable_cutting_angles(
             getattr(obj, "BevelACutY", "N/A"),
             getattr(obj, "BevelACutX", "N/A"),
@@ -1345,9 +1949,11 @@ class Profile:
                     "Lip length for C profiles",
                 ).LipLength = 0.0
         # Profiles saved with their tip-to-tip length open with their longest side.
-        restore_length(obj)
+        if not hasattr(obj, "BendRadii"):  # A bent piece never had one: its shape does not tell its length.
+            restore_length(obj)
         # Profiles saved with a local link to their section open with a global one.
         restore_custom_profile_link(obj, read_only=False)
+        restore_view(obj)
 
 
 class ViewProviderProfile:
@@ -1356,12 +1962,14 @@ class ViewProviderProfile:
         vobj.Proxy = self
 
     def _ensureHelpers(self):
+        shown = coin.SO_SWITCH_NONE
         if hasattr(self, "helpersSwitch") and self.helpersSwitch:
+            shown = self.helpersSwitch.whichChild.getValue()  # A selected profile keeps its markers.
             self.ViewObject.RootNode.removeChild(self.helpersSwitch)
             self.helpersSwitch = None
 
         self.helpersSwitch = coin.SoSwitch()
-        self.helpersSwitch.whichChild = coin.SO_SWITCH_NONE
+        self.helpersSwitch.whichChild = shown
 
         sph_d = max(self.Object.Width.Value, self.Object.Height.Value) / 6
         font_size = int(1.4 * max(self.Object.Width.Value, self.Object.Height.Value))
@@ -1518,26 +2126,41 @@ class ViewProviderProfile:
             return
         p1 = edge.Vertexes[1].Point
         p2 = edge.Vertexes[0].Point
+        # Attached at its first end, to match the pieces it is welded to.
+        if getattr(obj, "MapReversed", False) and obj.MapPathParameter == 0:
+            p1, p2 = p2, p1
 
         # Local coordinates
         inv = obj.Placement.inverse()
         p1l = inv.multVec(p1) - App.Vector(0, 0, obj.OffsetA)
         p2l = inv.multVec(p2) + App.Vector(0, 0, obj.OffsetB)
+        offset = App.Vector(0, 0, max(obj.Width.Value, obj.Height.Value) / 2)
+        p1_label_pos = p1l - offset
+        p2_label_pos = p2l + offset
+        path = [p1l, p2l]
+
+        # The bend radii are known once the profile is computed: updateData then draws the path.
+        radii = [obj.BendRadius.Value] if hasattr(obj, "BendRadius") else getattr(obj, "BendRadii", ())
+        runs = bent_path(obj)[0] if any(radii) else []
+        if runs:
+            # A bent profile: the ends of its path, past them by OffsetA and OffsetB along it, and the path between.
+            runs = [run.placed(inv) for run in runs]
+            runs[0] = runs[0].extended(obj.OffsetA, 0, radii[0] if runs[0].bent else 1)
+            runs[-1] = runs[-1].extended(0, obj.OffsetB, radii[-1] if runs[-1].bent else 1)
+            path = [point for run in runs for point in run.points()]
+            p1l, p2l = path[0], path[-1]
+            p1_label_pos = p1l - runs[0].ahead * offset.z
+            p2_label_pos = p2l + runs[-1].ahead_at(runs[-1].size) * offset.z
 
         # Spheres
         self.p1_tr.translation.setValue(p1l.x, p1l.y, p1l.z)
         self.p2_tr.translation.setValue(p2l.x, p2l.y, p2l.z)
 
-        offset = App.Vector(0, 0, max(obj.Width.Value, obj.Height.Value) / 2)
-
-        p1_label_pos = p1l - offset
-        p2_label_pos = p2l + offset
-
         self.p1_label_tr.translation.setValue(p1_label_pos.x, p1_label_pos.y, p1_label_pos.z)
         self.p2_label_tr.translation.setValue(p2_label_pos.x, p2_label_pos.y, p2_label_pos.z)
 
         # Normal Line
-        self.dir_coords.point.setValues(0, 2, [(p1l.x, p1l.y, p1l.z), (p2l.x, p2l.y, p2l.z)])
+        self.dir_coords.point.setValues(0, len(path), [(point.x, point.y, point.z) for point in path])
 
         # Coord system
         L = max(obj.Width.Value, obj.Height.Value)
@@ -1579,7 +2202,7 @@ class ViewProviderProfile:
         )
 
     def updateData(self, fp, prop):
-        if prop in ["Target", "OffsetA", "OffsetB", "RotationAngle"]:
+        if prop in ["Target", "OffsetA", "OffsetB", "RotationAngle", "BendRoll", "BendRadius", "BendRadii"]:
             try:
                 self._updatePoints()
             except Exception:

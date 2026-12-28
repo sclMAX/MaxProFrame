@@ -20,6 +20,12 @@ EXTENSION_LIMIT = 10.0
 REACH_DEFLECTION = 0.01
 # How far, in mm, a body end must be from the profile end to count as moved by a trim.
 MOVED_TOLERANCE = 1e-3
+# How many path positions of one profile keep their section: each new length of a trimmed body is another one.
+SECTIONS_PER_PROFILE = 8
+# (document name, profile name) -> (shape of the profile, {(path point, path tangent): its wires there}), for
+# ``_section_wires``. ``TrimPlacementObserver`` drops the entry of a profile that changes, is deleted or whose document
+# closes, so the only shapes kept are the ones the open documents hold.
+SECTIONS = {}
 
 
 class MiterError(RuntimeError):
@@ -27,13 +33,17 @@ class MiterError(RuntimeError):
 
 
 class Member:
-    """A profile path edge and the axis of its placed section."""
+    """A profile path edge and the axis of its placed section.
 
-    def __init__(self, edge, profile_shape):
+    ``owner`` is the profile object ``profile_shape`` is the shape of: its sections are kept for the next member. Only
+    a caller with ``TrimPlacementObserver`` installed gives it (any trim installs it), or nothing would release them.
+    """
+
+    def __init__(self, edge, profile_shape, owner=None):
         self.edge = edge
         # The section is taken at a path point the profile body covers, then moved from there to each end.
-        self.param = _section_parameter(edge, profile_shape)
-        self.section = _section(edge, profile_shape, self.param)
+        self.param = _section_parameter(edge, profile_shape, owner)
+        self.section = _section(edge, profile_shape, self.param, owner)
 
     def end(self, at_start):
         """Point, inward direction (into the member) and section centroid at one end."""
@@ -41,6 +51,10 @@ class Member:
         section = self.section_at(at_start)
         centroid = section.CenterOfMass if section.Faces else section.BoundBox.Center
         return point, inward, centroid
+
+    def far_point(self, at_start):
+        """Section centroid at the far end of the straight run that ends at that end."""
+        return self.end(not at_start)[2]
 
     def section_at(self, at_start):
         """The section moved to one end of the path."""
@@ -59,9 +73,14 @@ class Member:
 
 
 class MiterPlane:
-    """Plane at ``origin`` with unit ``normal`` pointing into the kept member."""
+    """Plane at ``origin`` with unit ``normal`` pointing into the kept member.
 
-    def __init__(self, origin, normal, inward, section):
+    ``at_start``: whether it cuts the start of the member path; ``boundary``: the index of the boundary that gives it.
+    None for a plane of another tool.
+    """
+
+    def __init__(self, origin, normal, inward, section, at_start=None, boundary=None):
+        self.at_start, self.boundary = at_start, boundary
         self.origin = origin
         self.normal = normal
         self.inward = inward
@@ -73,7 +92,8 @@ class MiterPlane:
         return math.degrees(math.acos(cosine))
 
     def shifted(self, distance):
-        return MiterPlane(self.origin + self.normal * distance, self.normal, self.inward, self.section)
+        origin = self.origin + self.normal * distance
+        return MiterPlane(origin, self.normal, self.inward, self.section, self.at_start, self.boundary)
 
     def extension(self, tool="End Miter"):
         """Prism that prolongs the member end past the plane, or None when the end already passes it.
@@ -108,9 +128,9 @@ class MiterPlane:
         return face.extrude(-self.normal * size)
 
 
-def miter_plane(member, other):
-    """Plane that cuts ``member`` where it meets ``other``."""
-    at_start, other_at_start = meeting_ends(member.edge, other.edge)
+def miter_plane(member, other, ends=None, boundary=None):
+    """Plane that cuts ``member`` where it meets ``other``: at their closest ends, or at ``ends`` (as meeting_ends)."""
+    at_start, other_at_start = ends or meeting_ends(member.edge, other.edge)
     _, inward, centroid = member.end(at_start)
     _, other_inward, other_centroid = other.end(other_at_start)
 
@@ -119,7 +139,7 @@ def miter_plane(member, other):
         raise MiterError("End Miter: profiles overlap in the same direction.")
     normal.normalize()
     origin = axes_crossing(centroid, inward, other_centroid, other_inward)
-    return MiterPlane(origin, normal, inward, member.section_at(at_start))
+    return MiterPlane(origin, normal, inward, member.section_at(at_start), at_start, boundary)
 
 
 def real_stretch(edge, shape, base_shape):
@@ -159,7 +179,12 @@ def _reach(shape, start, direction):
 
 
 def path_end(edge, at_start):
-    """Path end point and the unit direction from it into the member."""
+    """Path end point and the unit direction from it into the member.
+
+    ``edge``: the path edge, or the lines a bent piece starts and ends with, as a pair.
+    """
+    if isinstance(edge, tuple):
+        edge = edge[0 if at_start else 1]
     param = edge.FirstParameter if at_start else edge.LastParameter
     tangent = edge.tangentAt(param).normalize()
     return edge.valueAt(param), (tangent if at_start else -tangent)
@@ -170,8 +195,7 @@ def meeting_ends(edge, other):
     pairs = []
     for at_start in (True, False):
         for other_at_start in (True, False):
-            a = edge.valueAt(edge.FirstParameter if at_start else edge.LastParameter)
-            b = other.valueAt(other.FirstParameter if other_at_start else other.LastParameter)
+            a, b = path_end(edge, at_start)[0], path_end(other, other_at_start)[0]
             pairs.append(((a - b).Length, at_start, other_at_start))
     _, at_start, other_at_start = min(pairs, key=lambda pair: pair[0])
     return at_start, other_at_start
@@ -208,24 +232,51 @@ def _slice(edge, profile_shape, param):
     return profile_shape.slice(tangent, tangent.dot(point))
 
 
-def _section_parameter(edge, profile_shape):
+def _section_wires(edge, profile_shape, param, owner):
+    """The wires of ``_slice``, sliced once while the shape of the profile ``owner`` and the path at ``param`` stay.
+
+    Only the very same shape (geometry, placement and orientation) reuses the wires kept: names can be used again, and
+    the shape kept with the wires cannot be freed and its identity given to a new one. Without ``owner`` it slices.
+    """
+    if owner is None:
+        return _slice(edge, profile_shape, param)
+    key = (owner.Document.Name, owner.Name)
+    kept = SECTIONS.get(key)
+    if kept is None or not kept[0].isEqual(profile_shape):
+        SECTIONS.pop(key, None)
+        kept = (profile_shape, {})
+    sections = kept[1]
+    position = (tuple(edge.valueAt(param)), tuple(edge.tangentAt(param)))
+    wires = sections.pop(position, None)
+    if wires is None:
+        wires = _slice(edge, profile_shape, param)
+    # Kept only once sliced (a null shape raises), the last used one at the end.
+    sections[position] = wires
+    SECTIONS[key] = kept
+    if len(sections) > SECTIONS_PER_PROFILE:
+        del sections[next(iter(sections))]
+    # A face made of wires shares them: copies keep the stored ones out of reach of the callers.
+    return [wire.copy() for wire in wires]
+
+
+def _section_parameter(edge, profile_shape, owner=None):
     """Path parameter where the profile body is cut: mid-edge, or the path point nearest the body bounding box centre.
 
     End offsets can shorten the body past the path midpoint, which then lies outside the body.
     """
     param = _mid_parameter(edge)
-    if _slice(edge, profile_shape, param) or profile_shape.isNull():
+    if _section_wires(edge, profile_shape, param, owner) or profile_shape.isNull():
         return param
     _, points, _ = edge.distToShape(Part.Vertex(profile_shape.BoundBox.Center))
     nearest = edge.Curve.parameter(points[0][0])
     return min(max(nearest, edge.FirstParameter), edge.LastParameter)
 
 
-def _section(edge, profile_shape, param=None):
+def _section(edge, profile_shape, param=None, owner=None):
     """Profile section at ``param`` (mid-edge by default): a face, or its wires when they do not bound one."""
     param = _mid_parameter(edge) if param is None else param
     point = edge.valueAt(param)
-    wires = _slice(edge, profile_shape, param)
+    wires = _section_wires(edge, profile_shape, param, owner)
     if not wires:
         raise MiterError("End Miter: the profile does not cross its own path.")
     reach = profile_shape.BoundBox.DiagonalLength

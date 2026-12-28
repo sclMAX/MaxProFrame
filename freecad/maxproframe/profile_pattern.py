@@ -11,9 +11,20 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe import observers
-from freecad.maxproframe._utils import get_profile_from_trimmedbody, is_profile, is_profile_pattern
+from freecad.maxproframe._utils import (
+    check_choice,
+    check_subelement,
+    get_profile_from_trimmedbody,
+    is_circular_arc,
+    is_profile,
+    is_profile_pattern,
+    is_straight_edge,
+    resolve_object,
+)
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, place_in_container_of, translate
+from freecad.maxproframe.profile_chain import chain_problem, refuse_chain
 from freecad.maxproframe.version import __version__ as ff_version
+from freecad.maxproframe.view_restore import restore_view
 
 # Mode: copies at a pitch from the piece, or every piece, the piece too, between two faces with equal gaps.
 COUNT_AND_PITCH = "Count and pitch"
@@ -97,10 +108,6 @@ def link_sub(link):
     if not link or link[0] is None or not link[1]:
         return None
     return link[0], link[1][0]
-
-
-def is_straight_edge(element):
-    return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Line) and len(element.Vertexes) == 2
 
 
 def is_planar_face(element):
@@ -321,10 +328,13 @@ def find_element(obj, sub, kept, kind):
 def offset_axes(profile):
     """(axis, x, y): global unit vectors of the path of ``profile`` and of what its OffsetX and OffsetY move it along.
 
-    The offsets drive its AttachmentOffset, applied in the frame of the path edge.
+    The offsets drive its AttachmentOffset, applied in the frame of the path edge, which BendRoll turns to the plane of a
+    bend. ValueError for a path of several edges.
     """
+    refuse_chain(profile)
     frame = container_placement(profile).multiply(profile.Placement.multiply(profile.AttachmentOffset.inverse()))
-    return tuple(frame.Rotation.multVec(axis) for axis in (Z, X, Y))
+    rotation = frame.Rotation.multiply(App.Rotation(Z, getattr(profile, "BendRoll", 0.0)))
+    return tuple(rotation.multVec(axis) for axis in (Z, X, Y))
 
 
 def _has_expression(obj, prop):
@@ -334,7 +344,8 @@ def _has_expression(obj, prop):
 def between_faces_problem(piece, direction):
     """Why Between faces cannot move ``piece`` along ``direction``, or None when it can.
 
-    It moves the piece by the offsets of its profile (OffsetX, OffsetY): across the profile, not along it.
+    It moves the piece by the offsets of its profile (OffsetX, OffsetY): across the profile, not along it, and one on
+    an arc only along the axis of the arc: in its plane the offsets change the radius of the bend.
     """
     profile = get_profile_from_trimmedbody(piece)
     if (
@@ -348,6 +359,16 @@ def between_faces_problem(piece, direction):
             "Between faces moves the piece by the offsets of its profile, and {} has no path edge to offset from. "
             "Use Count and pitch.",
         ).format(piece.Label)
+    problem = chain_problem(profile)
+    if problem is not None:
+        return problem
+    edge = global_element(*link_sub(profile.Target)) if link_sub(getattr(profile, "Target", None)) else None
+    if is_circular_arc(edge) and edge.Curve.Axis.cross(direction).Length > ACROSS_TOLERANCE:
+        return translate(
+            "MaxProFrame",
+            "Between faces moves the piece by the offsets of its profile, and in the plane of its bend they would bend "
+            "{} to another radius: click an edge along the axis of the bend, or use Count and pitch.",
+        ).format(profile.Label)
     axis, along_x, along_y = offset_axes(profile)
     if abs(axis.dot(direction)) > ACROSS_TOLERANCE:
         return translate(
@@ -433,13 +454,42 @@ def newest_piece(piece):
     return found[0] if len(found) == 1 else piece
 
 
-def make_profile_pattern(piece, edge, mode=COUNT_AND_PITCH, count=1, pitch=DEFAULT_PITCH, sense=EDGE_SENSE, faces=()):
-    """A Profile Pattern of ``piece`` along the straight edge ``edge`` (object, sub-element).
+def make_profile_pattern(
+    piece: "App.DocumentObject | str",
+    edge: "tuple[App.DocumentObject | str, str]",
+    mode: str = COUNT_AND_PITCH,
+    count: int = 1,
+    pitch: float = DEFAULT_PITCH,
+    sense: str = EDGE_SENSE,
+    faces: "tuple | list" = (),
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
+    """A Profile Pattern of ``piece`` along the straight edge ``edge``: one App::Link per copy, made at recompute.
 
-    It joins the folder or Part/Body holding the piece before it links to anything, as its copies do.
-    ``faces`` are the two (object, face) limits of Between faces.
+    ``piece``: the profile, trim, cutout or Folded Bar to copy, or its Name in ``doc`` (by default the active
+    document). One rule for documents: the piece is found first, then every other Name is looked up, and the
+    pattern made, in the document of the piece; a piece given as an object of another document than ``doc`` is
+    refused. ``edge``: (object or its Name, "EdgeN"; a path such as "Box.Edge3" into a Part or link). ``mode``: one
+    of MODES. Count and pitch: ``count`` copies ``pitch`` mm apart (center to center), along the edge, against it or
+    on both sides (``sense``, one of SENSES). Between faces: ``count`` copies spread between the two ``faces``, each (object or its Name,
+    "FaceN"). It joins the folder or Part/Body holding the piece before it links to anything, as its copies do.
+    ValueError, before anything is made, for a Name in no object, a piece of another document than ``doc``, a
+    sub-element that is not one, or an unknown mode or sense. No transaction, no recompute.
     """
+    piece = resolve_object(piece, doc)
+    if doc is not None and piece.Document.Name != doc.Name:
+        raise ValueError(
+            f"The piece '{piece.Name}' is in the document '{piece.Document.Name}', not in the given document "
+            f"'{doc.Name}'."
+        )
     doc = piece.Document
+    edge_obj = resolve_object(edge[0], doc)
+    edge = (edge_obj, check_subelement(edge_obj, edge[1], "Edge"))
+    faces = [(resolve_object(face_obj, doc), face) for face_obj, face in faces]
+    faces = [(face_obj, check_subelement(face_obj, face, "Face")) for face_obj, face in faces]
+    check_choice(mode, MODES, "mode")
+    check_choice(sense, SENSES, "sense")
     obj = doc.addObject("App::FeaturePython", f"{piece.Name}_Pattern")
     obj.Label = f"{piece.Label}_Pattern"
     place_in_container_of(obj, piece)
@@ -518,6 +568,7 @@ class ProfilePattern:
         ensure_observer().wait(obj.Document)
         remember_elements(obj)
         show_if_copies_shown(obj)
+        restore_view(obj)
 
     @staticmethod
     def _show_copies_as(obj):
@@ -737,8 +788,8 @@ def follow_newest_pieces(doc):
     """Link the copies of every pattern of ``doc`` to the newest piece of its chain; touch the patterns relinked.
 
     A trim, cutout or drill hole made from the piece later links the piece, not the pattern, and one removed leaves
-    the copies linking nothing: relinked before the recompute (``NewestPieceObserver``), it computes them before the
-    patterns that place them.
+    the copies linking nothing: relinked at the next recompute (``NewestPieceObserver``, also without the GUI), that
+    recompute computes them before the patterns that place them.
     """
     for obj in doc.Objects:
         if not is_profile_pattern(obj) or obj.Piece is None:

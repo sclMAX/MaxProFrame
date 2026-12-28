@@ -5,8 +5,16 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
-from freecad.maxproframe._utils import is_extrudedcutout, is_foldedbar, is_profile, is_trimmedbody
+from freecad.maxproframe._utils import (
+    check_subelement,
+    is_extrudedcutout,
+    is_foldedbar,
+    is_profile,
+    is_trimmedbody,
+    resolve_object,
+)
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
+from freecad.maxproframe.error_messages import failures as _failures
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
     QT_TRANSLATE_NOOP,
@@ -19,9 +27,17 @@ from freecad.maxproframe.folded_bar import release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar
 from freecad.maxproframe.miter_geometry import Member, real_stretch
 from freecad.maxproframe.miter_joints import find_joints
+from freecad.maxproframe.profile_chain import is_bent, miter_problem
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
-from freecad.maxproframe.trimmed_profile import TrimmedProfile, ViewProviderTrimmedProfile
+from freecad.maxproframe.trimmed_profile import (
+    BentMember,
+    TrimmedProfile,
+    ViewProviderTrimmedProfile,
+    ends_whole_once_changed,
+    ensure_observer,
+    leave_ends_whole,
+)
 from freecad.maxproframe.ui_forms import load_form
 
 # Remembered state of the panel's "Update automatically" check box.
@@ -160,11 +176,6 @@ def marker_group(points, color, size=9):
     return group
 
 
-def _failures(objects):
-    """One line per object that failed to recompute, with FreeCAD's reason; "" when all are valid."""
-    return "\n".join(f"{obj.Label}: {obj.getStatusString()}" for obj in objects if not obj.isValid())
-
-
 def miters_to_edit(edited):
     """``edited`` and the End Miters of its boundaries that miter back against it."""
     partners = [link[0] for link in edited.TrimmingBoundary]
@@ -184,9 +195,58 @@ def _global_point(obj, point):
     return group.getGlobalPlacement().multVec(point) if group is not None else point
 
 
-def make_end_miter_profile(trimmed_body=None, trimming_boundary=None, extend=True, gap=0.0):
-    """End Miter of ``trimmed_body`` against every boundary, placed in the body's own container."""
-    doc = trimmed_body.Document if trimmed_body is not None else App.ActiveDocument
+def _boundary(item, doc, body):
+    """The trimming boundary ``item`` of the piece ``body`` with its object found and its sub-elements checked
+    (``make_end_miter_profile``)."""
+    whole = not isinstance(item, (tuple, list))
+    obj, subs = (item, ()) if whole else item
+    obj = resolve_object(obj, doc)
+    problem = miter_problem(obj, body)
+    if problem is not None:
+        raise ValueError(problem)
+    if whole:
+        return obj
+    for sub in [subs] if isinstance(subs, str) else subs:
+        if sub:
+            check_subelement(obj, sub)
+    return (obj, subs)
+
+
+def make_end_miter_profile(
+    trimmed_body: "App.DocumentObject | str | None" = None,
+    trimming_boundary: "list | None" = None,
+    extend: bool = True,
+    gap: float = 0.0,
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
+    """End Miter of ``trimmed_body`` against every boundary, placed in the body's own container.
+
+    ``trimmed_body``: the piece to miter (a profile, or a trim, cutout or drill hole made from one) or its Name in
+    ``doc`` (by default the active document); None makes an End Miter without a body in ``doc``. The boundary Names
+    are looked up in the document of the body. ``trimming_boundary``: the pieces it is mitered against, each an object
+    or its Name, or (object or its Name, sub-element: "" for the whole object, "Face3", a list of them, or a path
+    such as "Box.Face3" into a Part or link). ``extend``: the miter extends the body up to the joint. ``gap`` (mm):
+    the clearance left at the joint. A bent piece is mitered at its straight ends, at each one a boundary meets.
+    ValueError, before anything is made, for a Name in no object, a body that is no profile, a piece bent over a single
+    arc, a loop against itself or a sub-element that is not one (the message names the valid ones). No transaction, no
+    recompute.
+    """
+    if trimmed_body is not None:
+        # Imported here, not at the top: create_extend_cut_tool imports this module at its top, so importing it there
+        # would be circular.
+        from freecad.maxproframe.create_extend_cut_tool import piece_problem
+
+        trimmed_body = resolve_object(trimmed_body, doc)
+        # The body check of make_target_joint. None: there is no End Miter yet, so the check that the body is not
+        # made from the miter itself has nothing to look for; only "is it a profile or a piece made from one" runs.
+        problem = piece_problem(None, trimmed_body) or miter_problem(trimmed_body)
+        if problem is not None:
+            raise ValueError(problem)
+        doc = trimmed_body.Document
+    elif doc is None:
+        doc = App.ActiveDocument
+    trimming_boundary = [_boundary(item, doc, trimmed_body) for item in trimming_boundary or []]
 
     name = "TrimmedProfile" if trimmed_body is None else f"{trimmed_body.Name}_Mt"
     trimmed_profile = doc.addObject("Part::FeaturePython", name)
@@ -201,7 +261,7 @@ def make_end_miter_profile(trimmed_body=None, trimming_boundary=None, extend=Tru
     if getattr(trimmed_profile, "ViewObject", None) is not None:
         ViewProviderTrimmedProfile(trimmed_profile.ViewObject)
     trimmed_profile.TrimmedBody = trimmed_body
-    trimmed_profile.TrimmingBoundary = trimming_boundary or []
+    trimmed_profile.TrimmingBoundary = trimming_boundary
     trimmed_profile.MiterExtend = extend
     trimmed_profile.MiterGap = gap
 
@@ -266,6 +326,7 @@ class EndMiterTaskPanel:
             self.form.groupBox_preview.hide()
             self.form.cb_extend.setChecked(getattr(edited, "MiterExtend", False))
             self.form.sb_gap.setValue(edited.MiterGap.Value if hasattr(edited, "MiterGap") else 0.0)
+            self._gap_shown = self.form.sb_gap.value()
             self.members = [edited.TrimmedBody] + [link[0] for link in edited.TrimmingBoundary]
         for obj in members:
             self.add_member(obj)
@@ -324,12 +385,23 @@ class EndMiterTaskPanel:
     def analysis(self):
         """(usable members, joints, skipped points, errors); joints and points index ``usable``."""
         usable, measured, errors = [], [], []
+        ensure_observer()  # No trim may be there yet to release the sections the members keep.
         for obj in self.members:
+            problem = miter_problem(obj)
+            if problem is not None:
+                errors.append(problem)
+                continue
             try:
                 profile = _base_profile(obj)
+                if is_bent(profile):
+                    member = BentMember(obj)
+                    usable.append(obj)
+                    measured.append((member.edge, member.section.BoundBox.DiagonalLength))
+                    continue
                 sketch, subs = profile.Target
                 # Joints are found where the shown bodies end: a trimmed profile may end away from its path ends.
-                member = Member(real_stretch(sketch.getSubObject(subs[0]), obj.Shape, profile.Shape), profile.Shape)
+                stretch = real_stretch(sketch.getSubObject(subs[0]), obj.Shape, profile.Shape)
+                member = Member(stretch, profile.Shape, profile)
             except Exception as error:
                 errors.append(f"{obj.Label}: {error}")
                 continue
@@ -359,8 +431,11 @@ class EndMiterTaskPanel:
         usable, joints, skipped, errors = self.analysis()
         partners = {}
         for joint in joints:
-            partners.setdefault(joint.first, []).append(usable[joint.second])
-            partners.setdefault(joint.second, []).append(usable[joint.first])
+            # A piece met at both ends of a bent one is one boundary.
+            for index, other in ((joint.first, joint.second), (joint.second, joint.first)):
+                found = partners.setdefault(index, [])
+                if usable[other] not in found:
+                    found.append(usable[other])
         # Whole objects: a miter boundary is the partner profile, not one of its faces.
         self._planned = [(usable[index], partners[index]) for index in sorted(partners)]
         self._markers = [(_global_point(usable[joint.first], joint.point), JOINT) for joint in joints] + [
@@ -686,12 +761,16 @@ class EndMiterTaskPanel:
     def accept_edit(self):
         extend = self.form.cb_extend.isChecked()
         gap = self.form.sb_gap.value()
+        if gap == self._gap_shown and hasattr(self.edited, "MiterGap"):
+            gap = self.edited.MiterGap.Value  # The field shows two decimals: not changed, it is as it was.
         doc = self.edited.Document
         miters = miters_to_edit(self.edited)
         doc.openTransaction("Edit End Miter")
         try:
             # The joint gap is shared: each side of the joint cuts back half of it.
             for obj in miters:
+                if (obj.MiterExtend, obj.MiterGap.Value) != (extend, gap) and ends_whole_once_changed(obj):
+                    leave_ends_whole(obj)
                 obj.MiterExtend = extend
                 obj.MiterGap = gap
             # A miter that fails to recompute does not raise: its status tells.

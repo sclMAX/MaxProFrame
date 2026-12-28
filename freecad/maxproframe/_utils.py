@@ -5,7 +5,9 @@ __author__ = "Christophe Grellier (Chris_G)"
 __license__ = "LGPL 2.1"
 __doc__ = "Curves workbench utilities common to all tools."
 
+import difflib
 import math
+import re
 from numbers import Number
 
 import FreeCAD
@@ -79,6 +81,21 @@ def sets_its_length(obj):
 
 def is_link(obj):
     return obj.TypeId == "App::Link" and hasattr(obj, "AttachmentOffset")
+
+
+def is_straight_edge(element):
+    """A straight edge with two ends: the only path a Profile's straight extrusion follows."""
+    return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Line) and len(element.Vertexes) == 2
+
+
+def is_circular_arc(element):
+    """An arc of a circle with two ends (not a whole circle): the path of a bent Profile."""
+    return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Circle) and len(element.Vertexes) == 2
+
+
+def is_profile_path(element):
+    """An edge a Profile follows: straight, or an open circular arc it is bent along."""
+    return is_straight_edge(element) or is_circular_arc(element)
 
 
 def is_foldedbar(obj):
@@ -158,12 +175,12 @@ def get_profiles_and_links_from_object(profiles, links, obj):
         links.append(obj)
 
 
-def get_profiles_and_links_from_document():
-    """(profiles, Profile Pattern copies and Folded Bars, other links) of the active document.
+def get_profiles_and_links_from_document(*, doc: "FreeCAD.Document | None" = None) -> "tuple[list, list]":
+    """(profiles, Profile Pattern copies and Folded Bars, other links) of ``doc``, by default the active document.
 
     The profiles folded into a bar are left out: the bar is the piece.
     """
-    doc = FreeCAD.ActiveDocument
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
     copies = [o for o in doc.Objects if is_pattern_link(o)]
     names = {o.Name for o in copies}
     bars = [o for o in doc.Objects if is_foldedbar(o)]
@@ -171,6 +188,29 @@ def get_profiles_and_links_from_document():
         [o for o in doc.Objects if is_profile(o) and not (bars and folded_into_bar(o))] + copies + bars,
         [o for o in doc.Objects if is_link(o) and o.Name not in names],
     )
+
+
+def recompute_frame_objects(*, doc: "FreeCAD.Document | None" = None) -> list:
+    """Recompute the profiles, trims and cutouts of ``doc`` (by default the active document), each after the frame
+    objects it is made from, as Recompute MaxProFrame objects does; the rest of the document is left as it is.
+
+    Returns the objects in the order they were recomputed: a piece is recomputed, and listed, again for each piece
+    made from it. Each recompute is reported on the console. No transaction.
+    """
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
+    recomputed = []
+
+    def recursive_recompute(objs):
+        for obj in objs:
+            if is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj):
+                recursive_recompute(obj.OutList)
+                FreeCAD.Console.PrintMessage(f"{obj.Label} ...")
+                obj.recompute()
+                recomputed.append(obj)
+                FreeCAD.Console.PrintMessage("ok\n")
+
+    recursive_recompute(doc.Objects)
+    return recomputed
 
 
 # TODO move this code into TrimmedProfile ?
@@ -181,6 +221,18 @@ def get_profile_from_trimmedbody(obj):
         return get_profile_from_extrudedcutout(obj)
     else:
         return obj
+
+
+def hide(obj):
+    """Hide ``obj``, a piece another one made from it replaces or the sketch of a cutout: in the 3D view, or without
+    the GUI (freecadcmd) in the ``Visibility`` saved with the document, so it opens hidden in the GUI as well.
+
+    Only when shown: even a write of the same value marks the GUI document modified, and view providers hide their
+    children each time the tree lists them, also right after a document is opened."""
+    view = getattr(obj, "ViewObject", None)
+    target = view if view is not None else obj
+    if target.Visibility:
+        target.Visibility = False
 
 
 # TODO move this code into TrimmedProfile ?
@@ -231,31 +283,32 @@ def get_trimmedprofile_from_extrudedcutout(obj):
 
 
 # TODO move this code into TrimmedProfile ?
-def get_trimmed_profile_all_cutting_angles(trimmed_profile):
-    """Retourne récursivement la liste des angles de coupe (en degrés)
-    d'un TrimmedProfile, y compris ceux de ses parents/enfants imbriqués."""
-    angles = []
+def readable_trimmed_cutting_angles(prof, trim):
+    """(CuttingAngleA, CuttingAngleB) of a piece of the profile ``prof`` cut by ``trim`` and the trims under it.
 
-    if trimmed_profile.TrimmedProfileType == "Notch":
-        # A notch copies the target shape: no single cutting angle, "P" marks it in the BOM.
-        angles.append("P")
+    Each trim cut is on the end describe() puts it (``describe.trim_angles_by_end``), not in the order of the
+    trimming boundaries; an end without a cut shows its own bevel. ``trim`` None: the bevels of ``prof`` only.
+    """
+    # describe imports this module.
+    from freecad.maxproframe.describe import trim_angles_by_end
 
-    elif trimmed_profile.TrimmedProfileType == "End Miter":
-        # Geometry keeps the raw angle; the readable angles show one decimal.
-        angles.extend(round(plane.cut_angle(), 1) for plane in trimmed_profile.Proxy.miter_planes(trimmed_profile))
+    bevels = [getattr(prof, f"Bevel{end}Cut{axis}", "N/A") for end in "AB" for axis in "YX"]
+    a_cuts, b_cuts = trim_angles_by_end(trim) if trim else ((), ())
+    if not (a_cuts or b_cuts) or len(a_cuts) > 1 or len(b_cuts) > 1:
+        return get_readable_cutting_angles(*bevels, *a_cuts, *b_cuts)
+    return _end_angle(a_cuts, *bevels[:2]), _end_angle(b_cuts, *bevels[2:])
 
-    elif trimmed_profile.TrimmedProfileType == "Extend Cut":
-        # The angle between the profile axis and the target plane normal; one decimal as End Miter.
-        angles.append(round(trimmed_profile.Proxy.extend_cut_plane(trimmed_profile).cut_angle(), 1))
 
-    else:
-        raise ValueError("Unknown TrimmedProfileType")
-
-    if hasattr(trimmed_profile.TrimmedBody, "TrimmedProfileType"):
-        parent_profile = trimmed_profile.TrimmedBody
-        angles.extend(get_trimmed_profile_all_cutting_angles(parent_profile))
-
-    return sorted(angles, key=lambda x: (x is not None, "" if isinstance(x, Number) else type(x).__name__, x))
+def _end_angle(cuts, y, x):
+    """Readable angle of one end: its single trim cut (``cuts``), else its bevel of ``y`` and ``x`` degrees."""
+    # A trim cut replaces the bevel of its end.
+    if cuts:
+        return f"@ {cuts[0]:.1f}" if isinstance(cuts[0], float) else f"@ {cuts[0]}"
+    if "N/A" in (y, x):
+        return "N/A"
+    if y == 0 or x == 0:
+        return f"{abs(y + x):.1f}"
+    return f"{y:.1f} / {x:.1f}"
 
 
 def normalize_anchor(val):
@@ -269,6 +322,8 @@ def normalize_anchor(val):
 PARALLEL_TOLERANCE = 1e-6
 # Straight edges whose lines are this close lie on one side of the piece.
 COLLINEAR_TOLERANCE = 1e-6
+# A spline this close to its chord is drawn as a line; an arc of 0.1 mm of a pipe is further.
+STRAIGHT_TOLERANCE = 1e-5
 # Families without a side along the axis: FreeCAD leaves a line along the cylinder, which is none.
 ROUND_FAMILIES = ("Pipe", "Round Bar")
 
@@ -295,20 +350,32 @@ def longest_side(shape, axis):
 
 
 def _is_round(obj):
-    """Whether the section of ``obj`` is round outside: a pipe, a round bar or a section of the user's that is so."""
+    """Whether the section of ``obj`` has no straight side outside: a pipe, a round bar or such a section of the user's."""
     if getattr(obj, "Family", "") != "Custom Profile":
         return getattr(obj, "Family", "") in ROUND_FAMILIES
     wires = getattr(getattr(getattr(obj, "CustomProfile", None), "Shape", None), "Wires", None)
     if not wires:
         return False
     outline = max(wires, key=lambda wire: wire.BoundBox.DiagonalLength).Edges
-    if not all(isinstance(edge.Curve, Part.Circle) for edge in outline):
-        return False
-    first = outline[0].Curve
-    return all(
-        edge.Curve.Center.isEqual(first.Center, COLLINEAR_TOLERANCE)
-        and abs(edge.Curve.Radius - first.Radius) < COLLINEAR_TOLERANCE
-        for edge in outline
+    return not any(_is_straight(edge) for edge in outline)
+
+
+def _is_straight(edge):
+    """Whether ``edge`` is straight, or a spline with a straight stretch: a drawing may bring a whole outline in one."""
+    if isinstance(edge.Curve, Part.BSplineCurve):
+        curve = edge.Curve.copy()
+        curve.segment(*edge.ParameterRange)
+        return any(_in_line(stretch.getPoles()) for stretch in curve.toBezier())
+    if isinstance(edge.Curve, Part.BezierCurve):
+        return _in_line(edge.Curve.getPoles())
+    return isinstance(edge.Curve, Part.Line)
+
+
+def _in_line(points):
+    """Whether ``points`` lie on the line from the first to the last, which are not the same."""
+    along = points[-1] - points[0]
+    return along.Length > STRAIGHT_TOLERANCE and all(
+        (point - points[0]).cross(along).Length <= STRAIGHT_TOLERANCE * along.Length for point in points
     )
 
 
@@ -333,6 +400,12 @@ def length_along_normal(obj):
     doc = obj.Document
 
     if is_profile(obj):
+        if hasattr(obj, "BendAngle"):
+            # A bent profile is cut to its developed length, on the axis through its section's centroid.
+            return obj.BendRadius.Value * math.radians(obj.BendAngle.Value)
+        if hasattr(obj, "BendRadii"):
+            # One bent piece over a chain of edges: the straights and every bend, as its recompute adds them up.
+            return obj.ProfileLength
         if hasattr(obj, "Target"):
             target = obj.Target
             edge = doc.getObject(target[0].Name).getSubObject(target[1][0])
@@ -427,6 +500,102 @@ def restore_custom_profile_link(obj, read_only=True):
                 getattr(obj, "Label", "")
             )
         )
+
+
+# Above this many valid options, a ValueError of check_choice or resolve_object names only the closest ones.
+MAX_LISTED_OPTIONS = 10
+CLOSEST_COUNT = 5
+# Sub-element kinds of a shape, in the order a ValueError of check_subelement lists them.
+ELEMENT_KINDS = ("Face", "Edge", "Vertex")
+
+
+def _valid_options(value, options):
+    """The list of ``options`` for a message: "Valid: a, b, c", or "Closest: ..." (difflib) past MAX_LISTED_OPTIONS."""
+    options = [str(option) for option in options]
+    if len(options) > MAX_LISTED_OPTIONS:
+        return "Closest: " + ", ".join(difflib.get_close_matches(str(value), options, n=CLOSEST_COUNT, cutoff=0))
+    return "Valid: " + (", ".join(options) or "none")
+
+
+def check_choice(value, options, what: str):
+    """``value`` when it is one of ``options``; else ValueError "Unknown <what> '<value>'. Valid: a, b, c".
+
+    With more than MAX_LISTED_OPTIONS options the message names the closest ones instead ("Closest: ...").
+    """
+    if value in options:
+        return value
+    raise ValueError(f"Unknown {what} '{value}'. {_valid_options(value, options)}")
+
+
+def name_and_label(obj) -> str:
+    """``Name ('Label')`` of ``obj`` for a message, or the Name alone when the label is the name."""
+    return obj.Name if obj.Label == obj.Name else f"{obj.Name} ('{obj.Label}')"
+
+
+def resolve_object(ref: "FreeCAD.DocumentObject | str", doc: "FreeCAD.Document | None" = None):
+    """The document object ``ref`` stands for: the object itself, or its Name or Label in ``doc``.
+
+    A string is looked up in ``doc``, by default the active document: as a Name first, then as a Label. Anything else
+    but None, a number or bytes is taken as the object (callers and tests may give stand-ins). ValueError when no
+    object has that Name or Label (the message lists the objects, or the closest Names and Labels when there are
+    many), when two or more objects share that Label (the message lists them), when there is no document, or for
+    None, a number or bytes.
+    """
+    if ref is None or isinstance(ref, (Number, bytes)):
+        raise ValueError(f"Expected a document object or its Name, got {type(ref).__name__}: {ref!r}")
+    if not isinstance(ref, str):
+        return ref
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
+    if doc is None:
+        raise ValueError(f"No document to find object '{ref}' in: pass the document or open one.")
+    obj = doc.getObject(ref)
+    if obj is not None:
+        return obj
+    labelled = doc.getObjectsByLabel(ref)
+    if len(labelled) == 1:
+        return labelled[0]
+    if labelled:
+        listed = ", ".join(name_and_label(candidate) for candidate in labelled)
+        raise ValueError(
+            f"Label '{ref}' names {len(labelled)} objects in document '{doc.Name}': {listed}. Pass one of their Names."
+        )
+    objects = doc.Objects
+    if len(objects) > MAX_LISTED_OPTIONS:
+        by_text = {}
+        for candidate in objects:
+            by_text.setdefault(candidate.Name, candidate)
+            by_text.setdefault(candidate.Label, candidate)
+        closest = difflib.get_close_matches(ref, list(by_text), n=CLOSEST_COUNT, cutoff=0)
+        objects = list({by_text[text].Name: by_text[text] for text in closest}.values())
+        options = "Closest: "
+    else:
+        options = "Valid: "
+    listed = ", ".join(name_and_label(candidate) for candidate in objects) or "none"
+    raise ValueError(f"No object named or labelled '{ref}' in document '{doc.Name}'. {options}{listed}")
+
+
+def check_subelement(obj: "FreeCAD.DocumentObject", sub: str, kind: "str | None" = None) -> str:
+    """``sub`` when it names a sub-element of the shape of ``obj`` ("Edge3"), of the kind ``kind`` when given.
+
+    ``kind`` is "Face", "Edge" or "Vertex". A path into a Part or a link ("Box.Edge3") names the element of the
+    object it ends at. ValueError naming the valid range ("Edge1..Edge12") otherwise, or when the object has no shape
+    yet (recompute it first).
+    """
+    kinds = ELEMENT_KINDS if kind is None else (check_choice(kind, ELEMENT_KINDS, "sub-element kind"),)
+    path, _, element = str(sub).rpartition(".")
+    owner = obj.getSubObject(path + ".", retType=1) if path else obj
+    if owner is None:
+        raise ValueError(f"'{sub}': {name_and_label(obj)} has no sub-object '{path}'.")
+    shape = Part.getShape(owner)
+    if shape.isNull():
+        raise ValueError(f"{name_and_label(owner)} has no shape to take '{sub}' from: recompute it first.")
+    counts = {"Face": len(shape.Faces), "Edge": len(shape.Edges), "Vertex": len(shape.Vertexes)}
+    match = re.fullmatch(r"(Face|Edge|Vertex)([1-9][0-9]*)", element)
+    if match and match[1] in kinds and int(match[2]) <= counts[match[1]]:
+        return sub
+    ranges = [f"{name}1..{name}{counts[name]}" if counts[name] > 1 else f"{name}1" for name in kinds if counts[name]]
+    what = "a sub-element" if kind is None else f"an {kind.lower()}" if kind == "Edge" else f"a {kind.lower()}"
+    raise ValueError(f"'{sub}' is not {what} of {name_and_label(owner)}. Valid: {', '.join(ranges) or 'none'}")
 
 
 def get_readable_cutting_angles(ba_y, ba_x, bb_y, bb_x, *trim_cuts):

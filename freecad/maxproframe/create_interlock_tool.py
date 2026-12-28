@@ -75,6 +75,7 @@ from freecad.maxproframe.miter_finger_interlock import (
     miter_pieces,
     unmitered_corner,
 )
+from freecad.maxproframe.profile_chain import bent_problem
 from freecad.maxproframe.profile_pattern import global_shape
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
 from freecad.maxproframe.tab_interlock import TabFace, make_tab_interlock, tab_order, tab_pieces
@@ -705,6 +706,9 @@ class InterlockTaskPanel:
         """(kind, what makes it, None) for the clicks ``first`` and ``second``: Fingers at a folded corner, else
         Fingers at an End Miter corner (a ``MiterOrder``), else Tabs at a T joint; (None, None, why) when they make
         neither (the module docstring says which refusal shows)."""
+        bent = bent_problem(first.obj) or bent_problem(second.obj)
+        if bent is not None:
+            return None, None, bent
         if first.fingers is not None and second.fingers is not None:
             corner, fingers_refusal = self._fingers_corner(first.fingers, second.fingers)
             if fingers_refusal is None:

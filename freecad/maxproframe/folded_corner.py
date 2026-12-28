@@ -14,6 +14,9 @@ the bar. A corner saved before a property existed gets it, with its default, whe
 
 import os
 
+import FreeCAD as App
+
+from freecad.maxproframe._utils import check_choice, resolve_object
 from freecad.maxproframe.ff_tools import ICONPATH, place_in_container_of, translate
 from freecad.maxproframe.unfolded_geometry import JOINTS, MITER, CornerSettings
 from freecad.maxproframe.version import __version__ as ff_version
@@ -201,13 +204,28 @@ class ViewProviderFoldedCorner:
         return None
 
 
-def make_folded_corner(container_of, piece_a, piece_b, settings, open_corner=False):
-    """A Folded Corner between the profiles ``piece_a`` and ``piece_b`` bent with ``settings`` (``CornerSettings``).
+def make_folded_corner(
+    container_of: "App.DocumentObject | str",
+    piece_a: "App.DocumentObject | str",
+    piece_b: "App.DocumentObject | str",
+    settings: CornerSettings,
+    open_corner: bool = False,
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
+    """A Folded Corner between the profiles ``piece_a`` and ``piece_b`` bent with ``settings`` (``CornerSettings``:
+    lengths in mm, ``joint`` one of ``unfolded_geometry.JOINTS``).
 
     It joins the folder or Part holding ``container_of`` (its bar), as the bar joins the one of its first piece.
-    ``open_corner``: the corner where a closed frame stays open.
+    ``open_corner``: the corner where a closed frame stays open. Each object may be given by its Name: ``container_of``
+    in ``doc`` (by default the active document), the pieces in the document of ``container_of``. ValueError, before
+    anything is made, for a Name in no object or an unknown joint (the message names the valid ones). No transaction,
+    no recompute.
     """
+    container_of = resolve_object(container_of, doc)
     doc = container_of.Document
+    piece_a, piece_b = resolve_object(piece_a, doc), resolve_object(piece_b, doc)
+    check_choice(settings.joint, JOINTS, "joint")
     obj = doc.addObject("App::FeaturePython", "FoldedCorner")
     # Before it links anything: a Part receiving it would pull in what it links.
     place_in_container_of(obj, container_of)

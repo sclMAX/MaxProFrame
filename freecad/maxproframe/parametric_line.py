@@ -13,7 +13,9 @@ import Part
 if App.GuiUp:
     import FreeCADGui as Gui
 
+from freecad.maxproframe._utils import check_choice, check_subelement, resolve_object
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, add_command, translate
+from freecad.maxproframe.view_restore import restore_view
 
 TOOL_ICON = os.path.join(ICONPATH, "line.svg")
 
@@ -145,6 +147,7 @@ class ParametricLine:
     def onDocumentRestored(self, obj):
         _migrate_local_links(obj)
         _add_direction_properties(obj)
+        restore_view(obj)
 
     def execute(self, obj):
         p1 = _global_vertex(obj.Vertex1)
@@ -171,10 +174,47 @@ class ParametricLine:
             App.Console.PrintError("{} broken !\n".format(obj.Label))
 
 
-def make_line_from_vertex(vertex, direction, length, custom=None, recompute=True, plane=None, angle=None):
-    """A parametric line from ``vertex`` ((object, "VertexN")) along ``direction`` (an axis of AXES, "Custom" with
-    the ``custom`` vector, or "Angle" with ``angle`` degrees in the global ``plane``)."""
-    obj = App.ActiveDocument.addObject("Part::FeaturePython", "ParametricLine")
+def _vertex(vertex, doc):
+    """(object, "VertexN") of the reference ``vertex``, its object given or named in ``doc``; ValueError otherwise.
+
+    The vertex is "VertexN" or, as a line's own Vertex1 and Vertex2 read back, a list or tuple of that one name. The
+    vertex of an object not computed yet (a Box just added) is left to the recompute of the line.
+    """
+    source, sub = vertex
+    if isinstance(sub, (list, tuple)):
+        if len(sub) != 1:
+            raise ValueError(f"Expected one vertex name, such as 'Vertex1' or ['Vertex1'], got {list(sub)!r}")
+        (sub,) = sub
+    source = resolve_object(source, doc)
+    if not Part.getShape(source).isNull():
+        check_subelement(source, sub, "Vertex")
+    return source, sub
+
+
+def make_line_from_vertex(
+    vertex: "tuple[App.DocumentObject | str, str | list[str]]",
+    direction: str,
+    length: float,
+    custom: "App.Vector | None" = None,
+    recompute: bool = True,
+    plane: "str | None" = None,
+    angle: "float | None" = None,
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
+    """A parametric line in ``doc`` (by default the active document) from ``vertex``, ``length`` mm long.
+
+    ``vertex``: (object or its Name, "VertexN" or ["VertexN"]). ``direction``: an axis of AXES ("+X" ... "-Z"),
+    "Custom" along the ``custom`` vector (global), or "Angle": ``angle`` degrees counterclockwise in the global
+    ``plane`` ("XY", "XZ" or "YZ") from its first axis. ``recompute``: recompute ``doc`` once made. ValueError, before
+    anything is made, for an unknown direction or plane, or a vertex that is not one. No transaction.
+    """
+    doc = doc if doc is not None else App.ActiveDocument
+    vertex = _vertex(vertex, doc)
+    check_choice(direction, [*AXES, "Custom", "Angle"], "direction")
+    if plane is not None:
+        check_choice(plane, list(PLANES), "plane")
+    obj = doc.addObject("Part::FeaturePython", "ParametricLine")
     ParametricLine(obj)
     if App.GuiUp:
         ParametricLineViewProvider(obj.ViewObject)
@@ -188,7 +228,30 @@ def make_line_from_vertex(vertex, direction, length, custom=None, recompute=True
         obj.Angle = angle
     obj.Length = length
     if recompute:
-        App.ActiveDocument.recompute()
+        doc.recompute()
+    return obj
+
+
+def make_line_between_vertices(
+    vertex1: "tuple[App.DocumentObject | str, str | list[str]]",
+    vertex2: "tuple[App.DocumentObject | str, str | list[str]]",
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
+    """A parametric line in ``doc`` (by default the active document) joining two vertices, then ``doc`` recomputed.
+
+    Each vertex: (object or its Name, "VertexN" or ["VertexN"], the form a line's Vertex1 reads back); the line
+    follows them when they move. ValueError, before anything is made, for a vertex that is not one. No transaction.
+    """
+    doc = doc if doc is not None else App.ActiveDocument
+    vertex1, vertex2 = _vertex(vertex1, doc), _vertex(vertex2, doc)
+    obj = doc.addObject("Part::FeaturePython", "ParametricLine")
+    ParametricLine(obj)
+    if App.GuiUp:
+        ParametricLineViewProvider(obj.ViewObject)
+    obj.Vertex1 = vertex1
+    obj.Vertex2 = vertex2
+    doc.recompute()
     return obj
 
 
@@ -259,14 +322,7 @@ class CreateParametricLineCommand:
     """Creates a parametric line between two vertexes"""
 
     def make_parametric_line(self, source):
-        line_object = App.ActiveDocument.addObject("Part::FeaturePython", "ParametricLine")
-
-        ParametricLine(line_object)
-        ParametricLineViewProvider(line_object.ViewObject)
-
-        line_object.Vertex1 = source[0]
-        line_object.Vertex2 = source[1]
-        App.ActiveDocument.recompute()
+        make_line_between_vertices(source[0], source[1], doc=App.ActiveDocument)
 
     def Activated(self):
         if _task_dialog_open():

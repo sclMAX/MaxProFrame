@@ -42,7 +42,7 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe.ff_tools import translate
-from freecad.maxproframe.interlock_geometry import CHAMFER, SIZE_TOLERANCE, SQUARE, InterlockError
+from freecad.maxproframe.interlock_geometry import CHAMFER, SIZE_TOLERANCE, SQUARE, FingerSettings, InterlockError
 from freecad.maxproframe.unfolded_geometry import automatic_step_depth
 
 # |cos| between directions that must be square to each other, below which they count as such.
@@ -107,8 +107,11 @@ def check(settings, corner):
     _Layout(settings, corner).check()
 
 
-def make_fingers(settings, corner):
-    """The ``MiterFingerShapes`` of the fingers ``settings`` at ``corner``; raises InterlockError as ``check`` does."""
+def make_fingers(settings: FingerSettings, corner: MiterCorner) -> MiterFingerShapes:
+    """The ``MiterFingerShapes`` of the fingers ``settings`` at ``corner``; raises InterlockError as ``check`` does.
+
+    Lengths in mm, in the coordinates of ``corner``. Pure geometry: it makes no document object.
+    """
     layout = _Layout(settings, corner)
     layout.check()
     return layout.shapes()

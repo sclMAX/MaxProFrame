@@ -12,12 +12,20 @@ from freecad.maxproframe.create_extend_cut_tool import (
 from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, add_command, translate
 
 
-def make_notch_profile(body, target, gap=0.0):
+def make_notch_profile(
+    body: "App.DocumentObject | str",
+    target: "App.DocumentObject | str",
+    gap: float = 0.0,
+    *,
+    doc: "App.Document | None" = None,
+) -> "App.DocumentObject":
     """Notch of ``body`` into the whole ``target`` profile, placed in the body's own container.
 
-    ``gap`` is the clearance left all around the target.
+    ``body`` and ``target``: each an object or its Name (``body`` in ``doc``, by default the active document, and
+    ``target`` in the document of the body). ``gap`` is the clearance (mm) left all around the target. ValueError,
+    before anything is made, as for make_target_joint. No transaction, no recompute.
     """
-    obj = make_target_joint(body, (target, ()), "Notch")
+    obj = make_target_joint(body, (target, ()), "Notch", doc=doc)
     obj.TrimGap = gap
     return obj
 

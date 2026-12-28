@@ -5,7 +5,6 @@ from itertools import groupby
 
 import Assembly
 import FreeCAD
-import FreeCADGui as Gui
 import Part
 from PySide import QtCore
 
@@ -22,9 +21,22 @@ from freecad.maxproframe._utils import (
     is_profile,
     is_trimmedbody,
     is_unfoldedbar,
+    resolve_object,
 )
+from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
 from freecad.maxproframe.cut_ends import ONE_SQUARE, PARALLELOGRAM, TRAPEZOID, cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
+from freecad.maxproframe.populate_ids import (
+    PieceInError,
+    bent_shape,
+    int_to_letters,
+    is_lost_link,
+    letters_to_int,
+    own_pid,
+    same_bends,
+    warn_if_in_error,
+    warn_lost_link,
+)
 
 # The marks the angle and Ends columns print, with what they mean (translated when written).
 LEGEND = (
@@ -60,13 +72,133 @@ LEGEND = (
     ),
     ("?", QT_TRANSLATE_NOOP("MaxProFrame", "Can't compute the angle, do it yourself !")),
 )
+# The column of a list with bent pieces, after the last one, and its mark in the legend.
+BENDS = QT_TRANSLATE_NOOP("MaxProFrame", "Bends")
+BENDS_LEGEND = (
+    "R",
+    QT_TRANSLATE_NOOP(
+        "MaxProFrame", "Bends: radius on the neutral axis (mm) and angle of each bend, from one end to the other"
+    ),
+)
+BOM_BENDS, CUT_LIST_BENDS = "O", "I"
 # Sort value of an angle without a number ("@ P", "?"): above every negated number, so it comes last.
 NO_NUMBER = math.inf
 
 
+# The hidden property of a sheet with the list written in it: {address: content}, as the sheet gives it back.
+WRITTEN = "WrittenList"
+
+
+def cell_position(address):
+    """(row, column) of ``address``, from 1: (3, 2) for B3."""
+    letters, row = re.fullmatch(r"([A-Z]+)([0-9]+)", address).groups()
+    return int(row), letters_to_int(letters)
+
+
+def joined_cells(sheet):
+    """The addresses of ``sheet`` in merged cells or bound to other cells: they do not hold what is written in them."""
+    ranges = []
+    # Only the saved form of the cells tells the merged ones.
+    for first, rows, columns in re.findall(
+        r'<Cell address="([A-Z]+[0-9]+)"[^<]* rowSpan="([0-9]+)" colSpan="([0-9]+)"', sheet.cells.Content
+    ):
+        if (rows, columns) != ("1", "1"):
+            row, column = cell_position(first)
+            ranges.append(((row, column), (row + int(rows) - 1, column + int(columns) - 1)))
+    for path, _ in sheet.ExpressionEngine:
+        bound = re.fullmatch(r"\.?cells\.Bind\w*\.([A-Z]+[0-9]+)\.([A-Z]+[0-9]+)", path)
+        if bound:
+            ranges.append(tuple(map(cell_position, bound.groups())))
+    return {
+        f"{int_to_letters(column)}{row}"
+        for (first_row, first_column), (last_row, last_column) in ranges
+        for row in range(first_row, last_row + 1)
+        for column in range(first_column, last_column + 1)
+    }
+
+
+def why_not_replaced(sheet, cells):
+    """Why the list ``cells`` cannot go on ``sheet`` in the place of the one written there; None when it can."""
+    contents = {address: sheet.getContents(address) for address in sheet.getNonEmptyCells()}
+    # A sheet the user emptied has nothing to lose, whatever it remembers.
+    written = getattr(sheet, WRITTEN, {}) if contents else {}
+    if contents and WRITTEN not in sheet.PropertiesList:
+        return translate("MaxProFrame", "it has cells and no record of a list made by MaxProFrame")
+    for address in sorted(written, key=cell_position):
+        if contents.get(address) != written[address]:
+            return translate("MaxProFrame", "cell {} of its list was changed").format(address)
+    joined = joined_cells(sheet)
+    for address in sorted({*cells, *written}, key=cell_position):
+        if address in joined:
+            return translate("MaxProFrame", "cell {} is merged or bound to other cells").format(address)
+        if address in contents and address not in written:
+            return translate("MaxProFrame", "you wrote in cell {}, which the new list needs").format(address)
+    return None
+
+
+def write_list(sheet, cells, name):
+    """Write the list ``cells`` ({address: text}) in the place of the one ``sheet`` has; returns the sheet written.
+
+    ``cells`` has the blank ones too (text ""): what the user wrote there would read as data of a piece.
+
+    A sheet remembers the list written in it. That list is replaced only while it is as it was written and nothing of
+    the user is where the new one goes (``why_not_replaced``): its cells keep their format and alias, and every other
+    cell stays. Else ``sheet`` is left as it is and the list goes to a new sheet called ``name``, with a warning.
+    """
+    reason = why_not_replaced(sheet, cells)
+    cells = {address: text for address, text in cells.items() if text not in ("", "'")}
+    if reason:
+        kept = sheet
+        sheet = kept.Document.addObject("Spreadsheet::Sheet", name)
+        message = translate("MaxProFrame", "{} was kept as it is: {}. The new list is in {}.")
+        FreeCAD.Console.PrintWarning(message.format(kept.Label, reason, sheet.Label) + "\n")
+    if WRITTEN not in sheet.PropertiesList:
+        sheet.addProperty(
+            "App::PropertyMap", WRITTEN, "MaxProFrame", "The list as MaxProFrame wrote it", 0, False, True
+        )
+    for address in getattr(sheet, WRITTEN):
+        if address not in cells:
+            # The quote alone empties a cell and keeps its format and alias; an empty text or clear() lose them.
+            sheet.set(address, "'")
+    for address, text in cells.items():
+        sheet.set(address, text)
+    setattr(sheet, WRITTEN, {address: sheet.getContents(address) for address in cells})
+    return sheet
+
+
+def bends_text(shape):
+    """The bends of a piece of ``bent_shape`` ``shape``, in order: ``R100.0 90.0° / R150.0 45.0°``.
+
+    Empty when it is not bent; those of its last valid recompute when it is in error.
+    """
+    bends = () if shape is None else shape.bends
+    return " / ".join(f"R{radius:.1f} {angle:.1f}°" for radius, angle in bends)
+
+
+def listed(obj, rows):
+    """Whether one of ``rows`` is that of ``obj``, or of a Profile Pattern copy of it: it was named then."""
+    return any(row.get("piece") == obj for row in rows)
+
+
 def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_path=False):
     p = {}
-    if is_fusion(obj):
+    if is_lost_link(obj):
+        # Also a Profile Pattern copy whose piece was deleted: nothing tells its length any more.
+        if not listed(obj, links_data):
+            warn_lost_link(obj)
+        links_data.append(
+            {
+                "parent": parent,
+                "ID": own_pid(obj),
+                "label": obj.Label,
+                "part": "",
+                "quantity": "1",
+                "price": "N/A",
+                "piece": obj,
+            }
+        )
+
+    elif is_fusion(obj):
         for child in obj.Shapes:
             traverse_assembly(
                 profiles_data,
@@ -102,11 +234,10 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
 
     elif is_pattern_link(obj):
         # A Profile Pattern copy: one more piece of what it copies, with its ID, under its own name.
-        if obj.LinkedObject is not None:
-            start = len(profiles_data)
-            traverse_assembly(profiles_data, links_data, obj.LinkedObject, parent, full_parent_path)
-            for row in profiles_data[start:]:
-                row["label"] = obj.Label
+        start = len(profiles_data)
+        traverse_assembly(profiles_data, links_data, obj.LinkedObject, parent, full_parent_path)
+        for row in profiles_data[start:]:
+            row["label"] = obj.Label
 
     elif is_unfoldedbar(obj) or folded_into_bar(obj):
         # The straight bar and the pieces folded into a bar are that bar.
@@ -126,6 +257,9 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["material"] = obj.Material
         p["length"] = f"{obj.DevelopedLength.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = "", "", ""
+        p["piece"], p["bent_shape"] = obj, bent_shape(obj)
+        if isinstance(p["bent_shape"], PieceInError) and not listed(obj, profiles_data):
+            warn_if_in_error(obj, p["bent_shape"])
         p["cutout"] = translate("MaxProFrame", "Yes")
         p["approx_weight"] = str(obj.ApproxWeight)
         p["price"] = str(obj.Price)
@@ -149,6 +283,10 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["material"] = obj.Material
         p["length"] = f"{obj.Length.Value:.1f}"
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = cut_ends(obj)
+        p["piece"], p["bent_shape"] = obj, bent_shape(obj)
+        p["bends"] = bends_text(p["bent_shape"])
+        if isinstance(p["bent_shape"], PieceInError) and not listed(obj, profiles_data):
+            warn_if_in_error(obj, p["bent_shape"])
         p["cutout"] = translate("MaxProFrame", "Yes") if obj.Cutout else ""
         p["approx_weight"] = str(obj.ApproxWeight)
         p["price"] = str(obj.Price)
@@ -180,18 +318,37 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         )
 
 
+def bend_keys(profiles_data):
+    """{id(row): (row, number)} of the rows ``profiles_data``: equal for the pieces bent alike (``same_bends``).
+
+    The row is that of the first of them, whose length and cuts are those of all, also turned end for end; a straight
+    piece has its own, and number -1.
+    """
+    firsts, keys = [], {}
+    for row in profiles_data:
+        shape = row.get("bent_shape")
+        if shape is None:
+            keys[id(row)] = (row, -1)
+            continue
+        number = next((i for i, first in enumerate(firsts) if same_bends(first["bent_shape"], shape)), len(firsts))
+        if number == len(firsts):
+            firsts.append(row)
+        keys[id(row)] = (firsts[number], number)
+    return keys
+
+
 def group_profiles(profiles_data):
+    bends = bend_keys(profiles_data)
     key_func = lambda x: (
         x["parent"],
         x["family"],
-        round(float(x["length"]), 1),
+        round(float(bends[id(x)][0]["length"]), 1),
         x["material"],
         x["size_name"],
         # round(float(x["price"]), 1), # TODO: Workaround for Lenght problem
-        x["cut_angle_1"],
-        x["cut_angle_2"],
-        x["ends"],
+        *(bends[id(x)][0][name] for name in ("cut_angle_1", "cut_angle_2", "ends")),
         x["cutout"],
+        bends[id(x)][1],
     )
 
     profiles_data_sorted = sorted(profiles_data, key=key_func)
@@ -213,6 +370,7 @@ def group_profiles(profiles_data):
         d["cut_angle_1"] = g["cut_angle_1"]
         d["cut_angle_2"] = g["cut_angle_2"]
         d["ends"] = g["ends"]
+        d["bends"] = g.get("bends", "")
         d["cutout"] = g["cutout"]
         d["approx_weight"] = g["approx_weight"]
         d["price"] = g["price"]
@@ -228,7 +386,8 @@ def group_links(links_data):
     links_data_grouped = defaultdict(list)
 
     for lnk in links_data:
-        key = (lnk["parent"], lnk["part"], lnk["price"])
+        # A link that lost what it shows has its "piece": nothing tells it is the same as another.
+        key = (lnk["parent"], lnk["part"], lnk["price"], lnk.get("piece"))
         links_data_grouped[key].append(lnk)
 
     for k, group in links_data_grouped.items():
@@ -245,73 +404,99 @@ def group_links(links_data):
     return out_list
 
 
-def make_bom(profiles_data, links_data, bom_name="BOM", spreadsheet=None):
-    doc = FreeCAD.ActiveDocument
+def write_bends(cells, column, title_row, rows):
+    """Add to ``cells`` the bends of a list, the ``rows`` ({row number: bends}), under their title; nothing when none
+    has any."""
+    if any(rows.values()):
+        cells[f"{column}{title_row}"] = translate("MaxProFrame", BENDS)
+        cells.update({f"{column}{row}": "'" + localized(bends) for row, bends in rows.items()})
+
+
+def make_bom(
+    profiles_data: "list[dict]",
+    links_data: "list[dict]",
+    bom_name: str = "BOM",
+    spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
+    *,
+    doc: "FreeCAD.Document | None" = None,
+) -> "FreeCAD.DocumentObject":
+    """Write the BOM rows of ``profiles_data`` and ``links_data`` (``traverse_assembly``, maybe grouped) and the legend.
+
+    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has. Without it, or when that
+    could lose something of the user (``write_list``), into a new sheet named ``bom_name`` in ``doc`` (by default the
+    active document). Lengths are in mm, angles in degrees. Returns the sheet written.
+    No transaction, no recompute.
+    """
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
 
     if spreadsheet is None:
         spreadsheet = doc.addObject("Spreadsheet::Sheet", bom_name)
+    else:
+        spreadsheet = resolve_object(spreadsheet, doc)
 
-    spreadsheet.set("A1", translate("MaxProFrame", "Profiles"))
+    cells = {"A1": translate("MaxProFrame", "Profiles")}
 
-    spreadsheet.set("A2", translate("MaxProFrame", "Parent"))
-    spreadsheet.set("B2", translate("MaxProFrame", "ID"))
-    spreadsheet.set("C2", translate("MaxProFrame", "Family"))
-    spreadsheet.set("D2", translate("MaxProFrame", "SizeName"))
-    spreadsheet.set("E2", translate("MaxProFrame", "Length"))
-    spreadsheet.set("F2", translate("MaxProFrame", "CutAngle1"))
-    spreadsheet.set("G2", translate("MaxProFrame", "CutAngle2"))
-    spreadsheet.set("H2", translate("MaxProFrame", "Ends"))
-    spreadsheet.set("I2", translate("MaxProFrame", "Drill/Cutout"))
-    spreadsheet.set("J2", translate("MaxProFrame", "Quantity"))
-    spreadsheet.set("K2", translate("MaxProFrame", "Material"))
-    spreadsheet.set("L2", translate("MaxProFrame", "ApproxWeight"))
-    spreadsheet.set("M2", translate("MaxProFrame", "Price/U"))
-    spreadsheet.set("N2", translate("MaxProFrame", "Name"))
+    cells["A2"] = translate("MaxProFrame", "Parent")
+    cells["B2"] = translate("MaxProFrame", "ID")
+    cells["C2"] = translate("MaxProFrame", "Family")
+    cells["D2"] = translate("MaxProFrame", "SizeName")
+    cells["E2"] = translate("MaxProFrame", "Length")
+    cells["F2"] = translate("MaxProFrame", "CutAngle1")
+    cells["G2"] = translate("MaxProFrame", "CutAngle2")
+    cells["H2"] = translate("MaxProFrame", "Ends")
+    cells["I2"] = translate("MaxProFrame", "Drill/Cutout")
+    cells["J2"] = translate("MaxProFrame", "Quantity")
+    cells["K2"] = translate("MaxProFrame", "Material")
+    cells["L2"] = translate("MaxProFrame", "ApproxWeight")
+    cells["M2"] = translate("MaxProFrame", "Price/U")
+    cells["N2"] = translate("MaxProFrame", "Name")
 
     row = 3
+    write_bends(cells, BOM_BENDS, 2, {row + i: prof.get("bends", "") for i, prof in enumerate(profiles_data)})
 
     for prof in profiles_data:
-        spreadsheet.set("A" + str(row), prof["parent"])
-        spreadsheet.set("B" + str(row), prof["ID"])
-        spreadsheet.set("C" + str(row), prof["family"])
-        spreadsheet.set("D" + str(row), prof["size_name"])
-        spreadsheet.set("E" + str(row), prof["length"])
-        spreadsheet.set("F" + str(row), "'" + localized(prof["cut_angle_1"]))
-        spreadsheet.set("G" + str(row), "'" + localized(prof["cut_angle_2"]))
-        spreadsheet.set("H" + str(row), "'" + prof["ends"])
-        spreadsheet.set("I" + str(row), "'" + str(prof["cutout"]))
-        spreadsheet.set("J" + str(row), str(prof["quantity"]))
-        spreadsheet.set("K" + str(row), prof["material"])
-        spreadsheet.set("L" + str(row), prof["approx_weight"])
-        spreadsheet.set("M" + str(row), prof["price"])
-        spreadsheet.set("N" + str(row), prof["label"])
+        cells["A" + str(row)] = prof["parent"]
+        cells["B" + str(row)] = prof["ID"]
+        cells["C" + str(row)] = prof["family"]
+        cells["D" + str(row)] = prof["size_name"]
+        cells["E" + str(row)] = prof["length"]
+        cells["F" + str(row)] = "'" + localized(prof["cut_angle_1"])
+        cells["G" + str(row)] = "'" + localized(prof["cut_angle_2"])
+        cells["H" + str(row)] = "'" + prof["ends"]
+        cells["I" + str(row)] = "'" + str(prof["cutout"])
+        cells["J" + str(row)] = str(prof["quantity"])
+        cells["K" + str(row)] = prof["material"]
+        cells["L" + str(row)] = prof["approx_weight"]
+        cells["M" + str(row)] = prof["price"]
+        cells["N" + str(row)] = prof["label"]
 
         row += 1
 
     if len(links_data) > 0:
         row += 1
-        spreadsheet.set("A" + str(row), translate("MaxProFrame", "Parts"))
+        cells["A" + str(row)] = translate("MaxProFrame", "Parts")
         row += 1
-        spreadsheet.set("A" + str(row), translate("MaxProFrame", "Parent"))
-        spreadsheet.set("B" + str(row), translate("MaxProFrame", "ID"))
-        spreadsheet.set("C" + str(row), translate("MaxProFrame", "Part/Type"))
-        spreadsheet.set("D" + str(row), translate("MaxProFrame", "Price/U"))
-        spreadsheet.set("E" + str(row), translate("MaxProFrame", "Quantity"))
-        spreadsheet.set("F" + str(row), translate("MaxProFrame", "Name"))
+        cells["A" + str(row)] = translate("MaxProFrame", "Parent")
+        cells["B" + str(row)] = translate("MaxProFrame", "ID")
+        cells["C" + str(row)] = translate("MaxProFrame", "Part/Type")
+        cells["D" + str(row)] = translate("MaxProFrame", "Price/U")
+        cells["E" + str(row)] = translate("MaxProFrame", "Quantity")
+        cells["F" + str(row)] = translate("MaxProFrame", "Name")
         row += 1
 
         for lnk in links_data:
-            spreadsheet.set("A" + str(row), lnk["parent"])
+            cells["A" + str(row)] = lnk["parent"]
             # A Part or PartDesign object has no ID.
-            spreadsheet.set("B" + str(row), lnk.get("ID", ""))
-            spreadsheet.set("C" + str(row), lnk["part"])
-            spreadsheet.set("D" + str(row), str(lnk["price"]))
-            spreadsheet.set("E" + str(row), str(lnk["quantity"]))
-            spreadsheet.set("F" + str(row), lnk["label"])
+            cells["B" + str(row)] = lnk.get("ID", "")
+            cells["C" + str(row)] = lnk["part"]
+            cells["D" + str(row)] = str(lnk["price"])
+            cells["E" + str(row)] = str(lnk["quantity"])
+            cells["F" + str(row)] = lnk["label"]
 
             row += 1
 
-    write_legend(spreadsheet, row + 2)
+    write_legend(cells, row + 2, any(prof.get("bends") for prof in profiles_data))
+    return write_list(spreadsheet, cells, bom_name)
 
 
 def decimal_text(value):
@@ -340,16 +525,24 @@ def larger_angle_first(prof):
     return tuple(sorted((prof["cut_angle_1"], prof["cut_angle_2"]), key=key))
 
 
-def group_stock_parts(stock):
-    """(piece, quantity) of each set of identical pieces (ID, length, angles, ends) of ``stock``, first seen first.
+def cuts_key(prof, bends):
+    """What tells ``prof`` from the pieces of its ID in the cut list, with ``bends`` the ``bend_keys`` of all: length,
+    bends, angles and ends."""
+    first, number = bends[id(prof)]
+    return first["length"], number, *larger_angle_first(first), first["ends"]
 
-    A piece turned end for end is the same piece: angles are compared larger first.
+
+def group_stock_parts(stock, bends):
+    """(piece, quantity) of each set of identical pieces (ID, length, angles, ends, bends) of ``stock``.
+
+    First seen first. A piece turned end for end is the same piece: angles are compared larger first.
+    ``bends``: the ``bend_keys`` of its pieces.
     A piece without ID keeps its own row: nothing tells it is the same piece as another of its length and angles.
     """
     groups = {}
     for index, cut_part in enumerate(stock.parts):
         prof = cut_part.obj
-        key = (prof["ID"] or index, prof["length"], *larger_angle_first(prof), prof["ends"])
+        key = (prof["ID"] or index, *cuts_key(prof, bends))
         groups.setdefault(key, [prof, 0])[1] += 1
     return [tuple(group) for group in groups.values()]
 
@@ -357,40 +550,57 @@ def group_stock_parts(stock):
 def identical_bars(stocks):
     """(bar indexes, grouped pieces) of each cutting plan of ``stocks``, first seen first.
 
-    Bars whose grouped pieces (ID, length, angles, ends, quantity) are the same, in any order, share one plan.
+    Bars whose grouped pieces (ID, length, angles, ends, bends, quantity) are the same, in any order, share one plan.
     """
+    bends = bend_keys([part.obj for stock in stocks for part in stock.parts])
     plans = {}
     for index, stock in enumerate(stocks):
-        parts = group_stock_parts(stock)
-        rows = [(prof["ID"], prof["length"], *larger_angle_first(prof), prof["ends"], qty) for prof, qty in parts]
+        parts = group_stock_parts(stock, bends)
+        rows = [(prof["ID"], *cuts_key(prof, bends), qty) for prof, qty in parts]
         plans.setdefault(tuple(sorted(rows)), ([], parts))[0].append(index)
     return list(plans.values())
 
 
-def write_legend(spreadsheet, row):
-    """The Legend title at ``row``, then one row per mark."""
-    spreadsheet.set("A" + str(row), translate("MaxProFrame", "Legend"))
-    for offset, (mark, text) in enumerate(LEGEND, start=1):
-        spreadsheet.set("A" + str(row + offset), "'" + mark)
-        spreadsheet.set("B" + str(row + offset), translate("MaxProFrame", text))
+def write_legend(cells, row, bent):
+    """Add to ``cells`` the Legend title at ``row``, then one row per mark; that of the bends when there are ``bent``
+    pieces."""
+    cells["A" + str(row)] = translate("MaxProFrame", "Legend")
+    for offset, (mark, text) in enumerate((*LEGEND, BENDS_LEGEND) if bent else LEGEND, start=1):
+        cells["A" + str(row + offset)] = "'" + mark
+        cells["B" + str(row + offset)] = translate("MaxProFrame", text)
 
 
-def make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None):
-    doc = FreeCAD.ActiveDocument
+def make_cut_list(
+    sorted_stocks: "dict[str, list]",
+    cutlist_name: str = "CutList",
+    spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
+    *,
+    doc: "FreeCAD.Document | None" = None,
+) -> "FreeCAD.DocumentObject":
+    """Write the cutting plan ``sorted_stocks`` ({"<material>_<family>_<size>": bars of ``best_fit_decreasing``}).
+
+    Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has. Without it, or when that
+    could lose something of the user (``write_list``), into a new sheet named ``cutlist_name`` in ``doc`` (by default
+    the active document). Lengths are in mm, angles in degrees. Returns the sheet written. No transaction, no recompute.
+    """
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
 
     if spreadsheet is None:
         spreadsheet = doc.addObject("Spreadsheet::Sheet", cutlist_name)
+    else:
+        spreadsheet = resolve_object(spreadsheet, doc)
 
-    spreadsheet.set("A1", translate("MaxProFrame", "Material"))
-    spreadsheet.set("B1", translate("MaxProFrame", "Stock"))
-    spreadsheet.set("C1", translate("MaxProFrame", "CutPart ID"))
-    spreadsheet.set("D1", translate("MaxProFrame", "Length"))
-    spreadsheet.set("E1", translate("MaxProFrame", "CutAngle1"))
-    spreadsheet.set("F1", translate("MaxProFrame", "CutAngle2"))
-    spreadsheet.set("G1", translate("MaxProFrame", "Ends"))
-    spreadsheet.set("H1", translate("MaxProFrame", "Quantity"))
+    cells = {"A1": translate("MaxProFrame", "Material")}
+    cells["B1"] = translate("MaxProFrame", "Stock")
+    cells["C1"] = translate("MaxProFrame", "CutPart ID")
+    cells["D1"] = translate("MaxProFrame", "Length")
+    cells["E1"] = translate("MaxProFrame", "CutAngle1")
+    cells["F1"] = translate("MaxProFrame", "CutAngle2")
+    cells["G1"] = translate("MaxProFrame", "Ends")
+    cells["H1"] = translate("MaxProFrame", "Quantity")
 
     row = 2
+    bends = {}
 
     for material, stocks in sorted_stocks.items():
         # Bars cut alike take one block, its title with the number of bars, Stock with their indexes.
@@ -401,34 +611,130 @@ def make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None):
             )
             if len(bars) > 1:
                 title += " " + translate("MaxProFrame", "×{} bars").format(len(bars))
-            spreadsheet.set("A" + str(row), title)
+            cells["A" + str(row)] = title
 
             for prof, quantity in parts:
                 cut_angle_1, cut_angle_2 = larger_angle_first(prof)
-                spreadsheet.set("B" + str(row), ", ".join(map(str, bars)))
-                spreadsheet.set("C" + str(row), prof["ID"])
-                spreadsheet.set("D" + str(row), str(prof["length"]))
-                spreadsheet.set("E" + str(row), "'" + localized(cut_angle_1))
-                spreadsheet.set("F" + str(row), "'" + localized(cut_angle_2))
-                spreadsheet.set("G" + str(row), "'" + prof["ends"])
-                spreadsheet.set("H" + str(row), str(quantity))
+                cells["B" + str(row)] = ", ".join(map(str, bars))
+                cells["C" + str(row)] = prof["ID"]
+                cells["D" + str(row)] = str(prof["length"])
+                cells["E" + str(row)] = "'" + localized(cut_angle_1)
+                cells["F" + str(row)] = "'" + localized(cut_angle_2)
+                cells["G" + str(row)] = "'" + prof["ends"]
+                cells["H" + str(row)] = str(quantity)
+                bends[row] = prof.get("bends", "")
 
                 row += 1
 
         row += 1
 
     row += 1
-    spreadsheet.set("A" + str(row), translate("MaxProFrame", "Stock statistics"))
-    spreadsheet.set("B" + str(row), translate("MaxProFrame", "Length Used"))
-    spreadsheet.set("C" + str(row), translate("MaxProFrame", "Stock Used"))
-    spreadsheet.set("D" + str(row), translate("MaxProFrame", "Stock Count"))
+    cells["A" + str(row)] = translate("MaxProFrame", "Stock statistics")
+    cells["B" + str(row)] = translate("MaxProFrame", "Length Used")
+    cells["C" + str(row)] = translate("MaxProFrame", "Stock Used")
+    cells["D" + str(row)] = translate("MaxProFrame", "Stock Count")
     row += 1
     for stocks in sorted_stocks:
-        spreadsheet.set("A" + str(row), stocks)
-        spreadsheet.set("B" + str(row), f"{sum([s.used for s in sorted_stocks[stocks]])}")
-        spreadsheet.set("C" + str(row), f"{sum([s.length for s in sorted_stocks[stocks]])}")
-        spreadsheet.set("D" + str(row), f"{len(sorted_stocks[stocks])}")
+        cells["A" + str(row)] = stocks
+        cells["B" + str(row)] = f"{sum([s.used for s in sorted_stocks[stocks]])}"
+        cells["C" + str(row)] = f"{sum([s.length for s in sorted_stocks[stocks]])}"
+        cells["D" + str(row)] = f"{len(sorted_stocks[stocks])}"
 
         row += 1
 
-    write_legend(spreadsheet, row + 1)
+    write_bends(cells, CUT_LIST_BENDS, 1, bends)
+    write_legend(cells, row + 1, any(bends.values()))
+    return write_list(spreadsheet, cells, cutlist_name)
+
+
+def is_bom_source(obj):
+    """Whether a BOM lists ``obj``: a piece or a link, or a group, Part or fusion holding them."""
+    return (
+        is_fusion(obj)
+        or is_part(obj)
+        or is_group(obj)
+        or is_profile(obj)
+        or is_trimmedbody(obj)
+        or is_extrudedcutout(obj)
+        or is_foldedbar(obj)
+        or is_link(obj)
+        or is_lost_link(obj)
+    )
+
+
+def make_bom_from_objects(
+    objects: "list[FreeCAD.DocumentObject | str]",
+    *,
+    name: "str | None" = None,
+    full_parent_path: bool = False,
+    include_links: bool = False,
+    group: bool = False,
+    cut_list: bool = False,
+    stock_length: float = 6000.0,
+    kerf: float = 1.0,
+    bom_spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
+    cutlist_spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
+    doc: "FreeCAD.Document | None" = None,
+) -> "tuple[FreeCAD.DocumentObject, FreeCAD.DocumentObject | None]":
+    """The BOM of ``objects``, and their cut list when ``cut_list``, as the Create BOM command makes them.
+
+    ``objects``: pieces (profiles, trims, cutouts, Folded Bars), links, and groups, Parts or fusions holding them;
+    each an object or its Name in ``doc`` (by default the active document). ``name``: the BOM sheet name, by default
+    "<label>_BOM" for one object, else "BOM"; the cut list is "<name>_CutList". ``full_parent_path``: the Parent
+    column names every level. ``include_links``: list the links too. ``group``: one row per identical piece or link.
+    ``stock_length`` and ``kerf`` (mm): the bars the cut list fits pieces in, and the saw cut. ``bom_spreadsheet`` and
+    ``cutlist_spreadsheet``: existing sheets (or their Names) whose list is replaced, instead of new ones.
+    A sheet where that could lose something of the user is left as it is, and its list goes to a new one with a
+    warning in the Report view (``write_list``).
+
+    Returns the sheets written (BOM, cut list or None). ValueError, before anything is written, for a Name in no object,
+    an object a BOM cannot list, or one sheet given for both lists. No transaction, no recompute.
+    """
+    doc = doc if doc is not None else FreeCAD.ActiveDocument
+    objects = [resolve_object(obj, doc) for obj in objects]
+    wrong = [obj.Name for obj in objects if not is_bom_source(obj)]
+    if wrong:
+        raise ValueError(
+            "Not a piece, group, Part or fusion: {}. A BOM lists profiles, trims, cutouts, Folded Bars and links, "
+            "alone or in groups, Parts or fusions.".format(", ".join(wrong))
+        )
+    if bom_spreadsheet is not None:
+        bom_spreadsheet = resolve_object(bom_spreadsheet, doc)
+    if cutlist_spreadsheet is not None:
+        cutlist_spreadsheet = resolve_object(cutlist_spreadsheet, doc)
+    if cut_list and bom_spreadsheet is not None and bom_spreadsheet == cutlist_spreadsheet:
+        raise ValueError(
+            f"The sheet '{bom_spreadsheet.Name}' is given for both lists: the cut list would replace the BOM. "
+            "Give each its own sheet."
+        )
+    if not name:
+        name = f"{objects[0].Label}_BOM" if len(objects) == 1 else "BOM"
+
+    profiles_data = []
+    links_data = []
+    for obj in objects:
+        traverse_assembly(profiles_data, links_data, obj, full_parent_path=full_parent_path)
+
+    if group:
+        bom_data = group_profiles(profiles_data)
+        links_data = group_links(links_data)
+    else:
+        bom_data = profiles_data
+
+    if not include_links:
+        links_data = []
+
+    bom = make_bom(bom_data, links_data, bom_name=name, spreadsheet=bom_spreadsheet, doc=doc)
+    if not cut_list:
+        return bom, None
+
+    grouped_profiles = defaultdict(list)
+    for p in profiles_data:
+        grouped_profiles[(p["family"], p["material"], p["size_name"])].append(p)
+
+    sorted_stocks = {}
+    for k, members in grouped_profiles.items():
+        parts = [CutPart(p["label"], float(p["length"]), kerf, p) for p in members]
+        sorted_stocks[f"{k[1]}_{k[0]}_{k[2]}"] = best_fit_decreasing(stock_length, parts)
+
+    return bom, make_cut_list(sorted_stocks, cutlist_name=name + "_CutList", spreadsheet=cutlist_spreadsheet, doc=doc)

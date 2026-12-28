@@ -112,6 +112,24 @@
     <message><source>%s edges selected</source><translation>%s aristas seleccionadas</translation></message>
     <message><source>Select edges or a whole object to use its edges, or enter a positive length.</source><translation>Seleccioná aristas o un objeto completo para usar sus aristas, o ingresá una longitud positiva.</translation></message>
     <message><source>Ignored %s: select a sketch, wire or specific edges.</source><translation>Se ignoró %s: seleccioná un croquis, un alambre o aristas específicas.</translation></message>
+    <message><source>Curved edges are skipped: %s</source><translation>Se omiten las aristas curvas: %s</translation></message>
+    <message><source>Curved path</source><translation>Trayectoria curva</translation></message>
+    <message><source>One bent piece</source><translation>Una pieza curvada</translation></message>
+    <message><source>One piece per edge</source><translation>Una pieza por arista</translation></message>
+    <message><source>Straight edges and arcs joined tangent: bend them from one tube, or make one piece per edge and weld them.</source><translation>Aristas rectas y arcos unidos en tangencia: curvalas de un solo tubo, o hacé una pieza por arista y soldalas.</translation></message>
+    <message><source>Editing %s pieces</source><translation>Editando %s piezas</translation></message>
+    <message><source>Remove piece</source><translation>Quitar pieza</translation></message>
+    <message><source>Split into separate pieces at sharp corners: %s</source><translation>Se separó en piezas distintas en las esquinas vivas: %s</translation></message>
+    <message><source>Split into separate pieces where more than one edge continues the path: %s</source><translation>Se separó en piezas distintas donde más de una arista continúa la trayectoria: %s</translation></message>
+    <message><source>Separate pieces where edges nearly meet or are nearly tangent: %s</source><translation>Piezas separadas donde las aristas casi se tocan o son casi tangentes: %s</translation></message>
+    <message><source>{}: its end {} finishes in a bend: an end is cut on a straight run only, add one there</source><translation>{}: su extremo {} termina en una curva: un extremo se corta solo en un tramo recto, agregale uno ahí</translation></message>
+    <message><source>{}: its path is closed: its two ends meet at one joint, where no cut can be made</source><translation>{}: su recorrido es cerrado: sus dos extremos se unen en una junta, donde no se puede hacer un corte</translation></message>
+    <message><source>{}: the cut at end {} goes {} mm into the piece, which has {} mm of straight there: an end is cut on a straight run only, make it longer</source><translation>{}: el corte del extremo {} entra {} mm en la pieza, que ahí tiene {} mm rectos: un extremo se corta solo en un tramo recto, alargalo</translation></message>
+    <message><source>{}: the cut at end {} does not reach its target: {}, made before it, left that end shorter: change or delete it</source><translation>{}: el corte del extremo {} no llega a su destino: {}, hecho antes, dejó ese extremo más corto: cambialo o borralo</translation></message>
+    <message><source>{} is a bent piece: this tool does not follow its bends yet.</source><translation>{} es una pieza curvada: esta herramienta todavía no sigue sus curvas.</translation></message>
+    <message><source>{name}: the section reaches the axis of the bend at {edge}: the radius is {radius} mm and the section reaches just as far toward the center. Make the radius larger or move the section away from the center.</source><translation>{name}: la sección alcanza el eje de la curva en {edge}: el radio es {radius} mm y el perfil llega justo hasta el centro. Agrandá el radio o corré el perfil hacia afuera.</translation></message>
+    <message><source>{name}: the section reaches the axis of the bend at {edge}: the radius is {radius} mm and the section reaches {reach} mm toward the center. Make the radius larger or move the section away from the center.</source><translation>{name}: la sección alcanza el eje de la curva en {edge}: el radio es {radius} mm y el perfil llega a {reach} mm hacia el centro. Agrandá el radio o corré el perfil hacia afuera.</translation></message>
+    <message><source>{} more in error</source><translation>{} más con error</translation></message>
     <message><source>Pending changes</source><translation>Cambios pendientes</translation></message>
     <message><source>Preview updated</source><translation>Previsualización actualizada</translation></message>
     <message><source>Apply: update preview. OK: confirm. Cancel: discard.</source><translation>Aplicar: actualizar la previsualización. OK: confirmar. Cancelar: descartar.</translation></message>
@@ -694,10 +712,6 @@ Material: %s (%s g/cm³)</translation>
         <translation>Peso calculado: %s kg/m (%s)</translation>
     </message>
     <message>
-        <source>Could not calculate weight: %s</source>
-        <translation>No se pudo calcular el peso: %s</translation>
-    </message>
-    <message>
         <source>Error calculating weight: %s</source>
         <translation>Error al calcular peso: %s</translation>
     </message>
@@ -712,10 +726,6 @@ Material: %s (%s g/cm³)</translation>
     <message>
         <source>Duplicate size codes found: %s. Each size must have a unique code.</source>
         <translation>Códigos de medida duplicados encontrados: %s. Cada medida debe tener un código único.</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation>Error</translation>
     </message>
     <message>
         <source>Warning</source>
@@ -744,10 +754,6 @@ Material: %s (%s g/cm³)</translation>
     <message>
         <source>Folder libraries require an empty folder on disk. Existing legacy data is not automatically moved.</source>
         <translation>Las bibliotecas en carpeta requieren una carpeta vacía en disco. Los datos existentes no se trasladan automáticamente.</translation>
-    </message>
-    <message>
-        <source>Failed to load libraries: %s</source>
-        <translation>No se pudieron cargar las bibliotecas: %s</translation>
     </message>
     <message>
         <source>Error loading libraries: %s</source>
@@ -868,10 +874,6 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message>
         <source>Selected row does not have a linked section geometry asset.</source>
         <translation>La fila seleccionada no tiene un archivo de geometría de sección vinculado.</translation>
-    </message>
-    <message>
-        <source>Security Warning</source>
-        <translation>Advertencia de seguridad</translation>
     </message>
     <message>
         <source>Invalid asset path: %s</source>
@@ -1179,6 +1181,8 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>{} cannot be cut at its folded corner with {}.</source><translation>{} no se puede cortar en su esquina plegada con {}.</translation></message>
     <message><source>Extend / Cut: the target face {} of {} is not planar.</source><translation>Extender / cortar: la cara destino {} de {} no es plana.</translation></message>
     <message><source>Extend / Cut: the target plane is parallel to the profile axis.</source><translation>Extender / cortar: el plano destino es paralelo al eje del perfil.</translation></message>
+    <message><source>{}: its path was bent and now is straight, or the other way round: edit this cut, check the side it keeps and press OK, or change it with Flip side</source><translation>{}: su recorrido era curvo y ahora es recto, o al revés: editá este corte, revisá el lado que conserva y tocá OK, o cambialo con Invertir lado</translation></message>
+    <message><source>{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side.</source><translation>{}: no está claro qué lado conservar: este corte lo dejaría atravesando {}. Elegí el lado con Invertir lado.</translation></message>
     <message><source>Extend / Cut: the profile axis crosses no face of {}.</source><translation>Extender / cortar: el eje del perfil no atraviesa ninguna cara de {}.</translation></message>
     <message><source>Notch: the gap of {} mm cannot be applied to {}. {}</source><translation>Encastrar: la separación de {} mm no se puede aplicar a {}. {}</translation></message>
     <message><source>{}: its CustomProfile link could not be turned into a global one.
@@ -1243,6 +1247,31 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Drill Hole: the face is square to the profile axis.</source><translation>Agujero: la cara es perpendicular al eje del perfil.</translation></message>
     <message><source>Drill Hole: {} of {} is not planar.</source><translation>Agujero: {} de {} no es plana.</translation></message>
     <message><source>Drill Hole: no face to drill.</source><translation>Agujero: no hay ninguna cara para agujerear.</translation></message>
+    <message><source>The face {} of {} is curved: on a bent piece, holes and cutouts go on the flat sides only.</source><translation>La cara {} de {} es curva: en una pieza curvada los agujeros y los calados van solo en los costados planos.</translation></message>
+    <message><source>The face {} of {} goes across the bent piece, as its ends do: holes and cutouts go on the flat sides only.</source><translation>La cara {} de {} cruza la pieza curvada, como sus extremos: los agujeros y los calados van solo en los costados planos.</translation></message>
+    <message><source>{} is in error.</source><translation>{} tiene un error.</translation></message>
+    <message><source>Cutout / Hole: the sketch is not parallel to the face {} of {}, as it must be on a bent piece.</source><translation>Calado: el croquis no es paralelo a la cara {} de {}, como debe serlo en una pieza curvada.</translation></message>
+    <message><source>Cutout / Hole: the pattern has no direction: its face does not go along the straight or bend.</source><translation>Calado: el patrón no tiene dirección: su cara no sigue el tramo recto o la curva.</translation></message>
+    <message><source>Cutout / Hole: a cutout is past the end of its straight or bend: check the counts and pitches.</source><translation>Calado: un calado queda pasado el final de su tramo recto o de su curva: revisá las cantidades y los pasos.</translation></message>
+    <message><source>Cutout / Hole: the path of {} has other straights and bends now. Double-click the cutout, check where it is and press OK.</source><translation>Calado: el recorrido de {} tiene ahora otros tramos rectos y curvas. Hacé doble clic en el calado, revisá dónde está y presioná Aceptar.</translation></message>
+    <message><source>Cutout / Hole: the sketch cuts nothing of {}: check where it is.</source><translation>Calado: el croquis no corta nada de {}: revisá dónde está.</translation></message>
+    <message><source>Set when the sketch, or some cutouts of the pattern, cut nothing of the piece</source><translation>Se completa cuando el croquis, o algunos calados del patrón, no cortan nada de la pieza</translation></message>
+    <message><source>Cutout / Hole: none of the {} cutouts cuts anything of {}: check the sketch and the pattern.</source><translation>Calado: ninguno de los {} calados corta algo de {}: revisá el croquis y el patrón.</translation></message>
+    <message><source>Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm.</source><translation>Calados que no cortan nada de {}: {} de {}. A lo largo del perfil desde el croquis: {} mm.</translation></message>
+    <message><source>Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm, and {} more.</source><translation>Calados que no cortan nada de {}: {} de {}. A lo largo del perfil desde el croquis: {} mm, y {} más.</translation></message>
+    <message><source>Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.</source><translation>Calado: ahora está en otro lado de {}. Hacé doble clic en el calado, revisá dónde está y presioná Aceptar.</translation></message>
+    <message><source>Cutout / Hole: the section of {} was moved on its path. Double-click the cutout, check where it is and press OK.</source><translation>Calado: la sección de {} se movió sobre su recorrido. Hacé doble clic en el calado, revisá dónde está y presioná Aceptar.</translation></message>
+    <message><source>Cutout / Hole: {} follows another path than the sketch of the cutout: attach the sketch again.</source><translation>Calado: {} sigue otro recorrido que el croquis del calado: volvé a adjuntar el croquis.</translation></message>
+    <message><source>Drill Hole: there is nothing of {} to drill there: check the offsets, the face and the vertex.</source><translation>Agujero: ahí no hay nada de {} para agujerear: revisá las distancias, la cara y el vértice.</translation></message>
+    <message><source>Drill Hole: none of the {} holes drills anything of {}: check the offsets and the pattern.</source><translation>Agujero: ninguno de los {} agujeros corta algo de {}: revisá las distancias y el patrón.</translation></message>
+    <message><source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm.</source><translation>Agujeros que no cortan nada de {}: {} de {}. A lo largo y a lo ancho desde el punto: {} mm.</translation></message>
+    <message><source>Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.</source><translation>Agujeros que no cortan nada de {}: {} de {}. A lo largo y a lo ancho desde el punto: {} mm, y {} más.</translation></message>
+    <message><source>Cutout / Hole: the pattern goes along one straight or bend, and the sketch has shapes in more than one: use a cutout for each.</source><translation>Calado: el patrón sigue un solo tramo recto o una sola curva, y el croquis tiene figuras en más de uno: usá un calado para cada uno.</translation></message>
+    <message><source>Drill Hole: the path of {} has other straights and bends now. Pick the face and the vertex of the hole again.</source><translation>Agujero: el recorrido de {} tiene ahora otros tramos rectos y curvas. Elegí de nuevo la cara y el vértice del agujero.</translation></message>
+    <message><source>Straights and bends of the bent piece when this was placed on it, from its end A</source><translation>Tramos rectos y curvas de la pieza curvada cuando esto se ubicó en ella, desde su extremo A</translation></message>
+    <message><source>Drill Hole: a hole is past the end of its straight or bend: check the offsets and the pattern.</source><translation>Agujero: un agujero queda pasado el final de su tramo recto o de su curva: revisá las distancias y el patrón.</translation></message>
+    <message><source>Drill Hole: the straight or bend the hole was on is gone. Pick its face and its vertex again.</source><translation>Agujero: el tramo recto o la curva donde estaba el agujero ya no existe. Elegí de nuevo la cara y el vértice.</translation></message>
+    <message><source>Straight or bend of the bent piece the reference is on, from 0 at its end A</source><translation>Tramo recto o curva de la pieza curvada donde está la referencia, desde 0 en su extremo A</translation></message>
     <message><source>The reference vertex changed: check the hole.</source><translation>La referencia cambió, revisá el agujero.</translation></message>
     <message><source>Vertex of the face the hole is placed from</source><translation>Vértice de la cara a partir del cual se ubica el agujero</translation></message>
     <message><source>Distance from the picked point to the pattern origin (the hole at the point), along the profile</source><translation>Distancia del punto elegido al origen del patrón (el agujero del punto), a lo largo del perfil</translation></message>
@@ -1255,7 +1284,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Reference vertex position, local to the profile</source><translation>Posición del vértice de referencia, local al perfil</translation></message>
     <message><source>Reference face normal, local to the profile</source><translation>Normal de la cara de referencia, local al perfil</translation></message>
     <message><source>Face and vertex the reference was taken from</source><translation>Cara y vértice de los que se tomó la referencia</translation></message>
-    <message><source>Set when the reference vertex is gone and the hole kept its place</source><translation>Se completa cuando el vértice de referencia ya no está y el agujero conservó su posición</translation></message>
+    <message><source>Set when the reference vertex is gone and the hole kept its place, or some of its holes drill nothing</source><translation>Se completa cuando el vértice de referencia ya no existe y el agujero conservó su lugar, o cuando algunos de sus agujeros no cortan nada</translation></message>
     <message><source>Pattern</source><translation>Patrón</translation></message>
     <message><source>Hole at the point</source><translation>Agujero en el punto</translation></message>
     <message><source>Along ← backward</source><translation>Longitudinal ← atrás</translation></message>
@@ -1333,6 +1362,11 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Yes</source><translation>Sí</translation></message>
     <message><source>Legend</source><translation>Leyenda</translation></message>
     <message><source>Stock</source><translation>Barra</translation></message>
+    <message><source>{} was kept as it is: {}. The new list is in {}.</source><translation>{} se dejó como está: {}. La lista nueva está en {}.</translation></message>
+    <message><source>it has cells and no record of a list made by MaxProFrame</source><translation>tiene celdas y ningún registro de una lista hecha por MaxProFrame</translation></message>
+    <message><source>cell {} of its list was changed</source><translation>se cambió la celda {} de su lista</translation></message>
+    <message><source>cell {} is merged or bound to other cells</source><translation>la celda {} está combinada o vinculada con otras</translation></message>
+    <message><source>you wrote in cell {}, which the new list needs</source><translation>escribiste en la celda {}, que la lista nueva necesita</translation></message>
     <message><source>CutPart ID</source><translation>ID de pieza</translation></message>
     <message><source>{} / used = {}, left = {}</source><translation>{} / usado = {}, sobrante = {}</translation></message>
     <message><source>×{} bars</source><translation>×{} barras</translation></message>
@@ -1349,6 +1383,20 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Perfect Cut, you have to notch it !</source><translation>Corte perfecto: ¡hay que encastrarlo!</translation></message>
     <message><source>Angles 1 and 2 are rotated 90° along the edge (end that is not one flat cut)</source><translation>Los ángulos 1 y 2 están girados 90° a lo largo de la arista (extremo que no es un único corte plano)</translation></message>
     <message><source>Can't compute the angle, do it yourself !</source><translation>No se puede calcular el ángulo: ¡calculalo a mano!</translation></message>
+    <message><source>Bends</source><translation>Curvas</translation></message>
+    <message><source>Bends: radius on the neutral axis (mm) and angle of each bend, from one end to the other</source><translation>Curvas: radio sobre el eje neutro (mm) y ángulo de cada curva, de un extremo al otro</translation></message>
+    <message><source>{}: what this link shows was deleted, or its file was not found.
+</source><translation>{}: lo que muestra este enlace se borró, o no se encontró su archivo.
+</translation></message>
+    <message><source>{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.
+</source><translation>{}: esta pieza está en error ({}): su longitud, sus cortes y sus curvas acá son los de su último recálculo válido, o 0.
+</translation></message>
+    <message>
+        <source>{}: what its holes and cutouts take off could not be measured ({}): it was not compared with the other pieces, and has an ID of its own.
+</source>
+        <translation>{}: no se pudo medir lo que quitan sus agujeros y calados ({}): no se comparó con las demás piezas y tiene un ID propio.
+</translation>
+    </message>
     <message><source>Create BOM</source><translation>Crear lista de materiales</translation></message>
     <message><source>BOM</source><translation>Lista de materiales</translation></message>
     <message><source>BOM Name</source><translation>Nombre de la lista de materiales</translation></message>
@@ -1368,6 +1416,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Profile Pattern: the limits must be planar faces.</source><translation>Patrón de perfiles: los límites tienen que ser caras planas.</translation></message>
     <message><source>Between faces moves the piece by the offsets of its profile, and {} has no path edge to offset from. Use Count and pitch.</source><translation>Entre caras mueve la pieza con los desplazamientos de su perfil, y {} no tiene arista de trayectoria desde donde desplazarla. Usá Cantidad y paso.</translation></message>
     <message><source>Between faces moves the piece by the offsets of its profile, across the piece: click an edge across it, not along it, or use Count and pitch.</source><translation>Entre caras mueve la pieza con los desplazamientos de su perfil, a lo ancho de la pieza: hacé clic en una arista que la cruce, no en una a lo largo, o usá Cantidad y paso.</translation></message>
+    <message><source>Between faces moves the piece by the offsets of its profile, and in the plane of its bend they would bend {} to another radius: click an edge along the axis of the bend, or use Count and pitch.</source><translation>Entre caras mueve la pieza con los desplazamientos de su perfil, y en el plano de su curva cambiarían el radio de {}: hacé clic en una arista a lo largo del eje de la curva, o usá Cantidad y paso.</translation></message>
     <message><source>Between faces moves the piece by the offsets of its profile, and an expression sets {} of {}.</source><translation>Entre caras mueve la pieza con los desplazamientos de su perfil, y una expresión fija {} de {}.</translation></message>
     <message><source>Profile Pattern: {} pieces of {} mm do not fit between the faces ({} mm).</source><translation>Patrón de perfiles: {} piezas de {} mm no entran entre las caras ({} mm).</translation></message>
     <message><source>Profile Pattern: a piece and a direction edge are needed.</source><translation>Patrón de perfiles: hacen falta una pieza y una arista de dirección.</translation></message>
@@ -1563,11 +1612,6 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Click a section bounding-box anchor to align profile (or use arrow keys).</source><translation>Hacé clic en un anclaje del rectángulo envolvente de la sección para alinear el perfil (o usá las flechas).</translation></message>
     <message><source>End of the face along the profile the reference vertex was on: 1, -1 or 0</source><translation>Extremo de la cara, a lo largo del perfil, en el que estaba el vértice de referencia: 1, -1 o 0</translation></message>
     <message><source>Failed to create profile</source><translation>No se pudo crear el perfil</translation></message>
-    <message><source>Not Accepting CreateProfile
-Select Edges or set Length
-</source><translation>Crear perfil no aceptado
-Seleccione aristas o defina la longitud
-</translation></message>
     <message><source>Offset</source><translation>Desplazamiento</translation></message>
     <message><source>Opening CreateBOM
 </source><translation>Abriendo Crear lista de materiales
@@ -1576,9 +1620,6 @@ Seleccione aristas o defina la longitud
 </source><translation>Crear lista de materiales cancelado
 </translation></message>
     <message><source>Section alignment</source><translation>Alineación de la sección</translation></message>
-    <message><source>Select Edges or set Length to create a profile
-</source><translation>Seleccione aristas o defina la longitud para crear un perfil
-</translation></message>
     <message><source>Where the anchor put the section when the reference was taken, local to the profile</source><translation>Dónde ubicaba el anclaje a la sección al tomar la referencia, local al perfil</translation></message>
     <message><source>{}: no trimming face cuts the profile, it is left uncut.
 </source><translation>{}: ninguna cara de recorte corta el perfil, queda sin cortar.

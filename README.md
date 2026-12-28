@@ -32,6 +32,7 @@ Made for metal workshops, makers and engineers who build in steel tube, aluminiu
 - **Catalogs**: HEA, HEB, HEM, IPE, IPN, UPN, UPE, channels, lipped C, angles, square, rectangular and round tubes, bars and flats, T-Slot and V-Slot aluminium extrusions, and wood sections.
 - **Custom sections**: capture any closed Sketcher section or import a DXF, with the weight calculated from its area and the material density.
 - **Profile Library Manager**: create, duplicate, share (ZIP or shared folder) and edit libraries, with section cards and a built-in English and Spanish guide.
+- **Bent pieces**: a profile follows the arcs of the sketch. Lines and arcs become one tube to bend, or one piece per edge to weld, with miters, bevels and Extend / Cut at the straight ends, holes and cutouts on the flat faces, and the cut length and bends in the cut list. See the [bent pieces tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#bent-pieces).
 - **Placement**: nine alignment anchors, rotation, mirrors and X/Y offsets per edge, with a live preview.
 
 ### Joints and machining
@@ -58,6 +59,10 @@ See the [folded miters tutorial](https://github.com/sclMAX/MaxProFrame/blob/main
 - **Export all TechDraw pages as PDF** in one click.
 
 ## Screenshots
+
+**Bent piece**: the same path as one tube to bend, and as one piece per edge to weld.
+
+![A U-shaped square tube with two rounded corners, as one bent piece and as three straight tubes and two bends](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/bent-piece.png)
 
 **Folded Bar**: a whole frame from one tube, folded at its corners, and the straight bar it unfolds to for the tube laser.
 
@@ -151,6 +156,8 @@ The Addon Manager shows an update when a new version is published. Each version 
 
 The [tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md) walks through a complete frame step by step, and the [profile task panel reference](https://github.com/sclMAX/MaxProFrame/blob/main/docs/commands.md) explains alignment, offsets and per-edge settings.
 
+To build frames from a Python script or an AI agent, without the GUI, see the [scripting guide](https://github.com/sclMAX/MaxProFrame/blob/main/docs/scripting.md).
+
 ### Keyboard shortcuts
 
 Every shortcut is **M** followed by one letter: press M, release it, then press the letter.
@@ -187,7 +194,7 @@ To translate, open the catalog of your language in `freecad/maxproframe/resource
 
 | Platform | Status |
 |---|---|
-| Linux | Every change runs the full native test suite on the official FreeCAD 1.1.4 AppImage and on a pinned FreeCAD weekly build. |
+| Linux | Every change runs the full native test suite on the official FreeCAD 1.1.4 and 26.3 AppImages and on a pinned FreeCAD weekly build. |
 | Windows | Every commit on `main` runs the suite on the official FreeCAD 1.1.4 build; the results are informative while the remaining Windows issues are fixed. |
 | macOS | Expected to work, not tested automatically yet. |
 

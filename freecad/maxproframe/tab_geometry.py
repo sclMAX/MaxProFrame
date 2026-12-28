@@ -40,6 +40,7 @@ from freecad.maxproframe.interlock_geometry import (
     SQUARE,
     TIP_STEP,
     InterlockError,
+    TabSettings,
     tabs_misfit,
 )
 
@@ -85,8 +86,11 @@ def check(settings, joint):
     _Layout(settings, joint).check()
 
 
-def make_tabs(settings, joint):
-    """The ``TabShapes`` of the tabs ``settings`` at ``joint``; raises InterlockError as ``check`` does."""
+def make_tabs(settings: TabSettings, joint: TJoint) -> TabShapes:
+    """The ``TabShapes`` of the tabs ``settings`` at ``joint``; raises InterlockError as ``check`` does.
+
+    Lengths in mm, in the coordinates of ``joint``. Pure geometry: it makes no document object.
+    """
     layout = _Layout(settings, joint)
     footprints = layout.check()
     return TabShapes([layout.tab(*bounds) for bounds in layout.bounds], [layout.slot(face) for face in footprints])

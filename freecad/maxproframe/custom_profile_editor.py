@@ -7,6 +7,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
 
+from freecad.maxproframe.error_messages import color_errors, tell
 from freecad.maxproframe.ff_tools import translate
 
 
@@ -37,6 +38,15 @@ class CustomProfileEditor(QtWidgets.QDialog):
         form.addRow(translate("MaxProFrame", "Description:"), self.description)
         form.addRow(translate("MaxProFrame", "Weight (kg/m):"), self.weight)
         layout.addLayout(form)
+        self.label_errors = QtWidgets.QLabel()
+        self.label_errors.setObjectName("label_errors")
+        self.label_errors.setTextFormat(QtCore.Qt.PlainText)
+        self.label_errors.setWordWrap(True)
+        self.label_errors.hide()
+        color_errors(self.label_errors)
+        for field in (self.code, self.description, self.weight):
+            field.textChanged.connect(self.label_errors.hide)
+        layout.addWidget(self.label_errors)
         self.btn_geometry = QtWidgets.QPushButton(translate("MaxProFrame", "Edit Section"))
         self.btn_geometry.setObjectName("edit_profile_section")
         self.btn_geometry.setEnabled(bool(self.library.get("is_folder") and props.get("asset_path")))
@@ -105,6 +115,7 @@ class CustomProfileEditor(QtWidgets.QDialog):
                 ) from None
 
     def start_geometry(self):
+        self.label_errors.hide()
         if not self._valid_target():
             return False
         table = self.manager.table_sizes
@@ -131,10 +142,11 @@ class CustomProfileEditor(QtWidgets.QDialog):
     def accept(self):
         if self._finishing:
             return
+        self.label_errors.hide()
         try:
             self._validate()
         except ValueError as error:
-            QtWidgets.QMessageBox.warning(self, translate("MaxProFrame", "Edit Profile"), str(error))
+            tell(str(error), self.label_errors)
             return
         if self._geometry:
             session = self.manager._active_edit_session

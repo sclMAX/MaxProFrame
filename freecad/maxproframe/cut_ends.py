@@ -10,8 +10,8 @@ import math
 import FreeCAD as App
 import Part
 
-from freecad.maxproframe._utils import is_profile, sets_its_length
-from freecad.maxproframe.populate_ids import profile_source
+from freecad.maxproframe._utils import is_profile, is_trimmedbody, piece_stack, sets_its_length
+from freecad.maxproframe.populate_ids import bent_cuts, bent_profile, profile_source
 from freecad.maxproframe.trimmed_profile import face_normal, in_frame_of
 
 ROUND_FAMILIES = ("Round Bar", "Pipe")
@@ -116,13 +116,29 @@ def cut_ends(obj):
     profile (not made from a profile, no solid, no section), keeps its CuttingAngleA/B and gets no Ends symbol. A
     crossbar with tabs (``is_tab_piece``) has the ends of the piece under its tabs: they are cut with its end, which is
     then not one flat cut; so has a tube with the fingers of an End Miter corner (``is_finger_piece``): the ends of its
-    End Miter.
+    End Miter. A bent piece has those of the straight bar it is bent from, cut with its bevels and trims before it is
+    bent: its section is carried along the bends, so both cuts are read in one frame. In error, it keeps its CuttingAngleA/B.
     """
+    bent = bent_profile(obj)
+    if bent is not None:
+        piece = next(filter(is_trimmedbody, piece_stack(obj)), bent)
+        gone = is_trimmedbody(piece) and not piece.TrimmingBoundary  # What it is trimmed to: it is in error.
+        try:
+            # In error, its cuts may be those refused.
+            cuts = bent_cuts(obj) if bent.isValid() and obj.isValid() and not gone else ()
+        except (ValueError, RuntimeError, Part.OCCError):  # One of its trims was never recomputed.
+            cuts = ()
+        if [len(planes) for planes in cuts] != [1, 1]:
+            return piece.CuttingAngleA, piece.CuttingAngleB, ""
+        normals = [App.Vector(-slope.real, -slope.imag, way).normalize() for ((slope, _),), way in zip(cuts, (-1, 1))]
+        return _texts(bent, normals, bent.ProfileWidth, bent.ProfileHeight)
     if sets_its_length(obj) and obj.baseObject:
         return cut_ends(obj.baseObject[0])
     fallback = (obj.CuttingAngleA, obj.CuttingAngleB, "")
     source = profile_source(obj)
-    if source is None or not is_profile(source) or obj.Shape.isNull() or not obj.Shape.Solids:
+    if source is None or not is_profile(source) or source.Shape.isNull():
+        return fallback
+    if obj.Shape.isNull() or not obj.Shape.Solids:
         return fallback
     section = _section(source)
     if section is None:
@@ -132,6 +148,12 @@ def cut_ends(obj):
     normals = [_end_normal(shape, end, area) for end in (-1, 1)]
     if None in normals:
         return fallback
+    return _texts(source, normals, width, height)
+
+
+def _texts(source, normals, width, height):
+    """What cut_ends returns for the outward ``normals`` of both ends of a piece of the profile ``source``, whose
+    section is ``width`` by ``height``."""
     round_section = getattr(source, "Family", None) in ROUND_FAMILIES
     angles = [_angle_text(normal, width, height, round_section) for normal in normals]
     return angles[0], angles[1], _ends(*normals)

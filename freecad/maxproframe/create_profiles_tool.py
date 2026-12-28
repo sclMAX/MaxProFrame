@@ -6,15 +6,18 @@ import weakref
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from functools import wraps
+from itertools import groupby
 from types import SimpleNamespace
 
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
+from freecad.maxproframe._utils import is_circular_arc, is_profile_path
 from freecad.maxproframe.alignment_widget import AlignmentWidget
 from freecad.maxproframe.custom_profile_cards import custom_section_cache_key, render_custom_section_thumbnail
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
+from freecad.maxproframe.error_messages import color_errors, show_failures, tell
 from freecad.maxproframe.expression_fields import length_field
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
@@ -25,19 +28,16 @@ from freecad.maxproframe.ff_tools import (
     FormProxy,
     add_command,
     get_param_group,
-    move_profile_to_parent_if_supported,
-    nearest_group,
     place_in_container_of,
     translate,
 )
 from freecad.maxproframe.library_manager import LibraryManager, get_canonical_family
-from freecad.maxproframe.parametric_line import ParametricLine
-from freecad.maxproframe.profile import (
-    FIXED_SECTION_FAMILIES,
-    Profile,
-    ViewProviderCustomProfile,
-    ViewProviderProfile,
-)
+from freecad.maxproframe.profile import FIXED_SECTION_FAMILIES, PROFILE_COLOR
+from freecad.maxproframe.profile_chain import Piece, apart, group_edges
+from freecad.maxproframe.profile_factory import build_profile
+from freecad.maxproframe.profile_factory import is_container as _is_container
+from freecad.maxproframe.profile_factory import is_path_source as _is_path_source
+from freecad.maxproframe.profile_factory import place_beside_source
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, is_alive, release_layout_item_wrappers
 from freecad.maxproframe.section_library import (
     find_existing_section_sketch,
@@ -719,6 +719,14 @@ class BaseProfileTaskPanel(ABC):
             self.information_labels[name] = label
             self.information_values[name] = value
         self.information_content.hide()
+        # Under the offsets that correct them, outside what can be collapsed: showing it moves none of those controls.
+        self.label_errors = QtWidgets.QLabel(first)
+        self.label_errors.setObjectName("label_errors")
+        self.label_errors.setTextFormat(QtCore.Qt.PlainText)
+        self.label_errors.setWordWrap(True)
+        self.label_errors.hide()
+        color_errors(self.label_errors)
+        settings_layout.insertWidget(0, self.label_errors)
         # UI files use the generic Dialog context; product copy uses frameforge.
         for form in self.form + [self._legacy_form]:
             form.setWindowTitle(translate("MaxProFrame", form.windowTitle()))
@@ -884,6 +892,14 @@ class BaseProfileTaskPanel(ABC):
         if hasattr(self, "btn_pre_extend") and hasattr(self.form_proxy, "cb_pre_extend"):
             self.btn_pre_extend.setChecked(self.form_proxy.cb_pre_extend.isChecked())
         self._refresh_alignment()
+        self._show_failures()
+
+    def _panel_profiles(self):
+        """The profiles whose errors the panel shows."""
+        return [self.profile]
+
+    def _show_failures(self):
+        show_failures(self.label_errors, self._panel_profiles())
 
     def _input_slot(self, intent):
         return self.on_input_changed
@@ -1063,6 +1079,7 @@ class BaseProfileTaskPanel(ABC):
         if not getattr(self, "_initializing", False) and not self._rendering_thumbnail:
             self._refresh_alignment()
             self.proceed()
+            self._show_failures()
 
     def _update_family_controls(self, canonical_family):
         is_c = canonical_family == "C"
@@ -1570,23 +1587,6 @@ def _guard_reconciliation(method):
     return guarded
 
 
-def _is_container(obj):
-    """Parts, Bodies and groups: their shape's edge names do not resolve to a child."""
-    return hasattr(obj, "hasExtension") and obj.hasExtension("App::GroupExtension")
-
-
-def _is_path_source(obj):
-    """Whole objects that stand for a path: sketches, 2D objects, parametric lines and bare wires."""
-    if _is_container(obj):
-        return False
-    if hasattr(obj, "isDerivedFrom") and obj.isDerivedFrom("Part::Part2DObject"):
-        return True
-    if isinstance(getattr(obj, "Proxy", None), ParametricLine):
-        return True
-    shape = getattr(obj, "Shape", None)
-    return bool(getattr(shape, "Edges", None)) and not shape.Faces and not shape.Solids
-
-
 _SECTION_CONTROLS = (
     "combo_material",
     "combo_family",
@@ -1606,7 +1606,31 @@ _SECTION_CONTROLS = (
 _PLACEMENT_SPINS = {"sb_offset_x": "offset_x", "sb_offset_y": "offset_y"}
 
 
+def _followable(obj, edge):
+    return is_profile_path(obj.getSubObject(edge))
+
+
+def _edge_names(edge):
+    """The path edges of a panel key (path, edge), by number: ``edge`` is one name, or the Piece of a bent piece."""
+    if isinstance(edge, Piece):
+        return sorted(edge.names, key=lambda name: int(name.removeprefix("Edge")))
+    return [edge]
+
+
+def _edge_caption(edge):
+    """Text of a key's edges: "Edge 4", or "Edges 1-3, 7" for a bent piece (ranges, so a long chain fits its row)."""
+    if not isinstance(edge, Piece):
+        return f"{translate('MaxProFrame', 'Edge')} {edge.removeprefix('Edge')}"
+    numbers = [int(name.removeprefix("Edge")) for name in _edge_names(edge)]
+    runs = [[number for _, number in run] for _, run in groupby(enumerate(numbers), lambda item: item[1] - item[0])]
+    ranges = [str(run[0]) if len(run) == 1 else f"{run[0]}-{run[-1]}" for run in runs]
+    return f"{translate('MaxProFrame', 'Edges')} {', '.join(ranges)}"
+
+
 class CreateProfileTaskPanel(BaseProfileTaskPanel):
+    # (path, edge name) -> its Piece as a profile of its own: replaced, never changed, by _profile_keys.
+    _alone = {}
+
     def __init__(self):
         self._session_imported_sketches = set()
         self._target_doc = None
@@ -1633,6 +1657,12 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         self._mixed_spin_edits = set()
         self._part_moves = {}
         self._placed_in_part = False
+        # Kept apart from its control: a deferred OK creates the profiles once the form is gone.
+        self._one_piece = True
+        # The panel tells that there is nothing to make.
+        self._nothing_told = False
+        # OK failed and undid the previews: the panel tells why until a change makes them again.
+        self._creation_failed = False
         super().__init__()
         # FreeCAD may close the dialog without OK or Cancel: the form is then deleted.
         self.form[0].destroyed.connect(self._form_gone)
@@ -1653,12 +1683,13 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             self.label_editing_edge.setObjectName("label_editing_edge")
             self.label_editing_edge.setWordWrap(True)
             self.label_editing_edge.hide()
-            placement.insertRow(1, self.label_editing_edge)
+            placement.insertRow(1, self._piece_mode_row(gb4))
+            placement.insertRow(2, self.label_editing_edge)
             self.label_ignored_selection = QtWidgets.QLabel(gb4)
             self.label_ignored_selection.setObjectName("label_ignored_selection")
             self.label_ignored_selection.setWordWrap(True)
             self.label_ignored_selection.hide()
-            placement.insertRow(2, self.label_ignored_selection)
+            placement.insertRow(3, self.label_ignored_selection)
             self.edge_list_widget.edgeSelected.connect(self._on_edge_selected)
             self.edge_list_widget.selectionChanged.connect(self._on_list_selection_changed)
             self.edge_list_widget.edgeRemoved.connect(self._on_edge_removed)
@@ -1693,6 +1724,39 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         )
         for name in ("rb_profiles_in_place", "rb_profiles_in_part", "rb_profiles_in_group"):
             getattr(self.form_proxy, name).toggled.connect(self._on_container_toggled)
+
+    def _piece_mode_row(self, parent):
+        """The choice for tangent chains with an arc; it only shows while the selection holds one."""
+        self.widget_piece_mode = QtWidgets.QWidget(parent)
+        self.widget_piece_mode.setObjectName("widget_piece_mode")
+        row = QtWidgets.QHBoxLayout(self.widget_piece_mode)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self.label_piece_mode = QtWidgets.QLabel(translate("MaxProFrame", "Curved path"), self.widget_piece_mode)
+        self.label_piece_mode.setObjectName("label_piece_mode")
+        row.addWidget(self.label_piece_mode)
+        self.combo_piece_mode = QtWidgets.QComboBox(self.widget_piece_mode)
+        self.combo_piece_mode.setObjectName("combo_piece_mode")
+        self.combo_piece_mode.addItem(translate("MaxProFrame", "One bent piece"))
+        self.combo_piece_mode.addItem(translate("MaxProFrame", "One piece per edge"))
+        self.combo_piece_mode.setAccessibleName(self.label_piece_mode.text())
+        self.combo_piece_mode.setToolTip(
+            translate(
+                "MaxProFrame",
+                "Straight edges and arcs joined tangent: bend them from one tube, or make one piece per edge and "
+                "weld them.",
+            )
+        )
+        self._one_piece = get_param_group().GetBool("Default One Piece", True)
+        self.combo_piece_mode.setCurrentIndex(0 if self._one_piece else 1)
+        self.combo_piece_mode.currentIndexChanged.connect(self._on_piece_mode_changed)
+        row.addWidget(self.combo_piece_mode, 1)
+        self.widget_piece_mode.hide()
+        return self.widget_piece_mode
+
+    def _on_piece_mode_changed(self, index):
+        self._one_piece = index == 0
+        self._selection_changed()
 
     def _activate_mixed_combo(self, name):
         if getattr(self.form_proxy, name).property("mixedValues"):
@@ -1888,11 +1952,16 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     self.form_proxy.cb_mirror_v.isChecked(),
                 )
             if len(keys) > 1:
-                self.label_editing_edge.setText(translate("MaxProFrame", "Editing %s edges") % len(keys))
+                if any(isinstance(edge, Piece) for _obj, edge in keys):
+                    text = translate("MaxProFrame", "Editing %s pieces")
+                else:
+                    text = translate("MaxProFrame", "Editing %s edges")
+                self.label_editing_edge.setText(text % len(keys))
             elif reference is not None:
                 obj, edge = reference
-                name = f"{translate('MaxProFrame', 'Edge')} {edge.removeprefix('Edge')}"
-                self.label_editing_edge.setText(translate("MaxProFrame", "Editing: %s") % f"{name} · {obj.Label}")
+                self.label_editing_edge.setText(
+                    translate("MaxProFrame", "Editing: %s") % f"{_edge_caption(edge)} · {obj.Label}"
+                )
             else:
                 self.label_editing_edge.setText(
                     translate("MaxProFrame", "No edges selected for editing")
@@ -1934,6 +2003,31 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 del self._edge_properties[key]
                 self._edge_sections.pop(key, None)
 
+    def _panel_profiles(self):
+        return [preview for preview in self._objects.values() if self._attached(preview)]
+
+    def _nothing_to_make(self):
+        return not (self._has_path_edges() or self.form_proxy.sb_length.value() > 0)
+
+    def _tell_nothing_to_make(self):
+        self._nothing_told = True
+        tell(translate("MaxProFrame", "Select Edges or set Length to create a profile"), self.label_errors)
+
+    def _show_failures(self):
+        if self._nothing_told and self._nothing_to_make():
+            return  # It stays until an edge or a length is given.
+        if self._creation_failed:
+            return
+        self._nothing_told = False
+        super()._show_failures()
+
+    def slotRecomputedDocument(self, doc):
+        # The panel observes the documents while it is open: a preview may be corrected, or undone, outside it.
+        if not self._preview_closed:
+            self._show_failures()
+
+    slotUndoDocument = slotRecomputedDocument
+
     def _refresh_edge_editor(self):
         self._prune_dead_previews()
         self._restore_preview_highlight()
@@ -1947,6 +2041,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 self.edge_list_widget.update_edge_badge(key, props["rotation"], props["mirror_h"], props["mirror_v"])
         if self._preview_closed or not hasattr(self, "edge_list_widget"):
             return
+        self._show_failures()
         for key in self.edge_list_widget.get_selected_edges():
             preview = self._objects.get(key)
             if preview is None:
@@ -1982,8 +2077,10 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             if key is not None:
                 props = self._get_properties_for_edge(*key)
                 offset = max(self.form_proxy.sb_width.value(), self.form_proxy.sb_height.value())
-                profile.OffsetA = offset if props["pre_extend"] else 0.0
-                profile.OffsetB = offset if props["pre_extend"] else 0.0
+                # The ends of a closed piece meet at its joint, as build_profile makes it.
+                extends = props["pre_extend"] and not (isinstance(key[1], Piece) and key[1].closed)
+                profile.OffsetA = offset if extends else 0.0
+                profile.OffsetB = offset if extends else 0.0
                 self._sync_profile_label(profile, key[0])
             profile.Document.recompute()
 
@@ -2003,7 +2100,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         if self._active_edge_key == edge_key:
             self._active_edge_key = None
         if hasattr(self, "_excluded_edges"):
-            self._excluded_edges.add(edge_key)
+            self._excluded_edges.update(self._edges_of(edge_key))
         if edge_key in self._edge_properties:
             del self._edge_properties[edge_key]
         self._edge_sections.pop(edge_key, None)
@@ -2015,14 +2112,39 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     doc.removeObject(o.Name)
                 except Exception:
                     pass
-        if hasattr(self, "edge_list_widget"):
-            edges_list = [
-                (k, f"{translate('MaxProFrame', 'Edge')} {k[1].removeprefix('Edge')} ({k[0].Label})")
-                for k in self._edge_properties
-            ]
-            self.edge_list_widget.set_edges(edges_list)
-        self._refresh_selection_presentation()
-        self._refresh_edge_editor()
+        self._update_placement_guidance()
+        if self._creation_failed or any(
+            not self._made_as(self._objects.get(key), self._alone.get(key)) for key in self._edge_properties
+        ):
+            # Without the removed edge others join into one piece, or have no bend to match.
+            self.proceed()
+
+    @staticmethod
+    def _edges_of(key):
+        """The (path, edge name) of each edge of the panel key ``key``."""
+        return [(key[0], name) for name in _edge_names(key[1])]
+
+    def _key_of(self, picked):
+        """The listed key that holds the ``picked`` (path, edge name): its bent piece, else itself."""
+        return next((key for key in self._edge_properties if picked in self._edges_of(key)), picked)
+
+    def _profile_keys(self, obj, edges):
+        """(keys, splits, chained): the profiles over the path ``edges`` of ``obj``, one key each.
+
+        Keeps how each edge is attached on its own (``_alone``): to match the bends it is welded to, or like any other.
+        ``splits``: where one-piece mode ends pieces though edges meet or nearly do. ``chained``: whether the two modes differ.
+        """
+        edges = [edge for edge in edges if (obj, edge) not in self._excluded_edges]
+        shapes = [(edge, obj.getSubObject(edge)) for edge in edges]
+        pieces, splits = [], []
+        if any(is_circular_arc(shape) for _edge, shape in shapes):
+            pieces, splits = group_edges(shapes)
+        chained = any(len(piece.names) > 1 for piece in pieces)
+        alone = apart(shapes, pieces) if pieces and not self._one_piece else [Piece((edge,)) for edge in edges]
+        self._alone = {**self._alone, **{(obj, *piece.names): piece for piece in alone}}
+        if not pieces or not self._one_piece:
+            return [(obj, edge) for edge in edges], [], chained
+        return [(obj, piece if len(piece.names) > 1 else piece.names[0]) for piece in pieces], splits, chained
 
     def _get_properties_for_edge(self, sketch, edge):
         key = (sketch, edge)
@@ -2116,7 +2238,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         # Presentation reads snapshots and can reset mixed controls; apply the
         # user's intent before reconciling or repainting the selected rows.
         self._update_placement_guidance()
-        if not had_edge_properties:
+        if self._creation_failed or not had_edge_properties:
             self.proceed()
 
         self._refresh_selection_presentation()
@@ -2138,6 +2260,13 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
 
         self.update_selection()
         self.proceed()
+        App.addDocumentObserver(self)
+
+    def _stop_observing(self):
+        try:
+            App.removeDocumentObserver(self)
+        except Exception:
+            pass
 
     def reject(self):
         self._reject_called = True
@@ -2171,22 +2300,11 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
 
     def apply(self):
         self._flush_pending_removals()
-        has_sel = self._has_path_edges()
-        if has_sel or self.form_proxy.sb_length.value() > 0:
-            self.proceed()
-            return True
-        else:
-            App.Console.PrintMessage(translate("MaxProFrame", "Select Edges or set Length to create a profile\n"))
-
-            diag = QtGui.QMessageBox(
-                QtGui.QMessageBox.Warning,
-                translate("MaxProFrame", "Create Profile"),
-                translate("MaxProFrame", "Select Edges or set Length to create a profile"),
-            )
-            diag.setWindowModality(QtCore.Qt.ApplicationModal)
-            diag.exec_()
-
+        if self._nothing_to_make():
+            self._tell_nothing_to_make()
             return False
+        self.proceed()
+        return True
 
     def _needs_first_custom_import(self):
         try:
@@ -2227,20 +2345,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def accept(self, defer=None):
         self._prune_dead_previews()
         self._flush_pending_removals()
-        has_sel = self._has_path_edges()
-        if not (has_sel or self.form_proxy.sb_length.value() > 0):
-            App.Console.PrintMessage(
-                translate("MaxProFrame", "Not Accepting CreateProfile\nSelect Edges or set Length\n")
-            )
-
-            diag = QtGui.QMessageBox(
-                QtGui.QMessageBox.Warning,
-                translate("MaxProFrame", "Create Profile"),
-                translate("MaxProFrame", "Select Edges or set Length to create a profile"),
-            )
-            diag.setWindowModality(QtCore.Qt.ApplicationModal)
-            diag.exec_()
-
+        if self._nothing_to_make():
+            self._tell_nothing_to_make()
             return False
 
         if getattr(self, "_accept_finalizing", False):
@@ -2266,6 +2372,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         param.SetBool("Default Mirror Horizontally", self.form_proxy.cb_mirror_h.isChecked())
         param.SetBool("Default Mirror Vertically", self.form_proxy.cb_mirror_v.isChecked())
         param.SetBool("Default Pre Extend", self.form_proxy.cb_pre_extend.isChecked())
+        param.SetBool("Default One Piece", self._one_piece)
         param.SetBool("Default Profiles In Part", self.form_proxy.rb_profiles_in_part.isChecked())
 
         ax, ay = self.get_anchor()
@@ -2315,25 +2422,15 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             for o in self._objects.values():
                 if getattr(o, "ViewObject", None) is not None:
                     o.ViewObject.Transparency = 0
-                    o.ViewObject.ShapeColor = (0.44, 0.47, 0.5)
+                    o.ViewObject.ShapeColor = PROFILE_COLOR
 
             target_doc.commitTransaction()
             target_doc.recompute()
             return True
-        except ReferenceError:
-            raise
         except Exception as err:
-            App.Console.PrintError(f"Create Profile error: {err}\n")
-            try:
-                diag = QtGui.QMessageBox(
-                    QtGui.QMessageBox.Critical,
-                    "Create Profile",
-                    f"{translate('MaxProFrame', 'Failed to create profile')}: {err}",
-                )
-                diag.setWindowModality(QtCore.Qt.ApplicationModal)
-                diag.exec_()
-            except Exception:
-                pass
+            # FreeCAD has already closed the panel of a deferred OK; otherwise it keeps it open.
+            panel_open = self._saved_form_proxy is None
+            tell(self._creation_error(err), self.label_errors if panel_open else None)
 
             if target_doc is not None and (not hasattr(App, "listDocuments") or target_doc.Name in App.listDocuments()):
                 try:
@@ -2362,12 +2459,30 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     except Exception:
                         pass
             self._objects.clear()
+            if panel_open:
+                self._resume(target_doc)
             return False
         finally:
             self._accept_finalizing = False
 
+    @staticmethod
+    def _creation_error(err):
+        return f"{translate('MaxProFrame', 'Failed to create profile')}: {err}"
+
+    def _resume(self, target_doc):
+        """Keep the open panel working after an OK that failed: clean() stopped it, and its transaction is undone."""
+        self._creation_failed = True
+        self._part_moves.clear()
+        self._placed_in_part = False
+        self._profile_container = None
+        target_doc.openTransaction("Add Profile")
+        self._preview_closed = False
+        Gui.Selection.addObserver(self)
+        App.addDocumentObserver(self)
+
     def clean(self):
         self._preview_closed = True
+        self._stop_observing()
         self._release_layout_item_wrappers()
         self._restore_preview_highlight()
         if hasattr(Gui, "Selection"):
@@ -2386,6 +2501,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         if self._preview_closed or self._reject_called:
             return
         self._preview_closed = True
+        self._stop_observing()
         self._pending_removals.clear()
         self._preview_highlights = {}
         if hasattr(Gui, "Selection"):
@@ -2473,12 +2589,23 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def proceed(self):
         if getattr(self, "_initializing", False):
             return
+        try:
+            self._make_previews()
+        except Exception as err:
+            if self._creation_failed and not self._accept_finalizing:
+                self.label_errors.setText(self._creation_error(err))
+            raise
+        self._creation_failed = False
+        if not self._preview_closed:
+            self._refresh_edge_editor()
 
+    def _make_previews(self):
         self._prune_dead_previews()
         self._restore_preview_highlight()
         seen_profiles = []
 
         selection_list = self._path_selections()
+        removed_any = self._drop_regrouped_previews(selection_list)
 
         p_name, _ = self._profile_names(None)
 
@@ -2491,7 +2618,6 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             #     container = App.activeDocument().addObject('App::DocumentObjectGroup','Group')
 
             # creates profiles
-            seen_edges = set()
             for sketch_sel in selection_list:
                 edges = self._selection_edges(sketch_sel)
                 if not edges:
@@ -2507,14 +2633,10 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 if container:
                     self._placed_in_part = True
 
-                for edge in edges:
-                    key = (sketch_sel.Object, edge)
-                    if key in seen_edges or key in getattr(self, "_excluded_edges", ()):
-                        continue
-                    seen_edges.add(key)
+                for key in self._profile_keys(sketch_sel.Object, edges)[0]:
                     with self._section_for_edge(key):
                         edge_name, _ = self._profile_names(sketch_sel.Object)
-                        k = self.create_or_update_profile(sketch_sel.Object, edge, edge_name)
+                        k = self.create_or_update_profile(*key, edge_name)
                     if container:
                         # Existing previews must follow paths moved into the session Part.
                         container.addObject(self._objects[k])
@@ -2524,21 +2646,12 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             k = self.create_or_update_profile(None, None, p_name)
             seen_profiles.append(k)
 
-        removed_any = False
         for k in list(self._objects.keys()):
-            o = self._objects[k]
-
             if k in seen_profiles:
-                o.recompute()
+                self._objects[k].recompute()
 
             else:
-                doc = getattr(o, "Document", None) or getattr(self, "_target_doc", None) or App.ActiveDocument
-                try:
-                    doc.removeObject(o.Name)
-                    removed_any = True
-                except Exception:
-                    pass
-                del self._objects[k]
+                removed_any = self._remove_preview(k) or removed_any
 
         if removed_any:
             target_doc = getattr(self, "_target_doc", None) or App.ActiveDocument
@@ -2549,8 +2662,37 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     pass
 
         self._clean_unreferenced_session_sources()
-        if not self._preview_closed:
-            self._refresh_edge_editor()
+
+    def _remove_preview(self, key):
+        """Delete the preview of ``key``; whether its document let it go."""
+        preview = self._objects.pop(key)
+        doc = getattr(preview, "Document", None) or getattr(self, "_target_doc", None) or App.ActiveDocument
+        try:
+            doc.removeObject(preview.Name)
+        except Exception:
+            return False
+        return True
+
+    def _drop_regrouped_previews(self, selections):
+        """Delete the previews whose edges now belong to other pieces, before those take their names and numbers, and
+        those whose edge is now attached in another way: picking a bend turns the straight edges next to it."""
+        keys = [key for item in selections for key in self._profile_keys(item.Object, self._selection_edges(item))[0]]
+        taken = {edge for key in keys for edge in self._edges_of(key)}
+        stale = [
+            key
+            for key, preview in self._objects.items()
+            if (not self._made_as(preview, self._alone.get(key)) if key in keys else taken & set(self._edges_of(key)))
+        ]
+        removed = [self._remove_preview(key) for key in stale]
+        return any(removed)
+
+    @staticmethod
+    def _made_as(preview, piece):
+        """Whether there is a ``preview``, attached as ``piece``: that of an edge on its own, or None for several."""
+        if preview is None:
+            return False
+        path = getattr(preview, "BendEdge", None)
+        return piece is None or (preview.MapReversed, tuple(path[1]) if path else ()) == (piece.forward, piece.path)
 
     def _profile_names(self, sketch):
         """Internal Name and Label for a profile on the sketch path, from the current section.
@@ -2634,13 +2776,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
 
     def _place_beside_source(self, profile, source):
         """In place: a profile joins its source's own group, or the nearest enclosing group that accepts it."""
-        group = nearest_group(source) if source is not None else None
-        while group is not None:
-            move_profile_to_parent_if_supported(profile, group)
-            if profile in group.Group:
-                return
-            # A Body rejects profiles; climb to the Part or folder that holds it.
-            group = nearest_group(group)
+        place_beside_source(profile, source)
 
     @_guard_reconciliation
     def _place_previews_in_place(self):
@@ -2706,99 +2842,48 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     if hasattr(self, "_session_imported_sketches"):
                         self._session_imported_sketches.add((target_doc.Name, custom_profile_sketch.Name))
 
-        # Create an object in current document
-        obj = None
-        try:
-            target_doc = self._profile_target_document(sketch)
-            obj = target_doc.addObject("Part::FeaturePython", name)
-            obj.addExtension("Part::AttachExtensionPython")
+        props = self._get_properties_for_edge(sketch, edge)
+        form = self.form_proxy
+        dims = {
+            "width": form.sb_width.value(),
+            "height": form.sb_height.value(),
+            "thickness": form.sb_main_thickness.value(),
+            "flange_thickness": form.sb_flange_thickness.value(),
+            "radius1": form.sb_radius1.value(),
+            "radius2": form.sb_radius2.value(),
+            "weight": form.sb_weight.value(),
+        }
+        if canonical_family == "C" and hasattr(form, "sb_lip_length"):
+            dims["lip_length"] = form.sb_lip_length.value()
 
-            if getattr(obj, "ViewObject", None) is not None:
-                obj.ViewObject.Transparency = 80
-                obj.ViewObject.ShapeColor = (0.0, 0.8, 0.0)
-
-            # move it to the sketch's parent if possible
-            self._place_beside_source(obj, sketch)
-
-            if sketch is not None and edge is not None:
-                # Tuple assignment for edge
-                feature = sketch
-                link_sub = (feature, (edge))
-                obj.MapMode = "NormalToEdge"
-
-                try:
-                    obj.AttachmentSupport = (feature, edge)
-                except AttributeError:  # for Freecad <= 0.21 support
-                    obj.Support = (feature, edge)
-
-            else:
-                link_sub = None
-
-            props = self._get_properties_for_edge(sketch, edge)
-            init_offset = 0.0
-            if props.get("pre_extend", self.form_proxy.cb_pre_extend.isChecked()):
-                init_offset = max(self.form_proxy.sb_width.value(), self.form_proxy.sb_height.value())
-
-            obj.MapPathParameter = 1
-
-            kwargs = {
-                "init_mirror_h": props.get("mirror_h", self.form_proxy.cb_mirror_h.isChecked()),
-                "init_mirror_v": props.get("mirror_v", self.form_proxy.cb_mirror_v.isChecked()),
-                "init_rotation": props.get("rotation", self.get_rotation()),
-                "init_offset_x": props.get("offset_x", self.form_proxy.sb_offset_x.value()),
-                "init_offset_y": props.get("offset_y", self.form_proxy.sb_offset_y.value()),
-                "init_offset_a": init_offset,
-                "init_offset_b": init_offset,
-                "catalog_family": selected_family,
-            }
-            if canonical_family == "Custom Profile" and custom_profile_sketch is not None:
-                kwargs["custom_profile"] = custom_profile_sketch
-            if canonical_family == "C" and hasattr(self.form_proxy, "sb_lip_length"):
-                kwargs["init_lip_length"] = self.form_proxy.sb_lip_length.value()
-
-            anchor_x, anchor_y = props.get("anchor", self.get_anchor())
-            Profile(
-                obj,
-                self.form_proxy.sb_width.value(),
-                self.form_proxy.sb_height.value(),
-                self.form_proxy.sb_main_thickness.value(),
-                self.form_proxy.sb_flange_thickness.value(),
-                self.form_proxy.sb_radius1.value(),
-                self.form_proxy.sb_radius2.value(),
-                self.form_proxy.sb_length.value(),
-                self.form_proxy.sb_weight.value(),
-                self.form_proxy.sb_unitprice.value(),
-                self.form_proxy.cb_make_fillet.isChecked(),  # and self.form_proxy.family.currentText() not in ["Flat Sections", "Square", "Round Bar"],
-                anchor_x,
-                anchor_y,
-                material_name,
-                canonical_family,
-                self.form_proxy.combo_size.currentText(),
-                self.form_proxy.cb_combined_bevel.isChecked(),
-                link_sub,
-                **kwargs,
-            )
-
-            if custom_profile_sketch is not None:
-                # Library sections are shared sources, not children of each profile's Part.
-                obj.CustomProfile = custom_profile_sketch
-
-            # Create a ViewObject in current GUI
-            if getattr(obj, "ViewObject", None) is not None:
-                if canonical_family == "Custom Profile":
-                    ViewProviderCustomProfile(obj.ViewObject)
-                else:
-                    ViewProviderProfile(obj.ViewObject)
-
-            return obj
-
-        except Exception:
-            if obj is not None and hasattr(obj, "Name"):
-                try:
-                    App.ActiveDocument.removeObject(obj.Name)
-                except Exception:
-                    pass
-            raise
+        obj = build_profile(
+            self._profile_target_document(sketch),
+            name,
+            sketch,
+            self._alone.get((sketch, edge), edge),
+            material=material_name,
+            family=canonical_family,
+            catalog_family=selected_family,
+            size=form.combo_size.currentText(),
+            dims=dims,
+            make_fillet=form.cb_make_fillet.isChecked(),
+            anchor=props.get("anchor", self.get_anchor()),
+            rotation=props.get("rotation", self.get_rotation()),
+            offset_x=props.get("offset_x", form.sb_offset_x.value()),
+            offset_y=props.get("offset_y", form.sb_offset_y.value()),
+            mirror_h=props.get("mirror_h", form.cb_mirror_h.isChecked()),
+            mirror_v=props.get("mirror_v", form.cb_mirror_v.isChecked()),
+            pre_extend=props.get("pre_extend", form.cb_pre_extend.isChecked()),
+            combined_bevel=form.cb_combined_bevel.isChecked(),
+            length=form.sb_length.value(),
+            unit_price=form.sb_unitprice.value(),
+            custom_profile=custom_profile_sketch if canonical_family == "Custom Profile" else None,
+        )
+        # Previews stay see-through and green until the panel is accepted.
+        if getattr(obj, "ViewObject", None) is not None:
+            obj.ViewObject.Transparency = 80
+            obj.ViewObject.ShapeColor = (0.0, 0.8, 0.0)
+        return obj
 
     def _selection_signature(self):
         if not hasattr(Gui, "Selection"):
@@ -2842,24 +2927,28 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             return
         preview_key = next((key for key, preview in self._objects.items() if preview == source), None)
         selection = SimpleNamespace(Object=source, SubElementNames=[sub] if sub else [])
-        keys = (
-            [preview_key] if preview_key is not None else [(source, edge) for edge in self._selection_edges(selection)]
+        picked = (
+            self._edges_of(preview_key)
+            if preview_key is not None
+            else [(source, edge) for edge in self._selection_edges(selection)]
         )
+        # A click on any edge of a bent piece is a click on the piece.
+        keys = list(dict.fromkeys(self._key_of(edge) for edge in picked))
         ctrl = bool(QtWidgets.QApplication.keyboardModifiers() & QtCore.Qt.ControlModifier)
         if ctrl:
             # Never delete a selected object during FreeCAD's observer dispatch.
             token = object()
             for key in keys:
-                self._excluded_edges.add(key)
+                self._excluded_edges.update(self._edges_of(key))
                 self._pending_removals[key] = token
             QtCore.QTimer.singleShot(0, lambda: self._flush_pending_removals(token))
         elif not removed:
             for key in keys:
                 self._pending_removals.pop(key, None)
-                self._excluded_edges.discard(key)
+                self._excluded_edges.difference_update(self._edges_of(key))
             self._selection_changed()
-            if keys:
-                self.edge_list_widget.select_edge(keys[-1])
+            if picked:
+                self.edge_list_widget.select_edge(self._key_of(picked[-1]))
         else:
             self._selection_changed()
 
@@ -2883,9 +2972,19 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
     def clearSelection(self, other):
         self._selection_changed()
 
+    @classmethod
+    def _selection_edges(cls, selection):
+        """The same path expansion is used by creation and its placement summary; curves other than circular arcs
+        are left out."""
+        return [edge for edge in cls._picked_edges(selection) if _followable(selection.Object, edge)]
+
+    @classmethod
+    def _curved_edges(cls, selection):
+        """The picked edges a Profile cannot follow yet: curves other than open circular arcs."""
+        return [edge for edge in cls._picked_edges(selection) if not _followable(selection.Object, edge)]
+
     @staticmethod
-    def _selection_edges(selection):
-        """The same path expansion is used by creation and its placement summary."""
+    def _picked_edges(selection):
         obj = selection.Object
         if _is_container(obj):
             return []
@@ -2928,7 +3027,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         """Canvas picks add paths; explicit removal forgets them."""
         selections = self._current_selections()
         paths = {}
-        for obj, edge in self._edge_properties:
+        for obj, edge in (picked for key in self._edge_properties for picked in self._edges_of(key)):
             if (obj, edge) not in self._excluded_edges:
                 paths.setdefault(obj, []).append(edge)
         for selection in selections:
@@ -2978,41 +3077,74 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             lbl.setText(text)
         if lbl is not None and hasattr(lbl, "setToolTip"):
             lbl.setToolTip(tooltip)
+        pieces = [self._profile_keys(selection.Object, edges) for selection, (_n, edges) in zip(selections, details)]
+        if hasattr(self, "widget_piece_mode"):
+            self.widget_piece_mode.setVisible(any(chained for _keys, _splits, chained in pieces))
         if hasattr(self, "label_ignored_selection"):
             ignored = self._ignored_selections()
             notice = translate("MaxProFrame", "Ignored %s: select a sketch, wire or specific edges.")
-            self.label_ignored_selection.setText("\n".join(notice % obj.Label for obj in ignored))
-            self.label_ignored_selection.setVisible(bool(ignored))
+            lines = [notice % obj.Label for obj in ignored]
+            curved = [
+                f"{selection.Object.Label} {edge}"
+                for selection in self._current_selections()
+                for edge in self._curved_edges(selection)
+            ]
+            if curved:
+                lines.append(translate("MaxProFrame", "Curved edges are skipped: %s") % ", ".join(curved))
+            for kind, text in (
+                ("corner", translate("MaxProFrame", "Split into separate pieces at sharp corners: %s")),
+                (
+                    "fork",
+                    translate(
+                        "MaxProFrame", "Split into separate pieces where more than one edge continues the path: %s"
+                    ),
+                ),
+                ("near", translate("MaxProFrame", "Separate pieces where edges nearly meet or are nearly tangent: %s")),
+            ):
+                points = [
+                    f"{selection.Object.Label} {' / '.join(split.names)}"
+                    for selection, (_keys, splits, _chained) in zip(selections, pieces)
+                    for split in splits
+                    if split.kind == kind
+                ]
+                if points:
+                    lines.append(text % ", ".join(points))
+            self.label_ignored_selection.setText("\n".join(lines))
+            self.label_ignored_selection.setVisible(bool(lines))
+        self._list_pieces(key for keys, _splits, _chained in pieces for key in keys)
 
+    def _list_pieces(self, keys):
+        """Make ``keys`` the rows of the list, with the values and section of each: its own ones, or, when the edges are
+        grouped in other pieces now, those of a row that held one of its edges."""
         edges_list = []
-        for selection, (_name, edges) in zip(selections, details):
-            obj = getattr(selection, "Object", None)
-            obj_label = getattr(obj, "Label", getattr(selection, "ObjectName", "Object"))
-            for edge_name in edges:
-                key = (obj, edge_name)
-                if hasattr(self, "_excluded_edges") and key in self._excluded_edges:
-                    continue
-                display_edge = f"{translate('MaxProFrame', 'Edge')} {edge_name.removeprefix('Edge')}"
-                display_name = f"{display_edge} ({obj_label})"
-                edges_list.append((key, display_name))
-                if key not in self._edge_properties:
-                    active = self._active_edge_key
-                    self._edge_sections[key] = (
-                        dict(self._edge_sections[active]) if active in self._edge_sections else self._snapshot_section()
-                    )
-                    self._edge_properties[key] = (
-                        dict(self._edge_properties[active])
-                        if active in self._edge_properties
-                        else {
-                            "rotation": self.get_rotation(),
-                            "anchor": self.get_anchor(),
-                            "mirror_h": self.form_proxy.cb_mirror_h.isChecked(),
-                            "mirror_v": self.form_proxy.cb_mirror_v.isChecked(),
-                            "pre_extend": self.form_proxy.cb_pre_extend.isChecked(),
-                            "offset_x": self.form_proxy.sb_offset_x.value(),
-                            "offset_y": self.form_proxy.sb_offset_y.value(),
-                        }
-                    )
+        regrouped = False
+        listed = list(self._edge_properties)
+        for key in keys:
+            edges_list.append((key, f"{_edge_caption(key[1])} ({key[0].Label})"))
+            if key not in self._edge_properties:
+                # Edges that were in other pieces keep their values: those of the row being edited, else of the first
+                # row. New ones take those of the row being edited.
+                edges = self._edges_of(key)
+                sources = [old for old in listed if any(edge in edges for edge in self._edges_of(old))]
+                regrouped = regrouped or bool(sources)
+                active = self._active_edge_key
+                origin = active if active in sources or not sources else sources[0]
+                self._edge_sections[key] = (
+                    dict(self._edge_sections[origin]) if origin in self._edge_sections else self._snapshot_section()
+                )
+                self._edge_properties[key] = (
+                    dict(self._edge_properties[origin])
+                    if origin in self._edge_properties
+                    else {
+                        "rotation": self.get_rotation(),
+                        "anchor": self.get_anchor(),
+                        "mirror_h": self.form_proxy.cb_mirror_h.isChecked(),
+                        "mirror_v": self.form_proxy.cb_mirror_v.isChecked(),
+                        "pre_extend": self.form_proxy.cb_pre_extend.isChecked(),
+                        "offset_x": self.form_proxy.sb_offset_x.value(),
+                        "offset_y": self.form_proxy.sb_offset_y.value(),
+                    }
+                )
 
         valid_keys = {k for k, _ in edges_list}
         for k in list(self._edge_properties.keys()):
@@ -3021,10 +3153,46 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 self._edge_sections.pop(k, None)
 
         if hasattr(self, "edge_list_widget"):
-            self.edge_list_widget.set_edges(edges_list)
+            if regrouped:
+                # In the order of the rows, which the next refresh reads the paths in.
+                self._edge_properties = {key: self._edge_properties[key] for key, _ in edges_list}
+                self._relist_rows(edges_list)
+            else:
+                self.edge_list_widget.set_edges(edges_list)
+            if any(isinstance(key[1], Piece) for key in valid_keys):
+                self._caption_piece_rows()
             self._active_edge_key = self.edge_list_widget.get_selected_edge()
         self._refresh_selection_presentation()
         self._refresh_edge_editor()
+
+    def _relist_rows(self, edges_list):
+        """List the regrouped pieces; the rows with an edge of a selected one stay selected."""
+        rows = self.edge_list_widget
+        current = rows.get_selected_edge()
+        selected = {edge for key in rows.get_selected_edges() for edge in self._edges_of(key)}
+        blocked = rows.list_widget.blockSignals(True)
+        try:
+            # set_edges keeps the rows it has and adds the new ones at the end: emptied first, they take the new order.
+            rows.set_edges([])
+            rows.set_edges(edges_list)
+            if current is not None:
+                rows.select_edge(self._key_of(self._edges_of(current)[0]))
+            for index in range(rows.list_widget.count()):
+                item = rows.list_widget.item(index)
+                item.setSelected(not selected.isdisjoint(self._edges_of(item.data(QtCore.Qt.UserRole))))
+        finally:
+            rows.list_widget.blockSignals(blocked)
+
+    def _caption_piece_rows(self):
+        """The list title counts edges, not rows, and the button of a bent piece removes the piece."""
+        rows = self.edge_list_widget
+        count = sum(len(self._edges_of(key)) for key in self._edge_properties)
+        rows.lbl_title.setText(f"{translate('MaxProFrame', 'Selected edges')} ({count}):")
+        for index in range(rows.list_widget.count()):
+            item = rows.list_widget.item(index)
+            if isinstance(item.data(QtCore.Qt.UserRole)[1], Piece):
+                button = rows.list_widget.itemWidget(item).btn_remove
+                button.setToolTip(translate("MaxProFrame", "Remove piece"))
 
     def update_selection(self):
         if self._rendering_thumbnail:

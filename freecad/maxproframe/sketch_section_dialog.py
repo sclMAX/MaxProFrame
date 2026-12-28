@@ -46,6 +46,7 @@ class SketchSectionReview(DXFSectionReview):
         # Programmatic edits also count, except our own suggestions.
         self.le_code.textChanged.connect(self._code_edited)
         self.combo_sketch.currentIndexChanged.connect(self._combo_changed)
+        self.combo_sketch.currentIndexChanged.connect(self.label_errors.hide)
         self.finished.connect(self._finish)
         self._refresh_candidates()
         Gui.Selection.addObserver(self)
