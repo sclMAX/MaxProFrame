@@ -16,6 +16,8 @@ The legacy `_on_calc_weight` material chooser has no connected visible action. I
 
 ## Translation maintenance
 
+To translate the workbench, open the catalog of your language in `freecad/maxproframe/resources/translations/` (or start from `maxproframe_es.ts`, which always holds every current text) with Qt Linguist, and send it in a pull request or an issue.
+
 Update the Spanish catalog `maxproframe_es.ts`, then run:
 
 ```sh

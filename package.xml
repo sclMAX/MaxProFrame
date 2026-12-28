@@ -2,7 +2,7 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
 
   <name>MaxProFrame</name>
-  <description>Structural frames, weldments and tube-laser parts: standard and custom profiles, miters, notches, holes, folded tubes, and a cut list with real cutting angles.</description>
+  <description>Structural frames, weldments and tube-laser parts: standard and custom profiles, miters, notches, holes, bent and folded tubes, and a cut list with real cutting angles.</description>
   <tag>Frame</tag>
   <tag>Weldment</tag>
   <tag>Welded frame</tag>
