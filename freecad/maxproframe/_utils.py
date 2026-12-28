@@ -322,6 +322,8 @@ def normalize_anchor(val):
 PARALLEL_TOLERANCE = 1e-6
 # Straight edges whose lines are this close lie on one side of the piece.
 COLLINEAR_TOLERANCE = 1e-6
+# A spline this close to its chord is drawn as a line; an arc of 0.1 mm of a pipe is further.
+STRAIGHT_TOLERANCE = 1e-5
 # Families without a side along the axis: FreeCAD leaves a line along the cylinder, which is none.
 ROUND_FAMILIES = ("Pipe", "Round Bar")
 
@@ -348,20 +350,32 @@ def longest_side(shape, axis):
 
 
 def _is_round(obj):
-    """Whether the section of ``obj`` is round outside: a pipe, a round bar or a section of the user's that is so."""
+    """Whether the section of ``obj`` has no straight side outside: a pipe, a round bar or such a section of the user's."""
     if getattr(obj, "Family", "") != "Custom Profile":
         return getattr(obj, "Family", "") in ROUND_FAMILIES
     wires = getattr(getattr(getattr(obj, "CustomProfile", None), "Shape", None), "Wires", None)
     if not wires:
         return False
     outline = max(wires, key=lambda wire: wire.BoundBox.DiagonalLength).Edges
-    if not all(isinstance(edge.Curve, Part.Circle) for edge in outline):
-        return False
-    first = outline[0].Curve
-    return all(
-        edge.Curve.Center.isEqual(first.Center, COLLINEAR_TOLERANCE)
-        and abs(edge.Curve.Radius - first.Radius) < COLLINEAR_TOLERANCE
-        for edge in outline
+    return not any(_is_straight(edge) for edge in outline)
+
+
+def _is_straight(edge):
+    """Whether ``edge`` is straight, or a spline with a straight stretch: a drawing may bring a whole outline in one."""
+    if isinstance(edge.Curve, Part.BSplineCurve):
+        curve = edge.Curve.copy()
+        curve.segment(*edge.ParameterRange)
+        return any(_in_line(stretch.getPoles()) for stretch in curve.toBezier())
+    if isinstance(edge.Curve, Part.BezierCurve):
+        return _in_line(edge.Curve.getPoles())
+    return isinstance(edge.Curve, Part.Line)
+
+
+def _in_line(points):
+    """Whether ``points`` lie on the line from the first to the last, which are not the same."""
+    along = points[-1] - points[0]
+    return along.Length > STRAIGHT_TOLERANCE and all(
+        (point - points[0]).cross(along).Length <= STRAIGHT_TOLERANCE * along.Length for point in points
     )
 
 
