@@ -45,6 +45,10 @@
   **Holes and cuts**
 
   - **Drill holes stay measured from their corner** when the piece under them is cut, drilled, beveled or saved and opened again. Only picking another face or point changes that corner.
+  - **Extend / Cut and End Miter leave no slot when they extend a beveled end.** A triangular slot stayed where the bevel had been. Lengths and weights do not change.
+    - **Pieces already made** keep the slot until you change them in the panel. If they have a cutout or a drill hole on them, they keep it also then: make the cut again to take it out.
+    - **The slot still stays** on a short piece whose two bevels overlap, and on some pipes and round bars beveled at both ends, when one end is cut back first and the other one is then extended.
+  - **Extending a beveled pipe no longer fails without a message.** It depended on its size and place.
   - **A pattern says how many of its holes or cutouts miss the piece, and where.** The warning is in the panel and in the **Reference Warning** or **Cutout Warning** of the object.
 
   **Lists**
