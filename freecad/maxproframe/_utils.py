@@ -352,8 +352,11 @@ def longest_side(shape, axis):
 def _goes_along(shape, axis, line):
     """Whether ``line``, the length of the longest straight edge of the round ``shape``, goes from end to end of it: not
     where a bevel, an extension or a notch left it in parts, which tell no length."""
-    outer = max((face.Surface.Radius for face in shape.Faces if isinstance(face.Surface, Part.Cylinder)), default=None)
-    walls = [f for f in shape.Faces if isinstance(f.Surface, Part.Cylinder) and f.Surface.Radius == outer]
+    rounds = [face for face in shape.Faces if isinstance(face.Surface, Part.Cylinder)]
+    # Not the saddle a notch leaves over another round piece.
+    rounds = [face for face in rounds if face.Surface.Axis.cross(axis).Length <= PARALLEL_TOLERANCE]
+    outer = max((face.Surface.Radius for face in rounds), default=None)
+    walls = [face for face in rounds if face.Surface.Radius > outer - COLLINEAR_TOLERANCE]
     along = [vertex.Point.dot(axis) for wall in walls for vertex in wall.Vertexes]
     return not along or line > max(along) - min(along) - WHOLE_LINE_TOLERANCE
 
