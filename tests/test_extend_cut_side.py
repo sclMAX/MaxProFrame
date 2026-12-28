@@ -9,6 +9,7 @@ import unittest
 
 import FreeCAD as App
 from miter_helpers import keep_auto_preview, use_language
+from PySide import QtCore, QtGui, QtWidgets
 from test_end_miter_geometry import CENTER
 from test_extend_cut_geometry import ExtendCutFixture
 
@@ -220,6 +221,96 @@ class TestPanel(SideCase):
         (trim,) = (obj for obj in self.doc.Objects if getattr(obj, "TrimmedBody", None) == body)
         self.assertEqual((trim.KeepEnd, self.kept(trim)), ("End", (205, 400)))
 
+    def click_row(self, panel, row, keys=QtCore.Qt.NoModifier):
+        """A real click on a row, which replaces the selection without ``keys``."""
+        rows = panel.form.profiles_list
+        at = QtCore.QPointF(rows.visualItemRect(rows.item(row)).center())
+        left = QtCore.Qt.LeftButton
+        for kind, held in (
+            (QtCore.QEvent.MouseButtonPress, left),
+            (QtCore.QEvent.MouseButtonRelease, QtCore.Qt.NoButton),
+        ):
+            event = QtGui.QMouseEvent(kind, at, rows.viewport().mapToGlobal(at), left, held, keys)
+            QtWidgets.QApplication.sendEvent(rows.viewport(), event)
+
+    def rows(self, panel):
+        rows = [panel.form.profiles_list.item(row) for row in range(panel.form.profiles_list.count())]
+        return [item.text().split(" (")[0] for item in rows if item.isSelected()]
+
+    def test_the_profiles_that_ask_for_their_side_are_selected(self):
+        first, clear, second = self.profile(0, 400), self.profile(0, 500), self.profile(0, 400)
+        panel = ExtendCutTaskPanel([(self.beam(180), ("",)), *((body, ("",)) for body in (first, clear, second))])
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        self.assertEqual(self.rows(panel), [first.Label, second.Label])
+        self.assertTrue(panel.form.flip_button.isEnabled())
+        panel.form.flip_button.click()
+        self.assertEqual(panel.form.message_label.text(), "")
+        self.assertEqual(panel.keep_ends, {first.Name: "End", second.Name: "End"})
+
+    def test_a_row_the_user_selected_stays(self):
+        unclear, clear = self.profile(0, 400), self.profile(0, 500)
+        panel = ExtendCutTaskPanel([(self.beam(180), ("",)), (unclear, ("",)), (clear, ("",))])
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        self.click_row(panel, 1)
+        panel.form.sb_gap.setValue(3)
+        panel._update_preview()
+        self.assertIn("the side to keep is not clear", panel.form.message_label.text())
+        self.assertEqual(self.rows(panel), [clear.Label])
+
+    def gap(self, panel, value):
+        panel.form.sb_gap.setValue(value)
+        panel._update_preview()
+
+    def test_a_selection_is_never_changed(self):
+        first, second = self.profile(0, 400), self.profile(0, 400)
+        panel = ExtendCutTaskPanel([(self.beam(180), ("",)), (first, ("",)), (second, ("",))])
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        both = [first.Label, second.Label]
+        for gap in (60, 300, 3):  # The one the panel made: no profile asks, another error, both ask.
+            self.gap(panel, gap)
+            self.assertEqual(self.rows(panel), both, gap)
+        self.click_row(panel, 1)
+        for gap in (0, 60, 0):
+            self.gap(panel, gap)
+            self.assertEqual(self.rows(panel), [second.Label], gap)
+
+    def test_an_empty_selection_is_looked_at_again(self):
+        """After a change of the gap, and after a profile leaves the list."""
+        first, clear, second = self.profile(0, 400), self.profile(0, 500), self.profile(0, 400)
+        panel = ExtendCutTaskPanel([(self.beam(180), ("",)), *((body, ("",)) for body in (first, clear, second))])
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        panel.form.profiles_list.clearSelection()
+        self.gap(panel, 3)
+        self.assertEqual(self.rows(panel), [first.Label, second.Label])
+        self.click_row(panel, 0)
+        panel.form.remove_button.click()
+        panel._update_preview()
+        self.assertEqual(self.rows(panel), [second.Label])
+
+    def test_ok_while_editing_selects_the_profile_that_asks(self):
+        param, name = get_param_group(writable=True), ExtendCutTaskPanel.auto_preview_param
+        self.addCleanup(param.SetBool, name, param.GetBool(name, True))
+        trim = self.extend_cut(self.profile(0, 400), self.beam(180))
+        for auto in (True, False):
+            with self.subTest(auto=auto):
+                param.SetBool(name, auto)
+                panel = ExtendCutTaskPanel(edited=trim)
+                self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
+                self.assertFalse(panel.accept())
+                self.assertIn("the side to keep is not clear", panel.form.message_label.text())
+                self.assertTrue(panel.form.flip_button.isEnabled())
+                panel.reject()
+
+    def test_nothing_is_selected_when_no_profile_asks(self):
+        body, target = self.profile(0, 500), self.beam(180)
+        panel = ExtendCutTaskPanel([(target, ("",)), (body, ("",))])
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        self.assertEqual(self.rows(panel), [])
+        panel.form.sb_gap.setValue(400)  # Another error.
+        panel._update_preview()
+        self.assertNotEqual(panel.form.message_label.text(), "")
+        self.assertEqual(self.rows(panel), [])
+
     def test_flip_side_twice_takes_the_other_side_not_the_error_again(self):
         body, target = self.profile(0, 400), self.beam(180)
         panel = ExtendCutTaskPanel([(target, ("",)), (body, ("",))])
@@ -258,7 +349,7 @@ class TestPanel(SideCase):
         self.addCleanup(lambda: panel._closed or panel.reject())
         text = UNCLEAR.format(unclear.Label, target.Label)
         self.assertIn(text, panel.form.message_label.text())
-        panel.form.profiles_list.item(1).setSelected(True)
+        self.click_row(panel, 1)
         panel.form.flip_button.click()
         self.assertEqual(panel.keep_ends, {clear.Name: "Start"})
         self.assertIn(text, panel.form.message_label.text())
@@ -273,7 +364,7 @@ class TestPanel(SideCase):
         panel = ExtendCutTaskPanel(edited=trim)
         self.addCleanup(lambda: panel._closed or panel.reject())
         self.assertIn(UNCLEAR.format(body.Label, target.Label), panel.form.message_label.text())
-        panel.form.profiles_list.item(0).setSelected(True)
+        self.assertTrue(panel.form.flip_button.isEnabled())
         panel.form.flip_button.click()
         self.assertTrue(panel.accept(), panel._error)
         self.assertEqual((trim.getStatusString(), trim.KeepEnd, self.kept(trim)), ("Valid", "End", (205, 400)))
