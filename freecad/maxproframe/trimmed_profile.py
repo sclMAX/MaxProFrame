@@ -491,7 +491,7 @@ def saved_end(fp):
 
 def keep_saved_end(fp):
     """Make the Extend / Cut ``fp`` of a bent piece, saved on Auto, hold the end it cut (saved_end), as a new one does."""
-    if getattr(fp, "KeepEnd", None) == AUTO and saved_end(fp) != AUTO:
+    if getattr(fp, "KeepEnd", None) == AUTO and path_kind(fp) == "Bent" and saved_end(fp) != AUTO:
         fp.KeepEnd = saved_end(fp)
 
 
@@ -535,28 +535,34 @@ def path_kind(fp):
     return "Bent" if is_bent(get_profile_from_trimmedbody(fp.TrimmedBody)) else "Straight"
 
 
+def chosen_path(fp):
+    """The kind of path the side of the Extend / Cut ``fp`` was last chosen on: CUT_PATH or, without it, whether it ever cut
+    a bent piece, which keeps BENT_MITERS at every recompute, also in the versions before CUT_PATH."""
+    return getattr(fp, CUT_PATH, "") or ("Bent" if BENT_MITERS in fp.PropertiesList else "Straight")
+
+
 def asks_side(fp):
-    """Whether the side the Extend / Cut ``fp`` keeps was chosen on a path of the other kind (CUT_PATH). One cut while its
-    piece was straight has no CUT_PATH: it is told by the lack of BENT_MITERS, which every recompute of a bent piece
-    keeps, also those of the versions before CUT_PATH. On Auto it works the side out anew."""
-    if fp.TrimmedProfileType != "Extend Cut" or fp.TrimmedBody is None:
+    """Whether the side the Extend / Cut ``fp`` keeps was chosen on a path of the other kind: KeepEnd names an end of the path
+    as it runs, which may be the other one now. Nothing was chosen before its first cut, nor while it was always on Auto,
+    which works the side out anew."""
+    if fp.TrimmedProfileType != "Extend Cut" or fp.TrimmedBody is None or fp.Shape.isNull():
         return False
-    now, chosen = path_kind(fp), getattr(fp, CUT_PATH, "")
-    if chosen or now == "Straight":
-        return chosen not in ("", now)
-    return BENT_MITERS not in fp.PropertiesList and getattr(fp, "KeepEnd", AUTO) != AUTO and not fp.Shape.isNull()
+    if not getattr(fp, CUT_PATH, "") and getattr(fp, "KeepEnd", AUTO) == AUTO:
+        return False
+    return chosen_path(fp) != path_kind(fp)
 
 
-def _keep_path(fp):
+def _keep_path(fp, kind):
     if CUT_PATH not in fp.PropertiesList:
         fp.addProperty("App::PropertyString", CUT_PATH, "TrimmedProfile", "", 0, True, True)
-    setattr(fp, CUT_PATH, path_kind(fp))
+    if getattr(fp, CUT_PATH) != kind:
+        setattr(fp, CUT_PATH, kind)
 
 
 def confirm_side(fp):
     """Take the side the trim ``fp`` keeps for the one chosen on its path as it is now."""
     if asks_side(fp):
-        _keep_path(fp)
+        _keep_path(fp, path_kind(fp))
 
 
 class TrimmedProfile:
@@ -727,7 +733,8 @@ class TrimmedProfile:
 
         profile = get_profile_from_trimmedbody(body)
         if asks_side(fp):
-            # KeepEnd names an end of the path as it runs, which may be the other one now.
+            # Kept before anyone confirms it: Cancel and Undo then ask again.
+            _keep_path(fp, chosen_path(fp))
             raise MiterError(
                 translate(
                     "MaxProFrame",
@@ -742,8 +749,8 @@ class TrimmedProfile:
             keep_bent_miters(fp, miters)
             if joint == "Extend Cut":
                 self._keep_target_face(fp)
-                if not getattr(fp, CUT_PATH, ""):
-                    _keep_path(fp)
+                if not getattr(fp, CUT_PATH, "") and getattr(fp, "KeepEnd", AUTO) != AUTO:
+                    _keep_path(fp, "Bent")
             self._update_structure_data(fp, length)
             return
 

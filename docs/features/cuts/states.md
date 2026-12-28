@@ -92,8 +92,9 @@ Start and End name the ends of the path as it runs. An Extend Cut of a bent piec
 again, could keep the other part, so it asks: the hidden property `CutPath` holds the kind of path the side was chosen on
 (`path_kind`), and `execute` fails while the path is of the other kind, with the last shape. `confirm_side` takes the path as
 it is now, when the panel applies its values or `KeepEnd` is changed by hand, in the same undo step; a recompute never does.
-A piece cut while straight keeps nothing: bent later with a side chosen it asks too, told by the lack of `BentMiters`, which
-every recompute of a bent piece keeps (`asks_side`); on Auto the side is worked out anew. Not told: a line drawn again from
+Without `CutPath`, `chosen_path` tells it by `BentMiters`, which every recompute of a bent piece keeps: a cut without it was
+made while the piece was straight, keeps nothing more, and asks when it is bent later with a side chosen. One always on Auto
+never asks: the side is worked out anew. Not told: a line drawn again from
 its other end, and a reversed wire.
 
 ## Extend Cut target face

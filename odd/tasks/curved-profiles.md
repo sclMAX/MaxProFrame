@@ -687,3 +687,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   anotacion; esos no pueden dar error". They are told for certain: every recompute of an Extend / Cut on a bent piece keeps
   BentMiters, since the first version that made one (639fab8); one cut while straight has none. One already bent and recomputed by
   main, cut at the other leg, has it, and is not told.
+- L74 (native review and gentle-ai-verify on L73, before its verdict; one rule for all, chosen_path): without CutPath, a cut with
+  BentMiters had its side chosen on a bent path and one without it on a straight one, so a cut of main left straight at once asks
+  too. A cut always on Auto has no side chosen and never asks, bent or put back. The kind is written before the error, so a
+  confirmation cancelled or undone asks again. What a trim kept while bent no longer sets KeepEnd on opening once its piece is
+  straight (30 for 170, in main too). The panel opens with the piece OK leaves, not with the last shape.

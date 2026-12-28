@@ -53,6 +53,7 @@ from freecad.maxproframe.trimmed_profile import (
     WHOLE_ENDS,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
+    asks_side,
     confirm_side,
     ends_whole_once_changed,
     face_normal,
@@ -537,7 +538,9 @@ class ExtendCutTaskPanel:
             self._edit_expressions = expressions_of(edited, ("TrimGap",))
             if self.has_gap and hasattr(edited, "TrimGap"):
                 bind(self.form.sb_gap, edited, "TrimGap")
-            self._previewed = self._wanted()
+            # One that asks for its side shows the piece OK leaves, not its last shape.
+            asked = asks_side(edited)
+            self._previewed = () if asked else self._wanted()
             # The expression editor (Fx) changes the edited trim at once: inside the edit transaction.
             self._open_edit_transaction()
         elif selection:
@@ -560,6 +563,9 @@ class ExtendCutTaskPanel:
             self._show_status()
             if self._error:
                 self._select_unclear()
+            if asked:
+                self.form.profiles_list.item(0).setSelected(True)  # For Flip side.
+                self._update_preview()
         self._draw_highlights()
 
     def _translate_form(self):

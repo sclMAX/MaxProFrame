@@ -129,6 +129,17 @@ class TestTheSideIsAskedAgain(TrimCase):
                     self.follow(bent, names)
                     self.assertFalse(trim.isValid())
 
+    def test_the_panel_opens_with_the_piece_ok_leaves(self):
+        keep_auto_preview(self, True)
+        _, trim, _ = self.left((1, 1))
+        panel = self.panel(trim)
+        self.assert_length(trim, 30)
+        self.assertEqual(len(panel.form.profiles_list.selectedItems()), 1)
+        panel._flip(panel.profiles)
+        self.assert_length(trim, 170)
+        self.assertTrue(panel.accept(), panel._error)
+        self.assert_length(trim, 170)
+
     def test_cancel_leaves_it_asking(self):
         for undo in (1, 0):
             with self.subTest(undo=undo):
@@ -251,8 +262,11 @@ class TestTheSideIsAskedAgain(TrimCase):
                     straight = tube.Target[1], tube.MapReversed, tube.MapPathParameter
                     before = trim.KeepEnd, trim.Length.Value
                     self.bend(tube, bent)
-                    if keep == "Auto":  # It is worked out anew, as always.
+                    if keep == "Auto":  # It is worked out anew, as always, also back.
                         self.assertEqual(trim.getStatusString(), "Valid")
+                        self.bend(tube, straight)
+                        self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+                        self.assertAlmostEqual(trim.Length.Value, before[1], places=4)
                         continue
                     self.assert_asks(trim, before)
                     self.bend(tube, straight)
@@ -266,6 +280,63 @@ class TestTheSideIsAskedAgain(TrimCase):
                         trim.touch()
                         self.doc.recompute()
                     self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+
+    def test_a_confirmation_cancelled_or_undone_asks_again(self):
+        for undo in (1, 0):
+            with self.subTest(undo=undo):
+                self.doc.UndoMode = undo
+                tube, trim, bent = self.born_straight("End")
+                before = trim.KeepEnd, trim.Length.Value
+                self.bend(tube, bent)
+                panel = self.panel(trim)
+                panel._update_preview(force=True)
+                self.assertTrue(trim.isValid())
+                panel.reject()
+                trim.touch()
+                self.doc.recompute()
+                self.assertEqual((trim.isValid(), trim.KeepEnd), (False, "End"))
+        self.doc.UndoMode = 1
+        tube, trim, bent = self.born_straight("End")
+        self.bend(tube, bent)
+        self.assert_asks(trim, before)
+        self.doc.openTransaction("keep")
+        trim.KeepEnd = "End"
+        self.doc.commitTransaction()
+        trim.touch()
+        self.doc.recompute()
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.doc.undo()
+        trim.touch()
+        self.doc.recompute()
+        self.assertEqual((trim.isValid(), trim.KeepEnd), (False, "End"))
+
+    def test_one_of_an_earlier_version_left_straight_at_once(self):
+        for ways in WAYS:
+            with self.subTest(ways=ways):
+                bent, trim, leg = self.trimmed(ways, App.Vector(), -30)
+                before, names = (trim.KeepEnd, trim.Length.Value), bent.Target[1]
+                trim.removeProperty("CutPath")
+                self.follow(bent, [leg])
+                self.assert_asks(trim, before)
+                self.follow(bent, names)
+                self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", before[0]))
+
+    def test_auto_chosen_once_straight_stays_when_opened(self):
+        """What it kept while it was bent says nothing of the straight piece."""
+        bent, trim, _ = self.left((1, 1))
+        trim.KeepEnd = "Auto"
+        self.doc.recompute()
+        self.assert_length(trim, 170)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.doc.saveCopy(os.path.join(folder, "auto.FCStd"))
+        opened = App.openDocument(os.path.join(folder, "auto.FCStd"))
+        self.addCleanup(App.closeDocument, opened.Name)
+        trim = opened.getObject(trim.Name)
+        trim.touch()
+        opened.recompute()
+        self.assertEqual(trim.KeepEnd, "Auto")
+        self.assert_length(trim, 170)
 
     def test_one_made_by_an_earlier_version_on_a_bent_piece(self):
         """It lacks the record, and is right: no error, opened and recomputed."""
