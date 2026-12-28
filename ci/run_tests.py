@@ -117,7 +117,9 @@ def request_stack_dump(proc, stacks, windows=WINDOWS, wait=STACK_DUMP_WAIT_SECON
 def write_bounded_file(dest: pathlib.Path, text: str) -> None:
     encoded = text.encode("utf-8")
     if len(encoded) > MAX_LOG_BYTES:
-        encoded = encoded[:MAX_LOG_BYTES] + b"\n... [TRUNCATED DUE TO SIZE LIMIT]\n"
+        # The end too: after a crash, FreeCAD prints the native stack last.
+        half = MAX_LOG_BYTES // 2
+        encoded = encoded[:half] + b"\n... [TRUNCATED DUE TO SIZE LIMIT] ...\n" + encoded[-half:]
     dest.write_bytes(encoded)
 
 
