@@ -21,6 +21,7 @@ from freecad.maxproframe.ff_tools import get_param_group
 from freecad.maxproframe.profile_factory import make_profile
 
 UNCLEAR = "{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side."
+NO_FACE = "Extend / Cut: the profile axis crosses no face of {}."
 X = App.Vector(1, 0, 0)
 OPENING = ((-15, -15, 0), (15, -15, 0), (15, 15, 0), (-15, 15, 0))
 
@@ -258,10 +259,10 @@ class TestRoundedEdge(SideCase):
                     self.assertAlmostEqual(trim.Length.Value, whole.Length.Value, places=5)
                     self.assertAlmostEqual(trim.Shape.common(slotted.Shape).Volume, 0, places=4)
 
-    def across(self, up, **section):
-        """A profile of a catalog section across the X axis at 150, ``up`` mm above it."""
+    def across(self, up, at=150, **section):
+        """A profile of a catalog section across the X axis at ``at``, ``up`` mm above it."""
         line = self.doc.addObject("Part::Feature", "Line")
-        line.Shape = Part.makeLine(App.Vector(150, -300, up), App.Vector(150, 300, up))
+        line.Shape = Part.makeLine(App.Vector(at, -300, up), App.Vector(at, 300, up))
         (made,) = make_profile([(line, ["Edge1"])], **section)
         self.doc.recompute()
         return made
@@ -282,11 +283,11 @@ class TestRoundedEdge(SideCase):
                 self.assertAlmostEqual(self.start(sharp).Shape.common(sharp.Shape).Volume, 0, places=3)
                 self.assertAlmostEqual(self.start(rounded).Shape.common(rounded.Shape).Volume, 0, places=3)
 
-    def test_auto_through_a_hole_and_a_rounded_edge(self):
-        """No face is seen through the hole, but the piece goes through the beam: Auto asks for the side."""
-        dims = dict(width=100, height=100, thickness=8, radius1=20, radius2=12)
-        beam = self.across(-23.92, family="Square Hollow", dims=dims, make_fillet=True, rotation=251.146)
-        entry = min(beam.Shape.common(Part.makeLine(App.Vector(), X * 400)).Vertexes, key=lambda v: v.X)
+    def drilled(self, up, turn, side=1, at=150, **dims):
+        """A rounded tube across the X axis with a drill hole where the axis enters it from ``side``."""
+        beam = self.across(up, at, family="Square Hollow", dims=dims, make_fillet=True, rotation=turn)
+        line = Part.makeLine(App.Vector(), X * 500)
+        entry = min(beam.Shape.common(line).Vertexes, key=lambda vertex: vertex.X * side)
         face = next(i for i, f in enumerate(beam.Shape.Faces, 1) if f.distToShape(entry)[0] < 1e-6)
         corner = beam.Shape.Faces[face - 1].Vertexes[0].Point
         name = next(f"Vertex{i}" for i, v in enumerate(beam.Shape.Vertexes, 1) if v.Point.isEqual(corner, 1e-6))
@@ -296,8 +297,25 @@ class TestRoundedEdge(SideCase):
         hole.OffsetAcross = App.Vector(reach.x, 0, reach.z).Length
         self.doc.recompute()
         self.assertEqual(hole.getStatusString(), "Valid")
-        trim = self.extend_cut(self.profile(0, 400), hole)
-        self.assert_unclear(trim, self.doc.getObject(trim.TrimmedBody.Name), hole)
+        return hole
+
+    def test_through_a_hole_and_a_rounded_edge(self):
+        """No face is seen through the hole, but the piece goes through the beam: Auto asks for the side, and the side of
+        the hole has no face to end on."""
+        hole = self.drilled(-23.92, 251.146, width=100, height=100, thickness=8, radius1=20, radius2=12)
+        body = self.profile(0, 400)
+        trim = self.extend_cut(body, hole)
+        self.assert_unclear(trim, body, hole)
+        for keep, status in (("Start", NO_FACE.format(hole.Label)), ("End", "Valid")):
+            trim.KeepEnd = keep
+            self.doc.recompute()
+            self.assertEqual(trim.getStatusString(), status)
+        self.assertAlmostEqual(trim.Shape.common(hole.Shape).Volume, 0, places=3)
+
+    def test_with_a_gap_larger_than_the_wall(self):
+        hole = self.drilled(-9.45, 23.6, side=-1, at=220, width=50, height=50, thickness=2, radius1=4, radius2=2)
+        trim = self.extend_cut(self.profile(0, 400), hole, gap=2.5)
+        self.assertEqual(trim.getStatusString(), NO_FACE.format(hole.Label))
 
 
 class TestLargeGap(SideCase):
