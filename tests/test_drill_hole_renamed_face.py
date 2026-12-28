@@ -20,9 +20,8 @@ SLOPE = 20 * math.tan(math.radians(20))
 
 
 class RenamedCase(BentHoleCase):
-    def plug(self, hole):
-        # "Touched" when recomputed on its own.
-        self.assertIn(hole.getStatusString(), ("Valid", "Touched"))
+    def plug(self, hole, status="Valid"):
+        self.assertEqual(hole.getStatusString(), status)
         self.assertEqual(hole.ReferenceWarning, "")
         (plug,) = hole.baseObject[0].Shape.cut(hole.Shape).Solids
         return plug.CenterOfMass
@@ -45,11 +44,11 @@ class RenamedCase(BentHoleCase):
             made[hole] = corner, self.plug(hole)
         return made
 
-    def assert_follow(self, holes, moves):
+    def assert_follow(self, holes, moves, status="Valid"):
         """Each hole is where it was, or goes with its corner by ``moves`` {corner: vector}."""
         for hole, (corner, was) in holes.items():
             with self.subTest(base=hole.baseObject[0].Label, corner=corner):
-                self.assertLess((self.plug(hole) - was - moves.get(corner, App.Vector())).Length, 1e-4)
+                self.assertLess((self.plug(hole, status) - was - moves.get(corner, App.Vector())).Length, 1e-4)
 
     def cutout(self, bar):
         """``bar`` with a slot through its top wall, about X = 200."""
@@ -94,6 +93,7 @@ class TestStraight(RenamedCase):
                 with self.subTest(base=base, values=values):
                     self.set(bar, **values)
                     if base == "cutout" and not body.isValid():
+                        self.assertEqual(values, {"BevelACutY": 0})
                         break  # It loses its own face with a bevel taken away: the piece keeps its last shape.
                     # One corner goes out, the other one in.
                     self.assert_follow(holes, {(0, y): App.Vector(slides * y / 20, 0, 0) for y in (-20, 20)})
@@ -102,8 +102,11 @@ class TestStraight(RenamedCase):
         """With a bevel at the end that moves: the far corners stay, and the hole with them."""
         for base in ("trim", "hole", "cutout"):
             bar = self.straight(400)
-            body = self.trimmed(bar)[0] if base == "trim" else self.cutout(bar)
-            if base == "hole":
+            if base == "trim":
+                body = self.trimmed(bar)[0]
+            elif base == "cutout":
+                body = self.cutout(bar)
+            else:
                 body = self.drill(bar, (20, 0, 20), (0, -20, 20), 200, 20)
             holes = self.holes(body, self.CORNERS)
             for offset, bevel in ((60, 0), (60, 20), (-10, 20), (0, 0)):
@@ -127,7 +130,7 @@ class TestStraight(RenamedCase):
                     bar.BevelACutY = bevel
                     for piece in (bar, *([body.baseObject[0]] if base == "hole" else []), body, *holes):
                         piece.recompute()
-                    self.assert_follow(holes, {})
+                    self.assert_follow(holes, {}, "Touched")
                     recompute_frame_objects(doc=self.doc)
                     self.doc.recompute()
                     self.assert_follow(holes, {})
