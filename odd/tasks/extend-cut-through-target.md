@@ -109,4 +109,13 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
 - L17 (S10) Native review of 6572b745: a bent piece on Auto was in error when the line of its other end missed the beam. Fixed:
   the missing wall still tells which end is the nearest, and only that end matters. Picked faces against 40 beams with
   openings on the axis, every flat face, side and three gaps: 6138 cuts, 3688 Valid, no difference from main.
+- L18 (S10, stopped 2026-12-28 for 1.19.0) L16 and L17 tell the first version (6edc2610), which gentle-ai-verify refused: a thin
+  bar that fits in the opening went through the beam, a hole chose the end of a centred beam, and trimmed or notched targets
+  gave other results. The second one, in this branch, fills the openings for every step (`_openings`, `_seen_target`) and
+  looks at the real beam only for the wall left (`_wall_around`). Not finished: no review, no verifier, and
+  test_an_opening_that_reaches_the_cut_end fails for End (what it expects may be wrong). Rule of the Orquestador to go on: the
+  least code; where it is not clear, an error with a message instead of more geometry; no rare cases nor new rounds of
+  measures. Smallest way out, to be asked to the user: with an opening where the axis enters a whole target, an error that
+  asks to pick the face. `extend-cut-openings-probe.py` compares random cuts with those against the beam without openings:
+  copy it to tests/test_zzwide.py, put a seed for @S@, and run it alone.
 
