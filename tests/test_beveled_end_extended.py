@@ -1,6 +1,7 @@
 """An extension of a beveled end of a straight profile leaves the end whole (odd/tasks/straight-beveled-extension.md)."""
 
 import itertools
+import math
 import os
 import shutil
 import tempfile
@@ -66,6 +67,14 @@ class TestABeveledEndExtended(BevelCase):
                     self.assert_whole(trim, 400 + out)
                     self.assertEqual(cut_ends(trim), ("0.0", "0.0", ""))
                     self.assertEqual(len(trim.Shape.Faces), 10)  # Those of a tube: no seam where the bevel was.
+
+    def test_end_a(self):
+        """At X = 400: its own bevel and offset, whatever those of end B."""
+        for bevels in ({"BevelACutY": 30}, {"BevelACutX": -45, "OffsetA": 6}, {"BevelACutY": 30, "BevelBCutY": 20}):
+            with self.subTest(bevels=bevels):
+                trim = self.cut_at(self.beveled(**bevels), 475)
+                longer = 25 * math.tan(math.radians(20)) if "BevelBCutY" in bevels else 0
+                self.assert_whole(trim, 475 + longer, AREA * 475)
 
     def test_the_other_end_keeps_its_bevel(self):
         body = self.beveled(BevelACutY=30, BevelBCutY=30)
@@ -175,11 +184,11 @@ class TestSavedBefore(BevelCase):
     def test_the_miter_panel_too(self):
         trim, _ = self.saved(self.mitered)
         slot = trim.Shape.Volume
-        for gap, change in ((0, False), (4, True)):
+        for gap, close, change in ((0, "accept", False), (4, "reject", False), (4, "accept", True)):
             panel = EndMiterTaskPanel(edited=trim)
             self.addCleanup(lambda panel=panel: panel._closed or panel.reject())
             panel.form.sb_gap.setValue(gap)
-            self.assertTrue(panel.accept(), panel._error)
+            self.assertTrue(getattr(panel, close)(), panel._error)
             if change:
                 made = self.mitered(self.beveled())
                 made.MiterGap = gap
