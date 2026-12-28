@@ -487,8 +487,8 @@ class ExtendCutTaskPanel:
         self.target = None
         self.profiles = []
         # Profile name -> START or END; a profile not in it keeps the Auto piece.
-        self._asking = set()  # Names of the profiles _select_unclear selected.
         self.keep_ends = {}
+        self._asking = set()  # Names of the profiles _select_unclear selected.
         # The end an edited trim of a bent piece keeps, whatever its target: only Flip side changes it.
         self._held = AUTO
         self._closed = False
