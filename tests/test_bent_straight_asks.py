@@ -14,6 +14,7 @@ from test_profile_chain import arc, line
 
 from freecad.maxproframe.create_extend_cut_tool import ExtendCutTaskPanel, make_extend_cut_profile
 from freecad.maxproframe.create_notch_tool import make_notch_profile
+from freecad.maxproframe.profile_factory import make_profile
 
 WAYS = tuple(itertools.product((0, 1), repeat=2))
 ASKS = (
@@ -218,6 +219,72 @@ class TestTheSideIsAskedAgain(TrimCase):
         self.assertFalse(trim.isValid())
         self.follow(bent, names)
         self.assertEqual(trim.getStatusString(), "Valid")
+
+    def born_straight(self, keep):
+        """(tube on the first leg of a U, its trim 30 mm into the tip of that leg, the attachment of the whole U)."""
+        curves = [line(0, 0, 200, 0), arc(200, 60, 60, 270, 360), line(260, 60, 260, 160)]
+        sketch = self.sketch(curves + [arc(200, 160, 60, 0, 90), line(200, 220, 0, 220)])
+        whole = self.make(sketch, SHARP)
+        bent = whole.Target[1], whole.MapReversed, whole.MapPathParameter
+        leg = self.leg(whole, App.Vector())
+        self.doc.removeObject(whole.Name)
+        (tube,) = make_profile([(sketch, [leg])], **SHARP)
+        self.doc.recompute()
+        trim = make_extend_cut_profile(tube, (self.wall(App.Vector(30, 0, 0), App.Vector(1, 0, 0)), ("Face1",)))
+        trim.KeepEnd = keep
+        self.doc.recompute()
+        self.assertEqual((trim.getStatusString(), hasattr(trim, "CutPath")), ("Valid", False))
+        return tube, trim, bent
+
+    def bend(self, tube, bent):
+        names, tube.MapReversed, tube.MapPathParameter = bent
+        self.follow(tube, names)
+        self.assertEqual(tube.getStatusString(), "Valid")
+
+    def test_a_piece_trimmed_straight_and_bent_later(self):
+        """With End, main cut the other leg of the U, Valid and of the right length."""
+        for undo, keep in itertools.product((1, 0), ("Auto", "Start", "End")):
+            for how in ("ok", "keep"):
+                with self.subTest(undo=undo, keep=keep, how=how):
+                    self.doc.UndoMode = undo
+                    tube, trim, bent = self.born_straight(keep)
+                    straight = tube.Target[1], tube.MapReversed, tube.MapPathParameter
+                    before = trim.KeepEnd, trim.Length.Value
+                    self.bend(tube, bent)
+                    if keep == "Auto":  # It is worked out anew, as always.
+                        self.assertEqual(trim.getStatusString(), "Valid")
+                        continue
+                    self.assert_asks(trim, before)
+                    self.bend(tube, straight)
+                    self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+                    self.bend(tube, bent)
+                    self.assert_asks(trim, before)
+                    if how == "ok":
+                        self.assertTrue(self.panel(trim).accept())
+                    else:
+                        trim.KeepEnd = keep
+                        trim.touch()
+                        self.doc.recompute()
+                    self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+
+    def test_one_made_by_an_earlier_version_on_a_bent_piece(self):
+        """It lacks the record, and is right: no error, opened and recomputed."""
+        for ways in WAYS:
+            with self.subTest(ways=ways):
+                _, trim, _ = self.trimmed(ways, App.Vector(), -30)
+                whole, keep, name = trim.Shape.copy(), trim.KeepEnd, trim.Name
+                trim.removeProperty("CutPath")
+                folder = tempfile.mkdtemp()
+                self.addCleanup(shutil.rmtree, folder, True)
+                self.doc.saveCopy(os.path.join(folder, "main.FCStd"))
+                opened = App.openDocument(os.path.join(folder, "main.FCStd"))
+                self.addCleanup(App.closeDocument, opened.Name)
+                for obj in opened.Objects:
+                    obj.touch()
+                opened.recompute()
+                trim = opened.getObject(name)
+                self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
+                self.same(trim.Shape, whole)
 
     def test_nothing_on_a_piece_always_straight(self):
         sketch = self.sketch([line(0, 0, 400, 0)])

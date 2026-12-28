@@ -681,3 +681,9 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L72 (L71 done, PR fix/bent-straight-asks): CutPath, "Bent" or "Straight", written by the first recompute of a bent piece and from
   then on only by the user, in the undo step of the panel or of KeepEnd. RED on main, GREEN on 1.1.4 and 26.3. Limits: a line drawn
   again from its other end, a reversed wire, a piece straight since its first cut and bent later.
+- L73 (2026-12-28, the Orquestador): a piece cut while straight and bent later asks too. Measured on main, 120 cases a version: on Auto
+  and Start it keeps the tip; with End an L is an error and a U is cut at its other leg, Valid, 20 of 20, of the same length when
+  the legs are equal, so no list tells. "Los recortes hechos con main sobre piezas que ya eran curvadas tampoco tienen la
+  anotacion; esos no pueden dar error". They are told for certain: every recompute of an Extend / Cut on a bent piece keeps
+  BentMiters, since the first version that made one (639fab8); one cut while straight has none. One already bent and recomputed by
+  main, cut at the other leg, has it, and is not told.

@@ -535,10 +535,28 @@ def path_kind(fp):
     return "Bent" if is_bent(get_profile_from_trimmedbody(fp.TrimmedBody)) else "Straight"
 
 
+def asks_side(fp):
+    """Whether the side the Extend / Cut ``fp`` keeps was chosen on a path of the other kind (CUT_PATH). One cut while its
+    piece was straight has no CUT_PATH: it is told by the lack of BENT_MITERS, which every recompute of a bent piece
+    keeps, also those of the versions before CUT_PATH. On Auto it works the side out anew."""
+    if fp.TrimmedProfileType != "Extend Cut" or fp.TrimmedBody is None:
+        return False
+    now, chosen = path_kind(fp), getattr(fp, CUT_PATH, "")
+    if chosen or now == "Straight":
+        return chosen not in ("", now)
+    return BENT_MITERS not in fp.PropertiesList and getattr(fp, "KeepEnd", AUTO) != AUTO and not fp.Shape.isNull()
+
+
+def _keep_path(fp):
+    if CUT_PATH not in fp.PropertiesList:
+        fp.addProperty("App::PropertyString", CUT_PATH, "TrimmedProfile", "", 0, True, True)
+    setattr(fp, CUT_PATH, path_kind(fp))
+
+
 def confirm_side(fp):
-    """Take the side the trim ``fp`` keeps for the one chosen on its path as it is now (CUT_PATH)."""
-    if getattr(fp, CUT_PATH, "") not in ("", path_kind(fp)):
-        setattr(fp, CUT_PATH, path_kind(fp))
+    """Take the side the trim ``fp`` keeps for the one chosen on its path as it is now."""
+    if asks_side(fp):
+        _keep_path(fp)
 
 
 class TrimmedProfile:
@@ -708,7 +726,7 @@ class TrimmedProfile:
         _TRIM_MOVES[(fp.Document.Name, fp.Name)] = _target_moves(fp)
 
         profile = get_profile_from_trimmedbody(body)
-        if joint == "Extend Cut" and getattr(fp, CUT_PATH, "") not in ("", path_kind(fp)):
+        if asks_side(fp):
             # KeepEnd names an end of the path as it runs, which may be the other one now.
             raise MiterError(
                 translate(
@@ -724,10 +742,8 @@ class TrimmedProfile:
             keep_bent_miters(fp, miters)
             if joint == "Extend Cut":
                 self._keep_target_face(fp)
-                if CUT_PATH not in fp.PropertiesList:
-                    fp.addProperty("App::PropertyString", CUT_PATH, "TrimmedProfile", "", 0, True, True)
-                if not getattr(fp, CUT_PATH):
-                    setattr(fp, CUT_PATH, "Bent")
+                if not getattr(fp, CUT_PATH, ""):
+                    _keep_path(fp)
             self._update_structure_data(fp, length)
             return
 
