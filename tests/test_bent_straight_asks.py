@@ -224,6 +224,7 @@ class TestTheSideIsAskedAgain(TrimCase):
         self.doc.saveAs(os.path.join(folder, "asks.FCStd"))
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(os.path.join(folder, "asks.FCStd"))
+        self.addCleanup(App.closeDocument, self.doc.Name)
         bent, trim = (self.doc.getObject(name) for name in opened)
         trim.touch()
         self.doc.recompute()
