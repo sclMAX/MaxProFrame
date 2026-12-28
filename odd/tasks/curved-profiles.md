@@ -738,3 +738,8 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   old points moved a cut that main leaves right when the new line was dragged to where the old one was. Only an edge still in the
   sketch, out of the path for a while, is waited for. Also a limit, as in main: a line deleted, the file saved and opened, and one
   drawn again the other way takes the number of the deleted one, and the cut goes to the other end.
+- L81 (final gentle-ai-verify, on 367f275: NOT ready; by L78 #282 is DROPPED). Right in main and wrong here, Valid: a sketch line
+  turned round and then drawn elsewhere or put back (72 of 312 sequences of three or four edits); a turn undone when its recompute
+  was out of the transaction; both legs of a bent piece drawn again after opening; a document edited in main in between. Cause:
+  following a tip rewrites KeepEnd, so once a later edit cannot be followed the name is no longer the one the user chose. Right:
+  #276, paths made from other objects, panel, saved documents. Next: only #276, without touching KeepEnd, in its own branch.
