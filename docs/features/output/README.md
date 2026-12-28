@@ -10,12 +10,14 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/create_bom_tool.py
   - freecad/maxproframe/best_fit.py
+  - freecad/maxproframe/cut_ends.py
   - freecad/maxproframe/create_link.py
   - freecad/maxproframe/utilities.py
+  - freecad/maxproframe/_utils.py
   - freecad/maxproframe/init_gui.py
   - freecad/maxproframe/resources/ui/populate_ids.ui
   - freecad/maxproframe/resources/ui/create_bom.ui
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -34,8 +36,8 @@ defined in the [glossary](../../glossary.md).
 | `MaxProFrame_ResetIDs` | Reset IDs | Asks for confirmation, then clears the IDs of the selection. | `populate_ids_tool.py:ResetIDsCommand`; `populate_ids.py:ids_to_clear`, `reset_ids` |
 | `MaxProFrame_CreateBalloons` | Create Balloons, `M, O` | One TechDraw balloon with the ID of each piece of a view that has none yet. | `create_edit_balloons_tool.py:CreateBalloonsCommand`, `create_balloons` |
 | `MaxProFrame_RefreshBalloons` | Refresh Balloons | Moves the arrows to their pieces and rewrites the texts with the current IDs. | `create_edit_balloons_tool.py:RefreshBalloonsCommand`, `refresh_balloons` |
-| `MaxProFrame_CreatePieceTable` | Piece Table | Spreadsheet of the pieces of one or more views (one row per ID), shown on the page; refreshed when run again on the same views. | `create_piece_table_tool.py:CreatePieceTableCommand`; `piece_table.py:table_rows`, `write_table` |
-| `MaxProFrame_CreateBOM` | Create BOM, `M, B` | Task panel. Writes the BOM sheet and, on request, the Cut List sheet with pieces packed into stock bars. | `create_bom_tool.py:CreateBOMCommand`, `CreateBOMTaskPanel`; `create_bom.py`; `best_fit.py` |
+| `MaxProFrame_CreatePieceTable` | Piece Table | Spreadsheet of the pieces of one or more views (one row per ID), shown on the page; refreshed when run again on the same views, without touching the cells the user added. | `create_piece_table_tool.py:CreatePieceTableCommand`; `piece_table.py:table_rows`, `write_table` |
+| `MaxProFrame_CreateBOM` | Create BOM, `M, B` | Task panel. Writes the BOM sheet and, on request, the Cut List sheet with pieces packed into stock bars; on existing sheets it replaces their old list. | `create_bom_tool.py:CreateBOMCommand`, `CreateBOMTaskPanel`; `create_bom.py:make_bom_from_objects`; `best_fit.py` |
 | `MaxProFrame_Link` | Attached Link, `M, K` | An `App::Link` with attachment, `PID` and version, to a part placed in an assembly (for example a laser-cut part). | `create_link.py:LinkCommand`, `makeLink`, `add_link` |
 | `MaxProFrame_ExportTechDraw` | Export all TechDraw Pages as PDF, `M, T` | One PDF per TechDraw page of the active document. | `utilities.py:ExportTechDrawCommand` |
 
@@ -66,7 +68,8 @@ flowchart TB
     subgraph model["Output model code"]
         pid["populate_ids: IdGenerator, populate_ids"]
         rows["piece_table: table_rows, write_table"]
-        bom["create_bom: traverse_assembly, make_bom, make_cut_list"]
+        bom["create_bom: make_bom_from_objects, make_bom, make_cut_list"]
+        wl["create_bom: write_list"]
         fit["best_fit: best_fit_decreasing"]
         ends["cut_ends (cuts feature)"]
         walk["_utils: get_profiles_and_links_from_object"]
@@ -82,11 +85,14 @@ flowchart TB
     tabc --> rows --> walk
     rows --> ends
     bomc --> bom --> ends
-    bomc --> fit
+    bom --> fit
+    bom --> pid
+    rows --> pid
     ballc -->|"DrawViewBalloon"| td
     tabc -->|"DrawViewSpreadsheet"| td
-    rows --> sheet
-    bom --> sheet
+    rows --> wl
+    bom --> wl
+    wl --> sheet
     expc -->|"exportPageAsPdf"| td
     pidc --> prefs
     bomc --> prefs
@@ -95,21 +101,23 @@ flowchart TB
 | Component | Responsibility | Code |
 |---|---|---|
 | PopulateIDsTaskPanel | Loads `populate_ids.ui`, restores the options from the preferences, takes the selection when it opens, validates the first letter and prefixes on OK, saves the options, calls `populate_ids`. Transaction "Populate IDs". | `populate_ids_tool.py:PopulateIDsTaskPanel` |
-| populate_ids | Picks the reserved IDs, the strategy and the generators, groups identical pieces, writes `PID` and the optional count. | `populate_ids.py:populate_ids`, `IdGenerator`, `group_identical_profiles`, `update_counts` |
+| populate_ids | Refuses a bad prefix or start, picks the reserved IDs, the strategy and the generators, groups identical pieces, writes `PID` and the optional count. | `populate_ids.py:populate_ids`, `IdGenerator`, `group_identical_profiles`, `update_counts` |
+| bent_shape, same_bends, same_cuts | Read a [bent piece](../profiles/README.md) and tell whether two are the same one, left and right hand apart ([rules](data.md#identical-pieces)). Shared by Populate IDs, the BOM, the Cut List and the Piece Table. | `populate_ids.py:bent_shape`, `same_bends`, `cut_moments`, `same_cuts` |
 | set_profile_pid, sync_copies | Write an ID on the profile a piece is made from (its *source*) and on the selected piece, then on its pattern copies. | `populate_ids.py:set_profile_pid`, `profile_source`, `sync_copies` |
 | ResetIDsCommand | Counts the IDs to clear, asks Yes/No, clears them in transaction "Reset IDs", lists them in the Report view. | `populate_ids_tool.py:ResetIDsCommand`; `populate_ids.py:ids_to_clear`, `reset_ids`, `own_pid` |
 | Balloon commands | Find the pieces of a view, create a `TechDraw::DrawViewBalloon` per piece with an ID and no balloon, or re-place existing balloons. | `create_edit_balloons_tool.py:create_balloons`, `create_balloon`, `place_balloon`, `refresh_balloons` |
 | ViewPicker | Waits for one click on a TechDraw view (Esc or a selection outside TechDraw cancels); shared by the balloon and piece table commands. | `create_edit_balloons_tool.py:ViewPicker`, `pick_view`, `cancel_view_pick` |
 | apply_in_transaction | Runs a change as one undo step; on an exception aborts it and reports the error. | `create_edit_balloons_tool.py:apply_in_transaction` |
-| Piece table | Builds the rows (ID order) and writes them into a `Spreadsheet::Sheet` shown by a `TechDraw::DrawViewSpreadsheet` that remembers its views. | `piece_table.py`; `create_piece_table_tool.py:create_piece_table`, `find_table`, `add_table` |
-| CreateBOMTaskPanel | Loads `create_bom.ui`, restores and saves the options, walks the selection, writes the BOM and the Cut List. Transaction "Make BOM". | `create_bom_tool.py:CreateBOMTaskPanel` |
-| create_bom | Reads each piece into a row (`traverse_assembly`), groups rows, writes both sheets and their legend, formats numbers. | `create_bom.py` |
+| Piece table | Builds the rows (ID order) and writes them with `write_list` into a `Spreadsheet::Sheet` shown by a `TechDraw::DrawViewSpreadsheet` that remembers its views. | `piece_table.py`; `create_piece_table_tool.py:create_piece_table`, `find_table`, `add_table` |
+| CreateBOMTaskPanel | Loads `create_bom.ui`, restores and saves the options, takes the target sheets from the selection and calls `make_bom_from_objects`. Transaction "Make BOM". | `create_bom_tool.py:CreateBOMTaskPanel` |
+| create_bom | Reads each piece into a row (`traverse_assembly`), groups rows, has the pieces packed, writes both sheets and their legend, formats numbers. Runs without the GUI. | `create_bom.py:make_bom_from_objects`, `make_bom`, `make_cut_list` |
+| write_list | Replaces the list a sheet has, or leaves the sheet alone and writes a new one when something of the user could be lost. | `create_bom.py:write_list`, `why_not_replaced` |
 | best_fit | Best-fit-decreasing packing of pieces (length + kerf) into stock bars. | `best_fit.py:CutPart`, `Stock`, `best_fit_decreasing` |
-| cut_ends | Cut angle text and Ends symbol read from the finished solid. Documented in [cuts](../cuts/data.md#cut-angles). | `cut_ends.py:cut_ends` |
-| LinkCommand | Creates one Attached Link per root object of the selection and opens the attachment editor. Transaction "Create Links". | `create_link.py:LinkCommand` |
+| cut_ends | Cut angle text and Ends symbol read from the finished solid, for a bent piece from its straight bar. Documented in [cuts](../cuts/data.md#cut-angles). | `cut_ends.py:cut_ends` |
+| LinkCommand | Creates one Attached Link per root object of the selection (`makeLink`, which runs without the GUI) and opens the attachment editor. Transaction "Create Links". | `create_link.py:LinkCommand` |
 | ExportTechDrawCommand | Asks for a folder and exports every `TechDraw::DrawPage` with `TechDrawGui.exportPageAsPdf`. | `utilities.py:ExportTechDrawCommand` |
 
-> Inferred: `best_fit.py` is listed among the profile files elsewhere, but `create_bom_tool.py` is its only importer,
+> Inferred: `best_fit.py` is listed among the profile files elsewhere, but `create_bom.py` is its only importer,
 > so it belongs here (see the note in [profiles](../profiles/README.md)).
 
 ## Which objects count as pieces
@@ -124,18 +132,27 @@ All commands except Export walk the selection or the view sources with the same 
   pieces folded into a bar are skipped: "the bar is the piece".
 - Any other `App::Link` with `AttachmentOffset` (`_utils.py:is_link`) counts as a link. In the BOM, a plain
   `Part::` or `PartDesign::` object counts as a part without ID (`traverse_assembly`, `is_part_or_part_design`).
+- A link that shows nothing (what it linked was deleted, or its file was not found: `populate_ids.py:is_lost_link`) is
+  named in the Report view and stops nothing. The BOM lists it under Parts, without a Part/Type, with *Include Links*.
+  A Profile Pattern copy whose piece was deleted is such a link: it is no longer a piece and gets no ID
+  (`populate_ids.py:originals`).
+- A piece in error is still a piece: it is named in the Report view with its reason (`populate_ids.py:bent_shape`,
+  `warn_if_in_error`) and listed with the values of its last valid recompute, or 0.
 
 ## Depends on / used by
 
 - **Uses**: [profiles](../profiles/README.md) (`PID`, `Length`, `Price`, `ApproxWeight`, `Material`, `Family`,
-  `CatalogFamily`, `SizeName`, `CustomProfile`), [cuts](../cuts/README.md) (`cut_ends`, `CuttingAngleA/B`,
+  `CatalogFamily`, `SizeName`, `CustomProfile`, and the bends of a bent piece), [cuts](../cuts/README.md)
+  (`cut_ends`, `CuttingAngleA/B`,
   trims copy `PID` on recompute), [cutouts and holes](../cutouts-and-holes/README.md) (cutouts copy `PID`),
   [folded bars](../folded-bars/README.md) (`DevelopedLength`, `folded_bar.warn_if_longer_than_stock`),
   [profile pattern](../profile-pattern/README.md) (copies are made by `create_link.add_link`; their `PID` follows the
   piece), `_utils.py` helpers, and the FreeCAD modules TechDraw, TechDrawGui, Spreadsheet, Assembly (imported by
-  `create_bom.py`) and AttachmentEditor (`create_link.py`).
+  `create_bom.py`) and AttachmentEditor (imported by `create_link.py:LinkCommand.Activated` only).
 - **Used by**: the shop and drawing workflows of the user. `create_link.add_link` is also called by
-  `profile_pattern.py` to make pattern copies.
+  `profile_pattern.py` to make pattern copies. Scripts call `populate_ids`, `reset_ids`, `make_bom_from_objects`,
+  `make_bom`, `make_cut_list` and `makeLink` directly ([scripting](../../scripting.md#piece-ids-bom-and-cut-list)), and
+  AI agents reach `make_bom_from_objects` through `agent_tools.py:make_bom`.
 - **Configuration**: the Populate IDs and BOM options (including `Stock Length` and `Kerf`) persist in the
   preference group; see [config](../../operations/config.md#output).
 - **Errors**: the Output section of the [error catalog](../../operations/errors.md); the messages this feature shows

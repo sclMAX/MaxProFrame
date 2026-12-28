@@ -11,17 +11,21 @@ sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/drill_hole.py
   - freecad/maxproframe/dxf_section_import.py
+  - freecad/maxproframe/section_asset_guard.py
+  - freecad/maxproframe/utilities.py
   - ci/*.py
   - ci/run-tests.FCMacro
   - tools/*.py
-verified: 0e7f30c
+  - .github/workflows/**
+  - tests/test_agent_tools.py
+verified: 8c47f7fd
 status: current
 ---
 
 # Configuration
 
 MaxProFrame has no configuration file and no feature flags. It keeps the values last used in its panels as FreeCAD
-user parameters, reads one environment variable at run time, and finds libraries on disk. None of these holds a
+user parameters, reads two environment variables at run time, and finds libraries on disk. None of these holds a
 secret. The test and CI scripts read further environment variables, listed at the end.
 
 ## Preference group
@@ -39,7 +43,9 @@ marker is not set and the legacy group exists, every parameter and subgroup the 
 (values already set in the new group win), then the marker is set. A failure prints
 `MaxProFrame: could not migrate the legacy preferences: …` and the copy is retried next session. FreeCAD stores the
 group in the user's `user.cfg`; there is no MaxProFrame preferences page, so these keys change only through the panels
-(or **Tools → Edit parameters**).
+(or **Tools → Edit parameters**). The script and agent functions take every value as an argument and do not read these
+keys, except the bar length a [Folded Bar](#output) warns against: `make_bom`'s stock length and kerf, for example,
+are the defaults of the function, not the last ones used in the panel.
 
 > Inferred: the `writable` argument of `get_param_group` has no effect today; both calls return the same group.
 
@@ -48,8 +54,9 @@ user confirms it, and the next panel starts from it.
 
 ### Create Profile (`create_profiles_tool.py`)
 
-Written on OK by `CreateProfileTaskPanel.accept`; read by `BaseProfileTaskPanel.initialize_ui` only when the group is
-not empty and, for the Boolean keys, only when the key exists (`execute_if_has_bool`), so the form's own defaults apply until the first OK.
+Written on OK by `CreateProfileTaskPanel.accept`, unless there is nothing to make; read by
+`BaseProfileTaskPanel.initialize_ui` only when the group is not empty and, for the Boolean keys, only when the
+key exists (`execute_if_has_bool`), so the form's own defaults apply until the first OK.
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
@@ -150,6 +157,7 @@ original values and types, and removes the `Draft` group again if it did not exi
 | Folder library registry | `<user profiles dir>/.registry/folders.json` | Registered folder libraries | `library_manager.py:LibraryManager.__init__` |
 | System libraries | `freecad/maxproframe/resources/profiles/*.json` (read-only) | Metal, Wood, Aluminium Extrusion | `library_manager.py:get_default_stock_profiles_dir` |
 | TechDraw PDF export folder | Chosen in a dialog; `FreeCAD.getUserAppDataDir()` for an unsaved document | Where **Export TechDraw** writes PDFs | `utilities.py:ExportTechDrawCommand.Activated` |
+| Checked copies of imported files | `mpf-section-asset-*`, `mpf-dxf-*`, and `ff_recalc_inspect_*` and `ff_thumb_inspect_*` for weights and thumbnails, in the system temporary directory, removed after use | What FreeCAD opens instead of a library section or a DXF file | `section_asset_guard.py:repacked_section_asset`, `dxf_section_import.py:import_dxf_section` |
 
 Library formats are documented in [libraries](../features/libraries/README.md) and
 [folder-libraries.md](../folder-libraries.md).
@@ -167,19 +175,24 @@ Test and CI scripts only:
 |---|---|---|---|
 | `FF_ROOT`, `FF_REPORTS` | `ci/run_tests.py` | Repository root and reports folder | `ci/run-tests.FCMacro` |
 | `FF_TARGET` | `ci/run_tests.py --target` | Target whose versions are checked (default `stable`) | `ci/run-tests.FCMacro` |
-| `FF_TEST`, `FF_SHARD`, `FF_SHUFFLE_SEED` | `--test`, `--shard`, `--shuffle-seed` | Test selection, shard, order | `ci/run-tests.FCMacro` |
+| `FF_TEST`, `FF_SHARD`, `FF_SHUFFLE_SEED` | `--test` or `--affected`, `--shard`, `--shuffle-seed` | Test selection (selectors separated by commas), shard, order. An inherited value is dropped when the option is not given. | `ci/run-tests.FCMacro` |
 | `FF_NATIVE_DIAGNOSTICS` | `--native-diagnostics` (`"1"`) | Manual stable-only native evidence | `ci/run-tests.FCMacro` |
 | `FF_NATIVE_CONFIG` | `ci/native_diagnostics.py` | gdb driver configuration file | `ci/gdb_driver.py` |
-| `FREECAD_USER_HOME`, `QT_QPA_PLATFORM`, `FREECAD_QT_QPA_PLATFORM` | `ci/run_tests.py` | Isolated FreeCAD profile, offscreen Qt | FreeCAD |
+| `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `TMPDIR`, `FREECAD_USER_HOME`, `QT_QPA_PLATFORM`, `FREECAD_QT_QPA_PLATFORM` | `ci/run_tests.py` | Isolated FreeCAD profile, offscreen Qt | FreeCAD |
+| `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP` | `ci/run_tests.py:windows_profile_env`, on Windows only | The same isolation on Windows | FreeCAD |
+| `PREFIX`, `PYTHONHOME`, `PATH_TO_FREECAD_LIBDIR`, `SSL_CERT_FILE`, `GIT_SSL_CAINFO`, `FONTCONFIG_FILE`, `FONTCONFIG_PATH` | `ci/run_tests.py`, for an extracted AppImage | What the AppImage's own `AppRun` would set | FreeCAD |
+| `MAXFCAGENT_CHECKOUT` | The developer | MaxFCAgent checkout for the optional discovery test (default: `MaxFCAgent` beside this checkout; skipped without it) | `tests/test_agent_tools.py:MaxFCAgentDiscoveryTest` |
 | `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `FREECAD_USER_HOME`, `FREECAD_USER_DATA`, `FREECAD_USER_TEMP`, `TMPDIR` | `tools/freecad-test.py` | Per-version isolated profile under `.freecad-test/` | FreeCAD |
 | `GITHUB_EVENT_NAME`, `GITHUB_EVENT_PATH`, `INPUT_BASE_REF`, `GITHUB_OUTPUT` | GitHub Actions | Change planning (`INPUT_BASE_REF` default `HEAD^`) | `ci/changed_files.py` |
-| `GITHUB_TOKEN` | `weekly-bump.yml` (`github.token`) | GitHub releases API | `ci/bump_weekly.py` |
+| `GITHUB_TOKEN` | `weekly-bump.yml` job `detect` (`github.token`) | GitHub releases API | `ci/bump_weekly.py:fetch_releases` |
+| `GH_TOKEN` | `weekly-bump.yml` job `open-pr` (`github.token`) | Lists and opens the bump pull request | `gh` |
 | `GITHUB_STEP_SUMMARY` | GitHub Actions | Crash summary output | `ci/crash_diagnosis.py` |
-| `MPF_README_CAPTURE_ROOT`, `MPF_README_CAPTURE_OUT` | `tools/capture_readme_dialogs.py` | README screenshot capture | same |
+| `MPF_README_CAPTURE_ROOT`, `MPF_README_CAPTURE_OUT` | `tools/capture_readme_dialogs.py` | README screenshot capture, offscreen | same |
+| `MPF_README_SCENES_ROOT`, `MPF_README_SCENES_OUT`, `DISPLAY` | `tools/capture_readme_scenes.py`; `DISPLAY` by the desktop | README 3D and drawing screenshots (needs a display) | same |
 | `MPF_DEMO_ROOT`, `MPF_DEMO_FRAMES`, `DISPLAY` | `tools/record_demo_video.py` | Demo video recording (needs a display) | same |
 
-`GITHUB_TOKEN` is the only secret, and only in the weekly bump workflow; CI tests run without secrets
-([CI policy S6](../ci.md#policy-summary)).
+The token GitHub gives the job (`GITHUB_TOKEN`, `GH_TOKEN`) is the only secret, and only in the weekly bump
+workflow; CI tests run without secrets ([CI policy S6](../ci.md#policy-summary)).
 
 ## Open questions
 

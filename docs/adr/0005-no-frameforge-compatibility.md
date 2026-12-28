@@ -8,7 +8,7 @@ sources:
   - odd/tasks/release-1.0.md
   - odd/tasks/addons-220-review.md
   - CHANGELOG.md
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 

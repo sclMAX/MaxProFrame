@@ -6,7 +6,7 @@ sources:
   - freecad/maxproframe/create_profile_pattern_tool.py
   - freecad/maxproframe/create_link.py
   - freecad/maxproframe/_utils.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -76,13 +76,13 @@ and skips `Count` / `Pitch` when an expression drives them.
 
 | Entity.field | Type | Meaning | Valid values | Units | Written by |
 |---|---|---|---|---|---|
-| ProfilePattern.Piece | `App::PropertyLink` (group Pattern) | The piece the copies repeat | an `is_piece` object, not a pattern copy (`_pick_piece`) | — | `make_profile_pattern`, panel, property editor |
-| ProfilePattern.Edge | `App::PropertyLinkSubGlobal` | Straight edge the copies follow; its sense is first vertex to last (`edge_direction`) | a straight edge (`is_straight_edge`), not on a pattern copy (`_pick`) | — | `make_profile_pattern`, panel, `ProfilePattern._direction` (relink after resize) |
+| ProfilePattern.Piece | `App::PropertyLink` (group Pattern) | The piece the copies repeat | panel: an `is_piece` object, not a pattern copy (`_pick_piece`); `make_profile_pattern` takes any object | — | `make_profile_pattern`, panel, property editor |
+| ProfilePattern.Edge | `App::PropertyLinkSubGlobal` | Straight edge the copies follow; its sense is first vertex to last (`edge_direction`) | a straight edge (`_utils.py:is_straight_edge`), checked at recompute; panel: not on a pattern copy (`_pick`). `make_profile_pattern` checks only that the edge exists | — | `make_profile_pattern`, panel, `ProfilePattern._direction` (relink after resize) |
 | ProfilePattern.Mode | `App::PropertyEnumeration` | Placement mode, see [states](states.md#mode-and-sense) | `Count and pitch`, `Between faces` (`MODES`) | — | `make_profile_pattern` (default `Count and pitch`), panel, property editor |
 | ProfilePattern.Count | `App::PropertyIntegerConstraint` | Count and pitch: copies (on each side when Symmetric). Between faces: pieces, the original included | 1 to `MAX_COUNT` = 10000, step 1 | count | `make_profile_pattern` (default 1), panel, expression (Fx) |
 | ProfilePattern.Pitch | `App::PropertyLength` | Count and pitch: center to center | ≥ 0; panel field 0 to `MAX_PITCH` = 1e6 | mm | `make_profile_pattern` (default `DEFAULT_PITCH` = 100.0), panel, expression (Fx) |
 | ProfilePattern.Sense | `App::PropertyEnumeration` | Count and pitch: along the edge, against it, or both | `Edge sense`, `Inverted`, `Symmetric` (`SENSES`) | — | `make_profile_pattern` (default `Edge sense`), panel, property editor |
-| ProfilePattern.Faces | `App::PropertyLinkSubListGlobal` | Between faces: the two planar faces, first first | two planar faces (`is_planar_face`); kept but unused in Count and pitch | — | `make_profile_pattern`, panel, `ProfilePattern._faces` (relink after resize) |
+| ProfilePattern.Faces | `App::PropertyLinkSubListGlobal` | Between faces: the two planar faces, first first | two planar faces (`is_planar_face`), checked at recompute; kept but unused in Count and pitch. `make_profile_pattern` checks only that each face exists | — | `make_profile_pattern`, panel, `ProfilePattern._faces` (relink after resize) |
 | ProfilePattern.Gap | `App::PropertyLength`, read-only | Between faces: free room between the pieces and to each face | ≥ 0 (`max(gap, 0.0)`) | mm | `ProfilePattern._between_faces` only |
 | ProfilePattern.Spacing | `App::PropertyLength`, read-only | Between faces: center to center (`Gap` + piece width along the edge) | ≥ 0 | mm | `ProfilePattern._between_faces` only |
 | ProfilePattern.Copies | `App::PropertyLinkList`, read-only | The Links the pattern keeps, in placement order | copies alive in the document (`alive_copies`) | — | `ProfilePattern._place_copies`, `_drop_extra_copies` |
@@ -93,7 +93,7 @@ and skips `Count` / `Pitch` when an expression drives them.
 | Copy.MaxProFrameVersion | `App::PropertyString` | Workbench version | — | — | `create_link.py:add_link` |
 | Copy.MapMode | attachment (`Part::AttachExtensionPython`) | Copies are not attached | `Deactivated` | — | `create_link.py:add_link` |
 | Copy.Visibility | FreeCAD | Follows the pattern's visibility | — | — | `_new_copy`, `ProfilePattern._show_copies_as` |
-| KEPT_ELEMENTS[(doc, pattern)].Edge | `(object name, point, vector)` or `None` | Where the edge is: a point of its line and its direction, in the frame of the path of the profile it is built on | — | mm | `remember_elements`, `ProfilePattern._direction` |
+| KEPT_ELEMENTS[(doc, pattern)].Edge | `(object name, point, vector)` or `None` | Where the edge is: a point of its line and its direction, in the frame of the path of the profile it is built on. On an object built on no profile, or on a bent piece over several edges, the frame is the object's own placement (`_holder_frame`) | — | mm | `remember_elements`, `ProfilePattern._direction` |
 | KEPT_ELEMENTS[(doc, pattern)].Faces | list of `(object name, point, vector)` | Face center and normal, same frame | — | mm | `remember_elements`, `ProfilePattern._faces` |
 
 The copy's name is `<piece Label>_Link`, the pattern's `<piece Name>_Pattern` with label `<piece Label>_Pattern`
@@ -106,6 +106,7 @@ The copy's name is `<piece Label>_Link`, the pattern's `<piece Name>_Pattern` wi
 | Copies needed | Count and pitch: `Count` (Edge sense, Inverted) or `2 × Count` (Symmetric). Between faces: `Count − 1` | `copies_needed`, `count_and_pitch_steps` |
 | Count and pitch move | `direction × step × Pitch`, steps `1..Count`, negated for Inverted, both signs for Symmetric | `ProfilePattern.execute` |
 | Between faces gap | `(abs(second − first) − Count × width) / (Count + 1)`, width = extent of the newest piece along the edge; fails below `−MOVE_TOLERANCE` | `between_faces_moves`, `extent_along` |
+| Offset directions | what `OffsetX` and `OffsetY` of the piece's profile move it along: the axes of its path frame, turned by its `BendRoll` when it has one ([profiles data](../profiles/data.md#group-bend)) | `offset_axes` |
 | Face position | projection of the face's center of mass on the direction | `face_position` |
 
 Constants and tolerances: `ACROSS_TOLERANCE` 1e-6 (cosine; the edge must be across the profile),

@@ -4,6 +4,8 @@ owner: sclMAX
 sources:
   - freecad/maxproframe/recompute_gate.py
   - freecad/maxproframe/observers.py
+  - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/qt_lifetime.py
   - freecad/maxproframe/init_gui.py
   - freecad/maxproframe/create_end_miter_tool.py
@@ -11,13 +13,14 @@ sources:
   - freecad/maxproframe/create_drill_hole_tool.py
   - freecad/maxproframe/create_folded_bar_tool.py
   - freecad/maxproframe/create_interlock_tool.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
 # Recompute and observers — states
 
-None of these states is saved: they live in Python memory and end with the panel, the observer or the process
+None of these states is saved, except the `Visibility` that [view restore](#view-of-an-object-opened-in-the-gui)
+reads and sets: they live in Python memory and end with the panel, the observer or the process
 (see [README](README.md#data)).
 
 ## Recompute gate (one per gated panel)
@@ -145,12 +148,63 @@ running now had its chance to follow: before it started, at its first object, or
 recompute of one object (`obj.recompute()`, document not `Recomputing`) follows nothing and keeps the mark for the
 next document recompute. When the follow ran at the first object, followers that recompute had already computed
 against the piece they linked before stay touched; at `slotRecomputedDocument` each of them is recomputed once,
-followed by every object using it, in dependency order (`_recompute_touched_followers`, guarded by `_COMPUTING_AGAIN` so that it starts no other follow). The record heals
+followed by every object using it, in dependency order (`_recompute_touched_followers`, guarded by `_COMPUTING_AGAIN` so that it starts no other follow). The objects using a follower that fails again are not computed and stay touched. The record heals
 itself: a recompute that raised before `slotRecomputedDocument` leaves it behind, and the next thing done in the
 document outside a recompute (`wait`, or a `slotRecomputedObject` while the document is not `Recomputing`) removes
 it (`_over_unless_recomputing`), so a stale record does not turn the follow off; the `PieceFollower` docstring gives
 the exact retry. With the GUI and on FreeCAD 26.3 the record is set by `slotBeforeRecomputeDocument` and the
 first-object path does nothing.
+
+## View of an object opened in the GUI
+
+A factory gives an object its MaxProFrame view provider only when the GUI is up, so a document saved by `freecadcmd`
+has none. Each proxy calls `restore_view` from `onDocumentRestored`. It has to be then: a view provider set once the
+document is open is never attached (`view_restore.py` module docstring).
+
+```mermaid
+stateDiagram-v2
+    [*] --> HasProvider: saved by the GUI
+    [*] --> NoProvider: saved without the GUI
+    NoProvider --> Shown: restored [saved shown, not replaced]
+    NoProvider --> Hidden: restored [saved hidden or replaced]
+    NoProvider --> NoProvider: error before the provider is set
+    HasProvider --> [*]: left as saved
+    Shown --> [*]
+    Hidden --> [*]
+```
+
+| Case | Result | Code |
+|---|---|---|
+| The view has a proxy that is not an `int` | Nothing changes, whatever its color or visibility | `view_restore.py:_restore` |
+| No proxy, or the `int` FreeCAD leaves on a Folded Corner restored before its bar | The view provider of `VIEW_PROVIDERS`, which brings the icon, the tree children and the edit panel. A Custom Profile gets its own (`ViewProviderCustomProfile`) | `_restore`, `_view_provider` |
+| The file saves the object hidden | Hidden | `saved_visibility` |
+| A trim, cutout, drill hole or interlock piece is made from the object, or a Folded Bar folds it | Hidden, whatever the file saves | `replaced` |
+| Neither | Shown | `_restore` |
+| A profile | Also gets the color of the Create Profile panel, `profile.py:PROFILE_COLOR`. The other kinds keep the color FreeCAD gives them | `_restore` |
+| The Parts and groups holding the object | Shown, unless the file saves them hidden | `_show_groups` |
+| A MaxProFrame object merged or imported into a document (`Importing`) | Keeps the `Visibility` its own file saves | `saved_visibility` |
+| The file does not exist, or saves no `Visibility` for the object | Taken as saved shown | `saved_visibility` |
+| `Document.xml` cannot be read | Taken as saved shown, with one warning per file: "MaxProFrame: the saved visibility of <path> was not read, …" | `_saved` |
+| Any error with one object | Report view error "MaxProFrame: the view of <Label> was not restored: <error>"; the other objects are restored and the document opens | `restore_view` |
+
+`saved_visibility` reads the file, not `obj.Visibility`: FreeCAD 1.1.4 hides every object as it opens a document, and a
+file saved without the GUI has no view data to show it again. `Document.xml` is read once per opened file
+(`_saved`, a cache of one entry keyed by path, date and size).
+
+The factories save the right `Visibility` without the GUI too: `_utils.py:hide` hides a piece that another one replaces,
+or the sketch of a cutout, in the view, or in the saved `Visibility` when there is no view.
+
+| Object | Who calls `restore_view` |
+|---|---|
+| Profile | `profile.py:Profile.onDocumentRestored` |
+| Trim | `trimmed_profile.py:TrimmedProfile.onDocumentRestored` |
+| Cutout, drill hole | `extruded_cutout.py:ExtrudedCutout.onDocumentRestored`, `drill_hole.py:DrillHole.onDocumentRestored` |
+| Folded Bar and its Folded Corners, Unfolded Bar | `folded_bar.py:FoldedBar.onDocumentRestored`, `UnfoldedBar.onDocumentRestored` |
+| Interlock and its tab, slot and finger pieces | `interlock.py:Interlock.onDocumentRestored` |
+| Profile Pattern | `profile_pattern.py:ProfilePattern.onDocumentRestored` |
+| Parametric line | `parametric_line.py:ParametricLine.onDocumentRestored` |
+
+Pinned by `tests/test_headless_gui_restore.py`.
 
 ## Qt wrapper of a Python-owned top-level widget
 
@@ -163,7 +217,7 @@ stateDiagram-v2
 
 | From | To | Trigger | Code |
 |---|---|---|---|
-| — | Pinned | A panel or dialog form is created | `qt_lifetime.keep_alive_until_destroyed` stores it in `_pinned[id(widget)]`; e.g. `ExtendCutTaskPanel.__init__`, `populate_ids_tool.py:79` |
+| — | Pinned | A panel or dialog form is created | `qt_lifetime.keep_alive_until_destroyed` stores it in `_pinned[id(widget)]`; e.g. `ExtendCutTaskPanel.__init__`, `populate_ids_tool.py:PopulateIDsTaskPanel.__init__` |
 | Pinned | Released | `deleteLater`, `WA_DeleteOnClose`, or the parent is deleted | `release` pops the entry and calls `shiboken6.invalidate` (skipped when shiboken6 is missing) |
 
 `invalidate_wrapper_on_destroy` does the same for a widget built by the UI loader, without pinning it.
@@ -200,3 +254,14 @@ stateDiagram-v2
    attached with nothing to remove. This is by design and pinned by a test (see above).
 7. **Work for a closed panel is dropped on purpose.** `_release` skips work and the button when `_active()` is
    false, and `clear()` empties the queue (`RecomputeGate` docstring: "queued work is dropped once it closed").
+8. **Only some panels scroll to their messages.** Extend / Cut, Notch, Drill Hole and the Cutout / Hole depth panel bring
+   a new message into sight (`error_messages.py:bring_into_sight`). End Miter, Folded Bar, Interlock and Profile Pattern
+   only set the text of their label, so in a panel taller than the task view it can appear out of sight
+   (`create_profile_pattern_tool.py:_show_messages`, `create_interlock_tool.py`, `create_folded_bar_tool.py`).
+9. **Objects that are not MaxProFrame's are not restored.** `VIEW_PROVIDERS` lists MaxProFrame proxies only. On FreeCAD
+   1.1.4 the other objects of a document saved without the GUI stay as FreeCAD opens them, hidden
+   (`tests/test_headless_gui_restore.py:test_parts_without_maxproframe_pieces_open_as_freecad_opens_them` pins it for
+   Parts).
+   > Inferred: the copies of a Profile Pattern are plain `App::Link` objects without a proxy, so they would open hidden
+   > there too, with their pattern shown: `ProfilePattern._show_copies_as` does nothing while the document is restored.
+   > The tests compare the pattern but not its copies. Not reproduced.

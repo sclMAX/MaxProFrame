@@ -6,12 +6,14 @@ sources:
   - tools/compile_translations.py
   - ci/run_tests.py
   - ci/run-tests.FCMacro
+  - ci/affected_tests.py
   - ci/install_format_hook.py
   - ci/requirements-dev.txt
   - ci/requirements-format.txt
   - ci/targets.json
   - pyproject.toml
-verified: 0e7f30c
+  - package.xml
+verified: 8c47f7fd
 status: current
 ---
 
@@ -72,13 +74,26 @@ Then start FreeCAD and pick **MaxProFrame** in the workbench selector. Restart F
 |---|---|---|
 | Host CI policy tests | `python3 -m unittest discover -s ci/tests -p 'test_*.py' -v` | Host Python (`ci.yml` step "Run host CI policy regression tests") |
 | Native suite, as CI | `python3 ci/run_tests.py --freecad-bin /path/to/squashfs-root/AppRun --reports /tmp/reports --timeout 720 --target stable --shard 1/6` | FreeCAD offscreen, isolated profile |
-| One native test | `python3 ci/run_tests.py --freecad-bin … --reports … --test test_module[.Class[.method]]` | same |
+| Native tests your change reaches | `python3 ci/run_tests.py --freecad-bin … --reports … --affected [BASE]` | same |
+| Chosen native tests | `python3 ci/run_tests.py --freecad-bin … --reports … --test test_module[.Class[.method]]` (repeat `--test` for more) | same |
 | Launcher tests | `python3 -m unittest discover -s ci/tests -p 'test_freecad_test_launcher.py' -v` | Host Python |
 
 `ci/run_tests.py` options (`ci/run_tests.py:main`): `--freecad-bin`, `--reports` (required), `--timeout` (default
-180 s), `--target` (a name in `ci/targets.json`, default `stable`), `--shard INDEX/COUNT`, `--test`,
-`--shuffle-seed`, `--no-crash-rerun`, `--native-diagnostics`. Extract each AppImage in its own empty directory with
-`--appimage-extract` first. Every option, exit code and the shard rules are explained in [docs/ci.md](../ci.md).
+180 s), `--target` (a name in `ci/targets.json`, default `stable`), `--shard INDEX/COUNT`,
+`--test` or `--affected [BASE]` (not both), `--shuffle-seed`, `--no-crash-rerun`, `--native-diagnostics`. The whole
+suite in one process does not fit the timeouts of `ci/targets.json`: run it by shards. Extract each AppImage in
+its own empty directory with `--appimage-extract` first. Every option, exit code and the shard rules are explained in [docs/ci.md](../ci.md).
+
+`--affected` compares the checkout with `BASE` (default `origin/main`), uncommitted and untracked files included, and
+runs the test modules whose imports reach a changed file. A change it cannot map (`ci/`, the resources, the startup
+files, anything outside the import graph) runs the full suite and says why; a change to documentation no test reads
+runs nothing. `python3 ci/affected_tests.py --explain` shows the selection without running it
+(`ci/affected_tests.py:select`).
+
+Each run leaves in `--reports` its `summary.json`, `tests.log`, and the seconds of each test in `durations.json` and
+`durations.jsonl`; the second is written test by test, so a killed run keeps it.
+
+To run a script against the checkout without the GUI, see [scripting](../scripting.md#running-under-freecadcmd).
 
 ## Compile translations
 
@@ -99,7 +114,9 @@ python3 tools/compile_translations.py
   `MaxProFrame: <module> is not available` warning (`init_gui.py:MaxProFrame.Initialize`).
 - In FreeCAD's Python console, `import freecad.maxproframe; freecad.maxproframe.__version__` prints the version of
   `freecad/maxproframe/version.py`.
-- `ci/run_tests.py` exits 0 and writes `summary.json` with zero failures and errors in `--reports`.
+- `ci/run_tests.py` exits 0 and writes `summary.json` with zero failures and errors in `--reports`. With
+  `--affected` it also exits 0, without starting FreeCAD, when it prints
+  `no test module is affected by the changes since <base>; nothing to run.`
 
 ## Common problems
 
@@ -108,6 +125,7 @@ python3 tools/compile_translations.py
 | `AppImage not found: …` | Put the AppImage in the checkout's parent directory (or the main worktree's parent), named as in `tools/freecad-test.py:IMAGES`. |
 | `AppImage is not executable; run: chmod u+x …` | Run the printed `chmod`. |
 | `Refusing to replace existing module path: …` | `.freecad-test/<version>/data/FreeCAD/Mod/MaxProFrame` points elsewhere; inspect and remove it by hand. |
-| Native run exits 124 | The process-group timeout fired; raise `--timeout` or run a shard ([ci.md: Timeout diagnostic evidence](../ci.md#timeout-diagnostic-evidence)). |
+| Native run exits 124 | The process-group timeout fired; raise `--timeout` or run a shard. On Linux `python-stacks.log` in the reports says where it hung ([ci.md: Timeout diagnostic evidence](../ci.md#timeout-diagnostic-evidence)). |
 | Native run exits 1 before any test | Runtime version mismatch with the `--target` entry of `ci/targets.json` ([ci.md: Native runner](../ci.md#native-runner-and-offscreen-execution)). |
+| `run_tests error: cannot diff against <base>: …` | `--affected` got a base Git does not know; run `git fetch origin` or give another one. |
 | Code changes have no effect | Restart FreeCAD; modules are imported once per session. |

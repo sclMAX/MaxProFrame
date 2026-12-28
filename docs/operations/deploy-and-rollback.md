@@ -10,7 +10,9 @@ sources:
   - tests/test_version_property.py
   - CHANGELOG.md
   - .github/workflows/**
-verified: 0e7f30c
+  - ci/targets.json
+  - freecad/maxproframe/view_restore.py
+verified: 8c47f7fd
 status: current
 ---
 
@@ -23,10 +25,10 @@ is in [deployment](../architecture/deployment.md); the exact commands of the rel
 
 ## Deploy
 
-The steps below are the ones the last releases followed: PR #208 "chore(release): 1.17.1" (commit `2045875`) changed
+The steps below are the ones the last releases followed: PR #294, the 1.18.0 release (commit `8c47f7fd`), changed
 exactly `CHANGELOG.md`, `freecad/maxproframe/version.py`, `package.xml`, `pyproject.toml` and
-`tests/test_version_property.py`, and `origin/release` holds `b19f35a release: MaxProFrame 1.17.1 from 2045875`,
-tagged `v1.17.1`.
+`tests/test_version_property.py`, and `origin/release` holds `6da67ce4 release: MaxProFrame 1.18.0 from 8c47f7f`;
+the tag `v1.18.0` is on the source commit `8c47f7fd`. 1.17.5 took another path: see [Hotfix](#hotfix).
 
 1. **Bump the version** in one PR to `main`, all to the same value:
    - `package.xml` `<version>` and `<date>`;
@@ -34,11 +36,12 @@ tagged `v1.17.1`.
    - `freecad/maxproframe/version.py` `__version__`;
    - `tests/test_version_property.py` `VERSION` (its `test_version_module_and_package_metadata_match_the_release`
      fails if any of the four differ);
-   - `CHANGELOG.md`: turn the `* Unreleased` section into `* v<version> (<date>)` (the change `2045875` made).
+   - `CHANGELOG.md`: turn the `* Unreleased` section into `* v<version> (<date>)` (the change `8c47f7fd` made).
 
    Changes merged between releases add their entries under `* Unreleased` (odd/tasks/addons-220-review.md L19).
 2. **Merge** once the required checks `Native FreeCAD (stable)` and `Code Formatting (Black & isort)` pass
-   (`.github/workflows/ci.yml`).
+   (`.github/workflows/ci.yml`). The first also fails when a `26.3` shard or the CI policy tests fail. A draft runs only
+   `stable`: mark the PR ready for review before trusting it.
 3. **Build the release commit** locally from the merged `main`, first as a dry run:
 
    ```bash
@@ -58,6 +61,23 @@ tagged `v1.17.1`.
    git push origin release
    git tag v<version> <source commit> && git push origin v<version>
    ```
+
+### Hotfix
+
+A fix that cannot wait for what is already on `main` can be released from a branch made at the last release tag, as
+1.17.5 was: `hotfix/1.17.5` starts at `v1.17.4` (`204826d5`) and holds the fix, the version bump and the changelog
+entry; the release commit was built from its tip (`33babdc2 release: MaxProFrame 1.17.5 from b2ff284`), and `v1.17.5`
+tags that tip. The branch was never merged: the fix and the changelog entry went to `main` in PRs of their own (#284,
+#287).
+
+1. Branch from the last tag, commit the fix and the bump of step 1 above.
+2. Run the CI on the branch by hand (`workflow_dispatch`): `ci.yml` starts by itself only for pull requests to `main`
+   and pushes to `main`.
+3. Build and publish as in steps 3 and 4, with `--source <hotfix branch>`.
+4. Bring the fix and the changelog entry to `main`.
+
+> Inferred: step 2 is what the triggers of `ci.yml` require; the repository does not show whether it was done for
+> 1.17.5.
 
 ## Verify
 
@@ -90,7 +110,7 @@ tool never pushes; the documented publish command is a plain `git push origin re
 
 > Inferred: rebuilding an old tag ships its `package.xml` with a lower `<version>` than the one users have; whether
 > the Addon Manager then offers it as an update is not established here. Bumping the version on a fix branch made from
-> the old tag avoids the question. See Open questions.
+> the old tag avoids the question, and is what the 1.17.5 [hotfix](#hotfix) did. See Open questions.
 
 ### Data and settings
 
@@ -100,7 +120,8 @@ tool never pushes; the documented publish command is a plain `git push origin re
   their pre-1.17.1 values there; changes made after the upgrade are not copied back. See [config](config.md).
 - **Documents**: new objects record the add-on version in `MaxProFrameVersion` (`trimmed_profile.py`,
   `tests/test_version_property.py`); several objects migrate old properties when a document opens
-  (`onDocumentRestored`, for example `parametric_line.py:ParametricLine.onDocumentRestored`). Whether a document saved
+  (`onDocumentRestored`, for example `parametric_line.py:ParametricLine.onDocumentRestored`), and one
+  saved without the GUI gets its view providers then (`view_restore.py:restore_view`). Whether a document saved
   with a newer version opens correctly in an older one is TBD (owner: sclMAX).
 - **Libraries**: folder libraries and their registry (`<user profiles dir>/.registry/folders.json`,
   `library_manager.py:LibraryManager`) are user files; a release does not migrate them.
@@ -111,4 +132,6 @@ tool never pushes; the documented publish command is a plain `git push origin re
   "rebuild an old tag" is a usable rollback. (owner: sclMAX)
 - Is a GitHub Release (with notes) created for every tag, and by whom? (owner: sclMAX)
 - What is the smoke test after a release, and on which FreeCAD versions? (owner: sclMAX)
+- Which checks must a hotfix branch pass before it is released, given that CI does not start on it by itself?
+  (owner: sclMAX)
 - Are documents saved by a newer MaxProFrame expected to open in an older one? (owner: sclMAX)
