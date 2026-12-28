@@ -597,6 +597,18 @@ class TestWhatIsMeasured(BentListCase):
         self.assertEqual(ids, ["1", "2", "1", "3", "4"])
         self.assertEqual(sorted(measured), sorted(piece.Name for piece in (pieces[0], *pieces[2:])))
 
+    def test_the_first_of_a_group_is_the_one_compared(self):
+        """0.04 mm from each to the next: the tolerance is 0.05."""
+        self.assertEqual(self.number(*(self.drilled(200 + 0.04 * i) for i in range(4))), ["1", "1", "2", "2"])
+
+    def test_a_boolean_that_fails_stops_only_the_pieces_it_would_tell_apart(self):
+        """OCC may give no shape for a sound piece (L-T7e.2): with no other like it, it needs no measure."""
+        alone, *twins = self.drilled(100), self.drilled(200), self.drilled(200)
+        with mock.patch.object(populate_ids_module, "cut_moments", side_effect=ValueError("Null shape")):
+            self.assertEqual(self.number(alone, twins[0]), ["1", "2"])
+            with self.assertRaisesRegex(ValueError, "Null shape"):
+                self.number(*twins)
+
     def test_one_in_error_with_no_other_like_it_is_still_named(self):
         lost, sound = (self.cutout(self.bent([(radius, 90, 0)]), TestCutPieces.MIDDLE) for radius in (500, 500))
         self.doc.removeObject(lost.Sketch.Name)
