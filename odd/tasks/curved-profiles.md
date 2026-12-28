@@ -673,3 +673,30 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   own, 738 cutouts with 2575 copies on 1.1.4 and 26.3: 0 false, 0 missing. The same shape, length, angles and state as
   main in 594; 4 documents of v1.17.4 with 68 cutouts right on both. Drill holes: one change against main, where main was
   wrong ("none of the 14 holes drills", and 4 did). Pattern of 50: One wall 2.11 to 2.30 s, Through All 0.87 to 1.36 s.
+- L71 (2026-12-28, the Orquestador, for L69): do not look for the tip any more, ask. Three tries that followed or told it, PRs #276,
+  #282 and #288, each left some piece cut wrong that main cuts right, and were closed. "El recorte de una curvada recuerda solo
+  cuantos tramos tenia su recorrido; si pasa a ser recta (o de recta a curvada), queda en ERROR, conserva la forma y pide confirmar
+  el lado. Confirmar es Flip side, abrir el panel y OK, o elegir KeepEnd. Si el recorrido vuelve a como era, se recupera solo. Nunca
+  elige una punta ni toca KeepEnd." An error too many in a rare sequence is accepted; a Valid piece of 30 for 170 is not. One try.
+- L72 (L71 done, PR fix/bent-straight-asks): CutPath, "Bent" or "Straight", written by the first recompute of a bent piece and from
+  then on only by the user, in the undo step of the panel or of KeepEnd. RED on main, GREEN on 1.1.4 and 26.3. Limits: a line drawn
+  again from its other end, a reversed wire, a piece straight since its first cut and bent later.
+- L73 (2026-12-28, the Orquestador): a piece cut while straight and bent later asks too. Measured on main, 120 cases a version: on Auto
+  and Start it keeps the tip; with End an L is an error and a U is cut at its other leg, Valid, 20 of 20, of the same length when
+  the legs are equal, so no list tells. "Los recortes hechos con main sobre piezas que ya eran curvadas tampoco tienen la
+  anotacion; esos no pueden dar error". They are told for certain: every recompute of an Extend / Cut on a bent piece keeps
+  BentMiters, since the first version that made one (639fab8); one cut while straight has none. One already bent and recomputed by
+  main, cut at the other leg, has it, and is not told.
+- L74 (native review and gentle-ai-verify on L73, before its verdict; one rule for all, chosen_path): without CutPath, a cut with
+  BentMiters had its side chosen on a bent path and one without it on a straight one, so a cut of main left straight at once asks
+  too. A cut always on Auto has no side chosen and never asks, bent or put back. The kind is written before the error, so a
+  confirmation cancelled or undone asks again. What a trim kept while bent no longer sets KeepEnd on opening once its piece is
+  straight (30 for 170, in main too). The panel opens with the piece OK leaves, not with the last shape.
+- L75 (gentle-ai-verify on 84d658c, the one pass on the whole): cuts of main on bent pieces never ask nor change (17 kinds of document,
+  and 76 saved cuts recomputed), born straight and bent later asks 480 of 480 times and can always be confirmed, straight pieces as in
+  main; 670 random steps without a difference. One case left, a wrong part that is Valid in main too,
+  accepted as a limit by the Orquestador (2026-12-28). The exact sequence, with Undo on and the recompute after each step out of it:
+  1. a straight piece is cut with KeepEnd End; 2. KeepEnd is set to Auto, or Flip side pressed twice; 3. its path is made a U: Valid,
+  on Auto; 4. two Undo: it is straight, with End, and asks although it is as it was; 5. it is made a U again: Valid, cut at its other
+  leg, of the right length when the legs are equal. Cause: the recompute of step 3 writes BentMiters out of the undo step, and it
+  stays. Way out: look at the piece, and Flip side. A third value of CutPath for Auto would close it; not tried.
