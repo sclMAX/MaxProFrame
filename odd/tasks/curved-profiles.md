@@ -66,13 +66,15 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   approved), and the fixes of L49
 - T5b [S7] (same PR) End Miter with a bent piece as body and as boundary, at its straight ends. route=worker; commit=bf91e66, 6752fc1
   and the fixes of L52
-- T6a [S8, S4] (branch feat/bent-trims, own PR) Extend / Cut with a bent piece as the body, at its straight ends: the plane
-  is one more cut of the end bar (as the miters of T5b); its Length, angles, Ends mark, IDs and describe. route=worker;
-  commit=
-- T6b [S8] (same PR) a bent piece as the target of Extend / Cut and Notch (flat faces of straight runs and the flat sides of
-  a bend), and as the body of Notch. route=worker; commit=
+- T6a [S8, S4] Extend / Cut with a bent piece as the body, at its straight ends: the plane is one more cut of the end bar (as
+  the miters of T5b); its Length, angles, Ends mark, IDs and describe. route=worker; PR #249 (639fab8) [x]; the end a trim
+  cuts is held since PR #264 (43a717a) [x]
+- T6b [S8] a bent piece as the target of Extend / Cut (by a flat face) and of Notch. route=worker; PR #259, DRAFT at 667909a:
+  waits for the user (L70) [ ]
+- T6c [S8, S4] a bent piece as the body of Notch, at its straight ends. route=worker; PR #275, DRAFT at 5ca2cd5, on top of
+  #259 [ ]
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
-  neutral axis; the curved inner and outer faces later. route=tbd; commit=
+  neutral axis; the curved inner and outer faces later. PR #246 (288ed39) and #253 (bfd5dbd) [x]
   T7 is done by its own session, for the Orquestador, on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
   - T7a shared base in bent_axis.py for T6 and T7: locate and carry (L41). Its own commit, first. commit=2d86e93 [x]
   - T7b Drill Hole, headless: straight runs, then the flat sides of a bend; reference follow. commit=2eecc86 [x]
@@ -81,7 +83,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
     commit=b51149d and the commits after it [x]
   - T7e describe, docs and translations after T6. commit=
     - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=c00d35a [x]
-- T8 [S1-S9] docs (tutorial, README, CHANGELOG), translations, full suite, verify. route=tbd; commit=
+- T8 [S1-S9] docs, CHANGELOG and translations went in with each PR, the tutorial with #254; the full suite runs on main for
+  1.1.4, 26.3, weekly and Windows. Left: those of T6b and T6c, if the user goes on with them, and a last general check [ ]
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
 
@@ -541,6 +544,30 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   12 without a shape), which stopped the numbering with "float division by zero"; it is one more piece that cannot be
   measured now. 1500 random lists right on 26.3 and 1.1.4. Left: for such holes OCC can also give an absurd solid (50014 mm3
   for a hole of 1 mm), as before.
+- L63 (2026-12-27, PR #264, merged as 43a717a): an Extend / Cut of a bent piece moved to its other leg, Valid, when it was
+  edited to another beam or its target was turned; found by the second verifier of T6b, confirmed in main (#249) by the
+  session of E2. A first fix that took the other end by itself when its own could not reach was refused by a verifier with
+  six wrong pieces. Rule now: a trim holds the end it cuts (KeepEnd) from the moment it is made, also those saved on Auto
+  once opened, and only Flip side changes it; else an error. Last verifier: 774 moves of the target and 378 panel sessions
+  right, 93 saved documents without a change. Known limits, accepted by the user, only in documents saved on Auto by main
+  between #249 and #264 and wrong there too; no release has them, so no migration. F1: two trims on Auto of one leg of a U
+  up to the same beam, saved and opened: the upper one stays on Auto, and with the beam leaned 6 degrees it cuts the other
+  leg too, Valid (1714.2 mm for 1664.2). F2: the lower trim cuts B and the upper one, on Auto, cuts A; the target of the
+  upper one goes out of reach (error), the gap of the lower one changes, saved and opened; with a target back in front of B
+  it cuts B, Valid, and A loses its cut. Way out of both: delete the upper trim and make it again.
+- L69 (in main since #264, found with T6c; PR #276, DRAFT): a trimmed bent piece left with one straight edge that runs the
+  other way keeps a stub, Valid (30 mm for 170). Letting the trim choose its end again then was refused by gentle-ai-verify:
+  bent again, a side chosen with Flip side, one of two trims and the hook of L63 go to the other leg, all right in main
+  today. Way out: check the length after leaving a trimmed bent piece straight, or delete the trim and make it again.
+- L70 (2026-12-28, end of the night): bent pieces are made, listed, beveled, mitered, trimmed, drilled and cut out in main.
+  Open, each in a draft with its question for the user: #276 (L69); #259, bent targets, where a fourth verifier still found two wrong
+  Valid pieces after later changes (a Notch when another leg comes across the bar; a trim when the line of its bar is drawn
+  again from the other end); #275, Notch of a bent piece, on top of it; #272, the slot of an extended beveled end of a
+  straight piece, whose fix moves holes of saved documents. The logs L64 to L68 are in the branch of #259. The root of
+  what is left is one: KeepEnd names the start or the end of the path, and changes side when the path runs the other way. In
+  main it moves, Valid: the trim of a U to its other leg with Reverse Wire of a Draft wire, and a straight trim with a side
+  chosen when its line is drawn again from the other end (on Auto it stays right). Telling the end by its point on the path
+  would close them; it changes saved documents with a side chosen, so the user decides.
 - L-T7e.10 (2026-12-28, design of the describe part of T7e; branch feat/describe-bent, on main without T6b, which touches
   describe.py too: Curvas joins them). From the Orquestador: what is None today gets a value only where it is clear on a
   bent piece, else it stays None and is documented; no name or type of what describe returns changes, MaxFCAgent uses it.
@@ -556,3 +583,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7e.12 (native review of b5deb0b, review-586d1c5f2c9f79e3, approved, with three notes): an element was told by a path
   changed since the last recompute, and a cutout by a sketch changed since. Both are None now, and the reason of an element
   names what changed. The changelog no longer says that a hole or cutout has a reason.
+- L-T7e.13 (gentle-ai-verify of b5deb0b, 26.3 and a smaller pass on 1.1.4): 28554 calls on 665 straight pieces, 0
+  differences; the new values right on every face, hole and cutout measured. One blocker, the piece not recomputed, fixed in
+  L-T7e.12 and checked with its cases on both. Left: a face of a ring of two half circles has no run, with the reason of
+  several runs, though it is in one. Measured, a call takes about 0.1 s more with a subelement on a piece with 5 holes.
