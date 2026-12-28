@@ -334,6 +334,8 @@ This example makes a U with two rounded corners and closes it with a straight tu
 
 Each leg is 80 mm longer, up to the face of the beam, and the bends do not change: the piece goes from 1614.2 to 1774.2 mm in the lists. A beam across the legs cuts them in the same way.
 
+To move a leg to another beam, double-click its trim in the tree and click the new beam: the same leg is cut or extended. Only **Flip side** changes the leg.
+
 ### What to know
 
 - **Length** is measured on the axis through the section's centroid. When the section is moved off the path with an anchor or an offset, the radius of the bends in the lists is that of this axis, not the one of the sketch.
