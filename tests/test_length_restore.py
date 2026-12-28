@@ -15,6 +15,7 @@ from test_cut_ends import ALONG_X, SLANTED_TARGET
 from test_end_miter_geometry import CENTER
 from test_tape_length import PATH, SIDE, TapeLengthFixture, slant
 
+from freecad.maxproframe._utils import restore_length
 from freecad.maxproframe.create_bom import traverse_assembly
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.parametric_line import CreateParametricLineCommand
@@ -69,6 +70,40 @@ class TestLengthRestore(LengthRestoreFixture):
         self.assertAlmostEqual(piece.Length.Value, PATH, places=6)
         self.assert_nothing_to_recompute(opened)
         self.assert_shape_kept(obj, piece)
+
+    def test_a_round_piece_saved_too_short_opens_tip_to_tip(self):
+        """A pipe on its own and one extended, saved with the length of the line along the cylinder."""
+        pipe = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, BevelBCutX=45.0)
+        body = self.tube(self.make_sketch(ALONG_X), family="Pipe", width=SIDE, height=SIDE, BevelBCutY=20.0)
+        wall = self.doc.addObject("Part::Feature", "Wall")
+        wall.Shape = Part.makePlane(400, 400, App.Vector(375, -200, 200), App.Vector(1, 0, 0))
+        longer = self.valid_extend_cut(body, wall, ("Face1",))
+        right = {obj.Name: obj.Length.Value for obj in (pipe, longer)}
+        self.assertAlmostEqual(right[pipe.Name], PATH + SIDE / 2, places=4)
+        self.assertGreater(right[longer.Name], PATH + 70)
+        self.saved_before_tape_length(pipe, PATH)
+        self.saved_before_tape_length(longer, 75.0)
+        opened = self.reopen()
+        for name, length in right.items():
+            self.assertAlmostEqual(opened.getObject(name).Length.Value, length, places=4)
+        self.assert_nothing_to_recompute(opened)
+
+    def test_a_trim_of_a_custom_section_without_the_link_to_it_opens_with_its_side(self):
+        """As the first versions saved it."""
+        section = self.doc.addObject("Part::Feature", "Section")
+        section.Shape = Part.makePlane(SIDE, SIDE, App.Vector(-SIDE / 2, -SIDE / 2, 0))
+        body = self.square_tube()
+        body.CustomProfile = section
+        body.Family = "Custom Profile"
+        self.doc.recompute()
+        wall = self.doc.addObject("Part::Feature", "Wall")
+        wall.Shape = Part.makePlane(400, 400, App.Vector(375, -200, 200), App.Vector(1, 0, 0))
+        trim = self.valid_extend_cut(body, wall, ("Face1",))
+        self.assertAlmostEqual(trim.Length.Value, 375.0, places=4)
+        trim.removeProperty("CustomProfile")
+        self.saved_before_tape_length(trim, 75.0)
+        restore_length(trim)
+        self.assertAlmostEqual(trim.Length.Value, 375.0, places=4)
 
     def test_a_trimmed_piece_and_its_cutout_open_with_the_longest_side(self):
         body = self.square_tube(BevelBCutY=30.0)
