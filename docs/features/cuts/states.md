@@ -88,6 +88,11 @@ stateDiagram-v2
 When the panel writes Start or End on a trim saved without KeepEnd, `_retarget` first adds the property
 (`TrimmedProfile.add_keep_end`).
 
+Start and End name the ends of the path, but the trim holds the tip it cuts: `KeptTips` (hidden) keeps where the two tips
+were, and `end_held` tells them at each recompute. When the path runs the other way, `execute` changes KeepEnd to the other
+name; when the tip that is cut is gone, or cannot be told, it is an error and the last shape stays. Auto on a straight piece,
+or a KeepEnd driven by an expression, hold nothing. Code: `trimmed_profile.py:end_held`, `path_tips`, `_runs_as_before`.
+
 ## Extend Cut target face
 
 An Extend Cut that ends on a face links it by name (`TrimmingBoundary = [(target, ("FaceN",))]`). It also remembers

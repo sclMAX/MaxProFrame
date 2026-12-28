@@ -415,6 +415,8 @@ class DrillHoleTaskPanel:
         self._previewed = ()
         # Picks on a bent piece, and how many of them the drill hole had when it last took its reference (_picked).
         self._picks = self._taken = 0
+        # The face and the vertex the drill hole had when the panel last looked (_follow_names).
+        self._named = None
         # A recompute pumps Qt events: an update, a pick, OK or Cancel asked for meanwhile runs once it ends.
         self._gate = RecomputeGate(self._active)
         # Expressions of the dropped preview, given to the next one.
@@ -428,6 +430,7 @@ class DrillHoleTaskPanel:
             base, (face, *_) = edited.baseObject
             self.face = (base, face)
             self.vertex = edited.ReferenceVertex
+            self._named = (self.face, self.vertex)
             self.center_along = bool(getattr(edited, "CenterAlong", False))
             self.center_across = bool(getattr(edited, "CenterAcross", False))
             # The values Cancel puts back, also when undo is disabled.
@@ -938,6 +941,7 @@ class DrillHoleTaskPanel:
         A face clicked at the global ``point`` also takes its marker nearest to the click: a corner, the
         middle of an edge or the center. A face taken without a point keeps the vertex when it is on it.
         """
+        self._follow_names()
         problem = _piece_problem(obj)
         if problem is not None:
             return False, [problem]
@@ -1162,6 +1166,7 @@ class DrillHoleTaskPanel:
         if self._gate.wait(partial(self.pick_marker, name)):
             # Picked during a recompute of the panel: taken once it ends.
             return True
+        self._follow_names()
         marker = next((marker for marker in self._markers() if marker[0] == name), None)
         if marker is None:
             return False
@@ -1414,14 +1419,31 @@ class DrillHoleTaskPanel:
                 # The recompute below has a Folded Bar fold the base of the dropped one again.
                 self._drop_preview(recompute=False)
                 self._make_preview()
+            self._follow_names()
             self._apply_to(self.obj)
+            self._named = (self.face, self.vertex)
             self.doc.recompute()
+            if self._follow_names():
+                wanted = (*self.face, self.vertex, *wanted[3:])
             self._error = _failures([self.obj])
         except Exception as error:
             self._error = str(error)
         self._previewed = wanted
         self._show_messages()
         self._show_warning()
+
+    def _follow_names(self):
+        """Take the names the reference of the shown drill hole has after a recompute, unless another one was picked
+        since: the old ones may be those of another corner now. Whether they changed."""
+        if self.obj is None or not _in_document(self.obj) or not self.obj.baseObject:
+            return False
+        base, (face, *_) = self.obj.baseObject
+        now, named = ((base, face), self.obj.ReferenceVertex), self._named
+        self._named = now
+        if now == named or (self.face, self.vertex) != named:
+            return False
+        self.face, self.vertex = now
+        return True
 
     def _make_preview(self):
         base, face = self.face
@@ -1497,8 +1519,8 @@ class DrillHoleTaskPanel:
         restore_expressions(self.edited, self._edit_expressions)
         if self._values(self.edited) != self._edit_before:
             self._restore(self.edited, self._edit_before)
-        # Only a pick on a bent piece made it take another reference from the same names (_picked).
-        for name, value in _snapshot(self.edited).items() if self._taken else ():
+        # With the names of then: they are of no other corner, whatever has them now.
+        for name, value in _snapshot(self.edited).items():
             if name not in self._edit_reference:
                 self.edited.removeProperty(name)
             elif value != self._edit_reference[name]:
