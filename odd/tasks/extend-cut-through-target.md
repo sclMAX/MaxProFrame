@@ -61,5 +61,7 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   the beam between 116.8 and 183.2 on the axis. Extending has it too: a bar from 0 to 100, turned 40 degrees and 4 mm down,
   ends at 197.6 with the beam between 116.7 and 179.3. **v1.17.4 gives the same numbers**. A beam not turned did
   not have it: past the flat of its face the cut is in error. A turned beam with sharp corners was not measured.
-- L10 (S6) The panel remembers which rows it selected and replaces only those: an old automatic selection would leave Flip
-  side on a profile that no longer asks. The list still loses any selection when it is filled again, as before.
+- L10 (S6, gentle-ai-verify on 99e957f) Four blocking findings, fixed with their tests: comparing the rows selected with
+  those the panel had selected does not tell who chose them, the panel's own selection stayed on a profile that no longer
+  asked, a cleared one came back, and OK while editing selected nothing. The panel now notes whether the user touched the
+  list since it was filled. Filling it again loses any selection, as before; the profiles that ask are then selected.
