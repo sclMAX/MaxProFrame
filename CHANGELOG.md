@@ -1,5 +1,11 @@
 ## Changelog
 
+* v1.19.0 (unreleased)
+
+  **What changes in projects you already have**
+
+  - **Extend / Cut to a whole beam with a drill hole or a cutout where the profile meets it.** The profile went in through the opening and ended on the wall behind, inside the beam, without a warning. When it is recomputed the cut is now in error and keeps its shape until you edit it and pick the face to end on: the outer one, or the inner one if the profile does go in. Cuts to a picked face do not change.
+
 * v1.18.0 (2026-12-28)
 
   This version bends profiles along the arcs of a sketch, tells you in the panel why a piece cannot be made, and can be used from Python scripts and by AI agents. It also corrects cuts and holes that came out wrong without a warning. **Some of those corrections change projects you already have: read the first section before you update.**

@@ -1802,8 +1802,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>{}: неясно, какую сторону оставить: при такой обрезке профиль проходил бы сквозь {}. Выберите сторону кнопкой «Обратная сторона».</translation>
     </message>
     <message>
-        <source>Extend / Cut: the profile axis crosses no face of {}.</source>
-        <translation>Продлить / Обрезать: ось профиля не пересекает ни одной грани {}.</translation>
+        <source>Extend / Cut: the profile axis crosses no face of {}, or enters it by a hole or a cutout. Pick the face to end on.</source>
+        <translation>Продлить / Обрезать: ось профиля не пересекает ни одной грани {} или входит через отверстие или вырез. Выберите грань, на которой закончить.</translation>
     </message>
     <message>
         <source>Notch: the gap of {} mm cannot be applied to {}. {}</source>
