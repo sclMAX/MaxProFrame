@@ -541,3 +541,10 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   12 without a shape), which stopped the numbering with "float division by zero"; it is one more piece that cannot be
   measured now. 1500 random lists right on 26.3 and 1.1.4. Left: for such holes OCC can also give an absurd solid (50014 mm3
   for a hole of 1 mm), as before.
+- L-T7.21 (2026-12-28, found by the worker of describe, on main 6ca51f6, 1.1.4 and 26.3): a hole over a trim, a cutout or
+  another hole, also on a STRAIGHT piece, moved or went into error once a bevel was set: what a boolean makes has names of
+  FreeCAD, which gives the face the hole links to another one as it recomputes; the hole took that for a pick of the user,
+  with a vertex number that was another corner by then. A bar of 400 cut at 380: one hole Valid 300 mm away, for good, the
+  other in error; over another hole of a bent piece 7 of 10 in error. As #257, for what comes from a boolean. FreeCAD
+  renames while the document recomputes and the user does not: DrillHole.onChanged then keeps the reference and writes the
+  new name in ReferenceName. Branch fix/hole-keeps-its-face.

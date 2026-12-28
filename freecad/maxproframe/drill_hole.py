@@ -532,6 +532,11 @@ def _relabel(fp, left, base):
         fp.Label = f"{base.Label}_Dh"
 
 
+def _reference_name(face, vertex):
+    """What ReferenceName says of a reference taken from ``face`` and ``vertex``."""
+    return f"{face.removeprefix(MISSING_ELEMENT_PREFIX)}/{vertex}"
+
+
 class DrillHole(ExtrudedCutout):
     def __init__(self, obj, selected_face, vertex):
         super().__init__(obj, None, selected_face)
@@ -632,17 +637,26 @@ class DrillHole(ExtrudedCutout):
         if prop == "baseObject" and fp.baseObject:
             # A name, not the object: the proxy is saved with the document.
             self._left_base = fp.baseObject[0].Name
+            self._left_face = fp.baseObject[1][0] if fp.baseObject[1] else ""
 
     def onChanged(self, fp, prop):
         super().onChanged(fp, prop)
         if prop == "baseObject":
-            name = getattr(self, "_left_base", None)
-            self._left_base = None
+            name, face = getattr(self, "_left_base", None), getattr(self, "_left_face", None)
+            self._left_base = self._left_face = None
             left = fp.Document.getObject(name) if name else None
             if left is not None and (not fp.baseObject or fp.baseObject[0] != left):
                 _show_unless_built_on(left, fp)
                 if fp.baseObject:
                     _relabel(fp, left, fp.baseObject[0])
+            elif left is not None and face and fp.Document.Recomputing and fp.baseObject[1]:
+                self._face_renamed(fp, face)
+
+    def _face_renamed(self, fp, left):
+        """FreeCAD gave the face of ``fp``, ``left`` until now, another name as it recomputed what is under it: the
+        reference is still the one it was. Only what the user picks, or a script, takes a new one (``reference``)."""
+        if getattr(fp, "ReferenceName", "") == _reference_name(left, fp.ReferenceVertex):
+            fp.ReferenceName = _reference_name(fp.baseObject[1][0], fp.ReferenceVertex)
 
     def _snapshot(self, fp, profile):
         """(point, normal, face or None, shape) of the snapshot of ``fp`` on its base shape as it is now."""
