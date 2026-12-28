@@ -44,7 +44,7 @@
 
   **Holes and cuts**
 
-  - **Drill holes keep their place** when the piece under them is cut, drilled, beveled or saved and opened again. Only picking another face or point moves them.
+  - **Drill holes stay measured from their corner** when the piece under them is cut, drilled, beveled or saved and opened again. Only picking another face or point changes that corner.
   - **A pattern says how many of its holes or cutouts miss the piece, and where.** The warning is in the panel and in the **Reference Warning** or **Cutout Warning** of the object.
 
   **Lists**
