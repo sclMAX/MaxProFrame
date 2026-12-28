@@ -279,6 +279,16 @@ class TestPanel(SideCase):
         self.gap(panel, 0)
         self.assertEqual(self.rows(panel), [])
 
+    def test_a_click_on_a_row_the_panel_selected_makes_it_of_the_user(self):
+        """Qt tells no change of the selection then."""
+        body = self.profile(0, 400)
+        panel = ExtendCutTaskPanel([(self.beam(180), ("",)), (body, ("",))])
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        self.assertEqual(self.rows(panel), [body.Label])
+        self.click_row(panel, 0)
+        self.gap(panel, 60)
+        self.assertEqual(self.rows(panel), [body.Label])
+
     def test_flip_side_is_off_again_when_no_profile_asks(self):
         body, target = self.profile(0, 400), self.beam(180)
         trim = self.extend_cut(self.profile(0, 400), target)

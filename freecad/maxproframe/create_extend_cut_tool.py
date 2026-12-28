@@ -475,6 +475,8 @@ class ExtendCutTaskPanel:
         self.form.profiles_list.itemDoubleClicked.connect(self._flip_item)
         # Flip side acts on the selected rows: without one it has nothing to do.
         self.form.profiles_list.itemSelectionChanged.connect(self._on_rows_selected)
+        # A click on a row the panel had selected changes nothing, but it is the user's from then on.
+        self.form.profiles_list.itemPressed.connect(self._on_rows_selected)
         self._update_flip_button()
         if not self.has_gap:
             self.form.gap_label.hide()
@@ -801,7 +803,7 @@ class ExtendCutTaskPanel:
         finally:
             button.blockSignals(blocked)
 
-    def _on_rows_selected(self):
+    def _on_rows_selected(self, *_item):
         if not self._selecting:
             self._user_rows = True
         self._update_flip_button()
