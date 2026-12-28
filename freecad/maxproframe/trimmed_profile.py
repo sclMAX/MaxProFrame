@@ -544,6 +544,15 @@ def path_tips(profile):
     return {"path": [source.Name, source.ID], "tips": tips}
 
 
+def _edge_left(profile, tip):
+    """Whether the sketch of ``profile`` still has the edge of the ``tip`` kept (path_tips), in its path or out of it."""
+    if tip["edge"] is None:
+        return False
+    shape = profile.Target[0].Shape
+    names = (shape.getElementMappedName(f"Edge{index}") for index in range(1, len(shape.Edges) + 1))
+    return any(name.split(";")[0] == tip["edge"][0] for name in names)
+
+
 def _tip_now(before, now, cut):
     """Which tip of the path ``now`` (path_tips) is the tip ``cut`` (0: the start, 1: the end) of ``before``; None when
     it cannot be known: the path is another object, or neither the edge of the tip nor both points tell it."""
@@ -573,7 +582,8 @@ def end_held(fp):
         return keep_end, ""
     kept = _kept_tips(fp)
     try:
-        now = path_tips(get_profile_from_trimmedbody(fp.TrimmedBody))
+        profile = get_profile_from_trimmedbody(fp.TrimmedBody)
+        now = path_tips(profile)
     except Exception:  # The recompute reports what is wrong with the path.
         return keep_end, kept
     if now is None:
@@ -582,8 +592,8 @@ def end_held(fp):
     if before.get("KeepEnd") == keep_end:
         cut = 1 if keep_end == START else 0
         tip = _tip_now(before, now, cut)
-        if tip is None and before["path"] == now["path"] and before["tips"][cut]["edge"] is not None:
-            # Its edge may come back, as that of a bent piece left with one edge for a while.
+        if tip is None and before["path"] == now["path"] and _edge_left(profile, before["tips"][cut]):
+            # Its edge may come back to the path, as that of a bent piece left with one edge for a while.
             return keep_end, kept
         if tip == 1 - cut:
             keep_end = END if keep_end == START else START
@@ -607,7 +617,7 @@ def _keep_tips(fp, kept):
 
 def forget_tips(fp):
     """Have the trim ``fp`` take the tip its KeepEnd names now, not the one it was made at."""
-    if _kept_tips(fp):
+    if _kept_tips(fp) not in ("", "{}"):
         _keep_tips(fp, "")
 
 

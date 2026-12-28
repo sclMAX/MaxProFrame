@@ -734,3 +734,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   170 and for 270, #276), a line drawn again, Reverse Wire, undo, panel. Right in main and here: B1 to B3 and the three cases of
   #276. Known limits, with the way out (look, then Flip side): any other path; a line drawn again with other ends; a bent piece on
   a Draft wire left with one edge; new lines that turn a path exactly onto itself are taken for one turned round.
+- L80 (native review of L79): once a sketch line is gone from its sketch, the new one is what is compared from then on; kept, the
+  old points moved a cut that main leaves right when the new line was dragged to where the old one was. Only an edge still in the
+  sketch, out of the path for a while, is waited for. Also a limit, as in main: a line deleted, the file saved and opened, and one
+  drawn again the other way takes the number of the deleted one, and the cut goes to the other end.

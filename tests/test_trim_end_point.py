@@ -461,6 +461,17 @@ class TestAsBefore(TipCase):
                 self.draw(sketch, *ends)
                 self.runs(trim, *left, "Start")
 
+    def test_the_line_left_behind_is_forgotten(self):
+        """Once drawn elsewhere, the new line is the one compared: also dragged to where the old one was."""
+        sketch, tube = self.drawn(0, 400)
+        trim = self.trim(tube, self.wall_x(300), keep="Start")
+        self.draw(sketch, 450, 0, 50, 0)
+        self.runs(trim, 300, 450, "Start")
+        self.drag(sketch, first=(400, 0), last=(0, 0))
+        self.runs(trim, 300, 400, "Start")
+        self.draw(sketch, 0, 0, 400, 0)
+        self.runs(trim, 300, 400, "End")
+
     def test_a_new_sketch_with_the_name_of_the_deleted_one(self):
         sketch, tube = self.drawn(0, 400)
         trim = self.trim(tube, self.wall_x(300), keep="Start")
