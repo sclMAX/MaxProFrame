@@ -492,6 +492,17 @@ def warn_if_in_error(obj, shape):
     )
 
 
+def warn_not_measured(obj):
+    """Name on the console the piece ``obj``, whose ``cut_moments`` failed."""
+    App.Console.PrintWarning(
+        translate(
+            "MaxProFrame",
+            "{}: what its holes and cutouts take off could not be measured: it was not compared with the other pieces, "
+            "and has an ID of its own.\n",
+        ).format(obj.Label)
+    )
+
+
 def bent_shape(obj):
     """The BentShape of the piece ``obj``, None when it is straight, a PieceInError when it is in error, bent or not."""
     if not (is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj) or is_foldedbar(obj)):
@@ -811,17 +822,23 @@ def group_identical_profiles(profiles):
 
     Bent profiles are compared by their bends (``same_bends``), as the BOM and the cut list do; those with cutouts or
     drill holes by what these take off too, and never as mirror images (``same_cuts``).
-    A piece in error is named on the console and is a group of its own.
+    A piece in error is named on the console and is a group of its own, as one whose cuts cannot be measured to compare
+    it with another.
     Objects without a solid are grouped by their length, cutting angles and cutout flag, as before.
     """
     groups, measured = [], {}
 
     def cuts_of(piece, shape):
-        """The ``cut_moments`` of ``piece``, each measured once and only when it is asked: it is a slow boolean."""
+        """(whether they are known, the ``cut_moments`` of ``piece``), each measured once and only when it is asked: it
+        is a slow boolean."""
         if not is_extrudedcutout(piece):
-            return None
+            return True, None
         if piece not in measured:
-            measured[piece] = cut_moments(piece, shape)
+            try:
+                measured[piece] = True, cut_moments(piece, shape)
+            except (ValueError, RuntimeError, Part.OCCError):  # OCC gives no shape for some sound pieces.
+                warn_not_measured(piece)
+                measured[piece] = False, None
         return measured[piece]
 
     for obj in profiles:
@@ -847,8 +864,8 @@ def group_identical_profiles(profiles):
                 same_shape = measures is group_measures
             same_shape = same_shape and group_key == key and same_bends(bends, group_bends)
             if same_shape and bends is not None:
-                cuts, group_cuts = cuts_of(obj, bends), cuts_of(members[0], group_bends)
-                same_shape = same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))
+                (known, cuts), (group_known, group_cuts) = cuts_of(obj, bends), cuts_of(members[0], group_bends)
+                same_shape = known and group_known and same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))
             if same_shape:
                 members.append(obj)
                 break

@@ -510,4 +510,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
 - L-T7e.2 (gentle-ai-verify on c00d35a): the same groups, order and warnings as main on 2840 lists in 26.3. One difference,
   accepted by the Orquestador: OCC gives no shape for the boolean of some sound pieces (1 of 52 holes at random: diameter 1
   at a vertex of the face), and that stopped Populate IDs with "Null shape", without a name or an ID. Now it only does when
-  another piece matches that one. Next, in its own PR: name the piece, give it an ID of its own and go on.
+  another piece matches that one. After it, on branch
+  fix/populate-ids-unmeasured: the piece is named once on the console, is of no group and has an ID of its own, and the
+  others are grouped as if it was not there. The BOM and the cut list do not measure cuts.

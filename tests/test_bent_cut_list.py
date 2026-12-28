@@ -32,6 +32,11 @@ WARNING = (
     "{}: this piece is in error ({}): its length, cuts and bends here are those of its last valid recompute, or 0.\n"
 )
 
+UNMEASURED = (
+    "{}: what its holes and cutouts take off could not be measured: it was not compared with the other pieces, and has "
+    "an ID of its own.\n"
+)
+
 
 def mirrored(steps):
     """The mirror image of ``steps``: every turn about the path goes the other way."""
@@ -601,13 +606,42 @@ class TestWhatIsMeasured(BentListCase):
         """0.04 mm from each to the next: the tolerance is 0.05."""
         self.assertEqual(self.number(*(self.drilled(200 + 0.04 * i) for i in range(4))), ["1", "1", "2", "2"])
 
-    def test_a_boolean_that_fails_stops_only_the_pieces_it_would_tell_apart(self):
-        """OCC may give no shape for a sound piece (L-T7e.2): with no other like it, it needs no measure."""
-        alone, *twins = self.drilled(100), self.drilled(200), self.drilled(200)
-        with mock.patch.object(populate_ids_module, "cut_moments", side_effect=ValueError("Null shape")):
-            self.assertEqual(self.number(alone, twins[0]), ["1", "2"])
-            with self.assertRaisesRegex(ValueError, "Null shape"):
-                self.number(*twins)
+    def unmeasured(self, *failing):
+        """``cut_moments`` failing for the pieces ``failing``, as OCC does for some sound ones (L-T7e.2)."""
+        real = populate_ids_module.cut_moments
+
+        def measure(piece, bends):
+            if piece in failing:
+                raise ValueError("Null shape")
+            return real(piece, bends)
+
+        return mock.patch.object(populate_ids_module, "cut_moments", side_effect=measure)
+
+    def test_one_that_cannot_be_measured_is_named_once_and_is_of_no_group(self):
+        """Wherever it is in the list; the others are grouped as if it was not there."""
+        broken, *twins = [self.drilled(200) for _ in range(4)]
+        for pieces, ids in (((broken, *twins), "1222"), ((twins[0], broken, *twins[1:]), "1211")):
+            with (
+                self.subTest(ids=ids),
+                self.unmeasured(broken) as measure,
+                mock.patch.object(App.Console, "PrintWarning") as warning,
+            ):
+                self.assertEqual("".join(self.number(*pieces)), ids)
+                self.assertEqual([call.args[0] for call in measure.call_args_list].count(broken), 1)
+            warning.assert_called_once_with(UNMEASURED.format(broken.Label))
+
+    def test_two_that_cannot_be_measured_have_an_id_each(self):
+        twins = [self.drilled(200), self.drilled(200)]
+        with self.unmeasured(*twins), mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.number(*twins), ["1", "2"])
+        told = sorted(call.args[0] for call in warning.call_args_list)
+        self.assertEqual(told, [UNMEASURED.format(piece.Label) for piece in twins])
+
+    def test_one_with_no_other_like_it_needs_no_measure(self):
+        alone, other = self.drilled(100), self.drilled(200)
+        with self.unmeasured(alone), mock.patch.object(App.Console, "PrintWarning") as warning:
+            self.assertEqual(self.number(alone, other), ["1", "2"])
+        warning.assert_not_called()
 
     def test_one_in_error_with_no_other_like_it_is_still_named(self):
         lost, sound = (self.cutout(self.bent([(radius, 90, 0)]), TestCutPieces.MIDDLE) for radius in (500, 500))
