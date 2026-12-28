@@ -1,8 +1,10 @@
 """Sections of your own drawn with splines: the piece is the one the same outline gives in lines and arcs."""
 
 import math
+import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 import FreeCAD as App
 import Part
@@ -12,6 +14,7 @@ from test_tape_length import TapeLengthFixture
 from freecad.maxproframe._utils import _is_round
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
+from freecad.maxproframe.drill_hole import make_drill_hole
 
 UP = App.Vector(0, 0, 1)
 FRAME = 400.0
@@ -84,6 +87,10 @@ def in_one_spline(edges, first=0, part=0.0, backwards=False):
     if backwards:
         joined.reverse()
     return joined.toShape()
+
+
+def spline(edge):
+    return edge.Curve.toBSpline(*edge.ParameterRange).toShape()
 
 
 def without_splines(edges):
@@ -198,6 +205,72 @@ class TestSplineSections(SplineSectionFixture):
                 self.assert_same_frame(self.section([in_one_spline(free_halves(), 0, part)]), expected)
 
 
+class TestSavedPieces(SplineSectionFixture):
+    """A piece saved before the splines of its section were read as lines and arcs."""
+
+    maxDiff = None
+
+    def test_a_drill_hole_stays_in_its_place(self):
+        slot = OUTLINES["slot"]()
+        halves = [line((-15, -10), (0, -10)), line((0, -10), (15, -10))]
+        rest, *others = [edge.Curve.toBSpline(*edge.ParameterRange) for edge in slot[1:]]
+        for other in others:
+            self.assertTrue(rest.join(other))
+        outlines = {
+            "a side in two lines": [*halves, spline(slot[1]), slot[2], spline(slot[3])],
+            "one spline and a side": [rest.toShape(), slot[0]],
+            "a side and one spline": [slot[0], rest.toShape()],
+            "corners": [edge if isinstance(edge.Curve, Part.Line) else spline(edge) for edge in rounded(50, 20, 5)],
+        }
+        for name, edges in outlines.items():
+            with self.subTest(name=name):
+                try:
+                    self.saved_and_reopened(edges)
+                finally:
+                    App.closeDocument(self.doc.Name)
+                    self.doc = App.newDocument("EndMiterGeometry")  # The one the fixture closes.
+
+    def saved_and_reopened(self, edges):
+        holes = {}
+        with mock.patch("freecad.maxproframe.custom_section_geometry.exact_wires", return_value=None):
+            piece = self.piece(self.make_sketch(ALONG_X), self.section(edges))
+            for number, face in enumerate(piece.Shape.Faces, 1):
+                if not isinstance(face.Surface, Part.Plane) or abs(face.normalAt(0, 0).z) < 0.9:
+                    continue
+                for corner, vertex in enumerate(piece.Shape.Vertexes, 1):
+                    if any(vertex.isSame(own) for own in face.Vertexes):
+                        hole = make_drill_hole((piece, (f"Face{number}",)), f"Vertex{corner}")
+                        hole.Diameter, hole.OffsetAlong, hole.OffsetAcross = 3, 40, 5
+                        holes[hole.Name] = None
+            self.doc.recompute()
+            valid = [name for name in holes if self.doc.getObject(name).getStatusString() == "Valid"]
+            holes = {name: self.place(name) for name in valid}
+            self.assertGreaterEqual(len(holes), 4)
+        wrong = []
+        for step in ("recomputed", "reopened"):
+            for item in self.doc.Objects:
+                item.touch()
+            self.doc.recompute()
+            for name, place in holes.items():
+                hole = self.doc.getObject(name)
+                self.assertGreater(len(hole.baseObject[0].Shape.ElementMap), 0)
+                status = hole.getStatusString()
+                moved = self.place(name).distanceToPoint(place) if status == "Valid" else None
+                if moved is None or moved > 0.5:
+                    wrong.append((step, name, *hole.baseObject[1], hole.ReferenceName, moved, status[:50]))
+            if step == "recomputed":
+                with tempfile.TemporaryDirectory() as folder:
+                    path = f"{folder}/piece.FCStd"
+                    self.doc.saveAs(path)
+                    App.closeDocument(self.doc.Name)
+                    self.doc = App.openDocument(path)
+        self.assertEqual(wrong, [], f"of {len(holes)}")
+
+    def place(self, name):
+        hole = self.doc.getObject(name)
+        return hole.baseObject[0].Shape.cut(hole.Shape).Solids[0].CenterOfMass
+
+
 class TestSectionOutline(SplineSectionFixture):
     """The face a section is read as."""
 
@@ -224,19 +297,16 @@ class TestSectionOutline(SplineSectionFixture):
             sides.append(side.toShape())
         self.assertTrue(without_splines(self.edges(sides)))
 
-    def test_neighbouring_edges_of_one_circle_are_one(self):
-        """Also so short that each one is almost its chord, and with an arc drawn as such."""
-        for radius, count in ((20, 1000), (2, 1000), (20, 3)):
-            with self.subTest(radius=radius, count=count):
-                circle = Part.Circle(App.Vector(), UP, radius)
-                turns = [index * 2 * math.pi / count for index in range(count + 1)]
-                splines = [circle.toBSpline(*pair).toShape() for pair in zip(turns, turns[1:])]
-                splines[0] = circle.toShape(*turns[:2])
-                section = self.section(splines)
-                (edge,) = build_custom_section_face(section).Edges
-                self.assertIsInstance(edge.Curve, Part.Circle)
-                self.assertAlmostEqual(edge.Curve.Radius, radius, delta=1e-5)
-                self.assertTrue(_is_round(SimpleNamespace(Family="Custom Profile", CustomProfile=section)))
+    def test_edges_drawn_apart_stay_apart(self):
+        """Joined, the corner between them would go, and with it the drill holes of saved pieces measured from it."""
+        side = [line((-15, -10), (0, -10)), line((0, -10), (15, -10))]
+        ends = [spline(OUTLINES["slot"]()[1]), OUTLINES["slot"]()[2], spline(OUTLINES["slot"]()[3])]
+        quarters = [spline(arc((0, 0), 20, start, start + 90)) for start in range(0, 360, 90)]
+        for name, edges in (("slot", side + ends), ("circle", quarters)):
+            with self.subTest(name=name):
+                read = self.edges(edges)
+                self.assertTrue(without_splines(read))
+                self.assertEqual(len(read), len(edges))
 
     def test_a_smooth_curve_of_many_points_stays_one_spline(self):
         """Between two points close together it is almost an arc, or a line: it is not drawn as one."""

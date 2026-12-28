@@ -30,23 +30,36 @@ def exact_wires(shape):
 
 
 def _exact_wire(wire):
-    """``wire`` in lines, arcs and what is neither, each as long as it goes on; None when no spline changes."""
-    edges = wire.OrderedEdges
+    """``wire`` in lines, arcs and what is neither; None when no spline changes.
+
+    Edges drawn apart stay apart, though they go on one line: joining them would take the corner a drill hole of a
+    saved piece is measured from.
+    """
+    edges = _in_drawn_order(wire)
     if not any(isinstance(edge.Curve, SPLINES) for edge in edges):
         return None
     stretches, changed = [], False
     for edge in edges:
-        own = _stretches(edge, len(edges) == 1 and wire.isClosed())
+        whole = len(edges) == 1 and wire.isClosed()
+        own = _joined(_stretches(edge, whole))
+        if whole and len(own) > 1:
+            joined = _join(own[-1], own[0])
+            if joined:
+                own = [joined, *own[1:-1]]
         changed = changed or len(own) > 1 or own[0][1] is not edge
         stretches += own
     if not changed:
         return None
-    stretches = _joined(stretches)
-    if len(stretches) > 1 and wire.isClosed():
-        whole = _join(stretches[-1], stretches[0])
-        if whole:
-            stretches = [whole, *stretches[1:-1]]
-    return Part.Wire([edge for _, edge in stretches])
+    new = Part.Wire([edge for _, edge in stretches])
+    new.Tag = wire.Tag  # Without it FreeCAD names no face of the piece, and what is linked to one loses it.
+    return new
+
+
+def _in_drawn_order(wire):
+    """The edges of ``wire`` one after the other from its first one: the faces of the piece are numbered after them."""
+    edges, first = wire.OrderedEdges, wire.Edges[0]
+    start = next((index for index, edge in enumerate(edges) if edge.isSame(first)), 0)
+    return edges[start:] + edges[:start] if wire.isClosed() else edges
 
 
 def _stretches(edge, closed):
