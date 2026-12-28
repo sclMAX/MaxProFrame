@@ -533,8 +533,9 @@ def _relabel(fp, left, base):
 
 
 def _is_recomputing(obj):
-    """Whether ``obj`` is recomputed now, with its document or on its own."""
-    return obj.Document.Recomputing or "Recompute" in obj.State
+    """Whether ``obj`` itself is recomputed now, with its document or on its own: what else changes a link while the
+    document recomputes (an expression, a script) is a pick."""
+    return "Recompute" in obj.State
 
 
 def _reference_name(face, vertex):

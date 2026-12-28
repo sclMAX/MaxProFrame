@@ -168,6 +168,47 @@ class TestStraight(RenamedCase):
             self.doc.recompute()
             self.assert_holes(hole, [(40, -11, 18.5)])
 
+    def test_a_vertex_picked_by_an_expression(self):
+        """It changes as the document recomputes, alone and with the bevel that changes the name of the face."""
+        bar = self.straight(400)
+        trim, _ = self.trimmed(bar)
+        hole = self.drill(trim, (20, 0, 20), (0, -20, 20), 40, 9)
+        near, far = hole.ReferenceVertex, self.vertex_at(trim, (380, -20, 20))
+        choice = self.doc.addObject("App::FeaturePython", "Choice")
+        choice.addProperty("App::PropertyString", "Vertex").Vertex = near
+        hole.setExpression("ReferenceVertex", "Choice.Vertex")
+        self.doc.recompute()
+        self.assert_holes(hole, [(40, -11, 18.5)])
+        choice.Vertex = far
+        self.doc.recompute()
+        self.assert_holes(hole, [(340, -11, 18.5)])
+        bar.BevelACutY = 20
+        bar.recompute()
+        trim.recompute()
+        choice.Vertex = self.vertex_at(trim, (0, -20, 20))
+        self.doc.recompute()
+        self.assert_holes(hole, [(40, -11, 18.5)])
+
+    def test_a_face_picked_by_a_script_as_the_document_recomputes(self):
+        bar = self.straight(400)
+        trim, _ = self.trimmed(bar)
+        hole = self.drill(trim, (20, 0, 20), (0, -20, 20), 40, 9)
+        side = self.face_at(trim, (200, -20, 0), -Y)
+
+        class Picker:
+            def execute(self, fp):
+                if fp.Face:
+                    hole.baseObject = (trim, [fp.Face])
+
+        picker = self.doc.addObject("App::FeaturePython", "Picker")
+        picker.addProperty("App::PropertyString", "Face")
+        picker.Proxy = Picker()
+        self.doc.recompute()
+        picker.Face = side
+        self.doc.recompute()
+        self.doc.recompute()
+        self.assert_holes(hole, [(40, -18.5, 11)], Y)
+
     def test_undo_of_what_changed_the_name(self):
         bar = self.straight(400)
         holes = self.holes(self.trimmed(bar)[0], self.CORNERS)
