@@ -605,3 +605,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   saved before: the tips are read from the saved path on opening, no shape changes; straight ones on Auto keep nothing and
   go on choosing at each recompute. Measured on 1.1.4 and 26.3: a line deleted and drawn again has a new identity
   (g2, g3); Reverse Wire and a line of Draft have none and swap their points.
+- L72 (2026-12-28, the Orquestador approves L71, with four cases): a sketch or its Part turned 180 degrees is no path the other
+  way round; when which tip is which cannot be known, as a line moved and turned round at once, it is an error; KeepEnd
+  bound to an expression rules as it is, Start or End of the path as it runs, and nothing is kept; a document opened and not
+  recomputed is not left modified, so what is read on opening is held in memory until the next recompute.
