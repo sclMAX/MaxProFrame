@@ -726,6 +726,7 @@ class TrimmedProfile:
                 self._keep_target_face(fp)
                 if CUT_PATH not in fp.PropertiesList:
                     fp.addProperty("App::PropertyString", CUT_PATH, "TrimmedProfile", "", 0, True, True)
+                if not getattr(fp, CUT_PATH):
                     setattr(fp, CUT_PATH, "Bent")
             self._update_structure_data(fp, length)
             return

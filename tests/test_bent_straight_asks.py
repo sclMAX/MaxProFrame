@@ -88,6 +88,7 @@ class TestTheSideIsAskedAgain(TrimCase):
                 for edge in (leg, other):
                     self.follow(bent, [edge])
                     self.assert_asks(trim, before)
+                    self.same(trim.Shape, whole)
                     self.follow(bent, names)
                     self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", before[0]))
                     self.same(trim.Shape, whole)
@@ -143,6 +144,32 @@ class TestTheSideIsAskedAgain(TrimCase):
                 self.assertEqual((trim.isValid(), trim.KeepEnd), (False, keep))
                 self.follow(bent, names)
                 self.assertEqual(trim.getStatusString(), "Valid")
+
+    def test_cancel_on_one_saved_without_the_record(self):
+        for undo in (1, 0):
+            with self.subTest(undo=undo):
+                self.doc.UndoMode = undo
+                bent, trim, leg = self.trimmed((1, 1), App.Vector(), -30)
+                before = trim.KeepEnd, trim.Length.Value
+                trim.removeProperty("CutPath")
+                panel = self.panel(trim)
+                panel.form.sb_gap.setValue(5)
+                panel._update_preview(force=True)
+                panel.reject()
+                trim.touch()
+                self.doc.recompute()
+                self.follow(bent, [leg])
+                self.assert_asks(trim, before)
+
+    def test_keep_end_set_to_the_value_it_has(self):
+        for ways in WAYS:
+            with self.subTest(ways=ways):
+                _, trim, _ = self.left(ways)
+                keep = trim.KeepEnd
+                trim.KeepEnd = keep
+                trim.touch()
+                self.doc.recompute()
+                self.assertEqual((trim.getStatusString(), trim.KeepEnd), ("Valid", keep))
 
     def test_undo_with_the_recomputes_out_of_the_steps(self):
         self.doc.UndoMode = 1
