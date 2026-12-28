@@ -7,18 +7,26 @@ sources:
   - freecad/maxproframe/library_archive.py
   - freecad/maxproframe/section_library.py
   - freecad/maxproframe/section_capture.py
+  - freecad/maxproframe/section_asset_guard.py
+  - freecad/maxproframe/custom_profile_cards.py
+  - freecad/maxproframe/custom_profile_editor.py
+  - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/sketch_section_dialog.py
   - freecad/maxproframe/dxf_section_import.py
   - freecad/maxproframe/dxf_section_dialog.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
 # Libraries — flows
 
 Everything runs synchronously in FreeCAD's GUI thread; there are no retries.
-Failures surface as a warning box ("Could not …: <reason>") and leave the
-previous state in place. The checks named here are listed in one table in
+Failures leave the previous state in place, and their reason ("Could not …: <reason>") is told
+where the user is looking, not in a box (`library_manager_dialog.py:ProfileLibraryManagerDialog._tell`): in the status
+line of the manager, or in the Edit Profile window while it is up; the capture and DXF reviews show it in their own
+text. It is also written to the Report view (`error_messages.py:tell`). A box opens only to ask (unsaved changes,
+deletions, discarding an edit) and when a section edit is closed because its row is gone
+(`apply_section_edit`). The channels and messages are in the [error catalog](../../operations/errors.md). The checks named here are listed in one table in
 [README — where untrusted input is validated](README.md#where-untrusted-input-is-validated);
 the states they move between are in [states](states.md).
 
@@ -38,13 +46,17 @@ sequenceDiagram
     else
         C->>D: new dialog, restore geometry preferences
         D->>M: list_libraries()
-        M->>FS: read user dir, registry, stock dir
-        M-->>D: libraries tagged System, Folder, User
+        M->>FS: read user dir, stock dir, registry, registered folders
+        M-->>D: libraries, a taken name qualified as name (folder)
+        D-->>U: list tagged System, Folder, User
+        opt registry damaged or a library renamed
+            D-->>U: notice under the list
+        end
     end
     U->>D: select library
     D->>M: get_library(name)
     alt load fails
-        D-->>U: warning, previous selection restored
+        D-->>U: reason in the status line, previous selection restored
     else
         M-->>D: catalog, buffer Clean
     end
@@ -109,7 +121,9 @@ sequenceDiagram
 
 Recalculation raises "Cannot recalculate weights for unsupported complex families: …"
 for families `calculate_linear_weight` does not handle (T-Slot, V-Slot, so the bundled
-aluminium catalog); the user can retry without recalculation.
+aluminium catalog); for a folder source the text starts "Cannot recalculate weights for: …". It names the first three
+sizes, with the guard's reason when a section was refused or cannot be read. The user can retry without recalculation;
+the sections are then copied without being checked.
 
 ## Export a library as ZIP
 
@@ -188,7 +202,49 @@ sequenceDiagram
 ```
 
 The scratch directory is a `TemporaryDirectory`, removed in every case. No `.FCStd`
-is opened during import ("Native sketches are never opened here", module docstring).
+is opened during import ("Native sketches are never opened here", module docstring), nor is its content checked:
+a section is checked when it is used, as follows.
+
+## Use a section file
+
+The four places that need the sketch of a section file go through `section_asset_guard.py`: importing it into a
+project (`get_or_import_section_sketch`), editing it (`SectionEditSession.open`), weighing it for a duplicate
+(`recalculate_custom_profile_weight`) and drawing a thumbnail (`render_custom_section_thumbnail`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Caller
+    participant G as section_asset_guard
+    participant FS as Library folder
+    participant T as Private temp folder
+    participant F as FreeCAD
+    C->>C: resolve_and_validate_asset_path
+    C->>G: check the asset
+    G->>FS: read the ZIP without FreeCAD
+    alt file or ZIP directory cannot be read
+        G-->>C: SectionAssetUnreadable
+    else a check fails
+        G-->>C: SectionAssetRefused, file name and reason
+    else accepted
+        G->>T: write Document.xml and the members it names
+        C->>F: App.openDocument(copy)
+        F-->>C: sketch, copied or measured
+        C->>F: close the document
+        C->>T: delete the folder
+    end
+```
+
+An import first looks for the section in the project and reuses it without reading the file. If the user has the
+library file itself open in FreeCAD, the import takes the sketch from that document, without the guard. A thumbnail
+needs FreeCAD only when the stored shape of a checked asset gives no face.
+
+| Caller | What a refused or unreadable section shows |
+|---|---|
+| Thumbnail | "No Preview" and a Report view warning. A refusal is remembered until the file changes or the window closes; an unreadable file is tried again each time and reported once per session (`_reported_unreadable`). |
+| Create Profile | OK tells `Failed to create profile: …`. The live preview says nothing in the panel until an OK has failed: its exception reaches the Report view as a traceback (`create_profiles_tool.py:CreateProfileTaskPanel.proceed`; `tests/test_unreadable_section_assets.py`). |
+| Edit Section | `Failed to open section for editing: …` in the Edit Profile window. |
+| Duplicate, recalculating weights | The duplicate is refused; the message names the sizes. |
 
 ## Capture a sketch section
 
@@ -214,7 +270,7 @@ sequenceDiagram
     SC->>FS: saveAs in sections/.workspace_x, then os.replace to sec_hex.FCStd
     alt any check fails
         SC-->>D: ValueError
-        D-->>U: "Could not add section", review stays open
+        D-->>U: "Could not add section" in the review, which stays open
     else
         D->>D: stage new asset, add Custom Profile row, buffer Dirty
         D->>R: accept
@@ -240,7 +296,7 @@ sequenceDiagram
     U->>D: Import DXF (folder library, no active section edit)
     U->>D: pick .dxf file
     D->>X: inspect_dxf(path)
-    alt binary, malformed, 3D, open or unsupported entities
+    alt over 64 MiB, binary, malformed, 3D, open or unsupported entities
         X-->>D: ValueError
         D-->>U: "Could not import DXF: ..."
     else
@@ -249,7 +305,8 @@ sequenceDiagram
         U->>UD: confirm or override unit
         D->>RD: App.newDocument
         D->>X: import_dxf_section(path, doc, unit)
-        X->>X: Import.readDXF in temp doc with Draft keys set then restored
+        X->>X: read the file again, same checks, private copy of those bytes
+        X->>X: Import.readDXF(copy) in temp doc, Draft keys set then restored
         X->>X: compare edges and wires, scale, center, fixed sketch, contract
         alt import fails
             X-->>D: ValueError
@@ -264,6 +321,9 @@ sequenceDiagram
         end
     end
 ```
+
+The file is read twice, before and after the units dialog. If it changed in between, the second content is checked in
+full and imported with the unit the user confirmed for the first.
 
 Cancelling the units dialog returns without creating any document. Closing the
 `DXFReview` document while the review is open rejects the review (`DXFSectionReview.check_document`, 200 ms timer).

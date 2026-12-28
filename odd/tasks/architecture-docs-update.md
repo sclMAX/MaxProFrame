@@ -28,7 +28,7 @@ Bring the grounded documents under `docs/` in line with the code at `8c47f7fd` (
 - T2 S1-S6 features/cuts - batch A - commit: batch A
 - T3 S1-S6 features/cutouts-and-holes - batch A - commit: batch A
 - T4 S1-S6 features/output - batch A - commit: batch A
-- T5 S1-S6 features/libraries + security/threat-model - batch B - commit:
+- T5 S1-S6 features/libraries + security/threat-model - batch B - commit: batch B (T5)
 - T6 S1-S6 features/joints + features/folded-bars - batch B - commit: batch B (T6-T8)
 - T7 S1-S6 features/recompute-and-observers + profile-pattern + parametric-line - batch B - commit: batch B (T6-T8)
 - T8 S1-S6 architecture/ + operations/ (except errors.md) + adr/ - batch B - commit: batch B (T6-T8)
@@ -76,3 +76,10 @@ Bring the grounded documents under `docs/` in line with the code at `8c47f7fd` (
   Draft run, Hotfix branch; fix Gate job. Guides to report: docs/ci.md (`--timeout 180`, nightly.yml also reads timeout
   and shards, "No automated commits"), README.md ("every change runs on ..."). CI finding: a PR that only edits
   docs/scripting.md skips tests/test_scripting_doc.py; a hotfix branch gets no CI by itself.
+- L12 T6-T8 committed fe4a13f9; assess: passive, reviewDue false.
+- L13 T5 libraries + threat model done. Glossary for T10: new Qualified name, Name key, Section asset guard, Repacked
+  copy, Refused / unreadable asset; fix Asset provenance (sha256 of the root), Library registry. For T9: classes
+  SectionAssetRefused, SectionAssetUnreadable, FileTooLarge, NotARegularFile with their messages, the two notices under
+  the library list, "Cannot recalculate weights for…", the safe_xml row. Guides to report: folder-libraries.md
+  ("Fail-Closed Registry" holds for writes only; no qualified names), library-zip.md (section validation),
+  dxf-section-import.md (size limit). Code findings: libraries/states.md 7-12, threat-model.md.

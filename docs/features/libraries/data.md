@@ -7,9 +7,13 @@ sources:
   - freecad/maxproframe/library_archive.py
   - freecad/maxproframe/section_library.py
   - freecad/maxproframe/section_capture.py
+  - freecad/maxproframe/section_asset_guard.py
+  - freecad/maxproframe/file_limits.py
+  - freecad/maxproframe/custom_profile_editor.py
+  - freecad/maxproframe/dxf_section_import.py
   - freecad/maxproframe/ff_tools.py
   - freecad/maxproframe/resources/profiles/*.json
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -36,7 +40,15 @@ Library names are compared by their name key (`library_manager.py:library_name_k
 characters dropped, stripped, case-folded). The plain name goes to the first library in the order legacy user, stock,
 registered folders (registry order); a later folder library with a taken key is listed and looked up as
 `<name> (<folder name>)`, numbered if that is taken too (`LibraryManager._library_listing`, `_qualified_name`). The
-qualified name is never written to `library.json`; the entry keeps its own text in `library_name`.
+qualified name is not written to that library's `library.json`; the entry keeps its own text in `library_name`.
+
+The qualified name depends on what else is registered: when the library that holds the plain name is unregistered, the
+other one gets it back. Profiles store the listed name in `Material`, so it can then stop matching, or match another
+library.
+> Inferred: from `LibraryManager._library_listing` and `profile.py:Profile`; not reproduced in a project.
+
+Every library JSON is read through `file_limits.py:load_bounded_json` (the registry through `read_bounded_bytes`), at
+most 64 MiB; see [the checks](README.md#where-untrusted-input-is-validated).
 
 ```mermaid
 erDiagram
@@ -85,7 +97,7 @@ erDiagram
         string file "sections/sec_hex.FCStd"
     }
     IMPORTED_SKETCH {
-        string FF_Provenance
+        string FF_Provenance "hash of the library root"
         string FF_AssetPath
         string FF_ObjectName
         string FF_AssetId
@@ -110,15 +122,16 @@ Stock catalogs have no `_metadata`; their name, material and density are derived
 (`LibraryManager._extract_library_metadata`): name from the file name
 (`metal.json` → "Metal"), material from `STANDARD_DENSITIES` or from the name
 (`alumin` → Aluminium 2.70, `wood`/`mader` → Wood (Soft) 0.55, otherwise Steel 7.85).
-The same fallback applies to any catalog missing these fields.
+The same fallback applies to any catalog missing these fields, and to one that cannot be read: a folder library
+with an unreadable `library.json` is listed as "Library".
 
 | Field | Type | Meaning | Valid values | Units | Written by |
 |---|---|---|---|---|---|
-| `_metadata.name` | string | Display name, the library identity across the app | Non-empty; unique case-insensitively across stock, legacy user and registered folders (`_check_name_collision`); required for register and ZIP | — | `create_folder_library`, `save_folder_library`, `save_user_library`, `duplicate_library` |
+| `_metadata.name` | string | Display name, the library identity across the app | Non-empty; unique by name key across stock, legacy user and registered folders when a library is created, renamed, registered, duplicated or imported (`_check_name_collision`); required for register and ZIP. A save that keeps the exact name is not checked and keeps it byte for byte | — | `create_folder_library`, `save_folder_library`, `save_user_library`, `duplicate_library` |
 | `_metadata.material` | string | Material used for weights | Non-empty; the UI offers the keys of `STANDARD_DENSITIES`: Aluminium, Steel, Stainless Steel, Copper, Brass, Wood (Soft), Wood (Hard). Immutable once written: saving another value raises "Library material is immutable…" | — | `create_folder_library`, `duplicate_library`; preserved by `save_folder_library` / `save_user_library` |
 | `_metadata.density` | number | Density for weight calculation | Finite, > 0; default `STANDARD_DENSITIES[material]`, else 7.85 | g/cm³ (= kg/dm³) | same as material |
 | `_metadata.is_folder` | bool | Marks a folder library manifest | `true` | — | `create_folder_library`, `save_folder_library`, `duplicate_library` |
-| `_metadata.cloned_from` | string | Name of the duplicated source | Any | — | `duplicate_library`; removed from the exported copy by `library_archive.export_library_zip` |
+| `_metadata.cloned_from` | string | Source of the duplicate, as given: its listed name (qualified if it was), or its folder path from `duplicate_folder_library` | Any | — | `duplicate_library`; removed from the exported copy by `library_archive.export_library_zip` |
 
 ### Catalog — family (any key not starting with `_`)
 
@@ -154,6 +167,8 @@ A FreeCAD document holding one autonomous `Sketcher::SketchObject` (no external
 geometry, no attachment, identity placement), written by
 `section_capture.save_section_asset`: built in a private `sections/.workspace_*`
 directory, then `os.replace`d into place; an existing file is never overwritten.
+FreeCAD's own `GuiDocument.xml` may be in the file; MaxProFrame never reads it. FreeCAD opens only a checked,
+repacked copy, in a temporary folder deleted after use (`section_asset_guard.py:repacked_section_asset`).
 Assets are never rewritten in place: an edit publishes a new file and the old
 one is purged on Save if nothing references it (`section_library.purge_unreferenced_assets`).
 
@@ -175,10 +190,16 @@ feature uses the tags to reuse one copy per asset.
 
 | Property | Type | Meaning |
 |---|---|---|
-| `FF_Provenance` | App::PropertyString | Canonical library root |
+| `FF_Provenance` | App::PropertyString | `sha256:` and the 64 hex digits of the SHA-256 of the canonical library root (`section_library.py:provenance_of`); never the path |
 | `FF_AssetPath` | App::PropertyString | Normalized `asset_path` |
 | `FF_ObjectName` | App::PropertyString | Source sketch name |
 | `FF_AssetId` | App::PropertyString | Source `asset_id` (may be empty) |
+
+Up to v1.17.1 `FF_Provenance` held the canonical root itself. That value is still recognised
+(`section_library.py:provenance_matches`), and every one in a document is replaced by its hash when MaxProFrame reuses
+or finishes importing a section there (`_replace_legacy_provenance`). Looking for a match only reads
+(`find_existing_section_sketch`, `find_imported_section_sketch`). The hash follows the path: a library moved to
+another folder is another source, and its sections are imported again.
 
 ### Preferences
 

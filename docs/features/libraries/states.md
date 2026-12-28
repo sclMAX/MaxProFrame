@@ -4,11 +4,14 @@ owner: sclMAX
 sources:
   - freecad/maxproframe/library_manager.py
   - freecad/maxproframe/library_manager_dialog.py
+  - freecad/maxproframe/library_archive.py
   - freecad/maxproframe/section_library.py
+  - freecad/maxproframe/section_capture.py
+  - freecad/maxproframe/section_asset_guard.py
   - freecad/maxproframe/sketch_section_dialog.py
   - freecad/maxproframe/dxf_section_dialog.py
   - freecad/maxproframe/custom_profile_editor.py
-verified: 0e7f30c
+verified: 8c47f7fd
 status: current
 ---
 
@@ -28,16 +31,22 @@ stateDiagram-v2
     state "Registered folder" as Registered
     state "Unregistered folder" as Unregistered
     state "Registered, not listed" as Hidden
+    state "Listed, cannot be loaded" as Broken
     [*] --> Stock: shipped in resources/profiles
     [*] --> Registered: New Library, Duplicate, Import ZIP
     Unregistered --> Registered: register_folder_library
     Registered --> Unregistered: unregister_folder_library (files kept)
     Registered --> Registered: save_folder_library
-    Registered --> Hidden: folder or manifest missing or unreadable
-    Hidden --> Registered: folder restored
+    Registered --> Hidden: folder or manifest missing, or registry damaged
+    Hidden --> Registered: folder or registry repaired
+    Registered --> Broken: manifest unreadable
+    Broken --> Registered: manifest repaired
     Legacy --> Legacy: save_user_library
     Legacy --> [*]: delete_user_library
 ```
+
+A registered folder whose name is already taken stays Registered, listed under a qualified name with a notice under
+the list (`_renamed_library_notice`; the rule is in [data](data.md)).
 
 Duplicating never changes the source: it creates a new Registered folder from
 any kind (stock, legacy, folder).
@@ -49,9 +58,11 @@ any kind (stock, legacy, folder).
 | — | Registered | Import ZIP | Archive passes `_stage`; name unique; destination does not exist | `library_archive.import_library_zip` |
 | Unregistered | Registered | Import menu, Register Folder Library | `library.json` present, valid, named; name unique (only checked when not yet registered; re-registering is idempotent) | `LibraryManager.register_folder_library` |
 | Registered | Unregistered | Delete button on a `[Folder]` library, confirmed | Registered | `LibraryManager.unregister_folder_library` |
-| Registered | Registered | Save | Catalog valid; material unchanged; name unique; asset paths confined | `LibraryManager.save_folder_library` |
-| Registered | Hidden | Folder deleted or `library.json` unreadable | — | `LibraryManager.list_libraries` (`os.path.isdir`, `except Exception: continue`) |
-| Legacy | Legacy | Save | Material unchanged; name not a stock or folder name | `LibraryManager.save_user_library` |
+| Registered | Registered | Save | Registry readable; catalog valid; material unchanged; name unique if it changed; asset paths confined | `LibraryManager.save_folder_library` |
+| Registered | Hidden | Folder or `library.json` missing, or `library.json` a symlink out of the folder: skipped without a message | — | `LibraryManager._library_listing` |
+| Registered | Hidden (all of them) | Registry unreadable, corrupt or over the size limit | Told under the list and once per manager in the Report view; the file is not changed | `LibraryManager._read_registry`, `_report_registry_problem`, `ProfileLibraryManagerDialog._show_library_notices` |
+| Registered | Broken | `library.json` malformed, too large or not a regular file | Listed as "Library"; selecting it tells `Error loading library …`, and Create Profile leaves it out | `LibraryManager._extract_library_metadata`, `get_library`, `get_all_profiles` |
+| Legacy | Legacy | Save | Registry readable; material unchanged; not a stock name; not a folder library's name, unless it updates the file that already has it | `LibraryManager.save_user_library` |
 | Legacy | (deleted) | Delete button, confirmed | Not a registered folder, not stock | `LibraryManager.delete_user_library` |
 | Stock | — | Save, delete, add family/size | Refused: buttons disabled (`is_user` false) and `delete_user_library` raises "Cannot delete bundled stock library" | `_on_library_selection_changed`, `is_dirty` setter |
 
@@ -131,14 +142,14 @@ stateDiagram-v2
     NoSource --> Selected: sketch picked in list or 3D view
     Selected --> NoSource: sketch deleted or deselected
     Selected --> Closed: Add succeeds
-    Selected --> Selected: Add fails, warning
+    Selected --> Selected: Add fails, reason in the review
     [*] --> Inspected: Import DXF, inspect_dxf passes
     Inspected --> Units: unit confirmed
     Inspected --> [*]: Cancel
     Units --> Reviewing: import_dxf_section succeeds
-    Units --> [*]: import fails, warning
+    Units --> [*]: import fails, reason in the manager
     Reviewing --> Closed: Add succeeds
-    Reviewing --> Reviewing: Add fails, warning
+    Reviewing --> Reviewing: Add fails, reason in the review
     Reviewing --> Closed: Cancel or review document closed
     NoSource --> Closed: Cancel
     Closed --> [*]
@@ -180,7 +191,7 @@ stateDiagram-v2
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
-| Props | Sketch | Edit Section | Folder library with `asset_path`; asset path confined; working copy `Edit_<code>_<id>` opened; Sketcher edit verified | `CustomProfileEditor.start_geometry`, `_on_edit_section(force_gui=True)`, `SectionEditSession.open` |
+| Props | Sketch | Edit Section | Folder library with `asset_path`; asset path confined; asset accepted by `section_asset_guard.py`; working copy `Edit_<code>_<id>` opened; Sketcher edit verified | `CustomProfileEditor.start_geometry`, `_on_edit_section(force_gui=True)`, `SectionEditSession.open` |
 | Sketch | Applied | OK | Same library, family and row; sketch solves; section contract | `CustomProfileEditor.accept`, `apply_section_edit`, `SectionEditSession.apply` |
 | Sketch | Ask | Sketch edit left | `getInEdit()` is None | `CustomProfileEditor.check_geometry` |
 | Sketch | Cancelled | Working document closed, library/family switched, row removed | `_valid_target` false | `CustomProfileEditor.check_geometry`, `reject`, `_finish` |
@@ -193,6 +204,14 @@ The working document is always closed at the end (`SectionEditSession.close`); t
 2. **A partly failed Save can later delete referenced assets.** In `_on_save_library`, `save_folder_library` writes the manifest first; if `purge_unreferenced_assets` then raises `OSError`, `is_dirty` stays true and `_staged_new_assets` is not cleared. A following Discard (switch or close) runs `_cleanup_uncommitted_staged_new_assets`, which deletes new assets the saved manifest already references.
    > Inferred: read from the code path, not reproduced.
 3. **Dead discard branch in `SectionEditSession.close`.** `SectionEditSession.apply` sets `staged_asset_path` and `is_committed = True` together, so `close(discard_uncommitted=True)` never deletes anything; unsaved assets are actually removed by the manager (`_cleanup_uncommitted_staged_new_assets`).
-4. **Registered folders can vanish from the list silently.** `list_libraries` skips a registered folder whose directory is missing or whose `library.json` raises on read (`except Exception: continue`); no message is shown and the registry keeps the entry. (A folder whose name collides with another library is no longer hidden: it is listed under a qualified name, see [data](data.md).)
+4. **Registered folders can vanish from the list silently.** `LibraryManager._library_listing` skips a registered folder whose directory or `library.json` is missing, or whose `library.json` is a symlink out of the folder; no message is shown and the registry keeps the entry. (A folder whose name collides with another library is no longer hidden: it is listed under a qualified name, see [data](data.md). An unreadable `library.json` is listed as "Library", without its folder name unless a second one needs it; the tooltip has the path.)
 5. **Legacy saves are less durable than folder saves.** `save_user_library` writes `<file>.tmp.<pid>` without `fsync` and mutates the caller's dict, whereas `save_folder_library` uses `mkstemp`, `fsync` and a deep copy.
 6. **Hidden manager buttons.** `_update_section_buttons` never shows `btn_edit_section` or `btn_apply_edit`; section editing is reachable only through the card's `CustomProfileEditor`.
+7. **Saving a legacy library can write a second file.** `save_user_library` writes `<slug of the name>.json`, whatever file the library came from. A library named "My Lib" in `a.json` is saved to `my_lib.json`; both are then listed as "My Lib", and a lookup by name gives the first file, the old one, so the edit seems lost. (Reproduced with `LibraryManager` alone.) `list_libraries` says its names are unique; two legacy files with one name break that.
+8. **Deleting a legacy library can delete another one.** `delete_user_library` removes the first file, in directory order, whose library name or file name matches: deleting "foo" removes `foo.json` even when that file holds "Bar" and "foo" is in another file. (Reproduced with `LibraryManager` alone.)
+9. **A renamed library cannot be exchanged by ZIP.** `export_library_zip` writes the manifest's own name, not the qualified one, and `import_library_zip` refuses a name in use: a folder library named "Metal" exports, but no installation with the stock "Metal" imports it. Duplicating it under another name first avoids this.
+   > Inferred: read from the code path, not reproduced.
+10. **Registering a renamed library again selects another one.** For a folder already registered, `register_folder_library` returns the manifest's name, not the listed one, and `_on_register_folder_library` selects the library with that name, which is the one that kept it.
+    > Inferred: the returned name was reproduced, the selection only read.
+11. **An asset with several sketches is accepted, and not always read the same way.** `section_asset_guard.py:_check_document` allows any number of `Sketcher::SketchObject` (reproduced), although its docstring speaks of one sketch per asset. Import and weight take the catalog's `object_name`; `SectionEditSession.open` takes the first sketch. MaxProFrame itself writes only one.
+12. **A manifest without `_metadata` is refused with a poor message.** `_validate_folder_catalog_data` accepts it, and `register_folder_library` then fails with `KeyError`, so the manager shows `Could not register folder library: '_metadata'`.
