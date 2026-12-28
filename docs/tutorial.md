@@ -344,7 +344,7 @@ To move a leg to another beam, double-click its trim in the tree and click the n
 - **Only arcs of a circle are followed**. Whole circles, ellipses and splines are left out, and the panel names them.
 - **Bevels, miters and Extend / Cut need a straight end** longer than the cut. At an end that finishes in a bend, draw a straight line after the arc.
 - **Holes and cutouts**: [Drill Hole](#drill-hole) and [Cutout / Hole](#cutout--hole) work on the flat faces of the straight runs and of the bends, and a pattern on a bend follows it. After adding or removing lines or arcs of the path they are in error until you check them.
-- **A bent piece that becomes straight**: when you remove lines or arcs of the path until one straight line is left, check the length of its Extend / Cuts: they may keep the wrong part without an error. If one does, delete it and make it again.
+- **A bent piece that becomes straight, or a straight one that is bent**: its Extend / Cuts are in error and keep their last shape until you check their side. Double-click the cut and press **OK**, or **Flip side** to keep the other part. If the path goes back to what it was, the cut recovers by itself.
 - Other commands may not follow the bends: [Commands](commands.md) says which ones, and they tell you so when you click a bent piece. With **One piece per edge** the straight tubes are ordinary profiles, which every command takes.
 
 See About Bends in the [BOM Tool](#bom-tool) for how the lists tell bent pieces apart, and **Curved path** in [Commands](commands.md) for every message of the panel.
