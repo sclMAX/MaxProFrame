@@ -202,6 +202,58 @@ class TestAsBefore(SideCase):
                         self.assertEqual(self.kept(trim), kept)
 
 
+class TestRoundedEdge(SideCase):
+    """The axis enters a turned beam by a rounded edge, where no flat face is crossed."""
+
+    def turned(self, angle, up, at=150):
+        target = self.beam(at)
+        target.MakeFillet, target.RadiusLarge, target.RadiusSmall = True, 4, 2
+        target.RotationAngle = angle
+        target.AttachmentSupport[0][0].Placement.Base = App.Vector(0, 0, up)
+        self.doc.recompute()
+        return target
+
+    def assert_ends_on(self, trim, target):
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.assertAlmostEqual(trim.Shape.common(target.Shape).Volume, 0, places=4)
+        self.assertAlmostEqual(trim.Shape.distToShape(target.Shape)[0], 0, places=5)
+
+    def test_the_piece_ends_on_the_beam_not_in_it(self):
+        for angle, up in ((45, 2), (45, -2), (30, 8), (20, 12), (10, 20)):
+            target = self.turned(angle, up)
+            for length, keeps in ((400, ("Auto", "Start", "End")), (100, ("Auto",))):
+                trim = self.extend_cut(self.profile(0, length), target)
+                for keep in keeps:
+                    with self.subTest(angle=angle, up=up, length=length, keep=keep):
+                        trim.KeepEnd = keep
+                        self.doc.recompute()
+                        self.assert_ends_on(trim, target)
+
+    def test_it_is_the_cut_a_sharp_edge_gives(self):
+        for angle, up in ((45, 2), (30, 8)):
+            with self.subTest(angle=angle, up=up):
+                target, sharp = self.turned(angle, up), self.turned(angle, up)
+                sharp.MakeFillet = False
+                body = self.profile(0, 100)
+                rounded, same = self.extend_cut(body, target), self.extend_cut(body, sharp)
+                self.assertAlmostEqual(rounded.Shape.cut(same.Shape).Volume, 0, places=4)
+                self.assertAlmostEqual(same.Shape.cut(rounded.Shape).Volume, 0, places=4)
+
+
+class TestLargeGap(SideCase):
+    def test_with_a_side_chosen_the_gap_is_from_the_face_that_looks_at_it(self):
+        for gap in (0, 10, 49, 51, 80):
+            for at, keep, kept in ((180, "Start", (0, 155 - gap)), (220, "End", (245 + gap, 400))):
+                with self.subTest(gap=gap, keep=keep):
+                    trim = self.extend_cut(self.profile(0, 400), self.beam(at), gap=gap)
+                    trim.KeepEnd = keep
+                    self.doc.recompute()
+                    self.assertEqual((trim.getStatusString(), self.kept(trim)), ("Valid", kept))
+
+    def test_auto_stays_as_it_was(self):
+        self.assertEqual(self.kept(self.extend_cut(self.profile(0, 400), self.beam(180), gap=60)), (0, 145))
+
+
 class TestPanel(SideCase):
     def setUp(self):
         super().setUp()
