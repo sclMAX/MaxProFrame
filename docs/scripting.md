@@ -192,7 +192,9 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   the nearest to the target plane measured along its own straight run; of two as near, the one nearest the target, then
   end A. `KeepEnd` is `"Start"` for end A and `"End"` for end B: it chooses while the plane crosses the lines of both
   ends, or when the other end can end on the plane too (both legs of a U against one target: one trim over the other,
-  `"End"` and `"Start"`). `Length` is the longest side of the bar before it is bent. A trim over another cut of the same
+  `"End"` and `"Start"`). `make_extend_cut_profile` sets it to hold the end it cuts, unless the body or the target changed since the
+  last recompute, or that end is in a bend: `KeepEnd` is then `"Auto"`, and the recompute chooses. The end it keeps is never cut: when the other one cannot end on the target, as when the target
+  is turned along it, the trim is in error and keeps its last shape. `Length` is the longest side of the bar before it is bent. A trim over another cut of the same
   end leaves what both leave; one that goes past the end of the path extends the end whole, without its bevel, its
   negative offset and the trims that stop outside the path. What a trim under it cut into the piece is not given back:
   an Extend / Cut, or an End Miter that extends, stopped by it before its target is in error, "<profile>: the cut at end
