@@ -6,7 +6,7 @@
 
   **What changes in projects you already have**
 
-  Nothing changes when you open a project, only when its pieces are recomputed. Keep a copy of the ones that matter, and make their BOM and cut list again after updating.
+  Only the length of the oval sections named below changes when you open a project; the rest changes when its pieces are recomputed. Keep a copy of the ones that matter, and make their BOM and cut list again after updating.
 
   - **Before you update: drill holes over a cut piece.** This is for holes made on a trim, a cutout or another hole, on a profile with a bevel. In earlier versions such a hole could jump to the other end of the piece, or go into error, when the bevel or the length changed. If it is in its right place and not in error, there is nothing to do. If not, set the bevel to 0 with the version you have, recompute and save; after updating, set the bevel again. If you have already updated, pick the point of the hole again.
   - **Extend / Cut: profiles that went through the piece they are cut against.** It happened when that piece, selected whole, crossed the profile near its middle.
@@ -15,6 +15,7 @@
     - **If you had chosen the side** (**KeepEnd** on Start or End): the profile now ends on the near face, so **its length changes**, usually by the thickness of the target, or more if the target leans.
   - **Extend / Cut to a tube with rounded edges, turned on its own axis.** The profile could end inside the tube or beyond it. It now ends on its outside, so **it gets shorter**, by about the size of the tube. Some of these cuts were in error and now come out.
   - **Extend / Cut with the side chosen and a Gap larger than what it meets**: the whole target if it is a tube or a bar, or the flange if it is an angle, a channel or a beam. The gap was measured from the far face: 51 mm to a 50 mm tube, or 4 mm to a 3 mm flange, left 1 mm. It is now measured from the near face, so **the profile gets shorter by that thickness**: 50 mm or 3 mm in those examples. Check the holes and cuts made near that end: they may be left without material.
+  - **The length of oval and other curved sections of your own.** Pieces whose section has no straight side outside (an ellipse, a circle drawn as a spline, curves that meet) and that have a bevel, a miter, a slanted Extend / Cut or a Notch could say too short a length: 300 for an oval bar of 310. They are now measured tip to tip, as round tubes are since v1.17.5. The right length shows as soon as you open the project; make its BOM, cut list and Piece Table again before you cut. Sections with a straight side do not change.
   - **Profiles on an arc become bent.** They were a straight bar of the length of the arc. Now they follow it, and their length is that of the axis through the center of the section.
   - **Drill holes that drill nothing are in error.** They were valid without a word, for example off the piece or inside a larger hole. If only some holes of a pattern miss the piece, it stays valid with a warning. No hole moves or changes its shape.
   - **Cutouts that cut nothing have a warning.** Their shape does not change.
