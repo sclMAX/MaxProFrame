@@ -589,6 +589,54 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   differences; the new values right on every face, hole and cutout measured. One blocker, the piece not recomputed, fixed in
   L-T7e.12 and checked with its cases on both. Left: a face of a ring of two half circles has no run, with the reason of
   several runs, though it is in one. Measured, a call takes about 0.1 s more with a subelement on a piece with 5 holes.
+- L-T7.21 (2026-12-28, found by the worker of describe, on main 6ca51f6, 1.1.4 and 26.3): a hole over a trim, a cutout or
+  another hole, also on a STRAIGHT piece, moved or went into error once a bevel was set: what a boolean makes has names of
+  FreeCAD, which gives the face the hole links to another one as it recomputes; the hole took that for a pick of the user,
+  with a vertex number that was another corner by then. A bar of 400 cut at 380: one hole Valid 300 mm away, for good, the
+  other in error; over another hole of a bent piece 7 of 10 in error. As #257, for what comes from a boolean. FreeCAD
+  renames while the document recomputes and the user does not: DrillHole.onChanged then keeps the reference and writes the
+  new name in ReferenceName. Branch fix/hole-keeps-its-face.
+- L-T7.22 (native review of L-T7.21, review-45cc19484fd0937d, approved): of its three notes R3-003 was a real case: with the
+  pieces recomputed one by one the document does not say it recomputes; the piece under the hole does. Tests added for it,
+  for a cutout under the hole and for another length. Seen on the way, as before and not of holes: a cutout on a straight
+  profile loses its own face when a bevel is set and taken away, and is in error with its last shape.
+- L-T7.23 (independent verification of ca8d5c5, with origin/main right in B1 to B3). B1, a pick ignored: after a rename the
+  hole kept the numbers it was made with, of another corner or face by then, and picking that one changed nothing. B4, a
+  hole on a plain bar in error at 15 after bevels 20 and 0, saved and opened after each: the link had drifted. At bevel 20
+  FreeCAD left it at Face3, by then the end of the bar, though the hole went by its plane; from there it followed the end,
+  Face10, and on opening made it Face3 again without telling onChanged, which counted as a pick. One cause: what was stored
+  was not where the hole was measured from. DrillHole._keep_names now writes the names the face and the vertex have when
+  they are found, in baseObject, ReferenceVertex and ReferenceName, on straight and bent pieces; a property with an
+  expression is left as it is, and so is a hole that warns. The panel takes the new names unless another one was picked
+  since, and Cancel without undo puts back the reference with its names. Before, it did not open on a bar whose link had
+  drifted. B2 (another face set by another object or an observer, the vertex keeping its name) was right since bf95cb8:
+  the observer test fails on ca8d5c5 in 3 of 3 cases, on 1.1.4 and 26.3, and passes on fcf3bc4. After a recompute the hole
+  is not Touched and a second one recomputes nothing; undo and redo of the bevel, with the recompute in the transaction
+  or after it, leave it in place; its label and the hidden base stay.
+  RED on fcf3bc4: 41 failed cases on 26.3 and 43 on 1.1.4, before the bent one, which fails too. GREEN: the 11 modules
+  of drill holes, 273 tests each on 1.1.4, 26.3 and weekly.
+  Correction of L-T7.21, measured on 6ca51f6, 1.1.4 and 26.3 (bar of 400 cut at 380, holes from (0,-20,20) and (0,20,20) at
+  40/9, bevel 20, 0, 20, 0): not "for good". At 20 one hole is in error and the other Valid at 340; at 0 both are Valid
+  at 40 again, and the same the second time. What is so: a document saved with the hole moved keeps it there from now on,
+  also when the bevel is taken away (B3, left to the user); so does one saved in error on a plain bar, in most cases.
+  Left: a face set by an observer of the Shape of the very piece the hole links, while that piece is being recomputed, is
+  still taken for a rename of FreeCAD (origin/main takes it as a pick). A document of v1.17.4 opens with its old names until
+  the hole is recomputed: a pick before that of the corner with the old number is not seen.
+- L-T7.24 (373f4c9, main 388f0b3 merged: native review approved, review-ac7de3459591032e; 613 tests on each of 1.1.4, 26.3
+  and weekly; second gentle-ai-verify on 1.1.4 and 26.3). B1, B2 and B4 fixed; no fresh straight piece, sound document of
+  v1.17.4, bent piece, tube or tab that is right in main is wrong here, of what was run: 7 of 16 kinds of straight piece
+  and 7 of 10 of document (not a hole under a trim, nor most changes over a plain trim). Right in main only, left for the
+  user with the PR: a hole over a miter and another hole with an expression on ReferenceVertex that changes together with
+  the bevel (both fail at 20 and 10; at 0 main recovers and this stays in error); a script that sets only
+  ReferenceVertex in the very recompute that renames, to the number already stored; a hole in error for another reason (the
+  height of the profile changed), which main brings back with a bevel set and taken away. PR #274 stays a draft: the user decides.
+- L-T7.25 (26.3, main 388f0b3): holes and cutouts over the new straight Extend / Cut (#270) and over a trimmed bent piece,
+  with the target, the gap, KeepEnd (straight), bevels and offsets changed: none in a wrong place. A cutout of a straight
+  piece left outside it by the trim stays Valid and cuts nothing, without a warning, as before: for the user.
+  T6b (#259) and T6c (#275) are drafts: not checked.
+- L-T7.26 (2026-12-28, the user, through the Orquestador): PR #274 is approved. Accepted as a limit: a hole over a miter and
+  another hole whose ReferenceVertex has an expression that changes together with the bevel stays in error. No migration:
+  the user has no real project with a trim, holes and a bevel at once. The changelog says how to check a project.
 - L-T7.27 (2026-12-28, the user, through the Orquestador: "Un cutout de una pieza recta que no corta nada: mismo criterio
   que los agujeros. Decidido por Max: 'que avise'. Aviso y pieza válida, no error; en patrones, cuáles no cortan.
   Documentos de v1.17.4: ningún aviso falso ni cambio de forma."). Design, branch feat/cutouts-that-cut-nothing: a Cutout /

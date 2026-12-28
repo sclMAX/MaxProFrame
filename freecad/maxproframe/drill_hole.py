@@ -27,6 +27,7 @@ from freecad.maxproframe._utils import (
     resolve_object,
 )
 from freecad.maxproframe.bent_axis import PLACED_TOLERANCE, bent_face_problem, bent_path, not_a_side
+from freecad.maxproframe.expression_fields import expression_of
 from freecad.maxproframe.extruded_cutout import (
     REFERENCE_TOLERANCE,
     ExtrudedCutout,
@@ -419,6 +420,14 @@ def _element(elements, name, prefix):
     return None
 
 
+def _name_now(elements, name, prefix, same):
+    """``name`` when its element of ``elements`` is ``same``, else the name of the first that is, or None."""
+    named = _element(elements, name, prefix)
+    if named is not None and same(named):
+        return name
+    return next((f"{prefix}{index}" for index, element in enumerate(elements, 1) if same(element)), None)
+
+
 def _resolve_vertex(shape, name, point, slack=0):
     """The point of vertex ``name`` of ``shape`` when it is at ``point``, else of the nearest vertex at ``point``.
 
@@ -531,6 +540,17 @@ def _relabel(fp, left, base):
         fp.Label = f"{base.Label}_Dh"
 
 
+def _is_recomputing(obj):
+    """Whether ``obj`` itself is recomputed now, with its document or on its own: what else changes a link while the
+    document recomputes (an expression, a script) is a pick."""
+    return "Recompute" in obj.State
+
+
+def _reference_name(face, vertex):
+    """What ReferenceName says of a reference taken from ``face`` and ``vertex``."""
+    return f"{face.removeprefix(MISSING_ELEMENT_PREFIX)}/{vertex}"
+
+
 class DrillHole(ExtrudedCutout):
     WARNING = "ReferenceWarning"
 
@@ -633,17 +653,26 @@ class DrillHole(ExtrudedCutout):
         if prop == "baseObject" and fp.baseObject:
             # A name, not the object: the proxy is saved with the document.
             self._left_base = fp.baseObject[0].Name
+            self._left_face = fp.baseObject[1][0] if fp.baseObject[1] else ""
 
     def onChanged(self, fp, prop):
         super().onChanged(fp, prop)
         if prop == "baseObject":
-            name = getattr(self, "_left_base", None)
-            self._left_base = None
+            name, face = getattr(self, "_left_base", None), getattr(self, "_left_face", None)
+            self._left_base = self._left_face = None
             left = fp.Document.getObject(name) if name else None
             if left is not None and (not fp.baseObject or fp.baseObject[0] != left):
                 _show_unless_built_on(left, fp)
                 if fp.baseObject:
                     _relabel(fp, left, fp.baseObject[0])
+            elif left is not None and face and fp.baseObject[1] and _is_recomputing(left):
+                self._face_renamed(fp, face)
+
+    def _face_renamed(self, fp, left):
+        """FreeCAD gave the face of ``fp``, ``left`` until now, another name as it recomputed what is under it: the
+        reference is still the one it was. Only what the user picks, or a script, takes a new one (``reference``)."""
+        if getattr(fp, "ReferenceName", "") == _reference_name(left, fp.ReferenceVertex):
+            fp.ReferenceName = _reference_name(fp.baseObject[1][0], fp.ReferenceVertex)
 
     def _snapshot(self, fp, profile):
         """(point, normal, face or None, shape) of the snapshot of ``fp`` on its base shape as it is now."""
@@ -703,8 +732,29 @@ class DrillHole(ExtrudedCutout):
             self._warn(fp, translate("MaxProFrame", "The reference vertex changed: check the hole."))
         else:
             self._warn(fp, "")
+            self._keep_names(fp, face, vertex)
         center = face.CenterOfMass if face is not None else shape.BoundBox.Center
         return (vertex if vertex is not None else point), normal, center, face
+
+    def _keep_names(self, fp, face, vertex, slack=0):
+        """Give ``fp`` the names ``face`` and the vertex at ``vertex``, its reference, have now: what it links is where it
+        is measured from, and another name is always a pick. What an expression says stays."""
+        piece, (linked, *_) = fp.baseObject
+        shape = piece.Shape
+        name = _name_now(shape.Faces, linked, "Face", face.isSame)
+        if name not in (None, linked) and expression_of(fp, "baseObject") is None:
+            fp.baseObject = (piece, [name])
+        name = _name_now(
+            shape.Vertexes,
+            fp.ReferenceVertex,
+            "Vertex",
+            lambda found: found.Point.distanceToPoint(vertex) <= REFERENCE_TOLERANCE + slack,
+        )
+        if name not in (None, fp.ReferenceVertex) and expression_of(fp, "ReferenceVertex") is None:
+            fp.ReferenceVertex = name
+        name = _reference_name(fp.baseObject[1][0], fp.ReferenceVertex)
+        if fp.ReferenceName != name:
+            fp.ReferenceName = name
 
     def _take(self, fp, name, point, normal, anchor, side):
         """Take a new snapshot: the ``point`` and ``normal`` of ``name``, local to the profile or laid out with it."""
@@ -763,6 +813,8 @@ class DrillHole(ExtrudedCutout):
             vertex = _follow_along(laid, point, LAID_AXIS, fp.ReferenceSide, path.slack)
         lost = vertex is None or laid is None
         self._warn(fp, translate("MaxProFrame", "The reference vertex changed: check the hole.") if lost else "")
+        if not lost:
+            self._keep_names(fp, face, run.place(vertex), path.slack)
         around = laid or path.lay_face(run, shape)
         if around is None:  # A trim left nothing of the run.
             raise _run_gone()
