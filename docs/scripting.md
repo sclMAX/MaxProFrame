@@ -207,11 +207,11 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
 - Extend / Cut and Notch take any bent piece as the target, over one arc too, itself, what is made from it or a Link to
   it. A target face is a flat one: the side of a straight run or of a bend, or an end. The trim remembers it by its run
   and its place there, not by its name: it follows the path, the section, the offsets and the placement, and is in error
-  when its run is gone, as when the profile is put on other edges or on another sketch, or the face is curved ("... is not planar."). A bevel
+  when its run is gone, as when the profile is put on other edges or on another sketch, or the face is curved. A bevel
   added or removed at an end of the target together with a new section size may be that error too: pick the face again.
   Extend / Cut takes it by one of those faces only: whole, it raises `ValueError`, "Extend / Cut: <target> is a bent
-  piece: select one of its flat faces as the target", and a trim to a whole straight target that is bent later is in
-  error with it. A straight bar holds the end it cut too (`KeepEnd`, set at the first recompute). The hidden property
+  piece: select one of its flat faces as the target". That is the error of a trim whose face is gone or curved too, and
+  of one made while its target was straight. A straight bar holds the end it cut too (`KeepEnd`, set at the first recompute). The hidden property
   `TargetPlace` keeps which face it is; setting `TrimmingBoundary` picks the face it names then. A Notch takes the whole
   piece, and is in error when an end it cut is no longer cut, until the target is back or set again. It cuts as into the straight or bent run
   it meets, its gap all around the section along the path; of a body that goes from one leg to another, what is between

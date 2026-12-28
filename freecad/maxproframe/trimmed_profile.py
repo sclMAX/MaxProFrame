@@ -277,9 +277,7 @@ class BentTarget:
         self.source, away = (source, "") if source.Document == target.Document else (target, source.FullName)
         # The last run of a closed path is the other half of its first edge.
         runs = enumerate(self.axis.stretches)
-        self.path = [
-            [away + edges[run % len(edges)][0], edges[run % len(edges)][1], stretch.run.bent] for run, stretch in runs
-        ]
+        self.path = [[*(away + told for told in edges[run % len(edges)]), stretch.run.bent] for run, stretch in runs]
         # From the coordinates of the container of the profile to those.
         first = self.axis.stretches[0]
         own = _container_placement(self.profile).inverse().multiply(_path_frame(self.profile, first))
@@ -426,6 +424,11 @@ def whole_bent_problem(target, faces):
     """Why Extend / Cut cannot take ``target`` with ``faces`` (sub-element names): it is bent, and whole; else None."""
     if faces and faces[0] or not is_bent(_profile_of(target)):
         return None
+    return _pick_flat_face(target)
+
+
+def _pick_flat_face(target):
+    """What to do with the bent ``target`` of an Extend / Cut: whole, by a curved face, or whose face is gone or unknown."""
     return translate(
         "MaxProFrame", "Extend / Cut: {} is a bent piece: select one of its flat faces as the target"
     ).format(target.Label)
@@ -1191,7 +1194,7 @@ class TrimmedProfile:
         name = sub.removeprefix(MISSING_ELEMENT_PREFIX)
         named = target.getSubObject(sub) if name == sub else None
         named = named if is_flat_face(named) else None
-        source, told = _kept_place(fp)
+        (source, told), bent = _kept_place(fp), None
         bent_link = self._is_its_link(fp, boundary) and (told is not None or is_bent(_profile_of(target)))
         plane = None if bent_link else self._kept_plane(fp, boundary)
         if bent_link:
@@ -1206,7 +1209,9 @@ class TrimmedProfile:
                 found = (named, sub, False)
         if found is None:
             raise MiterError(
-                translate("MaxProFrame", "Extend / Cut: the target face {} of {} is not planar.").format(
+                _pick_flat_face(target)
+                if bent is not None
+                else translate("MaxProFrame", "Extend / Cut: the target face {} of {} is not planar.").format(
                     sub, target.Label
                 )
             )

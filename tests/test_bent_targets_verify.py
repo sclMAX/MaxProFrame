@@ -133,8 +133,46 @@ class TestEachLegKeepsItsCut(RungCase):
         bent.AttachmentSupport = [(second, other.Target[1][0])]
         self.doc.recompute()
         self.assertEqual(bent.getStatusString(), "Valid")
-        self.assertIn("is not planar", trim.getStatusString())
+        self.assertIn("select one of its flat faces", trim.getStatusString())
         self.assertAlmostEqual(trim.Length.Value, length, places=4)
+
+    def test_a_trim_that_keeps_no_face(self):
+        """Its target was straight when it was saved: it says what to do, and does not take the face its name is of now."""
+        bent = self.bent(U, SHARP)
+        trim = self.side_trim(bent, V(75, 20, 0), V(0, 1, 0))
+        length, link = trim.Length.Value, trim.TrimmingBoundary[0]
+        trim.removeProperty("TargetPlace")
+        trim.touch()
+        self.assert_fails(trim, f"{bent.Label} is a bent piece: select one of its flat faces as the target")
+        self.assertEqual(trim.Length.Value, length)
+        panel = ExtendCutTaskPanel(edited=trim)
+        self.addCleanup(lambda: panel._closed or panel.reject())
+        panel.set_target(*link)
+        self.assertTrue(panel.accept(), panel._error)
+        self.assertEqual((trim.getStatusString(), trim.Length.Value), ("Valid", length))
+
+    def test_another_sketch_in_another_file(self):
+        """The edges of both have the same names."""
+        here, folder = self.doc, tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        here.saveAs(os.path.join(folder, "here.FCStd"))
+        self.doc = App.newDocument("There")
+        self.addCleanup(App.closeDocument, self.doc.Name)
+        self.doc.saveAs(os.path.join(folder, "there.FCStd"))
+        bent, other = (self.make(self.sketch(runs), SHARP) for runs in (RUNS, RUNS[::-1]))
+        self.doc = here
+        link = here.addObject("App::Link", "Copy")
+        link.LinkedObject = bent
+        here.recompute()
+        trim = self.side_trim(link, V(150, 380, 0), V(0, -1, 0))
+        length = trim.Length.Value
+        bent.Target = (other.Target[0], list(other.Target[1]))
+        bent.AttachmentSupport = [(other.Target[0], other.Target[1][0])]
+        bent.Document.recompute()
+        self.assertEqual(bent.getStatusString(), "Valid")
+        trim.touch()
+        self.assert_fails(trim, "select one of its flat faces")
+        self.assertEqual(trim.Length.Value, length)
 
     def test_a_bar_over_three_passes(self):  # B4
         bent = self.bent([300, (60, 180, 0), 300, (60, 180, 180), 300], SHARP)
@@ -352,10 +390,10 @@ class TestARunThatIsGone(Held):
         self.assertFalse(trim.isValid())
         return trim
 
-    def assert_gone(self, trim):
+    def assert_gone(self, trim, message="select one of its flat faces"):
         """Until its run is back."""
         trim.touch()
-        self.assert_fails(trim, "is not planar")
+        self.assert_fails(trim, message)
         self.edges(self.names)
         self.assertEqual(self.span(trim), (90, 300))
 
@@ -387,7 +425,7 @@ class TestARunThatIsGone(Held):
         """One edge left is a straight piece, that has a face of that name too."""
         trim = self.in_error()
         self.edges(self.names[:1])
-        self.assert_gone(*self.reopen(trim))
+        self.assert_gone(*self.reopen(trim), "is not planar")
 
     def test_only_a_pick_changes_it(self):
         """The same name picked again in the panel is the face there now; Cancel gives back the one told."""

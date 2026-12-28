@@ -312,8 +312,9 @@ def _auto_end(trim, boundary):
 def _held_end(trim):
     """The KeepEnd of the end the Extend Cut ``trim`` of a bent piece cuts, which it keeps when it is edited: also of one
     in error, saved on Auto. So does one of a straight piece to a bent target. AUTO on another one."""
-    bent = is_chain(_base_profile(trim.TrimmedBody)) or is_bent(_profile_of(trim.TrimmingBoundary[0][0]))
-    if trim.TrimmedProfileType != "Extend Cut" or not bent:
+    if trim.TrimmedProfileType != "Extend Cut" or not (
+        is_chain(_base_profile(trim.TrimmedBody)) or is_bent(_profile_of(trim.TrimmingBoundary[0][0]))
+    ):
         return AUTO
     ends = (getattr(trim, "KeepEnd", AUTO), saved_end(trim), _auto_end(trim, trim.TrimmingBoundary[0]))
     return next((end for end in ends if end != AUTO), AUTO)

@@ -223,7 +223,9 @@ class TestStraightThatIsBentLater(BentToolCase):
         self.doc.recompute()
         self.assertAlmostEqual(pieces["notch target"].Shape.Volume, again.Shape.Volume, places=4)
         self.assertNotAlmostEqual(again.Shape.Volume, volumes["notch target"], places=0)
-        self.assertIn(f"of {bar.Label} is not planar", pieces["extend target"].getStatusString())
+        self.assertIn(
+            f"{bar.Label} is a bent piece: select one of its flat faces", pieces["extend target"].getStatusString()
+        )
         for name, obj in pieces.items():
             if name.endswith("target"):
                 continue

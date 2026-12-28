@@ -103,7 +103,7 @@ class TestAFace(TargetCase):
         bent = self.bent(FLAT)
         name = next(f"Face{i}" for i, f in enumerate(bent.Shape.Faces, 1) if f.Area > 500 and f.findPlane() is None)
         trim = make_extend_cut_profile(self.bar(Z * 300, Z * 400), (bent, name))
-        self.assert_fails(trim, f"the target face {name} of {bent.Label} is not planar")
+        self.assert_fails(trim, f"{bent.Label} is a bent piece: select one of its flat faces")
         panel = ExtendCutTaskPanel([(bent, (name,))])
         self.addCleanup(panel.reject)
         self.assertEqual(panel.form.message_label.text(), f"{bent.Label}: {name} is not a planar face")
@@ -214,7 +214,7 @@ class TestItFollows(TargetCase):
                 if edges is names:
                     self.assertEqual(trim.getStatusString(), "Valid")
                 else:
-                    self.assert_fails(trim, f"of {bent.Label} is not planar")
+                    self.assert_fails(trim, f"{bent.Label} is a bent piece: select one of its flat faces")
                 self.assertAlmostEqual(trim.Shape.Volume, volume, places=3)
 
     def test_an_end_of_the_target_that_gets_or_loses_a_bevel(self):
@@ -237,7 +237,9 @@ class TestItFollows(TargetCase):
             for index, (trim, (normal, center)) in enumerate(zip(trims, sides())):
                 with self.subTest(bevel=bevel, width=width, side=index):
                     if both and not trim.isValid():
-                        self.assertIn(f"of {bent.Label} is not planar", trim.getStatusString())
+                        self.assertIn(
+                            f"{bent.Label} is a bent piece: select one of its flat faces", trim.getStatusString()
+                        )
                         continue
                     self.assertEqual(trim.getStatusString(), "Valid")
                     flat = [(face.CenterOfMass, face.normalAt(0, 0)) for face in trim.Shape.Faces if face.findPlane()]
@@ -284,7 +286,7 @@ class TestItFollows(TargetCase):
                 ):
                     self.follow(bent, edges)
                     for trim, length in list(zip(trims, lengths))[:gone]:
-                        self.assert_fails(trim, f"of {bent.Label} is not planar")
+                        self.assert_fails(trim, f"{bent.Label} is a bent piece: select one of its flat faces")
                     for trim, length in list(zip(trims, lengths))[gone:]:
                         self.assertEqual(trim.getStatusString(), "Valid")
                         self.assertAlmostEqual(trim.Length.Value, length, places=4)
