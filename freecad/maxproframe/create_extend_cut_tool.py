@@ -49,11 +49,14 @@ from freecad.maxproframe.trimmed_profile import (
     AUTO,
     END,
     START,
+    WHOLE_ENDS,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
+    ends_whole_once_changed,
     face_normal,
     in_frame_of,
     is_flat_face,
+    leave_ends_whole,
     saved_end,
 )
 from freecad.maxproframe.ui_forms import load_form
@@ -523,11 +526,12 @@ class ExtendCutTaskPanel:
             self.target = (obj, tuple(sub for sub in subs if sub))
             self.profiles = [edited.TrimmedBody]
             self.form.sb_gap.setValue(edited.TrimGap.Value)
+            self._gap_shown = self.form.sb_gap.value()
             keep_end, self._held = getattr(edited, "KeepEnd", AUTO), _held_end(edited)
             if keep_end != AUTO and self._held == AUTO:
                 self.keep_ends[edited.TrimmedBody.Name] = keep_end
             # The values Cancel puts back, also when undo is disabled.
-            self._edit_before = self._edit_values(edited)
+            self._edit_before, self._whole_before = self._edit_values(edited), getattr(edited, WHOLE_ENDS, False)
             self._edit_expressions = expressions_of(edited, ("TrimGap",))
             if self.has_gap and hasattr(edited, "TrimGap"):
                 bind(self.form.sb_gap, edited, "TrimGap")
@@ -1017,6 +1021,7 @@ class ExtendCutTaskPanel:
         self._previewed = ()
         # Expressions first: one would drive the gap put back.
         expressions_restored = restore_expressions(obj, self._edit_expressions)
+        leave_ends_whole(obj, self._whole_before)
         restored = self._edit_values(obj) != self._edit_before
         if restored:
             boundary, gap, keep_end = self._edit_before
@@ -1035,6 +1040,8 @@ class ExtendCutTaskPanel:
         boundary = [(self.target[0], self.target[1] or ("",))]
         if obj.TrimmingBoundary != boundary:
             obj.TrimmingBoundary = boundary
+        if obj is self.edited and gap == self._gap_shown:
+            gap = self._edit_before[1]  # The field shows two decimals: not changed, it is as it was.
         # An expression drives the gap on its own: the field only shows its value.
         if self.has_gap and expression_of(obj, "TrimGap") is None and abs(obj.TrimGap.Value - gap) > 1e-9:
             obj.TrimGap = gap
@@ -1043,6 +1050,9 @@ class ExtendCutTaskPanel:
             TrimmedProfile.add_keep_end(obj)
         if getattr(obj, "KeepEnd", AUTO) != keep_end:
             obj.KeepEnd = keep_end
+        if obj is self.edited:  # One saved before it is as a new one once it is changed.
+            changed = self._edit_values(obj) != self._edit_before
+            leave_ends_whole(obj, self._whole_before or changed and ends_whole_once_changed(obj))
 
     def _preview_trims(self):
         """The trims showing the panel: the edited one, or the previews."""
