@@ -36,6 +36,7 @@ from freecad.maxproframe.extruded_cutout import (
     bent_depth,
     cut_tools,
     cuts_nothing,
+    idle_text,
     idle_tools,
     keep_runs,
     restore_cut_length,
@@ -63,8 +64,6 @@ MISSING_ELEMENT_PREFIX = "?"
 LAID_AXIS = App.Vector(0, 0, 1)
 # Distance (mm) a hole may be past the end of its run on a bent piece: rounding.
 END_TOLERANCE = 1e-6
-# Holes that drill nothing a warning gives the place of; it counts the rest.
-IDLE_LISTED = 3
 
 
 def bent_face_vertices(path, piece, face_name):
@@ -495,18 +494,18 @@ def _drills_nothing(piece, holes):
 
 def _idle_warning(fp, idle):
     """The warning of ``fp`` when only its holes ``idle``, by their place in the pattern, take nothing off its piece."""
-    positions = pattern_positions(*_pattern(fp))
     # Plus 0.0: no "-0".
-    places = ", ".join("({:g}, {:g})".format(*(value + 0.0 for value in positions[at])) for at in idle[:IDLE_LISTED])
-    counts = fp.baseObject[0].Label, len(idle), len(positions), places
-    if len(idle) > IDLE_LISTED:
-        return translate(
+    places = ["({:g}, {:g})".format(along + 0.0, across + 0.0) for along, across in pattern_positions(*_pattern(fp))]
+    return idle_text(
+        translate("MaxProFrame", "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm."),
+        translate(
             "MaxProFrame",
             "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm, and {} more.",
-        ).format(*counts, len(idle) - IDLE_LISTED)
-    return translate(
-        "MaxProFrame", "Holes that drill nothing of {}: {} of {}. Along and across from the point: {} mm."
-    ).format(*counts)
+        ),
+        fp.baseObject[0],
+        idle,
+        places,
+    )
 
 
 def _builds_on(obj, base):
@@ -533,6 +532,8 @@ def _relabel(fp, left, base):
 
 
 class DrillHole(ExtrudedCutout):
+    WARNING = "ReferenceWarning"
+
     def __init__(self, obj, selected_face, vertex):
         super().__init__(obj, None, selected_face)
         obj.setEditorMode("Sketch", 2)
@@ -766,13 +767,6 @@ class DrillHole(ExtrudedCutout):
         if around is None:  # A trim left nothing of the run.
             raise _run_gone()
         return run, (vertex if vertex is not None else point), normal, around, laid, face
-
-    def _warn(self, fp, warning):
-        """Keep ``warning``, "" for none, in ``fp``; the Report view gets it once, until it changes."""
-        if warning and warning not in fp.ReferenceWarning.split("\n"):
-            App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
-        if fp.ReferenceWarning != warning:
-            fp.ReferenceWarning = warning
 
     def centers(self, fp):
         """(face normal, centers of the holes on the face plane).

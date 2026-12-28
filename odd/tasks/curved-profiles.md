@@ -597,3 +597,18 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   its panel, naming the piece and the copies that cut nothing by their distance from the sketch. No warning for an empty
   sketch or one with no closed outline, still being drawn, nor when only some outlines of one copy miss. Bent pieces keep
   their error. The warning goes away as soon as it cuts again.
+- L-T7.28 (L-T7.27 built, not finished: see Open): ExtrudedCutout warns in CutoutWarning, a read-only text it gets when made or
+  opened, and stays Valid; the panel shows it after the warning of the face. _warn, idle_tools and the text of the places
+  (idle_text, IDLE_LISTED) are now one for cutouts and drill holes. Drill holes and Interlock pieces do not get the property. An
+  error takes the warning away. Tests: RED on 1.1.4, 21 tests, 27 failures and 3 errors counting subtests (a few of them of
+  the tests themselves, corrected); GREEN 395 tests of 31 modules on 1.1.4 and 26.3, 446 with test_bent_cutouts on weekly,
+  and its 51 on 1.1.4. Not run: test_bent_cutouts on 26.3, and test_describe, test_tape_length, test_extend_cut_side,
+  test_profile_chain and test_drill_hole_panel on any. Four assertions of test_cutout_pattern_panel changed: what they said
+  nothing of cuts nothing. Cost of a pattern of 50 on 1.1.4: One wall 2.16 to 2.64 s, Through All 0.38 to 0.86 s; a plain
+  cutout that cuts takes no boolean more. 300 random cutouts before and after, on 1.1.4 and 26.3: 0 differences in shape,
+  length or state.
+  Open: against a boolean of its own for each copy, 5 of the 264 checked differ, the same on both versions: three are sketches
+  that cross themselves, and two are ordinary patterns with Distance over an older cutout, one of circles, told as idle where
+  their own boolean cuts. They look like false warnings, cause not found; idle_tools is shared, so drill holes may have them.
+  Limit, as before: a trim that shortens a straight piece by more may lose the name of the face (seen at 240 of 300 mm, not at
+  270), and the cutout is then in error, "no longer has the face", not warned.
