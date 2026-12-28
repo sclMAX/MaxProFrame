@@ -404,8 +404,10 @@ def _button_id(button):
 def show_panel(panel):
     Gui.Control.showDialog(panel)
     Gui.Selection.addObserver(panel)
-    if panel.form.message_label.text():
-        bring_into_sight(panel.form.message_label)  # Told while the panel was made.
+    # Told while the panel was made; Drill Hole has its warning apart, and an error goes first.
+    for label in (getattr(panel.form, "warning_label", None), panel.form.message_label):
+        if label is not None and label.text():
+            bring_into_sight(label)
 
 
 class ExtendCutTaskPanel:

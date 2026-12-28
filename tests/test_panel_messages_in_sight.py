@@ -86,3 +86,14 @@ class TestDrillHole(SightCase, DrillHolePanelFixture):
 
         area = self.area(count)
         self.assertTrue(self.in_sight(count), (area.viewport().height(), area.widget().height()))
+
+    def test_the_warning_a_panel_opens_with(self):
+        body = self.tube()
+        corner = self.vertex_at(body, (-50, -25, 25))
+        hole = self.hole(body, self.face_towards(body, UP), corner, 30.0, 25.0, AcrossForwardCount=3)
+        self.assertNotEqual(hole.ReferenceWarning, "")
+        self.small_window()
+        label = self.edit(hole).form.warning_label
+        self.assertIn(hole.ReferenceWarning, label.text())
+        self.show_dock(label)
+        self.wait_for(lambda: self.in_sight(label))

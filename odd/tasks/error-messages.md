@@ -106,3 +106,7 @@ Order: Specs, Tasks, Log.
   window the warning and the error of Drill Hole and the error of Extend / Cut were below the visible part of the panel, with
   nothing to tell there was one. They scroll into sight as those of Create Profile do; while a number is typed its field
   stays in sight first. The cutout panel fits and needed nothing. RED and GREEN on stable, 26.3 and weekly.
+- L21 (E6, gentle-ai-verify on 2384d46) Blocking, fixed with its test: Drill Hole did not scroll to a warning it opened with,
+  because only the error was looked at when the panel is shown. Left, not blocking: on stable a retry of Extend / Cut
+  renames the preview, so the same error counts as new and scrolls again; OK pressed again with the same error does not
+  scroll back to it; a hole in error opens its panel without a message, as before.
