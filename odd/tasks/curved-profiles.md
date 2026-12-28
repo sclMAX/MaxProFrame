@@ -506,3 +506,6 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   boolean for all (extruded_cutout.idle_tools); the warning is a second line of ReferenceWarning. 2166 random holes against
   a boolean each, 0 misjudged, and the 331 valid objects as before. 200 holes take 1 to 1.5 s more per recompute. With One
   wall a hole that keeps less than about a tenth of its diameter on the piece drilled nothing before too: now it says so.
+- L-T7.18 (gentle-ai-verify of L-T7.17, on f6046d7): a false warning, fixed: a blind hole (Distance) all inside the
+  material is left whole by generalFuse, which then gives no parts of it, and it was told as cutting nothing. RED: 6 of 12
+  named, 3 cut nothing; 72 patterns of blind holes on tubes and an angle told now as by a boolean each.

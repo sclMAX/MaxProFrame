@@ -572,6 +572,8 @@ def idle_tools(shape, tools):
     owners = [(index, solid) for index, tool in enumerate(tools) if tool is not None for solid in tool.Solids]
     solids = [solid for _, solid in owners] + shape.Solids
     _, parts = solids[0].generalFuse(solids[1:])
+    # One it leaves whole has no parts: it is in the result itself, and in the piece when it is all inside.
+    parts = [part or [solid] for part, solid in zip(parts, solids)]
     own = {}
     for part in parts[len(owners) :]:
         for piece in part:

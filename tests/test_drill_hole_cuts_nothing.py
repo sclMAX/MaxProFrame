@@ -2,6 +2,7 @@
 and warns which ones, on straight and bent pieces (curved profiles T7, L-T7.11, L-T7.14). What a hole cuts is measured on
 the solid."""
 
+import itertools
 import math
 import os
 import shutil
@@ -16,7 +17,7 @@ from test_bent_bevels import SHARP
 from test_bent_holes import NOTHING, STEPS, WARNING, BentHoleCase, X, Y, Z, on_bend
 from test_drill_hole_folded_bar import DrillHoleFoldedBarFixture
 from test_drill_hole_panel import CORNER, DrillHolePanelFixture
-from test_profile_chain import ANGLE
+from test_profile_chain import ANGLE, TUBE
 
 from freecad.maxproframe import extruded_cutout
 from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
@@ -248,6 +249,45 @@ class TestPattern(NothingCase):
         self.assertGreater(taken(row), PLUG + 4 * 3 * 9 * 3)
         self.set(row, OffsetAlong=296)
         self.assert_some(row, taken(row), 2, 5, "(9, 0), (12, 0)")
+
+    def test_blind_holes_all_inside_the_piece(self):
+        """As deep as Distance says, less than the wall: each is told against a boolean of its own, on flat walls and over
+        their edges, on tubes with sharp and round corners and on an angle, whatever the diameter."""
+        for section in (SHARP, TUBE, ANGLE):
+            bar = self.straight(300, section)
+            faces = [
+                (index, face)
+                for index, face in enumerate(bar.Shape.Faces, 1)
+                if isinstance(face.Surface, Part.Plane) and abs(face.normalAt(0, 0).x) < 1e-6 and face.Area > 3000
+            ]
+            for (index, face), diameter in itertools.product(faces, (3, 9)):
+                vertex = self.vertex_at(bar, face.Vertexes[0].Point)
+                hole = make_drill_hole((bar, f"Face{index}"), vertex)
+                values = {
+                    "AlongForwardCount": 3,
+                    "AlongForwardPitch": 90,
+                    "AcrossForwardCount": 2,
+                    "AcrossForwardPitch": 14,
+                }
+                for name, value in {
+                    "CutType": "Distance",
+                    "ExtrusionLength": 0.5,
+                    "Diameter": diameter,
+                    **values,
+                }.items():
+                    setattr(hole, name, value)
+                hole.OffsetAlong, hole.OffsetAcross = 40, 3
+                self.doc.recompute()
+                with self.subTest(section=section["family"], face=index, diameter=diameter):
+                    self.assertEqual(hole.getStatusString(), "Valid")
+                    warning = hole.ReferenceWarning  # Asking for the centers takes it away.
+                    normal, centers = hole.Proxy.centers(hole)
+                    disks = [Part.Face(Part.Wire(Part.makeCircle(diameter / 2, at, normal))) for at in centers]
+                    cuts = [bar.Shape.common(disk.extrude(normal * -0.5)).Volume for disk in disks]
+                    idle = sum(volume < 1e-6 for volume in cuts)
+                    told = f"drill nothing of {bar.Label}: {idle} of 12." if idle else ""
+                    self.assertIn(told, warning)
+                    self.assertEqual(bool(warning), bool(idle), (warning, cuts))
 
     def test_an_open_section(self):
         """An angle of 30 x 40 x 4: off its leg there is nothing behind, whatever the depth."""
