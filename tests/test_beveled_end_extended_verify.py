@@ -118,6 +118,21 @@ class TestWhatElseIsOnThePiece(BevelCase):
                 if on_it:
                     self.assertEqual(cutout.getStatusString(), "Valid")
 
+    def test_a_saved_miter_with_a_cutout_on_it_keeps_its_slot_once_changed(self):
+        miter = self.mitered(self.beveled(BevelBCutY=30), -75)
+        whole = miter.Shape.Volume
+        miter.removeProperty("WholeEnds")
+        miter.touch()
+        self.doc.recompute()
+        self.assertLess(miter.Shape.Volume, whole - 100)
+        cutout = self.cutout(miter, 200)
+        panel = EndMiterTaskPanel([], edited=miter)
+        panel.form.sb_gap.setValue(2)
+        self.assertTrue(panel.accept())
+        self.assertAlmostEqual(miter.MiterGap.Value, 2)
+        self.assertFalse(getattr(miter, "WholeEnds", False))
+        self.assertEqual(cutout.getStatusString(), "Valid")
+
     def test_ok_without_a_change_keeps_a_saved_slot_whatever_its_gap(self):  # B4
         """The field shows 1.59 for a gap of 1.5875 (1/16 in)."""
         keep_auto_preview(self, True)
