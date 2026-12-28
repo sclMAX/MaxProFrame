@@ -2080,6 +2080,22 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Вырез / Отверстие: эскиз ничего не вырезает из {}: проверьте, где он находится.</translation>
     </message>
     <message>
+        <source>Set when the sketch, or some cutouts of the pattern, cut nothing of the piece</source>
+        <translation>Заполняется, когда эскиз или часть вырезов массива ничего не вырезает из детали</translation>
+    </message>
+    <message>
+        <source>Cutout / Hole: none of the {} cutouts cuts anything of {}: check the sketch and the pattern.</source>
+        <translation>Вырез / Отверстие: ни один из вырезов ({}) ничего не вырезает из {}: проверьте эскиз и массив.</translation>
+    </message>
+    <message>
+        <source>Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm.</source>
+        <translation>Вырезы, которые ничего не вырезают из {}: {} из {}. Вдоль профиля от эскиза: {} мм.</translation>
+    </message>
+    <message>
+        <source>Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm, and {} more.</source>
+        <translation>Вырезы, которые ничего не вырезают из {}: {} из {}. Вдоль профиля от эскиза: {} мм, и ещё {}.</translation>
+    </message>
+    <message>
         <source>Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.</source>
         <translation>Вырез / Отверстие: теперь он на другой стороне {}. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>
     </message>

@@ -162,9 +162,10 @@ sequenceDiagram
         E->>T: faces, -normal, CutType, ExtrusionLength
         T->>K: extrude (One wall: common with sample lines)
         alt no wall under any region
-            T-->>E: None, Shape = uncut copy
+            T-->>E: None, Shape = uncut copy, warning
         else tools
             E->>K: base.Shape.cut(tools)
+            Note over E,K: a pattern, or nothing cut: idle_tools tells the copies that cut nothing
         end
     end
     E->>E: _update_structure_data (PID, size, Length, angles)
@@ -179,7 +180,7 @@ sequenceDiagram
 - `_uncut_shape` copies the base shape with its placement moved into the geometry, because FreeCAD replaces the
   placement of an assigned shape during a recompute.
 - The panel warning "A cutout reaches past the end of the face." comes from `CreateExtrudedCutoutTaskPanel._pattern_warnings`.
-  It does not stop OK. Overlapping copies get no warning.
+  It does not stop OK. Overlapping copies get no warning. The panel shows the `CutoutWarning` of the cutout after it.
 
 ## Drill holes with a pattern
 
