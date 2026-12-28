@@ -768,12 +768,25 @@ class TrimmedProfile:
 
     def _extend_cut(self, fp, body_shape):
         """(body, cut shapes) of an Extend Cut: the body always ends on the target plane, gap included."""
-        plane = self.extend_cut_plane(fp)
+        if self.auto_goes_through(fp):
+            raise MiterError(
+                translate(
+                    "MaxProFrame",
+                    "{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side "
+                    "with Flip side.",
+                ).format(get_profile_from_trimmedbody(fp.TrimmedBody).Label, fp.TrimmingBoundary[0][0].Label)
+            )
+        body_shape, removed = self._up_to(self.extend_cut_plane(fp), body_shape)
+        self._keep_target_face(fp)
+        return body_shape, [removed]
+
+    @staticmethod
+    def _up_to(plane, body_shape):
+        """(body, what an Extend Cut takes off it) for a cut on ``plane``, the body extended up to it."""
         extension = plane.extension(tool=translate("MaxProFrame", "Extend / Cut"))
         if extension is not None:
             body_shape = body_shape.fuse(extension).removeSplitter()
-        self._keep_target_face(fp)
-        return body_shape, [plane.removal_volume(body_shape)]
+        return body_shape, plane.removal_volume(body_shape)
 
     def _keep_target_face(self, fp):
         """Link the face the Extend Cut ``fp`` ends on by its name now, and remember it."""
@@ -886,6 +899,42 @@ class TrimmedProfile:
         choosable = self._target_crosses(member, target_shape)
         return (chosen if choosable and chosen is not None else far_start), choosable
 
+    def auto_goes_through(self, fp, boundary=None):
+        """Whether the straight piece the Extend Cut ``fp`` keeps with Auto goes through its target, a whole profile:
+        False once KeepEnd chooses. ``boundary`` as for kept_end, which then stands for Auto too."""
+        if boundary is None and self._chosen_far_start(fp) is not None:
+            return False
+        boundary = fp.TrimmingBoundary[0] if boundary is None else boundary
+        member = self._cut_member(fp.TrimmedBody)
+        if isinstance(member, BentMember) or self.target_face(fp, boundary) is not None:
+            return False
+        shape = in_frame_of(fp.TrimmedBody, boundary[0], boundary[0].Shape)
+        far_start, origin, normal, _ = self._extend_cut_side(fp, member, boundary, None)
+        return self._face_before(fp, member, boundary[0], shape, far_start, origin, normal) is not None
+
+    def _face_before(self, fp, member, target, shape, far_start, origin, normal):
+        """(point, normal) of the face of ``shape`` (of ``target``) that looks at the end ``far_start`` of the straight
+        ``member``, when the piece a cut on the face at ``origin`` leaves goes through the target; None when it does not:
+        the face looks at that end, the gap already keeps the piece short of the one before it, or the piece does not
+        touch the target, as one with an opening for it."""
+        end = member.end(far_start)[2]
+        if (end - origin).dot(normal) >= 0 or not fp.TrimmedBody.isValid():
+            return None
+        try:
+            near, near_normal = self._crossed_face(member, target, far_start, shape)
+        except MiterError:
+            return None
+        at_start, gap = not far_start, getattr(getattr(fp, "TrimGap", None), "Value", 0.0)
+        _, inward, _ = member.end(at_start)
+        reach = (abs((origin - end).dot(normal)) - gap) / abs(inward.dot(normal))
+        if reach <= abs((near - end).dot(near_normal)) / abs(inward.dot(near_normal)) + CROSSING_TOLERANCE:
+            return None
+        towards = normal if normal.dot(inward) > 0 else -normal
+        plane = MiterPlane(origin, towards, inward, member.section_at(at_start), at_start)
+        body, removed = self._up_to(plane.shifted(gap), fp.TrimmedBody.Shape)
+        inside = body.cut(removed).common(shape)
+        return (near, near_normal) if not inside.isNull() and inside.Volume > CROSSING_TOLERANCE else None
+
     def kept_start(self, fp):
         """Whether the piece kept by ``fp`` reaches the axis start, read as ``execute`` does.
 
@@ -958,6 +1007,10 @@ class TrimmedProfile:
         choosable = other_origin is not None and _between(ends, other_origin, other_normal)
         if choosable and chosen == (not far_start):
             far_start, origin, normal = not far_start, other_origin, other_normal
+        elif choosable and chosen is not None and found is None:
+            # The face was looked for from the other end: the chosen piece ends on the one that looks at it.
+            before = self._face_before(fp, member, target, target_shape, far_start, origin, normal)
+            origin, normal = before or (origin, normal)
         return far_start, origin, normal, choosable
 
     @staticmethod
