@@ -45,6 +45,8 @@ SIDE = "; "
 NO_CUT = 1e-9
 # Volume (mm3) below which a hole takes nothing off: the rounding of a boolean, however large the piece is.
 IDLE_VOLUME = 1e-5
+# Cutouts or holes that cut nothing a warning gives the place of; it counts the rest.
+IDLE_LISTED = 3
 # Sample points per side of a sketch region where One wall measures the wall.
 WALL_SAMPLES = 5
 # Pitch of a new pattern side, cutouts a pattern side adds and cutouts a cutout makes at most.
@@ -91,6 +93,18 @@ def _add_pattern_properties(obj):
         if not hasattr(obj, f"{side}Pitch"):
             obj.addProperty("App::PropertyLength", f"{side}Pitch", "ExtrudedCutout", tips[f"{side}Pitch"])
             setattr(obj, f"{side}Pitch", DEFAULT_PITCH)
+
+
+def _add_warning_property(obj):
+    """Add the warning of a cutout ``obj`` has not got (ExtrudedCutout._warn)."""
+    if not hasattr(obj, "CutoutWarning"):
+        obj.addProperty(
+            "App::PropertyString",
+            "CutoutWarning",
+            "ExtrudedCutout",
+            translate("MaxProFrame", "Set when the sketch, or some cutouts of the pattern, cut nothing of the piece"),
+        )
+        obj.setEditorMode("CutoutWarning", 1)
 
 
 def pattern_count(sides):
@@ -584,7 +598,54 @@ def idle_tools(shape, tools):
     for (index, _), part in zip(owners, parts):
         shared = (piece for piece in part if any(piece.isSame(other) for other in own.get(piece.hashCode(), [])))
         cut[index] += sum(piece.Volume for piece in shared)
-    return [index for index, volume in enumerate(cut) if volume <= IDLE_VOLUME]
+    return [index for index, volume in enumerate(cut) if volume <= IDLE_VOLUME and _takes_nothing(shape, tools[index])]
+
+
+def _takes_nothing(shape, tool):
+    """Whether ``tool`` alone takes nothing off ``shape``: with many that overlap the boolean may leave one whole that
+    cuts. False when either is not a valid solid, as those of a sketch that crosses itself: no boolean can tell."""
+    if tool is None or not shape.BoundBox.intersect(tool.BoundBox):
+        return True
+    return shape.isValid() and tool.isValid() and shape.common(tool).Volume <= IDLE_VOLUME
+
+
+def idle_text(few, more, piece, idle, places):
+    """The text that ``idle``, indexes of the ``places`` of a pattern, cut nothing of ``piece``: ``few`` with the piece, how
+    many of how many and the places, or ``more`` with how many places are left out too, past IDLE_LISTED."""
+    listed = ", ".join(places[index] for index in idle[:IDLE_LISTED])
+    left_out = len(idle) - IDLE_LISTED
+    return (more if left_out > 0 else few).format(piece.Label, len(idle), len(places), listed, left_out)
+
+
+def _nothing_cut(piece):
+    """The text of a cutout whose sketch, without a pattern, cuts nothing of ``piece``."""
+    return translate("MaxProFrame", "Cutout / Hole: the sketch cuts nothing of {}: check where it is.").format(
+        piece.Label
+    )
+
+
+def _idle_warning(piece, idle, offsets):
+    """The warning of a cutout of the straight ``piece`` when the ``idle`` of its copies, by their index in ``offsets``
+    (pattern_offsets), cut nothing of it; "" when all of them cut."""
+    if not idle:
+        return ""
+    if len(offsets) == 1:
+        return _nothing_cut(piece)
+    if len(idle) == len(offsets):
+        return translate(
+            "MaxProFrame",
+            "Cutout / Hole: none of the {} cutouts cuts anything of {}: check the sketch and the pattern.",
+        ).format(len(offsets), piece.Label)
+    return idle_text(
+        translate("MaxProFrame", "Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm."),
+        translate(
+            "MaxProFrame",
+            "Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm, and {} more.",
+        ),
+        piece,
+        idle,
+        [f"{offset:g}" for offset in offsets],
+    )
 
 
 def _uncut_shape(shape):
@@ -633,6 +694,9 @@ def restore_cut_length(cutout):
 
 
 class ExtrudedCutout:
+    # The property of its warnings.
+    WARNING = "CutoutWarning"
+
     def __init__(self, obj, sketch, selected_face):
         """Initialize the parametric Sheet Metal Cut object and add
         properties.
@@ -729,11 +793,22 @@ class ExtrudedCutout:
         obj.Proxy = self
 
     def add_pattern_properties(self, obj):
-        """The pattern of the sketch along the profile (see pattern_offsets)."""
+        """The pattern of the sketch along the profile (see pattern_offsets), and the warning when some of it cuts
+        nothing: what only a cutout with a sketch has."""
         _add_pattern_properties(obj)
+        _add_warning_property(obj)
+
+    def _warn(self, fp, warning):
+        """Keep ``warning``, "" for none, in ``fp``; the Report view gets it once, until it changes."""
+        before = getattr(fp, self.WARNING)
+        if warning and warning not in before.split("\n"):
+            App.Console.PrintWarning(f"{fp.Label}: {warning}\n")
+        if before != warning:
+            setattr(fp, self.WARNING, warning)
 
     def onDocumentRestored(self, obj):
-        """Cutouts saved before One wall gain it, keeping their cut type; those saved before the pattern gain it.
+        """Cutouts saved before One wall gain it, keeping their cut type; those saved before the pattern or the warning
+        gain them.
 
         Cutouts saved with the tip-to-tip length of their piece open with its longest side.
         """
@@ -755,7 +830,17 @@ class ExtrudedCutout:
                 fp.setEditorMode("ExtrusionLength", 2)  # Hide
 
     def execute(self, fp):
-        """Perform the cut when the object is recomputed."""
+        """Perform the cut when the object is recomputed, and warn when it cuts nothing of a straight piece."""
+        warning = ""
+        try:
+            warning = self._cut(fp)
+        finally:
+            # One in error says why itself. One recomputed before it is restored has no property yet.
+            if hasattr(fp, self.WARNING):
+                self._warn(fp, warning)
+
+    def _cut(self, fp):
+        """Cut the piece of ``fp``: the warning when that, or some of its pattern, takes nothing off it, else ""."""
         # Out of the try below: too many cutouts fail the recompute, as a drill hole does.
         offsets = pattern_offsets(pattern_sides(fp))
         # Out of the try too: a face the body no longer has, and a pattern on a face square to the profile
@@ -792,7 +877,7 @@ class ExtrudedCutout:
             elif len(offsets) > 1:
                 direction = profile_path_direction(fp, face.normalAt(0, 0))
             keep_runs(fp, path, face)
-        nothing = False
+        nothing, warning = False, ""
         try:
             # Ensure the Sketch and baseObject properties are valid.
             if fp.Sketch is None or fp.baseObject is None:
@@ -816,50 +901,53 @@ class ExtrudedCutout:
                 # An empty sketch, or one still being drawn, leaves the body uncut.
                 fp.Shape = _uncut_shape(selected_object.Shape)
                 self._update_structure_data(fp)
-                return
+                return ""
 
             center = cutSketch.Shape.BoundBox.Center
+            # The faces of each copy: together where they are not told apart, without a pattern and on a bent piece.
+            copies = [myFacesList]
             if direction is not None:
-                myFacesList = [face.translated(direction * offset) for offset in offsets for face in myFacesList]
-                center = Part.Compound(myFacesList).BoundBox.Center
+                copies = [[face.translated(direction * offset) for face in myFacesList] for offset in offsets]
+                center = Part.Compound([face for faces in copies for face in faces]).BoundBox.Center
             cut_type, depth = fp.CutType, fp.ExtrusionLength.Value
             if bent is not None:
-                myFacesList, through = bent
+                copies[0], through = bent
                 if cut_type == "Through All":
                     cut_type, depth = "Distance", through
 
-            extruded_shape = cut_tools(
-                selected_object.Shape,
-                myFacesList,
-                -normal_vector,
-                cut_type,
-                depth,
-                center,
-            )
-            if extruded_shape is None and bent is None:
-                fp.Shape = _uncut_shape(selected_object.Shape)
-                self._update_structure_data(fp)
-                return
-
             whole = selected_object.Shape
+            tools = [cut_tools(whole, faces, -normal_vector, cut_type, depth, center) for faces in copies]
+            solids = [solid for tool in tools if tool is not None for solid in tool.Solids]
+            if not solids and bent is None:
+                fp.Shape = _uncut_shape(whole)
+                self._update_structure_data(fp)
+                return _idle_warning(fp.baseObject[0], range(len(tools)), offsets)
+
             # Soustraction (Cut)
-            cut_shape = whole.cut(extruded_shape) if extruded_shape is not None else whole
-            nothing = bent is not None and cuts_nothing(whole, cut_shape)
+            cut_shape = whole.cut(Part.Compound(solids)) if solids else whole
+            uncut = cuts_nothing(whole, cut_shape)
+            nothing = bent is not None and uncut
             if not nothing:
                 # Assigne la forme au FeaturePython
                 fp.Shape = cut_shape
 
                 self._update_structure_data(fp)
+            # What a small cutout takes off a large piece is lost in the rounding of its volume: told on the cutout then.
+            if bent is None and (uncut or len(tools) > 1):
+                try:
+                    # Swept along its own plane a sketch makes no solid that idle_tools could judge.
+                    flat = all(abs(face.normalAt(0, 0).dot(normal_vector)) < 1e-7 for face in copies[0])
+                    idle = range(len(tools)) if flat and uncut else idle_tools(whole, tools)
+                    warning = _idle_warning(fp.baseObject[0], idle, offsets)
+                except Part.OCCError:
+                    pass  # The cut is made: only its warning cannot be told.
 
         except FrameForgeException as e:
             App.Console.PrintError(f"Error: {e}\n")
         if nothing:
             # Left off the piece as it was bent, or drawn there: never an uncut piece that looks right.
-            raise FrameForgeException(
-                translate("MaxProFrame", "Cutout / Hole: the sketch cuts nothing of {}: check where it is.").format(
-                    fp.baseObject[0].Label
-                )
-            )
+            raise FrameForgeException(_nothing_cut(fp.baseObject[0]))
+        return warning
 
     def _update_structure_data(self, obj):
         prof = get_profile_from_extrudedcutout(obj)

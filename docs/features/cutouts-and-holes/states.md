@@ -13,7 +13,7 @@ status: current
 # Cutouts and holes — states
 
 Neither object has a status field. What changes state here: the `CutType` enumeration, the pattern on / off, the
-origin the drill hole offsets are measured from, the drill hole `ReferenceWarning`, the life of a new cutout across
+origin the drill hole offsets are measured from, the warnings `CutoutWarning` and `ReferenceWarning`, the life of a new cutout across
 its three dialogs, the Drill Hole panel, and the upgrades applied when a document is opened.
 
 ## CutType
@@ -47,7 +47,19 @@ from the face.
 - `Distance`: the faces are extruded by `ExtrusionLength`.
 - `One wall`: each region is extruded as deep as the wall under it. `one_wall_depth` returns `thickness + min(thickness,
   gap) / 2`, from the thinnest reading over `WALL_SAMPLES = 5` × 5 grid points. A region with no wall under it is
-  skipped. When no region has a wall, the piece stays uncut.
+  skipped. When no region has a wall, the piece stays uncut, with the warning below.
+
+## Cutout warning
+
+`CutoutWarning` says what of a cutout cuts nothing of a straight piece. `ExtrudedCutout.execute` sets it at every recompute,
+and the object stays valid. An empty or open sketch, and a cutout in error, have none.
+
+| Text | When | Code |
+|---|---|---|
+| `""` | the sketch, or every copy of the pattern, cuts something | `ExtrudedCutout._cut` |
+| the sketch cuts nothing | no pattern, and the piece is whole after the cut (`cuts_nothing`, then `idle_tools`) or no region has a wall | `_idle_warning` |
+| how many copies, and the place of the first three (`IDLE_LISTED`) | some copies of the pattern cut nothing (`idle_tools`, one boolean for all) | `_idle_warning`, `idle_text` |
+| none of the copies | no copy cuts | `_idle_warning` |
 
 ## Pattern on / off
 
@@ -80,7 +92,7 @@ A centered direction is fixed whatever the vertex: along points toward the end o
 
 ## Drill hole reference
 
-`ReferenceWarning` is the only persisted state. `DrillHole.reference` re-evaluates it on every recompute.
+`ReferenceWarning` is the only persisted state of the reference. `DrillHole.reference` re-evaluates it on every recompute.
 
 ```mermaid
 stateDiagram-v2

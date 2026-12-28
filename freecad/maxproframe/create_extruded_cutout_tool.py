@@ -644,14 +644,18 @@ class CreateExtrudedCutoutTaskPanel:
         return lines
 
     def _show_pattern(self, form):
+        from freecad.maxproframe.create_drill_hole_tool import DrillHoleTaskPanel
+
         form.groupBox_pattern.setTitle(self._pattern_title(form))
         if is_bent(_base_profile(self.obj)) and not self.obj.isValid():
             # The cutout keeps its last shape: why, also for what a straight piece takes.
             warnings = [self.obj.getStatusString()]
         else:
             warnings = self._pattern_warnings(form)
-        form.warning_label.setText("\n".join(warnings))
+            if self.obj.CutoutWarning:
+                warnings.append(self.obj.CutoutWarning)
         form.warning_label.setHidden(not warnings)
+        DrillHoleTaskPanel._tell(form.warning_label, "\n".join(warnings))
 
     def _initial_depth(self):
         """The stored depth of a Distance cut, else the thickness of the wall under the face."""
