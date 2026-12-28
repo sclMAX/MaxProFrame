@@ -87,6 +87,5 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
   gives the raw text of Python or a sliver, the same as with the near face picked.
 - L14 (S9) 13 of the 63 cuts of the last pass on #283: 12 with a side chosen and an opening on the axis, 1 on Auto with a gap
   larger than the wall. Rule: when the axis crosses no flat face, seen from the far end, which was the error before S7, a
-  piece left inside a closed section gives that same error. Closed: no straight edge of the outline has material on both
-  sides. Auto that asks for the side goes on asking.
-
+  piece left inside a closed section gives that same error. Closed: no edge of the outline, taken as chords when it is
+  curved, has material on both sides. Auto that asks for the side goes on asking.

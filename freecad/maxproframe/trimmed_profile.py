@@ -492,6 +492,21 @@ def keep_saved_end(fp):
         fp.KeepEnd = saved_end(fp)
 
 
+def _open_outline(section):
+    """Whether the outline of the flat face ``section`` goes inward somewhere: it has points on both sides of one of its
+    edges, taken as chords when they are curved."""
+    normal = section.normalAt(0, 0)
+    edges = [edge.discretize(2 if isinstance(edge.Curve, Part.Line) else 9) for edge in section.OuterWire.Edges]
+    points = [point for chords in edges for point in chords]
+    for chords in edges:
+        for start, end in zip(chords, chords[1:]):
+            aside = normal.cross(end - start).normalize()
+            off = [(point - start).dot(aside) for point in points]
+            if min(off) < -FACE_TOLERANCE and max(off) > FACE_TOLERANCE:
+                return True
+    return False
+
+
 def _merged(shape):
     """``shape`` with its faces on one surface made one; as it is, with lines on them, when FreeCAD cannot do it, as on
     some pipes."""
@@ -839,24 +854,13 @@ class TrimmedProfile:
             raise self._no_face(target)
 
     def _is_open(self, target):
-        """Whether the section of the profile ``target`` has a hollow open to the outside: material on both sides of one of
-        the straight edges of its outline. False for what is no straight profile."""
+        """Whether the profile ``target`` has a section with a hollow open to the outside. False for what is no straight
+        profile."""
         try:
             section = self._miter_member(target).section
         except (MiterError, RuntimeError):
             return False
-        if not section.Faces:
-            return False
-        outline = section.Faces[0].OuterWire
-        normal = section.Faces[0].normalAt(0, 0)
-        for edge in outline.Edges:
-            if isinstance(edge.Curve, Part.Line):
-                start, end = (vertex.Point for vertex in edge.Vertexes)
-                aside = normal.cross(end - start).normalize()
-                off = [(vertex.Point - start).dot(aside) for vertex in outline.Vertexes]
-                if min(off) < -FACE_TOLERANCE and max(off) > FACE_TOLERANCE:
-                    return True
-        return False
+        return bool(section.Faces) and _open_outline(section.Faces[0])
 
     @staticmethod
     def _no_face(target):

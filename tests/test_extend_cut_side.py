@@ -19,6 +19,7 @@ from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.ff_tools import get_param_group
 from freecad.maxproframe.profile_factory import make_profile
+from freecad.maxproframe.trimmed_profile import _open_outline
 
 UNCLEAR = "{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side."
 NO_FACE = "Extend / Cut: the profile axis crosses no face of {}."
@@ -316,6 +317,38 @@ class TestRoundedEdge(SideCase):
         hole = self.drilled(-9.45, 23.6, side=-1, at=220, width=50, height=50, thickness=2, radius1=4, radius2=2)
         trim = self.extend_cut(self.profile(0, 400), hole, gap=2.5)
         self.assertEqual(trim.getStatusString(), NO_FACE.format(hole.Label))
+
+    def test_in_the_hollow_of_an_open_profile(self):
+        """The axis enters by the toe of a flange and crosses no flat face; the piece meets the other flange."""
+        for turn, up in ((60, 40), (120, -40)):
+            with self.subTest(turn=turn):
+                beam = self.across(up, family="UPN", size="80", rotation=turn)
+                trim = self.extend_cut(self.profile(0, 400), beam)
+                self.assertEqual(trim.getStatusString(), "Valid")
+                self.assertAlmostEqual(trim.Length.Value, 284.449, places=2)
+                self.assertGreater(trim.Shape.common(beam.Shape).Volume, 100)
+
+    def test_which_sections_are_open(self):
+        def ring(*edges):
+            return Part.Face(Part.Wire(Part.__sortEdges__(list(edges))))
+
+        def arc(radius, start, end):
+            return Part.makeCircle(radius, App.Vector(), App.Vector(0, 0, 1), start, end)
+
+        def line(*ends):
+            return Part.makeLine(*(App.Vector(*end) for end in ends))
+
+        sections = {
+            "gutter": (
+                ring(arc(20, 180, 360), arc(18, 180, 360), line((-20, 0), (-18, 0)), line((18, 0), (20, 0))),
+                True,
+            ),
+            "half round": (ring(arc(20, 0, 180), line((-20, 0), (20, 0))), False),
+            "round": (Part.Face(Part.Wire(Part.makeCircle(20))), False),
+        }
+        for name, (face, is_open) in sections.items():
+            with self.subTest(name=name):
+                self.assertEqual(_open_outline(face), is_open)
 
 
 class TestLargeGap(SideCase):
