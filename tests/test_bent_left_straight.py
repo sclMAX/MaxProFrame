@@ -77,10 +77,11 @@ class TestLeftStraight(TrimCase):
                 self.follow(bent, [leg])
                 sketch = bent.Target[0]
                 joint = 2 if ways[0] else 1
-                for x in (250, 350):  # The end away from the cut, twice: none of the points is told by the other.
-                    sketch.moveGeometry(0, joint, App.Vector(x, 0, 0), False)
+                tip = 3 - joint
+                for point, x, length in ((joint, 250, 220), (tip, -40, 220), (joint, 350, 320), (tip, 0, 320)):
+                    sketch.moveGeometry(0, point, App.Vector(x, 0, 0), False)
                     self.doc.recompute()
-                    self.assert_length(trim, x - 30)
+                    self.assert_length(trim, length)
 
     def test_the_other_leg_for_a_while(self):
         for ways, (tip, _) in itertools.product(WAYS, TIPS):
@@ -106,7 +107,7 @@ class TestLeftStraight(TrimCase):
         self.same(both.Shape, before)
 
     def test_the_side_changed_while_it_is_straight(self):
-        """By the panel, whatever KeepEnd says, and by KeepEnd itself."""
+        """By the panel, whatever KeepEnd says."""
         for ways in WAYS:
             with self.subTest(ways=ways):
                 bent, trim, leg = self.trimmed(ways, App.Vector(), -30)
@@ -129,10 +130,31 @@ class TestLeftStraight(TrimCase):
                 panel._flip(panel.profiles)
                 self.assertTrue(panel.accept(), panel._error)
                 self.assert_length(trim, 25)
-                for keep in ("Start", "End"):
+
+    def test_keep_end_set_by_hand_while_it_is_straight(self):
+        """It names an end of the line as it runs from then on, also once it is set back."""
+        for ways in WAYS:
+            with self.subTest(ways=ways):
+                bent, trim, leg = self.trimmed(ways, App.Vector(), -30)
+                self.follow(bent, [leg])
+                first, other = trim.KeepEnd, "End" if trim.KeepEnd == "Start" else "Start"
+                for keep in (other, first, other):
                     trim.KeepEnd = keep
                     self.doc.recompute()
-                    self.assertIn(round(trim.Length.Value, 4), (165, 25))
+                    # The line runs from its first point; the wall is 30 from the tip at 0.
+                    start_is_tip = bool(ways[0])
+                    self.assert_length(trim, 30 if (keep == "Start") == start_is_tip else 170)
+
+    def test_the_line_attached_the_other_way(self):
+        for ways in WAYS:
+            with self.subTest(ways=ways):
+                bent, trim, leg = self.trimmed(ways, App.Vector(), -30)
+                self.follow(bent, [leg])
+                for reverse in (True, False):
+                    bent.MapReversed, bent.MapPathParameter = reverse, 0 if reverse else 1
+                    self.doc.recompute()
+                    self.assertEqual(bent.getStatusString(), "Valid")
+                    self.assert_length(trim, 170)
 
     def test_saved_and_opened(self):
         """Bent, and already left straight; then without its path, which the panel still opens."""

@@ -556,6 +556,19 @@ def _left_with(fp):
     return kept["first"] if min(moved) <= MOVED_TOLERANCE else None
 
 
+def _renew_cut_edge(fp):
+    """Once the straight ``fp`` is cut: its CUT_EDGE with the line where it is now, to know it when it is moved again; none
+    once KeepEnd was changed, which then names an end of the path as it runs."""
+    kept = json.loads(getattr(fp, CUT_EDGE, "") or "{}")
+    if not kept:
+        return
+    if kept["KeepEnd"] != getattr(fp, "KeepEnd", AUTO):
+        _keep_cut_edge(fp, "")
+    elif _left_with(fp) is not None:
+        ((_, kept["points"]),) = _sketch_edges(get_profile_from_trimmedbody(fp.TrimmedBody))
+        _keep_cut_edge(fp, json.dumps(kept))
+
+
 def end_kept(fp):
     """The KeepEnd of the end the trim ``fp`` keeps, as its path runs now: the other one than KeepEnd says when its piece, bent
     before, is left with the edge of its cut and that runs the other way (_left_with)."""
@@ -756,6 +769,7 @@ class TrimmedProfile:
 
         self.makeShape(fp, cut_shape, body_shape)
         self._update_structure_data(fp)
+        _renew_cut_edge(fp)
 
     def _notch(self, fp, body_shape):
         """(body, cut shapes) of a Notch: the target splits the body, the piece reaching the far end stays.
