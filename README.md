@@ -23,7 +23,7 @@ MaxProFrame is a FreeCAD workbench for structural frames, weldments and tube-las
 ![Four steps of a table: its skeleton of lines, the tubes on them, a mitered corner, and the cut list](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/workflow.png)
 
 - **A list you can cut from**: tape-measure lengths, real cutting angles, stock bars and blade kerf.
-- **It follows you**: change a line of the skeleton and the tubes, cuts, holes and lists of the frame follow. Any panel field takes a formula, a spreadsheet cell or a VarSet.
+- **It follows you**: change a line of the skeleton and the tubes, cuts, holes and lists of the frame follow. When you edit a piece, its fields take a [formula, a spreadsheet cell or a VarSet](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#expressions-in-panel-fields).
 - **Your own sections**: draw one or import a DXF. Your models keep working on a computer without your library.
 
 [Watch a table made in under a minute (MP4)](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/video/maxproframe-demo.mp4).
@@ -87,7 +87,7 @@ Draw lines joined by arcs and get **one tube to bend**: the cut list gives its l
 
 - **Included**: HEA, HEB, HEM, IPE, IPN, UPN and UPE beams, angles, square, rectangular and round tubes, bars, flats, T-Slot and V-Slot extrusions, and wood.
 - **Yours**: duplicate a library, add your sizes, capture a section from a sketch or [import a DXF](https://github.com/sclMAX/MaxProFrame/blob/main/docs/dxf-section-import.md), and share it all as a [folder](https://github.com/sclMAX/MaxProFrame/blob/main/docs/folder-libraries.md) or a [ZIP](https://github.com/sclMAX/MaxProFrame/blob/main/docs/library-zip.md).
-- **Inches**: the included sizes are metric. Add imperial ones once, in millimeters (2 in = 50.8), and reuse them in every project.
+- **Inches**: the included sizes are metric. Choose an imperial unit system in FreeCAD to add yours in inches and lb/ft, and reuse them in every project.
 
 Press **F1** in **Manage Profile Libraries** for its guide, in English and Spanish.
 
@@ -131,7 +131,7 @@ See the [scripting guide](https://github.com/sclMAX/MaxProFrame/blob/main/docs/s
 
 ## Good to know
 
-- **Units**: draw in the units you like; the panels, the BOM and the cut list are in millimeters.
+- **Units**: the panels, the BOM, the cut list and the libraries use the units you chose in FreeCAD: millimeters, inches, feet, centimeters or meters. Your model does not change when you change them. Error messages are in millimeters. [More about units](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#units).
 - **Bent pieces**: Notch, Interlock and Folded Bar do not work on them yet, and say so. Extend / Cut *up to* one ends on a flat face of a straight run, not on a bend.
 - **Updating with projects in progress**: read what changes in the [release notes](https://github.com/sclMAX/MaxProFrame/releases), and keep a copy. The lists you already made are not updated: make them again.
 - **Platforms**: each version is tested on Linux with FreeCAD 1.1.4, 26.3 and a weekly build, and on Windows with 1.1.4. macOS should work, but is not tested.

@@ -2,6 +2,7 @@ import copy
 import html
 import math
 import os
+import re
 import unicodedata
 
 import FreeCAD as App
@@ -29,6 +30,7 @@ from freecad.maxproframe.library_manager import (
     sanitize_library_name,
 )
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
+from freecad.maxproframe.user_units import shown_number, stored_number, user_list_units
 
 try:
     from freecad.maxproframe.custom_section_geometry import build_custom_section_face
@@ -384,6 +386,28 @@ class AddFamilyDialog(QtWidgets.QDialog):
         return fam_key, fillet
 
 
+class _UnitDelegate(QtWidgets.QStyledItemDelegate):
+    """Shows and takes the numbers of a column in a unit of ``size``; the items keep them in mm or kg/m."""
+
+    def __init__(self, size, decimals, parent):
+        super().__init__(parent)
+        self.size, self.decimals = size, decimals
+
+    def shown(self, text):
+        return shown_number(text, self.size, self.decimals)
+
+    def displayText(self, value, locale):
+        return self.shown(str(value))
+
+    def setEditorData(self, editor, index):
+        editor.setText(self.shown(str(index.data(QtCore.Qt.EditRole))))
+
+    def setModelData(self, editor, model, index):
+        # A number not changed stays as it was: the one shown is rounded.
+        if editor.text() != self.shown(str(index.data(QtCore.Qt.EditRole))):
+            model.setData(index, stored_number(editor.text(), self.size), QtCore.Qt.EditRole)
+
+
 class ProfileLibraryManagerDialog(QtWidgets.QDialog):
     """
     Dialog for managing FrameForge profile libraries:
@@ -674,12 +698,21 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         right_layout.addWidget(self.lbl_profiles_hint)
 
         # Sizes Table
+        self._units = user_list_units()
         self.table_sizes = QtWidgets.QTableWidget()
         self.table_sizes.setToolTip(
-            translate("MaxProFrame", "Profiles of this family: one row per size, dimensions in mm and weight in kg/m.")
+            self._in_user_unit("Profiles of this family: one row per size, dimensions in mm and weight in kg/m.")
         )
         self.table_sizes.setColumnCount(len(self.TABLE_COLUMNS))
-        self.table_sizes.setHorizontalHeaderLabels([translate("MaxProFrame", col[1]) for col in self.TABLE_COLUMNS])
+        self.table_sizes.setHorizontalHeaderLabels([self._in_user_unit(col[1]) for col in self.TABLE_COLUMNS])
+        if self._units is not None:
+            for index, (key, label) in enumerate(self.TABLE_COLUMNS):
+                if "[mm]" in label:
+                    delegate = _UnitDelegate(self._units.mm, self._units.decimals, self.table_sizes)
+                    self.table_sizes.setItemDelegateForColumn(index, delegate)
+                elif key == "Weight" and self._units.kg_m != 1.0:
+                    delegate = _UnitDelegate(self._units.kg_m, 4, self.table_sizes)
+                    self.table_sizes.setItemDelegateForColumn(index, delegate)
         self.table_sizes.horizontalHeader().setStretchLastSection(True)
         self.table_sizes.itemChanged.connect(self._on_table_item_changed)
         self.table_sizes.itemSelectionChanged.connect(self._update_section_buttons)
@@ -1240,7 +1273,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
                 label = "Side [mm]"
             elif key == "Radius1" and canonical == "C":
                 label = "Exterior Radius [mm]"
-            self.table_sizes.horizontalHeaderItem(index).setText(translate("MaxProFrame", label))
+            self.table_sizes.horizontalHeaderItem(index).setText(self._in_user_unit(label))
             self.table_sizes.setColumnHidden(index, key not in visible)
 
         # Reorder presentation only; logical indices still drive editing and serialization.
@@ -1248,6 +1281,13 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         header = self.table_sizes.horizontalHeader()
         for visual_index, logical_index in enumerate(order):
             header.moveSection(header.visualIndex(logical_index), visual_index)
+
+    def _in_user_unit(self, text):
+        """The translation of ``text``, which has mm or kg/m, with the units the table shows."""
+        text = translate("MaxProFrame", text)
+        if self._units is None:
+            return text
+        return re.sub(r"kg/m|кг/м", self._units.linear, re.sub(r"\b(mm|мм)\b", self._units.length, text))
 
     @staticmethod
     def _sides_differ(height_text, width_text):
@@ -2055,7 +2095,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             # Column 7 is Weight
             self.table_sizes.setItem(row, 7, QtWidgets.QTableWidgetItem(str(calc_weight)))
             self._mark_dirty()
-            self._set_status(translate("MaxProFrame", "Calculated weight: %s kg/m (%s)") % (calc_weight, mat_key))
+            shown = calc_weight if self._units is None else shown_number(str(calc_weight), self._units.kg_m)
+            self._set_status(self._in_user_unit("Calculated weight: %s kg/m (%s)") % (shown, mat_key))
         except Exception as e:
             self._tell(translate("MaxProFrame", "Error calculating weight: %s") % e)
 

@@ -59,9 +59,9 @@ Families can only be changed in editable libraries.
 
 For standard shapes, each table row is one size:
 
-- **Add Size** (+) adds a row; type its code and dimensions in millimeters.
+- **Add Size** (+) adds a row; type its code and dimensions, in the unit the column titles show: the one you chose in FreeCAD.
 - **Remove Size** (−) asks for confirmation and removes the selected row.
-- The weight in kg/m is calculated from the dimensions and the library density.
+- The weight, in kg/m or lb/ft, is calculated from the dimensions and the library density.
 - *Square*, *Square Hollow* and *Equal Leg Angles* have equal sides, so the table shows a single **Side** column. If an older row has a different height and width, both columns stay visible and the width cell explains the difference; nothing is corrected until you edit it.
 - **Search this family…** filters the rows by code or description, without caring about case or accents. Clear it to see every profile again; search never deletes anything.
 

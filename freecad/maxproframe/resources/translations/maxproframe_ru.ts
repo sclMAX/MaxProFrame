@@ -2111,6 +2111,7 @@ All files and sketches on disk will be kept intact.</source>
         <source>Cutouts that cut nothing of {}: {} of {}. Along the profile from the sketch: {} mm, and {} more.</source>
         <translation>Вырезы, которые ничего не вырезают из {}: {} из {}. Вдоль профиля от эскиза: {} мм, и ещё {}.</translation>
     </message>
+    <message><source>Cutout / Hole: a dimension of {} is taken from an edge of the piece that moved without it. Edit the sketch and take it from the end that stays.</source><translation>Вырез: размер в {} взят от кромки детали, которая сместилась без него. Измените эскиз и возьмите размер от конца, который остаётся на месте.</translation></message>
     <message>
         <source>Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.</source>
         <translation>Вырез / Отверстие: теперь он на другой стороне {}. Дважды щелкните по вырезу, проверьте, где он находится, и нажмите OK.</translation>

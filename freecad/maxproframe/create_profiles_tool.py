@@ -18,7 +18,7 @@ from freecad.maxproframe.alignment_widget import AlignmentWidget
 from freecad.maxproframe.custom_profile_cards import custom_section_cache_key, render_custom_section_thumbnail
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
 from freecad.maxproframe.error_messages import color_errors, show_failures, tell
-from freecad.maxproframe.expression_fields import length_field
+from freecad.maxproframe.expression_fields import length_field, length_text, show_user_unit, shows_mm
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
     PROFILEIMAGES_PATH,
@@ -56,6 +56,7 @@ from freecad.maxproframe.task_panel_widgets import (
     create_profile_section_icon,
 )
 from freecad.maxproframe.ui_forms import load_form
+from freecad.maxproframe.user_units import linear_weight_text
 
 
 def _bind_ui_children(form, path):
@@ -316,6 +317,7 @@ class BaseProfileTaskPanel(ABC):
         # Keep designer controls alive for the existing model bindings without
         # exposing a second task panel to FreeCAD's task dialog.
         self._legacy_form = load_ui_file(os.path.join(UIPATH, "create_profiles2.ui"))
+        show_user_unit(self.form[0], ("sb_length",))
         for form in self.form + [self._legacy_form]:
             invalidate_wrapper_on_destroy(form)
 
@@ -534,7 +536,10 @@ class BaseProfileTaskPanel(ABC):
             spin = length_field(-100000.0, 100000.0, 0.0)
             spin.setParent(self.widget_offset)
             spin.setObjectName(f"sb_offset_{axis}")
-            spin.setPrefix(f"{axis.upper()} ")
+            if hasattr(spin, "setPrefix"):
+                spin.setPrefix(f"{axis.upper()} ")
+            else:
+                offset_row.addWidget(QtWidgets.QLabel(axis.upper(), self.widget_offset))
             spin.setKeyboardTracking(False)
             spin.setAccessibleName(f"{translate('MaxProFrame', 'Offset')} {axis.upper()}")
             spin.setToolTip(translate("MaxProFrame", tip))
@@ -1071,8 +1076,9 @@ class BaseProfileTaskPanel(ABC):
             mixed = mixed or bool(self.form_proxy.combo_family.property("mixedValues"))
             self.information_labels[name].setVisible(visible)
             self.information_values[name].setVisible(visible)
+            text = "%g mm" % number if shows_mm() else length_text(number)
             self.information_values[name].setText(
-                (translate("MaxProFrame", "Mixed values") if mixed else "%g mm" % number) if visible else ""
+                (translate("MaxProFrame", "Mixed values") if mixed else text) if visible else ""
             )
 
     def on_input_changed(self):
@@ -1331,7 +1337,7 @@ class BaseProfileTaskPanel(ABC):
             size = (family_data or {}).get("sizes", {}).get(code, {})
             description = str(size.get("Description", ""))
             weight = size.get("Weight", getattr(getattr(self, "profile", None), "LinearWeight", ""))
-            self.custom_info.setText(" · ".join(filter(None, (code, description, "%s kg/m" % weight))))
+            self.custom_info.setText(" · ".join(filter(None, (code, description, linear_weight_text(weight)))))
             self._rendering_thumbnail = True
             try:
                 folder = self.library_manager._get_registered_folder(material)

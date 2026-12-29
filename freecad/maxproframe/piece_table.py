@@ -3,11 +3,19 @@
 import re
 
 from freecad.maxproframe._utils import is_extrudedcutout, is_foldedbar, is_link, is_profile, is_trimmedbody
-from freecad.maxproframe.create_bom import BENDS, bends_text, decimal_text, localized, write_list
+from freecad.maxproframe.create_bom import (
+    BENDS,
+    bends_text,
+    decimal_text,
+    localized,
+    titled,
+    write_list,
+)
 from freecad.maxproframe.create_edit_balloons_tool import piece_id, pieces_of, view_sources
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
 from freecad.maxproframe.populate_ids import bent_shape, warn_if_in_error, warn_lost_link
+from freecad.maxproframe.user_units import user_list_units
 
 # The column titles, in order (translated when written); the last one only when a piece is bent.
 HEADER = (
@@ -39,7 +47,7 @@ def piece_name(obj):
 
 
 def piece_texts(obj):
-    """(piece, length, cut angle 1, cut angle 2) of ``obj`` as the BOM writes them, in the FreeCAD language.
+    """(piece, length, cut angle 1, cut angle 2) of ``obj`` as the BOM of the panel writes them, in the FreeCAD language.
 
     A link has those of the piece it links; what has no cut ends (a Part) only its name.
     """
@@ -47,7 +55,7 @@ def piece_texts(obj):
     if target is None or not is_cut_piece(target):
         return piece_name(obj), "", "", ""
     angle_1, angle_2, _ = cut_ends(target)
-    return piece_name(obj), decimal_text(target.Length.Value), localized(angle_1), localized(angle_2)
+    return piece_name(obj), decimal_text(target.Length.Value, user_list_units()), localized(angle_1), localized(angle_2)
 
 
 def id_order(pid):
@@ -82,7 +90,7 @@ def table_rows(views):
             if target not in shapes:
                 shapes[target] = bent_shape(target)
                 warn_if_in_error(target, shapes[target])
-            texts[obj] = localized(bends_text(shapes[target]))
+            texts[obj] = localized(bends_text(shapes[target], user_list_units()))
     rows, bends = [], []
     for pid in sorted(groups, key=id_order):
         piece, length, angle_1, angle_2 = piece_texts(groups[pid][0])
@@ -100,6 +108,8 @@ def write_table(sheet, rows):
     """
     columns = COLUMNS[: max(map(len, rows), default=len(COLUMNS) - 1)]
     cells = {f"{column}1": translate("MaxProFrame", title) for column, title in zip(columns, HEADER)}
+    units = user_list_units()
+    cells["D1"] = titled(cells["D1"], units and units.length)
     for number, row in enumerate(rows, start=2):
         for column, text in zip(columns, row):
             # The quote keeps the text as written: an ID 01, a length 1442,0.
