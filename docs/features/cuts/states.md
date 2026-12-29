@@ -192,7 +192,7 @@ when the face is linked is:
   parallel planes of that run (`_side_place`).
 
 A recompute only looks for the face that matches all of it, never for another one. The piece may move, and change
-its lengths, radii or size. When none matches, the trim is in error and its link becomes `?FaceN`, so that it goes on
+its lengths, radii or size (over a wire, whose edges have no names, only its size: a new length or radius asks). When none matches, the trim is in error and its link becomes `?FaceN`, so that it goes on
 asking once saved and opened; the path as it was, also by Undo, brings the cut back while the document is open. While a
 copy is made its lines have no names yet: its first recompute tells them by their place, and keeps the names.
 
