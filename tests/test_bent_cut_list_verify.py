@@ -585,6 +585,34 @@ class TestBaseGone(InErrorCase):
                     self.assertEqual(lost[0].getStatusString(), "Valid")
                 self.assert_in_error(lost, sound)
 
+    def test_a_trim_whose_boundary_is_in_error(self):
+        """FreeCAD does not recompute it and reports it as valid: its length may be an old one."""
+
+        def direct():
+            trim = self.mitered(self.straight(500))
+            return trim, trim.TrimmingBoundary[0][0]
+
+        def through_another_trim():
+            inner, post = direct()
+            path = self.doc.addObject("Part::Feature", "Side")
+            path.Shape = Part.makeLine(App.Vector(0, 0, 0), App.Vector(0, 400, 0))
+            (side,) = profile_factory.make_profile([(path, [])], **TUBE)
+            self.doc.recompute()
+            trim = make_end_miter_profile(side, [inner])
+            self.doc.recompute()
+            return trim, post
+
+        for make in (direct, through_another_trim):
+            with self.subTest(make.__name__):
+                made, (sound, _) = [make(), make()], make()
+                for _, post in made:
+                    post.Target = (post.Target[0], ["Edge9"])
+                self.doc.recompute()
+                for trim, post in made:
+                    self.assertFalse(post.isValid())
+                    self.assertTrue(trim.isValid())
+                self.assert_in_error([trim for trim, _ in made], sound)
+
     def middle_cut(self, name):
         body = self.straight(500) if name == "straight" else self.bent([(500, 90, 0)])
         point = App.Vector(250, 0, 0) if name == "straight" else test_bent_cut_list.TestCutPieces.MIDDLE
