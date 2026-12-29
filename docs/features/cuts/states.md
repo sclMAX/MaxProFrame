@@ -186,15 +186,21 @@ The face of a bent target is a flat side of a straight run (`trimmed_profile.py:
 once the runs change, so `TrimmedProfile._bent_target_face` never goes by it. What is remembered in `_TARGET_FACES`
 when the face is linked is:
 
-- the edges of the path, in order (`bent_axis.py:path_marks`): the names their lines have in the sketch, or their place
-  in an object without such names;
+- the edges of the path, in order (`bent_axis.py:path_marks`, `same_path`): the names their lines have in the sketch, or
+  their place in an object without such names; and whether the piece is attached to them;
 - the run, the way the face looks in the frame of the path there, and which one it is, counted from the inside, of the
   parallel planes of that run (`_side_place`).
 
-A recompute only looks for the face that matches all of it, and does not write it again. The piece may move, and change
+A recompute only looks for the face that matches all of it, never for another one. The piece may move, and change
 its lengths, radii or size. When none matches, the trim is in error and its link becomes `?FaceN`, so that it goes on
-asking once saved and opened; the path as it was brings the cut back while the document is open. A copy asks too: the
-names of the lines are not there yet while it is made. Tests: `tests/test_extend_cut_to_bent_run.py`.
+asking once saved and opened; the path as it was, also by Undo, brings the cut back while the document is open. While a
+copy is made its lines have no names yet: its first recompute tells them by their place, and keeps the names.
+
+The names a recompute links are in no Undo step. So after an Undo or Redo the face stays remembered as it was
+(`_link_untouched`), and is read again from the link only when that step set the link. Known limit: a change of the
+section and then another face picked, both undone, both redone without a recompute between them, and the pick undone
+again. The link brought back then has the name the face had before the change of the section, and the cut may end on the
+other side of the leg, without an error. Tests: `tests/test_extend_cut_to_bent_run.py`.
 
 ## Findings
 

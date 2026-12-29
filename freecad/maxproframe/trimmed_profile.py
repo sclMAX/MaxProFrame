@@ -20,7 +20,7 @@ from freecad.maxproframe._utils import (
     restore_custom_profile_link,
     restore_length,
 )
-from freecad.maxproframe.bent_axis import PLACED_TOLERANCE, STRAIGHT_SIDE, bent_ends, bent_path, path_marks
+from freecad.maxproframe.bent_axis import PLACED_TOLERANCE, STRAIGHT_SIDE, bent_ends, bent_path, path_marks, same_path
 from freecad.maxproframe.ff_tools import ICONPATH, translate
 from freecad.maxproframe.miter_geometry import (
     MOVED_TOLERANCE,
@@ -66,7 +66,8 @@ FACE_ANGLE_TOLERANCE = 1e-5
 # ends on, its point and normal in the frame of the path of the profile the target is built on. Taken from the
 # face its link names when the link is set, on opening and after an Undo or Redo, and from every face found on
 # its plane again, so a face FreeCAD loses or names after another face on the next change is found again.
-# Of a bent target: (target name, face name, path_marks, *_side_place), only from the link.
+# Of a bent target: (target name, face name, path_marks, *_side_place), only from the link. The face name is the one the
+# last recompute linked, "" while an Undo or Redo sets the link (_link_untouched).
 _TARGET_FACES = {}
 # (document name, trim name) -> whether the piece a Notch kept at its last recompute reaches the axis start, so
 # reading its end (cut angles, describe) needs no second crossing test.
@@ -239,13 +240,13 @@ def _target_frame(target):
     return frame
 
 
-def _face_snapshot(target, face):
-    """(point, normal) of the flat ``face`` of ``target`` in the frame of the profile ``target`` is built on; of a bent
+def _face_snapshot(target, face, name):
+    """(point, normal) of the flat ``face`` ``name`` of ``target`` in the frame of the profile it is built on; of a bent
     one, the marks of its path and its _side_place."""
     profile = get_profile_from_trimmedbody(target)
     if is_chain(profile):
         sides = _straight_sides(target)
-        return path_marks(profile), *_side_place(sides, next(side for side in sides if side[1].isSame(face)))
+        return path_marks(profile), *_side_place(sides, next(side for side in sides if side[0] == name))
     frame = _target_frame(target).inverse()
     return frame.multVec(face.CenterOfMass), frame.Rotation.multVec(face_normal(face))
 
@@ -301,12 +302,24 @@ def take_target_face(fp):
         sub = subs[0] if subs else ""
         face = target.getSubObject(sub) if sub and not sub.startswith(MISSING_ELEMENT_PREFIX) else None
         if is_flat_face(face):
-            _TARGET_FACES[key] = (target.Name, sub, *_face_snapshot(target, face))
+            told = "" if fp.Document.Transacting else sub
+            _TARGET_FACES[key] = (target.Name, told, *_face_snapshot(target, face, sub))
             return
     except Exception:
         # The next recompute reports what is wrong with the target.
         pass
     _TARGET_FACES.pop(key, None)
+
+
+def _link_untouched(fp):
+    """Whether the link of ``fp`` to a face of a bent target is the one its last recompute left, not set by the Undo or Redo
+    just done. The names a recompute links are in no step: after one the link may name another face, not the one kept.
+    """
+    kept = _TARGET_FACES.get((fp.Document.Name, fp.Name), ())
+    if len(kept) < 5 or not fp.TrimmingBoundary:
+        return False
+    target, subs = fp.TrimmingBoundary[0]
+    return target is not None and (target.Name, subs[0].removeprefix(MISSING_ELEMENT_PREFIX)) == kept[:2]
 
 
 def remember_target_faces(doc):
@@ -316,7 +329,7 @@ def remember_target_faces(doc):
     are read again here, once every shape is back.
     """
     for obj in doc.Objects:
-        if isinstance(getattr(obj, "Proxy", None), TrimmedProfile):
+        if isinstance(getattr(obj, "Proxy", None), TrimmedProfile) and not _link_untouched(obj):
             take_target_face(obj)
 
 
@@ -1120,12 +1133,13 @@ class TrimmedProfile:
             if not own:
                 return target.getSubObject(sub), sub, True
         found, profile = [], get_profile_from_trimmedbody(target)
-        if kept and kept[2] == path_marks(profile):
-            sides = _straight_sides(target)
+        marks = path_marks(profile)
+        if kept and same_path(kept[2], marks):
+            sides, new = _straight_sides(target), kept[2][1] != marks[1]
             for side in sides:
                 run, normal, *rank = _side_place(sides, side)
                 if [run, *rank] == [kept[3], *kept[5:]] and normal.getAngle(kept[4]) < PLACED_TOLERANCE:
-                    found.append((side[1], side[0], False))  # What is remembered stays as it was picked.
+                    found.append((side[1], side[0], new))  # Of a copy, the names its lines have now are kept.
         if not found:
             if fp.Document.Recomputing:
                 fp.TrimmingBoundary = [(target, (MISSING_ELEMENT_PREFIX + name,))]
@@ -1169,7 +1183,9 @@ class TrimmedProfile:
         face, name, sure = found
         if sure:
             target = fp.TrimmingBoundary[0][0]
-            _TARGET_FACES[key] = (target.Name, name, *_face_snapshot(target, face))
+            _TARGET_FACES[key] = (target.Name, name, *_face_snapshot(target, face, name))
+        elif len(_TARGET_FACES.get(key, ())) > 4:
+            _TARGET_FACES[key] = (_TARGET_FACES[key][0], name, *_TARGET_FACES[key][2:])
 
     def extend_cut_plane(self, fp, member=None):
         """Plane the moving end of an Extend Cut ends on, moved by the gap, its normal towards the kept end.

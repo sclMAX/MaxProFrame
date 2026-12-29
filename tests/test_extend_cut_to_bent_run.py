@@ -113,6 +113,36 @@ class TestStraightBody(RunCase):
             self.assert_valid(trim)
             self.assert_spans(trim, 30 + shift, 300)
 
+    def test_a_target_turned_with_its_sketch(self):
+        """A new cut is made whatever the rotation of the section and the turn of the sketch."""
+        rect = {"family": "Rectangular Hollow", "dims": {"width": 60.0, "height": 40.0, "thickness": 3.0}}
+        for axis, turn, rotation, section, half in (
+            (Z, 90, 90, TUBE, 20),
+            (Z, 90, 90, rect, 20),
+            (Z, 90, 0, rect, 30),
+            (Z, 30, 270, TUBE, 20),
+            (X, 90, 180, TUBE, 20),
+            (Y, 30, 90, rect, 20),
+        ):
+            with self.subTest(axis=tuple(axis), turn=turn, rotation=rotation, half=half):
+                place = App.Placement(App.Vector(5, 6, 7), App.Rotation(axis, turn))
+                paths = [self.sketch(U), self.sketch((line(100, 250, 300, 250),))]
+                for path in paths:
+                    path.Placement = place
+                u, bar = self.make(paths[0], section, rotation=float(rotation)), self.make(paths[1])
+                ahead = place.Rotation.multVec(X)
+                face = next(
+                    f"Face{index}"
+                    for index, face in enumerate(u.Shape.Faces, 1)
+                    if isinstance(face.Surface, Part.Plane)
+                    and (face.normalAt(0, 0) - ahead).Length < 1e-6
+                    and abs(place.inverse().multVec(face.CenterOfMass).x - half) < 1e-4
+                )
+                trim = make_extend_cut_profile(bar, (u, face))
+                self.doc.recompute()
+                self.assert_valid(trim)
+                self.assertAlmostEqual(trim.Length.Value, 300 - half, places=4)
+
 
 class TestRefused(RunCase):
     """S2: nothing is made, and the message says what to pick."""
@@ -220,6 +250,110 @@ class TestRunsChange(RunCase):
         self.assert_valid(trim)
         self.assert_spans(trim, 100, 380)
 
+    def test_undo_and_redo_of_a_change_of_the_section(self):
+        """Its faces are numbered again after the step: the names in the cuts are not in it, and Undo leaves them."""
+        for change in ({"RotationAngle": 180}, {"MirrorH": True}):
+            for between in (True, False):
+                with self.subTest(change=change, recomputed_between=between):
+                    u = self.make(self.sketch(U))
+                    both = self.cut(self.cut(self.bar(100, 250, 300, 250), u, X, 20), u, -X, -380)
+                    self.doc.UndoMode = 1
+                    self.doc.openTransaction("Edit Profile")
+                    for name, value in change.items():
+                        setattr(u, name, value)
+                    u.recompute()
+                    self.doc.commitTransaction()  # Before the recompute of the document, as the panel does.
+                    self.doc.recompute()
+                    self.assert_spans(both, 20, 380)
+                    for step in (self.doc.undo, self.doc.redo, self.doc.undo):
+                        step()
+                        if between:
+                            self.doc.recompute()
+                            self.assert_valid(both)
+                            self.assert_spans(both, 20, 380)
+                    self.doc.recompute()
+                    self.assert_valid(both)
+                    self.assert_spans(both, 20, 380)
+
+    def test_undo_of_another_face_picked(self):
+        u = self.make(self.sketch(U))
+        trim = self.cut(self.bar(100, 250, 300, 250), u, X, 20)
+        self.doc.UndoMode = 1
+        self.doc.openTransaction("Pick")
+        trim.TrimmingBoundary = [(u, (self.side(u, -X, 20),))]
+        self.doc.recompute()
+        self.doc.commitTransaction()
+        for step, low in ((self.doc.undo, 20), (self.doc.redo, -20), (self.doc.undo, 20)):
+            step()
+            self.doc.recompute()
+            self.assert_valid(trim)
+            self.assert_spans(trim, low, 300)
+
+    def test_two_steps_undone_and_redone_in_a_row(self):
+        """The section changed and then another face picked, without a recompute between the two."""
+        u = self.make(self.sketch(U))
+        trim = self.cut(self.bar(100, 250, 300, 250), u, X, 20)
+        self.doc.UndoMode = 1
+        self.doc.openTransaction("Edit Profile")
+        u.RotationAngle = 180
+        u.recompute()
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        self.doc.openTransaction("Pick")
+        trim.TrimmingBoundary = [(u, (self.side(u, -X, 20),))]
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        for step, low in ((self.doc.undo, 20), (self.doc.redo, -20)):
+            step()
+            step()
+            self.doc.recompute()
+            self.assert_valid(trim)
+            self.assert_spans(trim, low, 300)
+
+    def test_undo_of_a_line_deleted_or_split(self):
+        """The recompute after the step finds the path broken or another; Undo brings the cut back."""
+        for name, change in (
+            ("deleted", lambda path: path.delGeometry(4)),
+            ("split", lambda path: path.split(4, App.Vector(400, 200, 0))),
+        ):
+            with self.subTest(name):
+                path = self.sketch(U)
+                u = self.make(path)
+                trim = self.cut(self.bar(100, 250, 300, 250), u, X, 20)
+                self.doc.UndoMode = 1
+                self.doc.openTransaction(name)
+                change(path)
+                self.doc.commitTransaction()
+                self.doc.recompute()
+                self.doc.undo()
+                self.doc.recompute()
+                self.assertEqual(u.getStatusString(), "Valid")
+                self.assert_valid(trim)
+                self.assert_spans(trim, 20, 300)
+
+    def test_a_target_taken_off_its_path_asks(self):
+        u = self.make(self.sketch(U), rotation=180.0)
+        trim = self.cut(self.bar(100, 250, 300, 250), u, X, 20)
+        u.MapMode = "Deactivated"
+        self.assert_asks_again(trim, u, 280)
+
+    def test_a_copy_follows_its_own_path(self):
+        u = self.make(self.sketch(U))
+        trim = self.cut(self.cut(self.bar(100, 250, 300, 250), u, X, 20), u, -X, -380)
+        copy = self.doc.copyObject(trim, True)
+        self.doc.recompute()
+        self.assert_valid(copy)
+        self.assert_spans(copy, 20, 380)
+        # Its lines have names now: they are told by them, not by where they were.
+        target = copy.TrimmingBoundary[0][0]
+        self.assertNotEqual(target.Name, u.Name)
+        target.Target[0].addGeometry(line(0, 900, 50, 900), False)
+        target.Target[0].Placement.Base.x = 7
+        self.doc.recompute()
+        self.assert_valid(copy)
+        self.assert_spans(copy, 27, 387)
+        self.assert_spans(trim, 20, 380)
+
     def test_a_path_without_names_reversed_is_asked_for(self):
         """The edges of a wire are told by their place only: turned round, its Edge1 is the other leg."""
         edges = [curve.toShape() for curve in U]
@@ -283,6 +417,18 @@ class TestTwoBentPieces(RunCase):
             lower = self.from_panel(lower, upper, -normal, at_lower)
             upper = self.from_panel(upper, lower, Y * -1 if normal == X else X * -1, at_upper)
         self.assert_butt(lower, upper)
+
+    def test_a_copy_of_the_frame(self):
+        lower, upper = self.make(self.sketch(LOWER)), self.make(self.sketch(UPPER))
+        cut = self.cut(self.cut(lower, upper, -X, -480), upper, -Y, -380)
+        longer = self.cut(self.cut(upper, cut, -Y, 20), cut, -X, 20)
+        before = {obj.Name for obj in self.doc.Objects}
+        self.doc.copyObject(longer, True)
+        self.doc.recompute()
+        made = [obj for obj in self.doc.Objects if obj.Name not in before and hasattr(obj, "TrimmedBody")]
+        tops = [obj for obj in made if not any(getattr(over, "TrimmedBody", None) == obj for over in made)]
+        self.assertEqual((len(made), len(tops)), (4, 2))
+        self.assert_butt(*sorted(tops, key=lambda obj: obj.Length.Value))
 
     def from_panel(self, body, target, normal, at):
         face = self.side(target, normal, at)

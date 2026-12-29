@@ -342,7 +342,7 @@ To move a leg to another beam, double-click its trim in the tree and click the n
 
 The target of **Extend / Cut** can also be a bent piece: click a flat face of one of its straight runs, not a bend, and then the profile to cut or extend, straight or bent. Two bent pieces make a frame with butt joints this way, when their straight ends cross at two corners: at each corner, cut one piece at the inner face of the other, and then extend the other to the outer face of the first.
 
-When you add or take off lines or arcs of the piece clicked, or change the kind of its section, the cut may not know its face any more. It is then in error and keeps its last shape: double-click it, click the face again and press **OK**. A copy of the pieces asks for the face too.
+When you add or take off lines or arcs of the piece clicked, or change the kind of its section, the cut may not know its face any more. It is then in error and keeps its last shape: double-click it, click the face again and press **OK**.
 
 ### What to know
 

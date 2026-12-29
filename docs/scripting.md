@@ -235,7 +235,7 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   `(object, "Face3")`. The whole piece, a face of a bend and an end raise `ValueError`: "... is a bent piece: pick a flat
   face of one of its straight runs, not the whole piece, a bend or an end." Of a bent body the end nearest that face
   moves. The face is told by its run and its side, not by its name. Once the edges of the path or the section change so
-  that it cannot be told, also in a copy made with `copyObject`, the trim is in error, "...: the face this cut ends on
+  that it cannot be told, or the piece is detached from its path, the trim is in error, "...: the face this cut ends on
   cannot be told since the piece changed: edit the cut and pick the face again.", and keeps its last shape: set
   `TrimmingBoundary` to the face again.
 - Notch and the Interlocks refuse a bent piece for now, over one arc or several edges, as a body or as a target, and
