@@ -8,6 +8,7 @@ import Part
 from test_end_miter_geometry import CENTER, CHAINED
 from test_extend_cut_geometry import ExtendCutFixture
 
+from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.extruded_cutout import ExtrudedCutout
 from freecad.maxproframe.profile import Profile
@@ -56,6 +57,33 @@ class CutEndsFixture(ExtendCutFixture):
 
     def tube_along_x(self, **bevels):
         return self.tube(self.make_sketch(ALONG_X), **bevels)
+
+    def pipe_along_x(self, **props):
+        return self.tube_along_x(family="Pipe", width=40.0, height=40.0, **props)
+
+    def mitered(self, body, *boundary):
+        """``body`` with an End Miter against each pipe of ``boundary``."""
+        miter = make_end_miter_profile(body, boundary)
+        self.doc.recompute()
+        self.assertEqual(miter.getStatusString(), "Valid")
+        return miter
+
+    def pipe_frame(self, turns):
+        """The mitered sides of a 300x300 frame of pipe, each turned about its axis by its angle of ``turns``."""
+        corners = ((0, 0, 0), (300, 0, 0), (300, 300, 0), (0, 300, 0))
+        pipes = [
+            self.tube(self.make_sketch(edge), family="Pipe", width=40.0, height=40.0, RotationAngle=turn)
+            for edge, turn in zip(zip(corners, corners[1:] + corners[:1]), turns)
+        ]
+        return [self.mitered(pipe, pipes[index - 1], pipes[(index + 1) % 4]) for index, pipe in enumerate(pipes)]
+
+    def mitered_pipe(self, turn, twist):
+        """A pipe turned by ``turn``, as long as a side of ``pipe_frame``, mitered at both ends to pipes square to it
+        that leave it ``twist`` degrees apart: 0 as in the frame, 180 to opposite sides."""
+        sketches = [self.make_sketch(((x, 0, 0), (x, 300, 0))) for x in (0, 300)]
+        sketches[1].Placement.Rotation = App.Rotation(App.Vector(1, 0, 0), twist)
+        partners = [self.tube(sketch, family="Pipe", width=40.0, height=40.0) for sketch in sketches]
+        return self.mitered(self.pipe_along_x(RotationAngle=turn), *partners)
 
     def hole_in_the_middle(self, body):
         """A Through All cutout of a 10x10 square in the middle of ``body``, far from both ends."""
@@ -173,6 +201,39 @@ class TestFinishedSolid(CutEndsFixture):
         )
         obj = self.notch(trimmed, diamond)
         self.assertIn("P", obj.CuttingAngleA + obj.CuttingAngleB)
+        self.assertEqual(cut_ends(obj), (obj.CuttingAngleA, obj.CuttingAngleB, ""))
+
+
+class TestTurnedPipe(CutEndsFixture):
+    """The width and the height of a round section mean nothing: turned about its axis, a pipe is the same piece."""
+
+    def test_the_turned_sides_of_a_mitered_frame_read_alike(self):
+        for turns in ((0, 30, 45, 90), (180, 10, 60, 7.3)):
+            for turn, side in zip(turns, self.pipe_frame(turns)):
+                with self.subTest(turn=turn):
+                    self.assertEqual(cut_ends(side), ("45.0", "45.0", "\\_/"))
+
+    def test_a_turned_parallelogram_is_not_a_trapezoid(self):
+        for turn in (0, 30, 90):
+            with self.subTest(turn=turn):
+                self.assertEqual(cut_ends(self.mitered_pipe(turn, 180)), ("45.0", "45.0", "/_/"))
+
+    def test_a_turned_pipe_with_one_square_end(self):
+        pipe = self.pipe_along_x(BevelBCutX=30.0, BevelBCutY=30.0)
+        self.assertEqual(cut_ends(pipe), ("0.0", "41.4", "|_/"))
+
+    def test_ends_cut_in_different_planes_keep_their_old_marks(self):
+        # Nothing in "45.0, 45.0" would tell one from the other: they would share a row.
+        for bevels in (dict(BevelBCutX=45.0), dict(BevelBCutX=30.0, BevelBCutY=30.0)):
+            pipe = self.pipe_along_x(BevelACutY=45.0, **bevels)
+            with self.subTest(bevels):
+                self.assertEqual(cut_ends(pipe), (pipe.CuttingAngleA, pipe.CuttingAngleB, ""))
+        for twist in (30, 90):
+            with self.subTest(twist=twist):
+                self.assertEqual(cut_ends(self.mitered_pipe(0, twist)), ("@ 45.0", "@ 45.0", ""))
+
+    def test_a_compound_bevel_of_a_rounded_tube_keeps_its_old_marks(self):
+        obj = self.tube_along_x(MakeFillet=True, RadiusLarge=4.0, RadiusSmall=2.0, BevelACutY=45.0, BevelACutX=10.0)
         self.assertEqual(cut_ends(obj), (obj.CuttingAngleA, obj.CuttingAngleB, ""))
 
 
