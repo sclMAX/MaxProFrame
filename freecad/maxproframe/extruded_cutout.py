@@ -5,6 +5,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
+import Sketcher
 from PySide import QtCore, QtGui
 
 from freecad.maxproframe._utils import (
@@ -15,7 +16,9 @@ from freecad.maxproframe._utils import (
     hide,
     is_extrudedcutout,
     is_foldedbar,
+    is_trimmedbody,
     length_along_normal,
+    piece_stack,
     readable_trimmed_cutting_angles,
     restore_custom_profile_link,
     restore_length,
@@ -24,7 +27,8 @@ from freecad.maxproframe._utils import (
 from freecad.maxproframe.bent_axis import PLACED_TOLERANCE, bent_face_problem, bent_path, bent_side
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
 from freecad.maxproframe.frameforge_exceptions import FrameForgeException
-from freecad.maxproframe.profile_chain import bent_problem, refuse_bent
+from freecad.maxproframe.profile_chain import bent_problem, is_bent, refuse_bent
+from freecad.maxproframe.trimmed_profile import MISSING_ELEMENT_PREFIX
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
 
@@ -216,6 +220,80 @@ def cut_face(fp):
         raise FrameForgeException(
             translate("MaxProFrame", "Cutout / Hole: {} no longer has the face {}.").format(base.Label, face_name)
         ) from error
+
+
+def may_lengthen(piece):
+    """Whether ``piece`` has a trim that shortens its profile or lengthens it: FreeCAD gives its faces other names as it
+    goes from one to the other. On any other piece it finds a lost face again by itself."""
+    return any(is_trimmedbody(part) and part.TrimmedProfileType != "Notch" for part in piece_stack(piece))
+
+
+def follow_face(fp):
+    """Link the cutout ``fp`` of a straight piece that may_lengthen by the name its face has now, when FreeCAD lost it
+    ("?Face6") as it recomputed the piece, and its sketch too when it is attached to that face.
+
+    It is the face on the plane of the sketch, looking as the sketch does, that the outline of the sketch is on, or would
+    be moved along the piece, which may end before it now: the nearest one. The sketch is still where it was, as it is
+    recomputed after the piece. Without such a face the link stays lost (cut_face).
+    """
+    piece, (lost, *_) = fp.baseObject
+    sketch, profile = fp.Sketch, get_profile_from_extrudedcutout(fp)
+    wires = [wire for wire in sketch.Shape.Wires if wire.isClosed()] if sketch is not None else []
+    if not wires or is_bent(profile) or not may_lengthen(piece):
+        return
+    turn, box, center = sketch.Placement.Rotation, piece.Shape.BoundBox, wires[0].CenterOfMass
+    # Profiles are extruded along their local Z.
+    along = profile.Placement.Rotation.multVec(App.Vector(0, 0, box.DiagonalLength + (center - box.Center).Length))
+    points = [center] + [vertex.Point for vertex in wires[0].Vertexes]
+    lines = Part.Compound([Part.makeLine(point - along, point + along) for point in points])
+    found = [
+        (face.distToShape(Part.Vertex(center))[0], f"Face{index}")
+        for index, face in enumerate(piece.Shape.Faces, 1)
+        if _on_plane(face, turn.multVec(App.Vector(0, 0, 1)), center)
+        and face.distToShape(lines)[0] <= REFERENCE_TOLERANCE
+    ]
+    if not found:
+        return
+    name = min(found)[1]
+    fp.baseObject = (piece, [name])
+    # FreeCAD may not have marked the face of the sketch as lost yet.
+    if sketch.AttachmentSupport in ([(piece, (lost,))], [(piece, (lost.removeprefix(MISSING_ELEMENT_PREFIX),))]):
+        sketch.AttachmentSupport = [(piece, name)]
+
+
+def measured_from_moved_edge(fp):
+    """Whether a constraint of the sketch of the cutout ``fp`` goes by an edge of the piece that FreeCAD lost and that is no
+    longer where the sketch has it: FreeCAD leaves the lost edge, and what is measured from it, where they were."""
+    sketch, piece = fp.Sketch, fp.baseObject[0]
+    for constraint in getattr(sketch, "Constraints", ()):
+        if not (constraint.Driving and constraint.IsActive):
+            continue
+        for index, place in (
+            (constraint.First, constraint.FirstPos),
+            (constraint.Second, constraint.SecondPos),
+            (constraint.Third, constraint.ThirdPos),
+        ):
+            # The external edges are numbered from -3, after the two axes; a number far below stands for none.
+            if not -len(sketch.ExternalGeo) <= index <= -3:
+                continue
+            line = Sketcher.ExternalGeometryFacade(sketch.ExternalGeo[-index - 1])
+            if not line.testFlag("Missing") or not line.Ref.startswith(f"{piece.Name}."):
+                continue
+            # The end the constraint takes is still a corner, or the line it takes goes along an edge.
+            points = [sketch.Placement.multVec(sketch.getPoint(index, end)) for end in ([place] if place else (1, 2))]
+            corners = [
+                [vertex.Point for vertex in edge.Vertexes] for edge in piece.Shape.Edges if len(edge.Vertexes) == 2
+            ]
+            if place:
+                there = any(points[0].isEqual(corner, REFERENCE_TOLERANCE) for ends in corners for corner in ends)
+            else:
+                there = any(
+                    all(point.distanceToLine(start, end - start) <= REFERENCE_TOLERANCE for point in points)
+                    for start, end in corners
+                )
+            if not there:
+                return True
+    return False
 
 
 def profile_path_direction(fp, normal):
@@ -828,6 +906,9 @@ class ExtrudedCutout:
                 fp.setEditorMode("ExtrusionLength", 0)  # Show
             else:
                 fp.setEditorMode("ExtrusionLength", 2)  # Hide
+        elif prop == "baseObject" and fp.Document.Recomputing and fp.baseObject and fp.baseObject[1]:
+            if fp.baseObject[1][0].startswith(MISSING_ELEMENT_PREFIX):
+                follow_face(fp)
 
     def execute(self, fp):
         """Perform the cut when the object is recomputed, and warn when it cuts nothing of a straight piece."""
@@ -871,6 +952,14 @@ class ExtrudedCutout:
                         "MaxProFrame",
                         "Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.",
                     ).format(fp.baseObject[0].Label)
+                )
+            if path is None and may_lengthen(fp.baseObject[0]) and measured_from_moved_edge(fp):
+                raise FrameForgeException(
+                    translate(
+                        "MaxProFrame",
+                        "Cutout / Hole: a dimension of {} is taken from an edge of the piece that moved without it. Edit the "
+                        "sketch and take it from the end that stays.",
+                    ).format(fp.Sketch.Label)
                 )
             if path is not None:
                 bent = _bent_cut(fp, path, face, offsets)
