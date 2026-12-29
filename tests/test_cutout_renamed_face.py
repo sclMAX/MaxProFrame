@@ -191,6 +191,30 @@ class TestCutoutRenamedFace(RenamedCase):
                 with self.subTest(back=back, side=tuple(side)):
                     self.assert_cut(cutout, side)
 
+    def test_an_extend_cut_and_an_end_miter_on_one_piece(self):
+        """The cutouts are not linked to another name: in error with the post moved, right once it is back."""
+        bar = self.straight(500)
+        line = self.doc.addObject("Part::Feature", "SideLine")
+        line.Shape = Part.makeLine(App.Vector(0, 0, 0), App.Vector(0, 400, 0))
+        (other,) = profile_factory.make_profile([(line, [])], **TUBE)
+        post_line = self.doc.addObject("Part::Feature", "PostLine")
+        self.move(post_line, 400)
+        (post,) = profile_factory.make_profile([(post_line, [])], **TUBE)
+        self.doc.recompute()
+        mitered = make_end_miter_profile(bar, [other])
+        self.doc.recompute()
+        trim = make_extend_cut_profile(mitered, (post, ()))
+        self.doc.recompute()
+        cutouts = [(self.cut_on(trim, side), side) for side in SIDES]
+        self.move(post_line, 600)
+        for cutout, side in cutouts:
+            with self.subTest("moved", side=tuple(side)):
+                self.assertFalse(cutout.isValid() and cutout.Sketch.isValid())
+        self.move(post_line, 400)
+        for cutout, side in cutouts:
+            with self.subTest("back", side=tuple(side)):
+                self.assert_cut(cutout, side)
+
     def test_a_bevel_and_a_trim_that_change(self):
         for prop in ("BevelACutY", "BevelBCutY", "BevelACutX", "BevelBCutX"):
             for start, moved in ((400, 600), (600, 400)):
