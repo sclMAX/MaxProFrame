@@ -983,7 +983,7 @@ The Ends column tells how both ends sit:
 
 Both sheets end with a Legend of these marks.
 
-A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a piece that was never recomputed, one whose path (or an edge of it) or custom section was deleted, a cutout or trim whose base was, a trim without what it is trimmed to, a cutout without its sketch, and a Folded Bar when one of its tubes is in error; the Piece Table and Populate IDs name it too, and it gets an ID and a row of its own. Each list names it once, also when a Profile Pattern copies it. Correct it and make the lists again.
+A piece in error (its recompute failed) is still listed, with the length, the cuts and the bends of its last valid recompute, or 0; the Report view names it and says why. So is a piece that was never recomputed, one whose path (or an edge of it) or custom section was deleted, a cutout or trim whose base was, a trim without what it is trimmed to, a trim whose target is in error (it is not recomputed, so its length may be an old one), a cutout without its sketch, and a Folded Bar when one of its tubes is in error; the Piece Table and Populate IDs name it too, and it gets an ID and a row of its own. Each list names it once, also when a Profile Pattern copies it. Correct it and make the lists again.
 
 A link whose object was deleted, or whose file is not found, does not stop the lists: the Report view names it, and with **Include Links** it is listed, without a Part/Type. So are the copies of a Profile Pattern whose piece was deleted: they are no longer counted as pieces.
 
