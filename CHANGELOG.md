@@ -1,5 +1,9 @@
 ## Changelog
 
+* Unreleased
+
+  - **Extend / Cut up to a bent piece**: click a flat face of one of its straight runs as the target, and the profile, straight or bent, ends there. Two bent pieces can close a frame with butt joints. The whole bent piece, its bends and its ends are not a target, and the panel says what to pick. If the lines or arcs of that piece, or the kind of its section, change so that the face cannot be told, the cut is in error with its last shape until you edit it and pick the face again; a copy of the pieces asks for it too.
+
 * v1.18.0 (2026-12-28)
 
   This version bends profiles along the arcs of a sketch, tells you in the panel why a piece cannot be made, and can be used from Python scripts and by AI agents. It also corrects cuts and holes that came out wrong without a warning. **Some of those corrections change projects you already have: read the first section before you update.**

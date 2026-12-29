@@ -105,7 +105,8 @@ When the panel writes Start or End on a trim saved without KeepEnd, `_retarget` 
 Each end is taken along its own straight run (`trimmed_profile.py:TrimmedProfile._bent_cut_side`). The end nearest the
 target plane along that run moves; of two as near, the one nearest the target, then end A. `Start` is end A and `End` is
 end B. KeepEnd can choose while the plane crosses the lines of both ends, and also when both ends can go on to the
-plane, as the two legs of a U before one beam.
+plane, as the two legs of a U before one beam. On a face of a bent target the end nearest the face goes first: its plane
+goes on past it, and may be nearer to another leg.
 
 The cut never goes to the end KeepEnd keeps: when the other end cannot finish on the target, the trim is in error. New
 trims hold the end they cut (`_auto_end`), so a target moved later does not take the cut to the other leg. `Auto` set by
@@ -178,6 +179,22 @@ stateDiagram-v2
 Tolerances: `FACE_TOLERANCE = 1e-3` mm and `FACE_ANGLE_TOLERANCE = 1e-5` rad (`trimmed_profile.py`). Tests:
 `tests/test_extend_cut_lost_face.py`, `tests/test_extend_cut_wrong_face.py`,
 `tests/test_extend_cut_named_face_kept.py`.
+
+### Bent target
+
+The face of a bent target is a flat side of a straight run (`trimmed_profile.py:_straight_sides`). Its name says nothing
+once the runs change, so `TrimmedProfile._bent_target_face` never goes by it. What is remembered in `_TARGET_FACES`
+when the face is linked is:
+
+- the edges of the path, in order (`bent_axis.py:path_marks`): the names their lines have in the sketch, or their place
+  in an object without such names;
+- the run, the way the face looks in the frame of the path there, and which one it is, counted from the inside, of the
+  parallel planes of that run (`_side_place`).
+
+A recompute only looks for the face that matches all of it, and does not write it again. The piece may move, and change
+its lengths, radii or size. When none matches, the trim is in error and its link becomes `?FaceN`, so that it goes on
+asking once saved and opened; the path as it was brings the cut back while the document is open. A copy asks too: the
+names of the lines are not there yet while it is made. Tests: `tests/test_extend_cut_to_bent_run.py`.
 
 ## Findings
 

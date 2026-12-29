@@ -29,6 +29,7 @@ from freecad.maxproframe.profile_chain import Piece, group_edges
 Z = App.Vector(0, 0, 1)
 HALF_PI = math.pi / 2
 REFUSED = "is a bent piece: this tool does not follow its bends yet."
+PICK = "is a bent piece: pick a flat face of one of its straight runs, not the whole piece, a bend or an end."
 REASON = "a bent piece: it has no one straight axis"
 ANGLE = {"family": "Unequal Leg Angles", "dims": {"width": 30.0, "height": 40.0, "thickness": 4.0}}
 TUBE = {"family": "Square Hollow", "size": "40x3.0"}
@@ -1188,7 +1189,6 @@ class TestToolsRefuseAChain(ChainCase):
         chain_face = self.face_across_x(chain, 0)
         top = self.top_face(chain)
         cuts = {
-            "extend target": lambda: create_extend_cut_tool.make_extend_cut_profile(post, (chain, chain_face)),
             "notch body": lambda: create_notch_tool.make_notch_profile(chain, post),
             "notch target": lambda: create_notch_tool.make_notch_profile(post, chain),
             "tabs crossbar": lambda: tab_interlock.make_tab_interlock(chain, top, post, post_face),
@@ -1277,7 +1277,8 @@ class TestToolsRefuseAChain(ChainCase):
     def test_panels_say_it(self):
         panel = create_extend_cut_tool.ExtendCutTaskPanel()
         self.addCleanup(panel.reject)
-        self.assertEqual(panel._set_target(self.chain, (self.face_across_x(self.chain, 0),)), [self.message])
+        message = f"{self.chain.Label} {PICK}"  # Its flat sides are taken: test_extend_cut_to_bent_run.py.
+        self.assertEqual(panel._set_target(self.chain, (self.face_across_x(self.chain, 0),)), [message])
         self.assertEqual((panel.profiles, panel.target), ([], None))
 
     def test_the_interlock_panel_says_it(self):

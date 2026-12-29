@@ -15,7 +15,7 @@ from miter_helpers import keep_auto_preview
 from test_bent_bevels import FLAT, OFF, SHARP, TILTS
 from test_bent_cut_list import PIPE, SPACE, superpose
 from test_bent_miters import MiterCase
-from test_profile_chain import ANGLE, BEND, FRAME, REFUSED, TUBE, arc, line
+from test_profile_chain import ANGLE, BEND, FRAME, PICK, REFUSED, TUBE, arc, line
 
 from freecad.maxproframe._utils import get_profile_from_trimmedbody
 from freecad.maxproframe.bent_axis import bent_axis
@@ -583,16 +583,16 @@ class TestRefused(TrimCase):
         """An arc alone, a bent target, holes under it, and a Notch of what is trimmed."""
         bent, arc, post = self.bent(FLAT), self.bent([(300, 90, 0)]), self.bar(Z * 0, Z * 300)
         trim = self.trim(bent, self.wall_at(bent, 0, -30))
-        for call, piece in (
-            (lambda: make_extend_cut_profile(arc, (post, ())), arc),
-            (lambda: make_extend_cut_profile(post, (bent, ())), bent),
-            (lambda: make_extend_cut_profile(post, (trim, "Face1")), bent),
-            (lambda: make_notch_profile(trim, post), bent),
-            (lambda: make_notch_profile(post, trim), bent),
+        for call, piece, refusal in (
+            (lambda: make_extend_cut_profile(arc, (post, ())), arc, REFUSED),
+            (lambda: make_extend_cut_profile(post, (bent, ())), bent, PICK),
+            (lambda: make_extend_cut_profile(post, (trim, ())), bent, PICK),
+            (lambda: make_notch_profile(trim, post), bent, REFUSED),
+            (lambda: make_notch_profile(post, trim), bent, REFUSED),
         ):
             with self.assertRaises(ValueError) as caught:
                 call()
-            self.assertEqual(str(caught.exception), f"{piece.Label} {REFUSED}")
+            self.assertEqual(str(caught.exception), f"{piece.Label} {refusal}")
 
 
 class TestStacked(TrimCase):

@@ -268,6 +268,21 @@ def bent_axis(profile):
     return BentAxis(stretches, section, closed)
 
 
+def path_marks(profile):
+    """What tells the path of the bent ``profile`` is still the same edges in the same order: its object and, for each
+    edge, the name of its line in the sketch, which stays when others come or go, or where it is without one (a wire).
+    """
+    source, subs = profile.Target
+    shape, home, marks = Part.getShape(source), source.Placement.inverse(), [source.Name]
+    for sub in subs:
+        mark = shape.getElementMappedName(sub).split(";")[0]
+        if not mark or mark.startswith("Edge"):
+            points = [home.multVec(vertex.Point) for vertex in source.getSubObject(sub).Vertexes]
+            mark = [round(value, 3) for point in points for value in point]
+        marks.append(mark)
+    return marks
+
+
 def bent_path(piece, error=ValueError):
     """The BentAxis of the bent profile ``piece`` is made from; None when it is straight.
 

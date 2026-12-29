@@ -199,11 +199,12 @@ The panel refuses a target or profile before anything is built, with these messa
 | target is a sketch face | "{}: a sketch cannot be the target" | `_target_faces` |
 | picked element is not a face | "{}: {} is not a face" | `_target_faces` |
 | picked face is not flat | "{}: {} is not a planar face" | `_target_faces`, `is_flat_face` |
-| target is bent, or a profile is bent and [not taken](README.md#bent-pieces) | "{} is a bent piece: this tool does not follow its bends yet." | `_set_target`, `_bent_body_problem` |
+| target is bent, and what is picked is no flat side of a straight run | "{} is a bent piece: pick a flat face of one of its straight runs, not the whole piece, a bend or an end." | `_set_target`, `trimmed_profile.py:target_problem` |
+| target or profile is bent and [not taken](README.md#bent-pieces) | "{} is a bent piece: this tool does not follow its bends yet." | `_set_target`, `_bent_body_problem` |
 | picked object is no profile, as a profile to cut or a whole target | "{} is not a profile" | `_add_profile`, `piece_problem` |
 | target and profile are one chain, or a Folded Bar folds it | "{} cannot trim itself" | `_related`, `_folds` |
 | profile and target meet at a folded corner | "{} cannot be cut at its folded corner with {}." | `fold_problem` |
-| profile already has this joint against this target (a bent piece: at both ends) | "{} is already cut against this target" | `_already_cut`, `_end_taken` |
+| profile already has this joint against this target (when either is bent: twice) | "{} is already cut against this target" | `_already_cut`, `_end_taken` |
 | target face runs along the profile axis (straight pieces; a bent one is judged at recompute) | "{} runs parallel to the target: it cannot reach it" | `parallel_problem` |
 | no target yet at OK | "Select the target face or profile." | `texts()["missing_target"]` |
 | no profiles yet at OK | "Select the profiles to extend or cut." | `texts()["missing_profiles"]` |
@@ -216,6 +217,8 @@ Recompute failures (`MiterError` in `trimmed_profile.py`):
 - The side to keep is not clear, or is asked again ([states](states.md#keepend))
 - An end of a bent piece that takes no cut, or that another trim stops ([README](README.md#bent-pieces))
 - "Extend / Cut: the target face {} of {} is not planar." (lost face, see [states](states.md#extend-cut-target-face))
+- "{}: the face this cut ends on cannot be told since the piece changed: edit the cut and pick the face again."
+  ([bent target](states.md#bent-target))
 - "Extend / Cut: the joint is too far to extend the profile (…)." (`MiterPlane.extension`)
 
 Change target arms the next click as the new target (`_on_change_target_toggled`). Flip side changes KeepEnd
@@ -290,7 +293,7 @@ no transaction and do not recompute. They raise `ValueError` before anything is 
 |---|---|
 | the body, target or boundary is an object, or the Name or unique Label of one | `_utils.py:resolve_object` |
 | the body is a profile or a piece made from one: "{} is not a profile" | `create_extend_cut_tool.py:piece_problem` |
-| a bent body, target or boundary is [one the joint takes](README.md#bent-pieces) | `profile_chain.py:miter_problem`, `refuse_bent` |
+| a bent body, target or boundary is [one the joint takes](README.md#bent-pieces) | `profile_chain.py:miter_problem`, `refuse_bent`, `trimmed_profile.py:target_problem` |
 | a sub-element exists; for a target it is a face | `_utils.py:check_subelement` |
 | the joint is `Notch`, `End Miter` or `Extend Cut` (`make_target_joint`) | `_utils.py:check_choice` |
 

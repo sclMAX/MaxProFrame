@@ -216,7 +216,7 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   and at the other ones only when they are as close, or within half the diagonal of the smaller section. It refuses an
   end in a bend or on a shorter run, a closed path, a loop with itself, a profile over one arc, a Link to a bent piece
   and one with holes or cutouts.
-- Extend / Cut takes the same pieces as the body, cut or extended at one of those ends up to a straight target, and
+- Extend / Cut takes the same pieces as the body, cut or extended at one of those ends up to its target, and
   refuses the same ends and pieces; a cut that takes off all of the straight run is refused too. The end that moves is
   the nearest to the target plane measured along its own straight run; of two as near, the one nearest the target, then
   end A. `KeepEnd` is `"Start"` for end A and `"End"` for end B: it chooses while the plane crosses the lines of both
@@ -231,9 +231,16 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   shape. An End Miter over a square cut goes on from where that cut left the end, as on a straight piece.
 - `make_drill_hole`, `make_cutout_sketch` and `make_extruded_cutout` take a bent piece, over one arc or several edges,
   on its flat faces: the sides of a straight run and the flat sides of a bend (see [Holes and cutouts](#holes-and-cutouts)).
+- The target of an Extend / Cut may be a flat face of a straight run of a piece bent over several edges:
+  `(object, "Face3")`. The whole piece, a face of a bend and an end raise `ValueError`: "... is a bent piece: pick a flat
+  face of one of its straight runs, not the whole piece, a bend or an end." Of a bent body the end nearest that face
+  moves. The face is told by its run and its side, not by its name. Once the edges of the path or the section change so
+  that it cannot be told, also in a copy made with `copyObject`, the trim is in error, "...: the face this cut ends on
+  cannot be told since the piece changed: edit the cut and pick the face again.", and keeps its last shape: set
+  `TrimmingBoundary` to the face again.
 - Notch and the Interlocks refuse a bent piece for now, over one arc or several edges, as a body or as a target, and
-  Extend / Cut refuses it as the target, itself or a Link to it: "... is a bent piece: this tool does not follow its
-  bends yet." A piece made with them on a straight profile is in error with that message once the profile is bent.
+  Extend / Cut refuses as the target one over a single arc, one with holes or cutouts and a Link to one: "... is a bent
+  piece: this tool does not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile is bent.
   Folded Bar takes straight profiles only: with another one `make_folded_bar` does not raise, and the bar is in error.
   Profile Pattern between faces refuses a piece over several edges, and moves one on an arc only
   along the axis of its bend. The straight pieces made with `one_piece=False` take every tool.
