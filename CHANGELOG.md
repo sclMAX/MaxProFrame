@@ -1,5 +1,9 @@
 ## Changelog
 
+* Unreleased
+
+  - **Cutouts on a trimmed profile no longer go in error when you move the beam it ends on.** It happened when the cut went from shortening the profile to lengthening it, or the reverse, and went away on putting the beam back. The cutout now stays on its face, in the same place. If its sketch is dimensioned from the end that moved, it is still in error until the beam is back: FreeCAD does not move the sketch with that end.
+
 * v1.19.0 (2026-12-28)
 
   This version cuts and extends profiles up to a bent piece, and corrects cuts, lists and libraries that came out wrong without a warning. **One of those corrections can put a cut of your projects in error: see Extend / Cut to a whole beam, below.**

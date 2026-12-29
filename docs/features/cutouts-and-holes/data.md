@@ -85,8 +85,11 @@ erDiagram
   piece it must be a flat side of a straight or of a bend (`bent_axis.py:bent_face_problem`). After the
   base changes, FreeCAD may rename the face `?FaceN`. A drill hole strips the prefix and finds the face again from
   its plane (`drill_hole.py:MISSING_ELEMENT_PREFIX`, `_resolve_face`), then links it by the name it has now
-  (`DrillHole._keep_names`). A cutout fails with
-  `Cutout / Hole: <body> no longer has the face <face>.` (`extruded_cutout.py:cut_face`).
+  (`DrillHole._keep_names`). A cutout of a straight piece takes the face on the plane of its sketch, looking the same
+  way, that the outline is on or would be moved along the piece, and links itself and its sketch to it before the sketch
+  is recomputed (`extruded_cutout.py:follow_face`). Without one it fails with
+  `Cutout / Hole: <body> no longer has the face <face>.` (`extruded_cutout.py:cut_face`), or FreeCAD does not recompute
+  it when its sketch is in error.
 - **SKETCH**: in the guided flow it is `<Name>_Sketch`, attached `MapMode = "FlatFace"` (`"FrenetTN"` on a bent piece, by the path edge of the bend next to its face: `_attach_along`; PATH_EDGE in the diagram), and the outline edges of the
   face are added with `addExternal`, so they are construction geometry and never form a cut wire
   (`make_cutout_sketch`, `face_outline`). Only closed wires cut (`ExtrudedCutout.execute`: `wire.isClosed()`).
@@ -106,7 +109,7 @@ extension are left out.
 |---|---|---|---|---|---|
 | cutout.MaxProFrameVersion | String | Version that created the object | `version.py:__version__` | — | `__init__` |
 | cutout.PID | String, read-only | Profile ID of the profile underneath | copied | — | `_update_structure_data` (`str(prof.PID)`), `populate_ids.py:set_piece_pid`, `set_profile_pid` |
-| cutout.baseObject | LinkSub | "SelectedFace": the piece cut and one face name | `(piece, ["FaceN"])` | — | factories; `DrillHoleTaskPanel._apply_to` / `_restore` (a drill hole can move to another face or piece); `DrillHole._keep_names` (the name its face has now) |
+| cutout.baseObject | LinkSub | "SelectedFace": the piece cut and one face name | `(piece, ["FaceN"])` | — | factories; `DrillHoleTaskPanel._apply_to` / `_restore` (a drill hole can move to another face or piece); `DrillHole._keep_names`, `follow_face` (the name its face has now) |
 | cutout.Sketch | Link | "The sketch for the cut". Hidden and `None` on a drill hole | sketch or `None` | — | `make_extruded_cutout` |
 | cutout.ExtrusionLength | Length | "Length of the extrusion direction 1": the depth of a `Distance` cut | default `500.0`. Panel field range 0.01 to 1e6 (`MIN_DEPTH`, `MAX_DEPTH`) | mm | `CreateExtrudedCutoutTaskPanel._write`, `DrillHoleTaskPanel._apply_to`. Hidden unless `Distance` (`ExtrudedCutout.onChanged`) |
 | cutout.CutType | Enumeration | How deep the cut goes, see [states](states.md#cuttype) | `Through All`, `Distance`, `One wall` (`CUT_TYPES`) | — | `__init__` (`Through All`), `CutoutTaskPanel.accept` (`One wall`), `DrillHole.__init__` (`One wall`), panels |
