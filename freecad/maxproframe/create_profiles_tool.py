@@ -56,6 +56,7 @@ from freecad.maxproframe.task_panel_widgets import (
     create_profile_section_icon,
 )
 from freecad.maxproframe.ui_forms import load_form
+from freecad.maxproframe.user_units import linear_weight_text
 
 
 def _bind_ui_children(form, path):
@@ -1336,7 +1337,7 @@ class BaseProfileTaskPanel(ABC):
             size = (family_data or {}).get("sizes", {}).get(code, {})
             description = str(size.get("Description", ""))
             weight = size.get("Weight", getattr(getattr(self, "profile", None), "LinearWeight", ""))
-            self.custom_info.setText(" · ".join(filter(None, (code, description, "%s kg/m" % weight))))
+            self.custom_info.setText(" · ".join(filter(None, (code, description, linear_weight_text(weight)))))
             self._rendering_thumbnail = True
             try:
                 folder = self.library_manager._get_registered_folder(material)

@@ -9,13 +9,13 @@ from freecad.maxproframe.create_bom import (
     decimal_text,
     localized,
     titled,
-    user_list_units,
     write_list,
 )
 from freecad.maxproframe.create_edit_balloons_tool import piece_id, pieces_of, view_sources
 from freecad.maxproframe.cut_ends import cut_ends
 from freecad.maxproframe.ff_tools import QT_TRANSLATE_NOOP, translate
 from freecad.maxproframe.populate_ids import bent_shape, warn_if_in_error, warn_lost_link
+from freecad.maxproframe.user_units import user_list_units
 
 # The column titles, in order (translated when written); the last one only when a piece is bent.
 HEADER = (

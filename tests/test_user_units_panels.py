@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 import test_profile_edit_expressions
 from test_cutout_pattern_panel import PatternPanelFixture as CutoutPanelFixture
 from test_drill_hole_panel import DrillHolePanelFixture
+from test_extend_cut_panel import EditFixture
 from test_folded_bar_panel import FoldedPanelFixture
 from test_interlock_panel import PLAIN, InterlockPanelFixture
 from test_parametric_line_panel import CORNERS, ParametricLinePanelFixture
@@ -184,6 +185,22 @@ class BomInInches(ParametricLinePanelFixture):
         self.assertTrue(form.isAncestorOf(form.stock_length_sb))
         type_length(form.stock_length_sb, "20'")
         self.assertAlmostEqual(form.stock_length_sb.value(), 6096.0, places=9)
+
+
+class ExtendCutInInches(EditFixture):
+    def test_an_untouched_gap_stays_and_a_new_one_is_in_inches(self):
+        use_schema(self, IMPERIAL_DECIMAL)
+        _, _, obj = self.existing(gap=2.123456)
+        for typed, gap in ((None, 2.123456), ("0.1", 2.54)):
+            with self.subTest(typed=typed):
+                panel = self.capture_panel(obj.ViewObject.Proxy.edit)
+                self.assertTrue(panel.form.isAncestorOf(panel.form.sb_gap))
+                self.assertEqual(text(panel.form.sb_gap), "0.0836 in")
+                leave(panel.form.sb_gap)
+                if typed:
+                    type_length(panel.form.sb_gap, typed)
+                self.assertTrue(panel.accept())
+                self.assertAlmostEqual(obj.TrimGap.Value, gap, places=9)
 
 
 if __name__ == "__main__":

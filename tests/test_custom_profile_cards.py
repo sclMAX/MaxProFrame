@@ -551,6 +551,33 @@ class TestCustomProfileCards(unittest.TestCase):
 
     # --- S2 Guards: Duplicate code and invalid weight rejection ---
 
+    def test_the_card_weight_is_shown_and_typed_in_lb_ft_and_kept_in_kg_m(self):
+        self.addCleanup(App.Units.setSchema, App.Units.getSchema())
+        App.Units.setSchema(3)
+        self.dialog.close()
+        self.dialog = ProfileLibraryManagerDialog(library_manager=self.manager)
+        self.dialog.refresh_libraries(select_name="CustomFolderLib")
+        props = {"Height": "40.0", "Width": "80.0", "Thickness": "0.0", "Weight": "25.12"}
+        props["asset_path"] = self._create_published_asset("sec_lb", width=80.0, height=40.0)
+        props.update(object_name="Section", asset_id="sec_lb")
+        self.dialog.current_lib_data["Custom Profile"]["sizes"]["Sec"] = props
+        self._select_family("Custom Profile")
+        weights = []
+        for typed in (None, "10"):
+
+            def edit_properties(modal):
+                field = modal.findChild(QtWidgets.QLineEdit, "property_weight")
+                weights.append(field.text())
+                if typed:
+                    field.setText(typed)
+                modal.findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.Ok).click()
+
+            card = self._get_card_widget(self._get_cards_view(), 0)
+            answer_modal(card.btn_edit_properties.click, edit_properties, "custom_properties_dialog")
+            weights.append(self.dialog.table_sizes.item(0, 7).text())
+        weights.append(self._get_card_weight_edit(self._get_card_widget(self._get_cards_view(), 0)).text())
+        self.assertEqual(weights, ["16.8799", "25.12", "16.8799", "14.881639", "10"])
+
     def test_s2_validation_rejects_duplicate_code_and_invalid_weight(self):
         """S2 guards: Rejects duplicate codes and invalid/nonfinite/nonpositive weights
 

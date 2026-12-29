@@ -16,6 +16,7 @@ from freecad.maxproframe._utils import (
 )
 from freecad.maxproframe.create_profiles_tool import place_in_container_of
 from freecad.maxproframe.error_messages import failures as _failures
+from freecad.maxproframe.expression_fields import show_user_unit
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
     QT_TRANSLATE_NOOP,
@@ -300,6 +301,7 @@ class EndMiterTaskPanel:
     def __init__(self, members=(), edited=None, notes=()):
         ui_file = os.path.join(UIPATH, "create_end_miter.ui")
         self.form = keep_alive_until_destroyed(load_form(ui_file))
+        show_user_unit(self.form, ("sb_gap",))
         # FreeCAD may close the dialog without OK, Cancel or closed(): the form is then deleted.
         self.form.destroyed.connect(self._form_gone)
         self._translate_form()

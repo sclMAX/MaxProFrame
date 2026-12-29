@@ -1,6 +1,6 @@
 import math
 import re
-from collections import defaultdict, namedtuple
+from collections import defaultdict
 from itertools import groupby
 
 import Assembly
@@ -37,6 +37,7 @@ from freecad.maxproframe.populate_ids import (
     warn_if_in_error,
     warn_lost_link,
 )
+from freecad.maxproframe.user_units import user_list_units
 
 # The marks the angle and Ends columns print, with what they mean (translated when written).
 LEGEND = (
@@ -83,21 +84,6 @@ BENDS_LEGEND = (
 BOM_BENDS, CUT_LIST_BENDS = "O", "I"
 # Sort value of an angle without a number ("@ P", "?"): above every negated number, so it comes last.
 NO_NUMBER = math.inf
-
-
-# The units of a list: that of its lengths with its size in mm and its decimals, that of its weights with its size in kg.
-ListUnits = namedtuple("ListUnits", "length mm decimals weight kg")
-INCHES = ListUnits("in", 25.4, 4, "lb", 0.45359237)
-FEET = ListUnits("ft", 304.8, 5, "lb", 0.45359237)
-CENTIMETERS = ListUnits("cm", 10.0, 2, "kg", 1.0)
-METERS = ListUnits("m", 1000.0, 4, "kg", 1.0)
-# By unit schema of FreeCAD; the others show mm. One unit and decimals, also for feet and fractions: a list adds up.
-SCHEMA_UNITS = {2: INCHES, 3: INCHES, 4: CENTIMETERS, 5: INCHES, 7: FEET, 9: METERS}
-
-
-def user_list_units():
-    """The ListUnits of the unit schema of the user; None where it shows mm."""
-    return SCHEMA_UNITS.get(FreeCAD.Units.getSchema())
 
 
 def length_number(value, units):
@@ -617,7 +603,7 @@ def write_legend(cells, row, bent, units=None):
     for offset, (mark, text) in enumerate((*LEGEND, BENDS_LEGEND) if bent else LEGEND, start=1):
         cells["A" + str(row + offset)] = "'" + mark
         text = translate("MaxProFrame", text)
-        cells["B" + str(row + offset)] = text.replace("(mm)", f"({units.length})") if units else text
+        cells["B" + str(row + offset)] = re.sub(r"\((mm|мм)\)", f"({units.length})", text) if units else text
 
 
 def make_cut_list(
