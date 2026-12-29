@@ -2,9 +2,10 @@
 
 * v1.20.0 (2026-12-29)
 
-  This version works in the units you chose in FreeCAD, inches and feet included, and warns about lists whose lengths may be old.
+  This version works in the units you chose in FreeCAD, inches and feet included, keeps cutouts in place when the beam a profile ends on moves, and warns about lists whose lengths may be old.
 
   - **MaxProFrame works in the units you chose in FreeCAD.** With inches, feet, centimeters or meters, the length fields of the panels show and take that unit, and also others (`2 in`, `1' 6"`, `12 mm`). The BOM, the cut list and the Piece Table name it in their titles, with weights in lb in the imperial systems, and the Profile Library Manager shows sizes and weights in it (`lb/ft`). Everything is still stored in mm, libraries included, and a length you do not touch stays exactly as it was. In the systems that show mm nothing changes, and Python scripts keep writing lists in mm unless they ask for `user_units=True`. Error messages stay in mm. See [Units](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#units).
+  - **Cutouts on a trimmed profile no longer go in error when you move the beam it ends on.** It happened when the cut went from shortening the profile to lengthening it, or the reverse, and went away on putting the beam back. The cutout now stays on its face, in the same place. If its sketch is dimensioned from the end that moved, it is still in error until the beam is back: FreeCAD does not move the sketch with that end.
   - **BOM, cut list, Piece Table and Populate IDs warn when the target of a cut is in error.** FreeCAD does not recompute an End Miter, Extend / Cut or Notch while the piece it is cut against is in error, so its length could be an old one and nothing said so. The Report view now names the cut piece and its target, and the piece gets an ID and a row of its own until you correct the target and make the lists again.
 
 * v1.19.0 (2026-12-28)

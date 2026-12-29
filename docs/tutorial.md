@@ -468,6 +468,8 @@ A cutout that cuts nothing of a straight piece stays valid, with the piece uncut
 
 It is in the panel, in the **Cutout Warning** property and once in the Report view, and it goes away when they cut again. There is no warning while nothing closed is drawn in the sketch, nor for a cutout that cuts something: only some of its shapes, or half over an edge. A document of an earlier version opens as it was saved; its cutouts are checked when they are recomputed. No cutout changes its shape.
 
+When you move the beam a trimmed profile ends on, its cutouts stay where they are, on the same face. One is in error when its face cannot be told, or when its sketch is dimensioned from the end that moved and FreeCAD lost that edge (`a dimension of Profile_Sketch is taken from an edge of the piece that moved without it`): this happens when the cut goes from shortening the profile to lengthening it, or the reverse. Dimension the sketch from the other end, or put the beam back.
+
 **On a bent piece**, over one arc or over lines and arcs, cutouts go on the flat faces: the sides of its straight runs and the flat sides of its bends. Curved faces and the ends are refused, and the panel says why.
 - The sketch is cut straight in from the face, where you drew it, and must be parallel to it.
 - The pattern goes along the straight run or the bend the sketch is in, its pitch measured on the axis through the section's centroid, and each cutout turns with the bend. All the shapes of the sketch must be in that one run or bend. A cutout with its middle past the end of that run or bend is an error: the pattern does not go on into the next one.
