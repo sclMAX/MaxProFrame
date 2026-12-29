@@ -9,6 +9,7 @@ import Part
 from miter_helpers import use_language
 from PySide import QtWidgets
 from test_end_miter_geometry import CENTER, CHAINED, MiterFixture
+from test_user_units import IMPERIAL_DECIMAL, leave, use_schema, write
 
 from freecad.maxproframe import create_end_miter_tool, create_notch_tool
 from freecad.maxproframe.extruded_cutout import ExtrudedCutout
@@ -98,6 +99,22 @@ class TestEditEndMiter(MiterFixture):
 
     def open_miter_editor(self, obj):
         return self.open_editor(obj, create_end_miter_tool, "EndMiterTaskPanel")
+
+    def test_in_inches_an_untouched_gap_stays_and_a_new_one_is_in_inches(self):
+        use_schema(self, IMPERIAL_DECIMAL)
+        _, (miter, _) = self.pair(gap=2.123456)
+        for typed, gap in ((None, 2.123456), ("1/10 in", 2.54)):
+            with self.subTest(typed=typed):
+                panel = self.open_miter_editor(miter)
+                spin = panel.form.sb_gap
+                self.assertTrue(panel.form.isAncestorOf(spin))
+                self.assertEqual(spin.lineEdit().text().replace(",", "."), "0.0836 in")
+                if typed:
+                    write(spin, typed)
+                leave(spin)
+                self.assertTrue(panel.accept())
+                self.close_dialog()
+                self.assertAlmostEqual(miter.MiterGap.Value, gap, places=9)
 
     def test_editing_an_end_miter_opens_the_miter_panel_with_its_values(self):
         (p1, p2), (m1, _) = self.pair(extend=False, gap=0.4)

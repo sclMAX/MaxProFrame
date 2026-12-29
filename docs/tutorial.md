@@ -810,6 +810,17 @@ The number fields of the panels that edit one object take FreeCAD expressions, a
 
 **OK** keeps the expressions with the other values in one Undo step; **Cancel** removes the expressions set in the panel, even with Undo turned off. An expression set before, from the property editor, is shown and kept unless you change or clear it in the panel. The panels that make several objects at once (**Create Profile**, **End Miter**, and **Extend / Cut** and **Notch** while creating) and the **BOM** and **Populate IDs** options have plain fields: set an expression on the created objects from the property editor.
 
+## Units
+
+MaxProFrame shows and takes lengths in the units you chose in FreeCAD (**Edit > Preferences > General > Units**, or the **Unit System** property of the document, which wins while that document is active). Everything is stored in millimeters: changing the units never changes your model, and a length you do not touch in a panel stays exactly as it was.
+
+- **Panel fields**: with inches, feet, centimeters or meters a number alone is in that unit, and you can also write another one: `2 in`, `1' 6"` or `12 mm`. A whole number with a fraction is written `1" + 1/2"`: FreeCAD does not read `1 1/2 in`. In the systems that show millimeters the fields are in mm only.
+- **BOM, Cut List and Piece Table**: the titles name the unit, for example `Length (in)` and `ApproxWeight (lb)`. With feet and inches or fractions the lists use decimal inches, so that a column can be added up and sorted. A list keeps the units it was made with: make it again after changing them.
+- **Profile Library Manager**: sizes and weights are shown and typed in your units (`Height [in]`, `Weight [lb/ft]`); the library file keeps mm and kg/m, so it can be shared with anyone.
+- **Always in mm**: error messages and warnings, the snap while drawing lines by dragging, names of catalog sizes, the face sizes next to the cut angles (`45.0 <80`), and Python scripts.
+
+Choose the units before opening a panel or the library: one that is open keeps the units it was opened with.
+
 ## Decimal separator in number fields
 
 The number fields take the decimal separator of the FreeCAD language: a comma in Spanish (`0,2 mm`). There, the period is the thousands separator, so typing `0.2` in a field gives **2 mm**, not 0.2 mm. To type decimals with the period of the numeric keypad, turn on **Edit > Preferences > General > Substitute decimal separator**: FreeCAD then types the decimal separator of the language when you press the keypad period, in every field (MaxProFrame's and FreeCAD's). It does not change the period of the main keyboard, nor the Python console and the macro editor, where a period is always a period.

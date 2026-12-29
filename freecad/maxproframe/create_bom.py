@@ -37,6 +37,7 @@ from freecad.maxproframe.populate_ids import (
     warn_if_in_error,
     warn_lost_link,
 )
+from freecad.maxproframe.user_units import user_list_units
 
 # The marks the angle and Ends columns print, with what they mean (translated when written).
 LEGEND = (
@@ -83,6 +84,26 @@ BENDS_LEGEND = (
 BOM_BENDS, CUT_LIST_BENDS = "O", "I"
 # Sort value of an angle without a number ("@ P", "?"): above every negated number, so it comes last.
 NO_NUMBER = math.inf
+
+
+def length_number(value, units):
+    """``value`` in mm as a list writes it in ``units`` (None: mm), with a decimal point."""
+    return f"{value:.1f}" if units is None else f"{value / units.mm:.{units.decimals}f}"
+
+
+def weight_number(text, units):
+    """The weight ``text`` of a row, in kg, as a list writes it in ``units``."""
+    return text if units is None or units.kg == 1.0 else f"{float(text) / units.kg:.3f}"
+
+
+def titled(title, unit):
+    """A column ``title`` with its ``unit``, when it has one."""
+    return f"{title} ({unit})" if unit else title
+
+
+def row_length(prof):
+    """The length in mm of the row ``prof``: that of its piece, not the one rounded to group."""
+    return prof.get("exact_length", float(prof["length"]))
 
 
 # The hidden property of a sheet with the list written in it: {address: content}, as the sheet gives it back.
@@ -166,13 +187,13 @@ def write_list(sheet, cells, name):
     return sheet
 
 
-def bends_text(shape):
+def bends_text(shape, units=None):
     """The bends of a piece of ``bent_shape`` ``shape``, in order: ``R100.0 90.0° / R150.0 45.0°``.
 
-    Empty when it is not bent; those of its last valid recompute when it is in error.
+    The radius in ``units`` (None: mm). Empty when it is not bent; those of its last valid recompute when it is in error.
     """
     bends = () if shape is None else shape.bends
-    return " / ".join(f"R{radius:.1f} {angle:.1f}°" for radius, angle in bends)
+    return " / ".join(f"R{length_number(radius, units)} {angle:.1f}°" for radius, angle in bends)
 
 
 def listed(obj, rows):
@@ -256,6 +277,7 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["size_name"] = obj.SizeName
         p["material"] = obj.Material
         p["length"] = f"{obj.DevelopedLength.Value:.1f}"
+        p["exact_length"] = obj.DevelopedLength.Value
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = "", "", ""
         p["piece"], p["bent_shape"] = obj, bent_shape(obj)
         if isinstance(p["bent_shape"], PieceInError) and not listed(obj, profiles_data):
@@ -282,6 +304,7 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["size_name"] = obj.SizeName
         p["material"] = obj.Material
         p["length"] = f"{obj.Length.Value:.1f}"
+        p["exact_length"] = obj.Length.Value
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = cut_ends(obj)
         p["piece"], p["bent_shape"] = obj, bent_shape(obj)
         p["bends"] = bends_text(p["bent_shape"])
@@ -367,10 +390,11 @@ def group_profiles(profiles_data):
         d["size_name"] = g["size_name"]
         d["material"] = g["material"]
         d["length"] = g["length"]
+        d["exact_length"] = row_length(g)
         d["cut_angle_1"] = g["cut_angle_1"]
         d["cut_angle_2"] = g["cut_angle_2"]
         d["ends"] = g["ends"]
-        d["bends"] = g.get("bends", "")
+        d["bends"], d["bent_shape"] = g.get("bends", ""), g.get("bent_shape")
         d["cutout"] = g["cutout"]
         d["approx_weight"] = g["approx_weight"]
         d["price"] = g["price"]
@@ -404,6 +428,12 @@ def group_links(links_data):
     return out_list
 
 
+def bends_of(prof, units):
+    """The bends of the row ``prof`` in ``units``."""
+    text = prof.get("bends", "")
+    return bends_text(prof["bent_shape"], units) if text and units else text
+
+
 def write_bends(cells, column, title_row, rows):
     """Add to ``cells`` the bends of a list, the ``rows`` ({row number: bends}), under their title; nothing when none
     has any."""
@@ -419,12 +449,14 @@ def make_bom(
     spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
     *,
     doc: "FreeCAD.Document | None" = None,
+    user_units: bool = False,
 ) -> "FreeCAD.DocumentObject":
     """Write the BOM rows of ``profiles_data`` and ``links_data`` (``traverse_assembly``, maybe grouped) and the legend.
 
     Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has. Without it, or when that
     could lose something of the user (``write_list``), into a new sheet named ``bom_name`` in ``doc`` (by default the
-    active document). Lengths are in mm, angles in degrees. Returns the sheet written.
+    active document). Lengths are in mm, weights in kg and angles in degrees; with ``user_units`` lengths and weights
+    are in the units of the user (``user_list_units``), named in the titles. Returns the sheet written.
     No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
@@ -434,39 +466,40 @@ def make_bom(
     else:
         spreadsheet = resolve_object(spreadsheet, doc)
 
+    units = user_list_units() if user_units else None
     cells = {"A1": translate("MaxProFrame", "Profiles")}
 
     cells["A2"] = translate("MaxProFrame", "Parent")
     cells["B2"] = translate("MaxProFrame", "ID")
     cells["C2"] = translate("MaxProFrame", "Family")
     cells["D2"] = translate("MaxProFrame", "SizeName")
-    cells["E2"] = translate("MaxProFrame", "Length")
+    cells["E2"] = titled(translate("MaxProFrame", "Length"), units and units.length)
     cells["F2"] = translate("MaxProFrame", "CutAngle1")
     cells["G2"] = translate("MaxProFrame", "CutAngle2")
     cells["H2"] = translate("MaxProFrame", "Ends")
     cells["I2"] = translate("MaxProFrame", "Drill/Cutout")
     cells["J2"] = translate("MaxProFrame", "Quantity")
     cells["K2"] = translate("MaxProFrame", "Material")
-    cells["L2"] = translate("MaxProFrame", "ApproxWeight")
+    cells["L2"] = titled(translate("MaxProFrame", "ApproxWeight"), units and units.weight)
     cells["M2"] = translate("MaxProFrame", "Price/U")
     cells["N2"] = translate("MaxProFrame", "Name")
 
     row = 3
-    write_bends(cells, BOM_BENDS, 2, {row + i: prof.get("bends", "") for i, prof in enumerate(profiles_data)})
+    write_bends(cells, BOM_BENDS, 2, {row + i: bends_of(prof, units) for i, prof in enumerate(profiles_data)})
 
     for prof in profiles_data:
         cells["A" + str(row)] = prof["parent"]
         cells["B" + str(row)] = prof["ID"]
         cells["C" + str(row)] = prof["family"]
         cells["D" + str(row)] = prof["size_name"]
-        cells["E" + str(row)] = prof["length"]
+        cells["E" + str(row)] = prof["length"] if units is None else length_number(row_length(prof), units)
         cells["F" + str(row)] = "'" + localized(prof["cut_angle_1"])
         cells["G" + str(row)] = "'" + localized(prof["cut_angle_2"])
         cells["H" + str(row)] = "'" + prof["ends"]
         cells["I" + str(row)] = "'" + str(prof["cutout"])
         cells["J" + str(row)] = str(prof["quantity"])
         cells["K" + str(row)] = prof["material"]
-        cells["L" + str(row)] = prof["approx_weight"]
+        cells["L" + str(row)] = weight_number(prof["approx_weight"], units)
         cells["M" + str(row)] = prof["price"]
         cells["N" + str(row)] = prof["label"]
 
@@ -495,14 +528,16 @@ def make_bom(
 
             row += 1
 
-    write_legend(cells, row + 2, any(prof.get("bends") for prof in profiles_data))
+    write_legend(cells, row + 2, any(prof.get("bends") for prof in profiles_data), units)
     return write_list(spreadsheet, cells, bom_name)
 
 
-def decimal_text(value):
-    """``value`` with one decimal and the decimal separator of the FreeCAD language: 1442.0 or 1442,0."""
+def decimal_text(value, units=None):
+    """``value`` in mm with the decimal separator of the FreeCAD language: 1442.0 or 1442,0; in ``units`` with theirs."""
     locale = QtCore.QLocale()
     locale.setNumberOptions(QtCore.QLocale.OmitGroupSeparator)
+    if units is not None:
+        return locale.toString(value / units.mm, "f", units.decimals)
     return locale.toString(float(value), "f", 1)
 
 
@@ -561,13 +596,14 @@ def identical_bars(stocks):
     return list(plans.values())
 
 
-def write_legend(cells, row, bent):
+def write_legend(cells, row, bent, units=None):
     """Add to ``cells`` the Legend title at ``row``, then one row per mark; that of the bends when there are ``bent``
-    pieces."""
+    pieces, whose radius is in ``units``."""
     cells["A" + str(row)] = translate("MaxProFrame", "Legend")
     for offset, (mark, text) in enumerate((*LEGEND, BENDS_LEGEND) if bent else LEGEND, start=1):
         cells["A" + str(row + offset)] = "'" + mark
-        cells["B" + str(row + offset)] = translate("MaxProFrame", text)
+        text = translate("MaxProFrame", text)
+        cells["B" + str(row + offset)] = re.sub(r"\((mm|мм)\)", f"({units.length})", text) if units else text
 
 
 def make_cut_list(
@@ -576,12 +612,14 @@ def make_cut_list(
     spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
     *,
     doc: "FreeCAD.Document | None" = None,
+    user_units: bool = False,
 ) -> "FreeCAD.DocumentObject":
     """Write the cutting plan ``sorted_stocks`` ({"<material>_<family>_<size>": bars of ``best_fit_decreasing``}).
 
     Into ``spreadsheet`` (a Spreadsheet::Sheet or its Name), in the place of the list it has. Without it, or when that
     could lose something of the user (``write_list``), into a new sheet named ``cutlist_name`` in ``doc`` (by default
-    the active document). Lengths are in mm, angles in degrees. Returns the sheet written. No transaction, no recompute.
+    the active document). Lengths are in mm, or with ``user_units`` in the unit of the user, named in the titles; angles
+    in degrees. Returns the sheet written. No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
 
@@ -590,10 +628,12 @@ def make_cut_list(
     else:
         spreadsheet = resolve_object(spreadsheet, doc)
 
+    units = user_list_units() if user_units else None
+    unit = units and units.length
     cells = {"A1": translate("MaxProFrame", "Material")}
     cells["B1"] = translate("MaxProFrame", "Stock")
     cells["C1"] = translate("MaxProFrame", "CutPart ID")
-    cells["D1"] = translate("MaxProFrame", "Length")
+    cells["D1"] = titled(translate("MaxProFrame", "Length"), unit)
     cells["E1"] = translate("MaxProFrame", "CutAngle1")
     cells["F1"] = translate("MaxProFrame", "CutAngle2")
     cells["G1"] = translate("MaxProFrame", "Ends")
@@ -607,7 +647,7 @@ def make_cut_list(
         for bars, parts in identical_bars(stocks):
             stock = stocks[bars[0]]
             title = translate("MaxProFrame", "{} / used = {}, left = {}").format(
-                material, decimal_text(stock.used), decimal_text(stock.left)
+                material, decimal_text(stock.used, units), decimal_text(stock.left, units)
             )
             if len(bars) > 1:
                 title += " " + translate("MaxProFrame", "×{} bars").format(len(bars))
@@ -617,12 +657,12 @@ def make_cut_list(
                 cut_angle_1, cut_angle_2 = larger_angle_first(prof)
                 cells["B" + str(row)] = ", ".join(map(str, bars))
                 cells["C" + str(row)] = prof["ID"]
-                cells["D" + str(row)] = str(prof["length"])
+                cells["D" + str(row)] = str(prof["length"]) if units is None else length_number(row_length(prof), units)
                 cells["E" + str(row)] = "'" + localized(cut_angle_1)
                 cells["F" + str(row)] = "'" + localized(cut_angle_2)
                 cells["G" + str(row)] = "'" + prof["ends"]
                 cells["H" + str(row)] = str(quantity)
-                bends[row] = prof.get("bends", "")
+                bends[row] = bends_of(prof, units)
 
                 row += 1
 
@@ -630,20 +670,21 @@ def make_cut_list(
 
     row += 1
     cells["A" + str(row)] = translate("MaxProFrame", "Stock statistics")
-    cells["B" + str(row)] = translate("MaxProFrame", "Length Used")
-    cells["C" + str(row)] = translate("MaxProFrame", "Stock Used")
+    cells["B" + str(row)] = titled(translate("MaxProFrame", "Length Used"), unit)
+    cells["C" + str(row)] = titled(translate("MaxProFrame", "Stock Used"), unit)
     cells["D" + str(row)] = translate("MaxProFrame", "Stock Count")
     row += 1
     for stocks in sorted_stocks:
         cells["A" + str(row)] = stocks
-        cells["B" + str(row)] = f"{sum([s.used for s in sorted_stocks[stocks]])}"
-        cells["C" + str(row)] = f"{sum([s.length for s in sorted_stocks[stocks]])}"
+        used, length = (sum(getattr(s, name) for s in sorted_stocks[stocks]) for name in ("used", "length"))
+        cells["B" + str(row)] = f"{used}" if units is None else length_number(used, units)
+        cells["C" + str(row)] = f"{length}" if units is None else length_number(length, units)
         cells["D" + str(row)] = f"{len(sorted_stocks[stocks])}"
 
         row += 1
 
     write_bends(cells, CUT_LIST_BENDS, 1, bends)
-    write_legend(cells, row + 1, any(bends.values()))
+    write_legend(cells, row + 1, any(bends.values()), units)
     return write_list(spreadsheet, cells, cutlist_name)
 
 
@@ -675,6 +716,7 @@ def make_bom_from_objects(
     bom_spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
     cutlist_spreadsheet: "FreeCAD.DocumentObject | str | None" = None,
     doc: "FreeCAD.Document | None" = None,
+    user_units: bool = False,
 ) -> "tuple[FreeCAD.DocumentObject, FreeCAD.DocumentObject | None]":
     """The BOM of ``objects``, and their cut list when ``cut_list``, as the Create BOM command makes them.
 
@@ -685,7 +727,8 @@ def make_bom_from_objects(
     ``stock_length`` and ``kerf`` (mm): the bars the cut list fits pieces in, and the saw cut. ``bom_spreadsheet`` and
     ``cutlist_spreadsheet``: existing sheets (or their Names) whose list is replaced, instead of new ones.
     A sheet where that could lose something of the user is left as it is, and its list goes to a new one with a
-    warning in the Report view (``write_list``).
+    warning in the Report view (``write_list``). ``user_units``: write lengths and weights in the units of the user,
+    named in the titles, instead of mm and kg.
 
     Returns the sheets written (BOM, cut list or None). ValueError, before anything is written, for a Name in no object,
     an object a BOM cannot list, or one sheet given for both lists. No transaction, no recompute.
@@ -724,7 +767,7 @@ def make_bom_from_objects(
     if not include_links:
         links_data = []
 
-    bom = make_bom(bom_data, links_data, bom_name=name, spreadsheet=bom_spreadsheet, doc=doc)
+    bom = make_bom(bom_data, links_data, bom_name=name, spreadsheet=bom_spreadsheet, doc=doc, user_units=user_units)
     if not cut_list:
         return bom, None
 
@@ -732,9 +775,18 @@ def make_bom_from_objects(
     for p in profiles_data:
         grouped_profiles[(p["family"], p["material"], p["size_name"])].append(p)
 
+    # In mm the pieces are packed by the length written in the list.
+    length = row_length if user_units and user_list_units() else lambda p: float(p["length"])
     sorted_stocks = {}
     for k, members in grouped_profiles.items():
-        parts = [CutPart(p["label"], float(p["length"]), kerf, p) for p in members]
+        parts = [CutPart(p["label"], length(p), kerf, p) for p in members]
         sorted_stocks[f"{k[1]}_{k[0]}_{k[2]}"] = best_fit_decreasing(stock_length, parts)
 
-    return bom, make_cut_list(sorted_stocks, cutlist_name=name + "_CutList", spreadsheet=cutlist_spreadsheet, doc=doc)
+    cuts = make_cut_list(
+        sorted_stocks,
+        cutlist_name=name + "_CutList",
+        spreadsheet=cutlist_spreadsheet,
+        doc=doc,
+        user_units=user_units,
+    )
+    return bom, cuts

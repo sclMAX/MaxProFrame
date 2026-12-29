@@ -52,6 +52,7 @@ from freecad.maxproframe.expression_fields import (
     expressions_of,
     length_field,
     length_text,
+    number_field,
     restore_expressions,
     unbind,
 )
@@ -512,8 +513,7 @@ class FoldedBarTaskPanel:
             )
         )
         corner.addRow(translate("MaxProFrame", "Key diameter"), form.spin_key_diameter)
-        form.spin_k_factor = length_field(0.0, 1.0, 0.0, decimals=3)
-        form.spin_k_factor.setSuffix("")
+        form.spin_k_factor = number_field(0.0, 1.0, 0.0, decimals=3)
         form.spin_k_factor.setSingleStep(0.01)
         form.spin_k_factor.setSpecialValueText(translate("MaxProFrame", "Automatic"))
         form.spin_k_factor.setToolTip(

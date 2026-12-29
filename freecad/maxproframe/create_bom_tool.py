@@ -14,6 +14,7 @@ from freecad.maxproframe._utils import (
     is_trimmedbody,
 )
 from freecad.maxproframe.create_bom import is_bom_source, make_bom_from_objects
+from freecad.maxproframe.expression_fields import show_user_unit
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
     QT_TRANSLATE_NOOP,
@@ -29,6 +30,7 @@ from freecad.maxproframe.ui_forms import load_form
 class CreateBOMTaskPanel:
     def __init__(self):
         self.form = keep_alive_until_destroyed(load_form(os.path.join(UIPATH, "create_bom.ui")))
+        show_user_unit(self.form, ("stock_length_sb", "kerf_sb"))
         self._translate_form()
 
         param = get_param_group()
@@ -109,6 +111,7 @@ class CreateBOMTaskPanel:
                 bom_spreadsheet=bom_spreadsheet,
                 cutlist_spreadsheet=cutlist_spreadsheet,
                 doc=App.ActiveDocument,
+                user_units=True,
             )
 
             App.ActiveDocument.commitTransaction()

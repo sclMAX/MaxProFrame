@@ -32,6 +32,7 @@ from freecad.maxproframe.section_asset_guard import (
     write_section_asset,
 )
 from freecad.maxproframe.section_library import portable_asset_path, resolve_and_validate_asset_path
+from freecad.maxproframe.user_units import shown_number, stored_number
 
 # Asset paths whose "cannot be read" the Report view already showed: thumbnails retry on every render.
 _reported_unreadable = set()
@@ -618,7 +619,12 @@ class CustomProfileCard(QtWidgets.QFrame):
         self.description_edit.textChanged.connect(lambda text: self.description_edit.setVisible(bool(text.strip())))
         layout.addWidget(self.description_slot)
 
-        self.weight_edit = _DescriptionEdit(str(weight), suffix=" kg/m", has_frame=True)
+        # The card shows the weight in the unit of the table, which keeps it in kg/m.
+        units = getattr(dialog, "_units", None)
+        self._kg_m, self._weight_suffix = (units.kg_m, f" {units.linear}") if units else (1.0, " kg/m")
+        self._stored_weight = str(weight)
+        shown = self._shown_weight(self._stored_weight)
+        self.weight_edit = _DescriptionEdit(shown, suffix=self._weight_suffix, has_frame=True)
         self.weight_edit.setObjectName("card_weight")
         weight_font = QtGui.QFont(self.font())
         if weight_font.pointSizeF() > 0:
@@ -679,7 +685,7 @@ class CustomProfileCard(QtWidgets.QFrame):
     def _position_preview_controls(self, *_):
         preview = self.thumbnail_label
         self.btn_edit_properties.move(4, 4)
-        width = self.weight_edit.fontMetrics().horizontalAdvance(self.weight_edit.text() + " kg/m") + 14
+        width = self.weight_edit.fontMetrics().horizontalAdvance(self.weight_edit.text() + self._weight_suffix) + 14
         self.weight_edit.setFixedWidth(min(width, max(1, preview.width() - 8)))
         self.weight_edit.move(
             preview.width() - self.weight_edit.width() - 4, preview.height() - self.weight_edit.height() - 4
@@ -774,7 +780,25 @@ class CustomProfileCard(QtWidgets.QFrame):
             props["Description"] = text
             item.setData(QtCore.Qt.UserRole, props)
 
-    def _on_weight_changed(self, text):
+    def _shown_weight(self, text):
+        return text if self._kg_m == 1.0 else shown_number(text, self._kg_m)
+
+    def show_weight(self, text):
+        """Show the weight ``text``, in kg/m."""
+        self._stored_weight = text
+        self.weight_edit.setText(self._shown_weight(text))
+
+    def weight_text(self):
+        """The weight of the card in kg/m; as it was when it was not changed: the one shown is rounded."""
+        text = self.weight_edit.text()
+        if self._kg_m == 1.0:
+            return text
+        return (
+            self._stored_weight if text == self._shown_weight(self._stored_weight) else stored_number(text, self._kg_m)
+        )
+
+    def _on_weight_changed(self, _shown):
+        text = self.weight_text()
         if getattr(self, "_initializing", False) or getattr(self, "_updating_from_table", False):
             return
         self._last_source = "card"
@@ -919,11 +943,11 @@ class CustomProfileCardsView(QtWidgets.QWidget):
                 finally:
                     card._updating_from_table = False
         elif col == 7:
-            if card.weight_edit.text() != text:
+            if card.weight_text() != text:
                 card._last_source = "table"
                 card._updating_from_table = True
                 try:
-                    card.weight_edit.setText(text)
+                    card.show_weight(text)
                 finally:
                     card._updating_from_table = False
 
@@ -952,7 +976,7 @@ class CustomProfileCardsView(QtWidgets.QWidget):
                 item_code = self.dialog.table_sizes.item(idx, 0)
                 item_weight = self.dialog.table_sizes.item(idx, 7)
                 code_text = card.code_edit.text()
-                weight_text = card.weight_edit.text()
+                weight_text = card.weight_text()
 
                 if getattr(card, "_last_source", "table") == "card":
                     if item_code and item_code.text() != code_text:
@@ -977,7 +1001,7 @@ class CustomProfileCardsView(QtWidgets.QWidget):
                     if item_weight and item_weight.text() != weight_text:
                         card._updating_from_table = True
                         try:
-                            card.weight_edit.setText(item_weight.text())
+                            card.show_weight(item_weight.text())
                         finally:
                             card._updating_from_table = False
 
@@ -990,7 +1014,7 @@ class CustomProfileCardsView(QtWidgets.QWidget):
             card._last_source = "table"
             card._updating_from_table = True
             try:
-                card.weight_edit.setText(item_weight.text().strip())
+                card.show_weight(item_weight.text().strip())
             finally:
                 card._updating_from_table = False
 

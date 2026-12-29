@@ -180,6 +180,11 @@ sheet, so a numeric ID or length becomes a number.
 | N | Name | `Label`; grouped: labels joined by `, `; a pattern copy shows its own label | no |
 | O | Bends | Only when a listed piece is bent: `bends_text`, the [bends](#bends-column) of the piece, `localized` | yes |
 
+From the panel (`user_units=True`), with a unit schema of FreeCAD that does not show mm (`SCHEMA_UNITS`), lengths, bend
+radii and weights are written in the `ListUnits` of the user and the titles name the unit: `Length (in)`,
+`ApproxWeight (lb)`. Feet and fractions are written in decimal inches, so a column adds up. The length is that of the
+piece (`exact_length`), not the one rounded to 0.1 mm to group. The same goes for the cut list and the piece table.
+
 Grouping key (`group_profiles`): parent, family, `round(length, 1)`, material, size, both angles, ends, cutout and
 bends. Pieces bent alike take the length, angles and ends of the first of them (`bend_keys`); a piece in
 error shares its row with no other. The ID is not in the key, so pieces with different IDs can share a row.

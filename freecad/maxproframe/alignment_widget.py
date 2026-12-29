@@ -5,6 +5,7 @@ import math
 from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe.custom_profile_cards import face_silhouette_path
+from freecad.maxproframe.expression_fields import length_text, shows_mm
 from freecad.maxproframe.ff_tools import translate
 
 
@@ -153,6 +154,8 @@ class AlignmentWidget(QtWidgets.QWidget):
         """Typed X/Y offset shown next to a clipped marker (zero axes omitted), or None."""
         if not self.edge_clipped():
             return None
+        if not shows_mm():
+            return " · ".join(f"{axis} {length_text(value)}" for axis, value in zip("XY", self.offset) if value)
         locale = QtCore.QLocale()
         locale.setNumberOptions(QtCore.QLocale.OmitGroupSeparator)
 

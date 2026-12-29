@@ -43,6 +43,7 @@ from freecad.maxproframe.expression_fields import (
     expression_of,
     expressions_of,
     fit_width,
+    length_changed,
     length_field,
     length_text,
     restore_expressions,
@@ -250,17 +251,6 @@ def _piece_problem(obj):
         except ValueError as refusal:
             problem = str(refusal)
     return problem
-
-
-def _spin_changed(spin, stored):
-    """Whether ``spin`` shows another value than ``stored``, as far as its decimals tell.
-
-    A stored length finer than the field (4.7625 shown as 4.76) is kept until the field is changed.
-    """
-    # Rounded the way the field rounds it: Python's round(30.125, 2) is 30.12, the field shows 30.13.
-    # Not through the field's textFromValue: FreeCAD's expression field gives every decimal there.
-    shown = float(QtCore.QLocale.c().toString(stored, "f", spin.decimals()))
-    return abs(shown - spin.value()) > TOLERANCE
 
 
 def _element(obj, sub):
@@ -798,7 +788,7 @@ class DrillHoleTaskPanel:
             ("Diameter", form.spin_diameter),
             *((f"{prop}Pitch", getattr(form, f"spin_{row}_pitch")) for row, prop in PATTERN_ROWS),
         ):
-            if expression_of(obj, prop) is None and _spin_changed(spin, getattr(obj, prop).Value):
+            if expression_of(obj, prop) is None and length_changed(spin, getattr(obj, prop).Value, TOLERANCE):
                 setattr(obj, prop, spin.value())
         hole_at_point, pattern = self._pattern_wanted()
         if obj.HoleAtPoint != hole_at_point:
@@ -812,7 +802,7 @@ class DrillHoleTaskPanel:
         if (
             cut_type == "Distance"
             and expression_of(obj, "ExtrusionLength") is None
-            and _spin_changed(form.spin_depth, obj.ExtrusionLength.Value)
+            and length_changed(form.spin_depth, obj.ExtrusionLength.Value, TOLERANCE)
         ):
             obj.ExtrusionLength = form.spin_depth.value()
 

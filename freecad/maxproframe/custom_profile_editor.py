@@ -9,6 +9,7 @@ from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.error_messages import color_errors, tell
 from freecad.maxproframe.ff_tools import translate
+from freecad.maxproframe.user_units import shown_number, stored_number
 
 
 class CustomProfileEditor(QtWidgets.QDialog):
@@ -31,12 +32,15 @@ class CustomProfileEditor(QtWidgets.QDialog):
         props = item.data(QtCore.Qt.UserRole) or {}
         self.code = QtWidgets.QLineEdit(item.text())
         self.description = QtWidgets.QLineEdit(str(props.get("Description", "")))
-        self.weight = QtWidgets.QLineEdit(manager.table_sizes.item(row, 7).text())
+        # Written in the unit the table shows; the table keeps kg/m.
+        self._kg_m = manager._units.kg_m if manager._units else 1.0
+        self._initial_weight = manager.table_sizes.item(row, 7).text()
+        self.weight = QtWidgets.QLineEdit(self._shown_weight(self._initial_weight))
         for field, name in ((self.code, "code"), (self.description, "description"), (self.weight, "weight")):
             field.setObjectName("property_" + name)
         form.addRow(translate("MaxProFrame", "Code:"), self.code)
         form.addRow(translate("MaxProFrame", "Description:"), self.description)
-        form.addRow(translate("MaxProFrame", "Weight (kg/m):"), self.weight)
+        form.addRow(manager._in_user_unit("Weight (kg/m):"), self.weight)
         layout.addLayout(form)
         self.label_errors = QtWidgets.QLabel()
         self.label_errors.setObjectName("label_errors")
@@ -77,6 +81,18 @@ class CustomProfileEditor(QtWidgets.QDialog):
             self.manager._profile_editor = None
         self.deleteLater()
 
+    def _shown_weight(self, text):
+        return text if self._kg_m == 1.0 else shown_number(text, self._kg_m)
+
+    def weight_text(self):
+        """The weight in kg/m; as it was when it was not changed: the one shown is rounded."""
+        text = self.weight.text().strip()
+        if self._kg_m == 1.0:
+            return text
+        if text == self._shown_weight(self._initial_weight):
+            return self._initial_weight
+        return stored_number(text, self._kg_m)
+
     def _valid_target(self):
         return (
             self.index.isValid()
@@ -102,7 +118,7 @@ class CustomProfileEditor(QtWidgets.QDialog):
         if not self._geometry:
             value = self.weight.text().strip()
             try:
-                number = float(value)
+                number = float(self.weight_text())
                 if not math.isfinite(number) or number <= 0:
                     raise ValueError(value)
             except ValueError:
@@ -179,8 +195,8 @@ class CustomProfileEditor(QtWidgets.QDialog):
             self.manager._mark_dirty()
         if not self._geometry:
             weight = table.item(row, 7)
-            if weight.text() != self.weight.text().strip():
-                weight.setText(self.weight.text().strip())
+            if weight.text() != self.weight_text():
+                weight.setText(self.weight_text())
                 self.manager._mark_dirty()
         self._finish(is_rejection=False)
         super().accept()

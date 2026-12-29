@@ -421,9 +421,11 @@ populate_ids.populate_ids(sel_profiles, sel_links, doc_profiles, doc_links, numb
 populate_ids.reset_ids(profiles, links, *, doc=None) -> list[tuple[obj, str]]
 create_bom.make_bom_from_objects(objects, *, name=None, full_parent_path=False, include_links=False, group=False,
                                  cut_list=False, stock_length=6000.0, kerf=1.0, bom_spreadsheet=None,
-                                 cutlist_spreadsheet=None, doc=None) -> tuple[sheet, sheet | None]
-create_bom.make_bom(profiles_data, links_data, bom_name="BOM", spreadsheet=None, *, doc=None) -> sheet
-create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None, *, doc=None) -> sheet
+                                 cutlist_spreadsheet=None, doc=None,
+                                 user_units=False) -> tuple[sheet, sheet | None]
+create_bom.make_bom(profiles_data, links_data, bom_name="BOM", spreadsheet=None, *, doc=None, user_units=False) -> sheet
+create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None, *, doc=None,
+                         user_units=False) -> sheet
 ```
 
 - `populate_ids` writes the `PID` of the given pieces and links, as Populate IDs does. Expand groups and Parts first
@@ -442,6 +444,9 @@ create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None
   goes, cells but no record of a MaxProFrame list) is left as it is and its list goes to a new sheet, with a warning in
   the Report view. It returns both sheets as written: use them, they may not be the ones you passed. One sheet given for
   both lists is refused with `ValueError` before anything is written.
+- The lists are in mm and kg whatever unit the user chose in FreeCAD. With `user_units=True`, as Create BOM does, they
+  are in the unit of the user, named in the titles: `Length (in)`, `ApproxWeight (lb)`. `stock_length` and `kerf` are
+  always in mm.
 - `make_bom` and `make_cut_list` are the lower-level writers it uses (rows of `create_bom.traverse_assembly`, bars of
   `best_fit.best_fit_decreasing`); each returns the sheet it wrote, by the same rule.
 - With a bent piece among the rows, the BOM gets a **Bends** column (O) and the cut list too (I), after the others:
