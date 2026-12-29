@@ -1,5 +1,15 @@
 ## Changelog
 
+* v1.19.0 (2026-12-28)
+
+  This version cuts and extends profiles up to a bent piece, and corrects cuts, lists and libraries that came out wrong without a warning. **One of those corrections can put a cut of your projects in error: see Extend / Cut to a whole beam, below.**
+
+  - **Extend / Cut up to a bent piece**: click a flat face of one of its straight runs as the target, and the profile, straight or bent, ends there. Two bent pieces can close a frame with butt joints. The whole bent piece, its bends and its ends are not a target, and the panel says what to pick. If the lines or arcs of that piece, or the kind of its section, change so that the face cannot be told, the cut is in error with its last shape until you edit it and pick the face again.
+  - **End Miter warns about sections of your own drawn with splines.** Their miters may come out with a wrong length. The panel now says which profiles have one, and to draw the section with lines and arcs. The miters are created as before.
+  - **Library Manager: deleting a library of your own could delete another one.** It happened only with libraries saved by old versions, as single `.json` files, after renaming those files by hand. The file name no longer counts: only the name of the library does.
+  - **BOM and cut list: the turned sides of a mitered frame of round tube are now in one row.** A side turned about its own axis had its angle written as `@ 45.0` instead of `45.0`, in a row of its own, and could share it with a piece whose ends lean the other way. Sides that are cut the same now share a row, and the **Ends** column shows how both ends lean. A tube whose two ends are cut in different planes keeps its marks. Make your BOM, cut list and Piece Table again to see it.
+  - **Extend / Cut to a whole beam with a drill hole or a cutout where the profile meets it.** The profile went in through the opening and ended on the wall behind, inside the beam, without a warning. **This changes projects that have the case when they are recomputed**: the cut is now in error, keeping its shape until you edit it and pick the face to end on: the outer one, or the inner one if the profile does go in. Cuts to a picked face do not change.
+
 * v1.18.0 (2026-12-28)
 
   This version bends profiles along the arcs of a sketch, tells you in the panel why a piece cannot be made, and can be used from Python scripts and by AI agents. It also corrects cuts and holes that came out wrong without a warning. **Some of those corrections change projects you already have: read the first section before you update.**
