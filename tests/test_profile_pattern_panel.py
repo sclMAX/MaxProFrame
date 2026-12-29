@@ -15,6 +15,7 @@ from PySide import QtWidgets
 from test_end_miter_geometry import CENTER
 from test_extend_cut_preview import keep_auto_preview
 from test_profile_pattern import SLAT_X, PatternFixture, X, center, face_named
+from test_user_units import IMPERIAL_DECIMAL, leave, use_schema, write
 
 from freecad.maxproframe import create_profile_pattern_tool
 from freecad.maxproframe.create_profile_pattern_tool import ProfilePatternCommand
@@ -605,6 +606,27 @@ class TestPatternEdit(PatternPanelFixture):
         self.assertEqual(len(obj.Copies), 3)
 
     # S4: Update automatically.
+
+    def test_in_inches_ok_keeps_the_exact_pitch_and_a_new_one_is_read_in_inches(self):
+        use_schema(self, IMPERIAL_DECIMAL)
+        obj = self.existing()
+        obj.Pitch = 100.123456
+        self.doc.recompute()
+        self.doc.clearUndos()
+        panel = self.edit(obj)
+        self.assertEqual(panel.form.spin_pitch.lineEdit().text().replace(",", "."), "3.9419 in")
+        leave(panel.form.spin_pitch)
+        self.assertTrue(panel.accept())
+        self.close_dialog()
+        self.assertEqual((obj.Pitch.Value, self.doc.UndoNames), (100.123456, []))
+
+        panel = self.edit(obj)
+        write(panel.form.spin_pitch, "5")
+        self.events()
+        self.assertTrue(panel.accept())
+        self.close_dialog()
+        self.assertAlmostEqual(obj.Pitch.Value, 127.0, places=9)
+        self.assertEqual(self.doc.UndoNames, ["Edit Profile Pattern"])
 
     def test_update_automatically_is_checked_by_default_in_a_preview_group(self):
         panel = self.edit(self.existing())

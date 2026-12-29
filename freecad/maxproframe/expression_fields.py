@@ -3,8 +3,12 @@
 The fields are FreeCAD's ``Gui::DoubleSpinBox`` and ``Gui::IntSpinBox``: a ``QDoubleSpinBox`` and a
 ``QSpinBox`` with the expression editor once bound. The Fx editor sets the expression on the bound
 property at once, inside the transaction the panel holds open; OK keeps it, Cancel takes it back.
+
+A length field shows the unit schema of the active document, and its value is always in mm. Where the schema
+shows inches, feet, cm or m the field is FreeCAD's ``Gui::QuantitySpinBox`` (see _LengthKeeper).
 """
 
+import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
@@ -71,14 +75,144 @@ def _keep_theme_text(spin):
     keeper.sync()
 
 
+# FreeCAD's unit schemas that do not show lengths in mm, and the decimals that tell 0.01 mm apart in their unit:
+# Imperial, Imperial decimal, Centimeter, Imperial building (fractions), Imperial civil (feet), Meter decimal.
+LENGTH_DECIMALS = {2: 4, 3: 4, 4: 3, 5: 4, 7: 5, 9: 5}
+
+
+def length_quantity(value):
+    """``value`` in mm as a Quantity whose UserString tells 0.01 mm apart in the unit of the user."""
+    quantity = App.Units.Quantity(float(value), App.Units.Length)
+    shown = quantity.Format
+    shown["Precision"] = max(shown["Precision"], LENGTH_DECIMALS.get(App.Units.getSchema(), 0))
+    quantity.Format = shown
+    return quantity
+
+
+class _LengthKeeper(QtCore.QObject):
+    """Gives a ``Gui::QuantitySpinBox`` the value(), setValue(), setRange() and valueChanged of a field in mm.
+
+    PySide knows that field as a QAbstractSpinBox, without them. FreeCAD 1.1.4 also rounds its value to the text it
+    shows (1/16 in turns into 0.06 in), so the exact value is kept here: a length nobody touched stays as it was.
+    """
+
+    valueChanged = QtCore.Signal(float)
+
+    def __init__(self, spin, minimum, maximum, value):
+        super().__init__(spin)
+        self.spin = spin
+        self.exact = None
+        self.typed = None  # The last text the user wrote.
+        self.showing = False
+        spin.setLocale(QtCore.QLocale())  # The one FreeCAD 1.1.4 reads the text with.
+        spin.setProperty("unit", "mm")
+        self.setRange(minimum, maximum)
+        self.setValue(value)
+        spin.value, spin.setValue, spin.setRange = self.value, self.setValue, self.setRange
+        spin.valueChanged, spin.setSpecialValueText = self.valueChanged, self.setSpecialValueText
+        spin.lineEdit().textEdited.connect(self._text_edited)
+        spin.editingFinished.connect(self._show)
+        QtCore.QObject.connect(spin, QtCore.SIGNAL("valueChanged(double)"), self._native_changed)
+        spin.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if event.type() != QtCore.QEvent.Show:
+            return False
+        # FreeCAD writes its value again as the field is shown, over the special text.
+        watched.event(event)
+        self._show()
+        return True
+
+    def value(self):
+        return self.exact
+
+    def setValue(self, value):
+        self._take(value, show=True)
+
+    def setRange(self, minimum, maximum):
+        self.minimum, self.maximum = minimum, maximum
+        # FreeCAD refuses the key that takes the text out of its range, as the first m of "12 mm" does (12 m), so
+        # its range is wider and _take keeps the real one.
+        self.spin.setProperty("minimum", min(0.0, minimum * 1000.0))
+        self.spin.setProperty("maximum", max(0.0, maximum * 1000.0))
+        if self.exact is not None:
+            self.setValue(self.exact)
+
+    def setSpecialValueText(self, text):
+        """Show ``text`` for the minimum, as Qt's own fields do."""
+        QtGui.QAbstractSpinBox.setSpecialValueText(self.spin, text)
+        self._show()
+
+    def _take(self, value, show=False):
+        value = min(max(float(value), self.minimum), self.maximum)
+        changed = value != self.exact
+        self.exact = value
+        if show:
+            self._show()
+        # Last: the panel may set another value or close meanwhile.
+        if changed and not self.spin.signalsBlocked():
+            self.valueChanged.emit(value)
+
+    def _show(self):
+        if self.spin.isReadOnly():  # Driven by an expression: FreeCAD shows its result.
+            return
+        self.showing = True
+        try:
+            self.spin.setProperty("value", length_quantity(self.exact))
+            special = self.spin.specialValueText()
+            if special and self.exact == self.minimum:
+                self.spin.lineEdit().setText(special)
+        finally:
+            self.showing = False
+
+    def _text_edited(self, text):
+        self.typed = text
+
+    def _native_changed(self, value):
+        if self.showing:
+            return
+        text = self.spin.lineEdit().text()
+        # FreeCAD writing the exact value its own way is no change; the user writing it is.
+        if text == self.typed or text != length_quantity(self.exact).UserString:
+            # The arrows may go out of the range, or reach the value with a text of its own.
+            self._take(value, show=text != self.typed)
+
+
 def length_field(minimum, maximum, value, decimals=2):
-    """A length field in mm, from ``minimum`` to ``maximum``, showing ``value``."""
+    """A length field from ``minimum`` to ``maximum`` showing ``value``, all in mm; it shows the user's unit."""
+    if App.Units.getSchema() in LENGTH_DECIMALS:
+        spin = Gui.UiLoader().createWidget("Gui::QuantitySpinBox")
+        if spin is not None:
+            _keep_theme_text(spin)
+            _LengthKeeper(spin, minimum, maximum, value)
+            return spin
     spin = _widget("Gui::DoubleSpinBox", QtGui.QDoubleSpinBox)
     spin.setRange(minimum, maximum)
     spin.setDecimals(decimals)
     spin.setSuffix(" mm")
     spin.setValue(value)
     return spin
+
+
+def number_field(minimum, maximum, value, decimals=2):
+    """A field for a number with no unit, from ``minimum`` to ``maximum``, showing ``value``."""
+    spin = _widget("Gui::DoubleSpinBox", QtGui.QDoubleSpinBox)
+    spin.setRange(minimum, maximum)
+    spin.setDecimals(decimals)
+    spin.setValue(value)
+    return spin
+
+
+def length_changed(spin, stored, tolerance):
+    """Whether the length field ``spin`` holds another value than ``stored``, as far as it can tell.
+
+    A stored length finer than a field in mm (4.7625 shown as 4.76) is kept until the field is changed.
+    """
+    if isinstance(spin, QtGui.QDoubleSpinBox):
+        # Rounded the way the field rounds it: Python's round(30.125, 2) is 30.12, the field shows 30.13.
+        # Not through the field's textFromValue: FreeCAD's expression field gives every decimal there.
+        stored = float(QtCore.QLocale.c().toString(stored, "f", spin.decimals()))
+    return abs(stored - spin.value()) > tolerance
 
 
 def angle_field(minimum, maximum, value, decimals=2):
@@ -187,6 +321,14 @@ def fit_width(spin, longest):
     """
     spin.ensurePolished()
     metrics = spin.fontMetrics()
+    if not hasattr(spin, "textFromValue"):  # A field in the user's unit: its text, the frame and arrows, the icon.
+        text = metrics.horizontalAdvance(length_quantity(longest).UserString)
+        option = QtGui.QStyleOptionSpinBox()
+        option.initFrom(spin)
+        size = QtCore.QSize(text + 4, spin.sizeHint().height())  # Qt's own margin for the cursor.
+        size = spin.style().sizeFromContents(QtGui.QStyle.CT_SpinBox, option, size, spin)
+        spin.setFixedWidth(size.width() + spin.sizeHint().height())
+        return
     hint = spin.sizeHint()
     # The size hint fits the text of the maximum; the rest is the frame, the margins and the arrows.
     frame = hint.width() - metrics.horizontalAdvance(spin.textFromValue(spin.maximum()) + spin.suffix())
