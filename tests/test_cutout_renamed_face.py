@@ -10,6 +10,7 @@ from test_drill_hole_renamed_face import RenamedCase
 from test_profile_chain import TUBE
 
 from freecad.maxproframe import profile_factory
+from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, make_extruded_cutout
 
@@ -171,6 +172,48 @@ class TestCutoutRenamedFace(RenamedCase):
             for cutout, side in cutouts:
                 with self.subTest(prop=prop, side=tuple(side)):
                     self.assert_cut(cutout, side)
+
+    def test_an_offset_and_a_bevel_put_back_under_an_end_miter(self):
+        """As without a trim: the hole is back in its place with the piece."""
+        for back in (("OffsetA", "BevelACutX"), ("BevelACutX", "OffsetA")):
+            bar = self.straight(500)
+            line = self.doc.addObject("Part::Feature", "SideLine")
+            line.Shape = Part.makeLine(App.Vector(500, 0, 0), App.Vector(500, 400, 0))
+            (other,) = profile_factory.make_profile([(line, [])], **TUBE)
+            self.doc.recompute()
+            trim = make_end_miter_profile(bar, [other])
+            self.doc.recompute()
+            cutouts = [(self.cut_on(trim, side), side) for side in SIDES]
+            for name, value in (("OffsetA", -30), ("BevelACutX", 30), *((name, 0) for name in back)):
+                setattr(bar, name, value)
+                self.doc.recompute()
+            for cutout, side in cutouts:
+                with self.subTest(back=back, side=tuple(side)):
+                    self.assert_cut(cutout, side)
+
+    def test_an_extend_cut_and_an_end_miter_on_one_piece(self):
+        """The cutouts are not linked to another name: in error with the post moved, right once it is back."""
+        bar = self.straight(500)
+        line = self.doc.addObject("Part::Feature", "SideLine")
+        line.Shape = Part.makeLine(App.Vector(0, 0, 0), App.Vector(0, 400, 0))
+        (other,) = profile_factory.make_profile([(line, [])], **TUBE)
+        post_line = self.doc.addObject("Part::Feature", "PostLine")
+        self.move(post_line, 400)
+        (post,) = profile_factory.make_profile([(post_line, [])], **TUBE)
+        self.doc.recompute()
+        mitered = make_end_miter_profile(bar, [other])
+        self.doc.recompute()
+        trim = make_extend_cut_profile(mitered, (post, ()))
+        self.doc.recompute()
+        cutouts = [(self.cut_on(trim, side), side) for side in SIDES]
+        self.move(post_line, 600)
+        for cutout, side in cutouts:
+            with self.subTest("moved", side=tuple(side)):
+                self.assertFalse(cutout.isValid() and cutout.Sketch.isValid())
+        self.move(post_line, 400)
+        for cutout, side in cutouts:
+            with self.subTest("back", side=tuple(side)):
+                self.assert_cut(cutout, side)
 
     def test_a_bevel_and_a_trim_that_change(self):
         for prop in ("BevelACutY", "BevelBCutY", "BevelACutX", "BevelBCutX"):

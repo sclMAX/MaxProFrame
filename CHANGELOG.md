@@ -2,7 +2,7 @@
 
 * Unreleased
 
-  - **Cutouts on a trimmed profile no longer go in error when you move the beam it ends on.** It happened when the cut went from shortening the profile to lengthening it, or the reverse, and went away on putting the beam back. The cutout now stays on its face, in the same place. If its sketch is dimensioned from the end that moved, it is still in error until the beam is back: FreeCAD does not move the sketch with that end.
+  - **Cutouts on a profile with an Extend / Cut no longer go in error when you move the beam it ends on.** It happened when the cut went from shortening the profile to lengthening it, or the reverse, and went away on putting the beam back. The cutout now stays on its face, in the same place. If its sketch is dimensioned from the end that moved, it is still in error until the beam is back, and the message says so: FreeCAD does not move the sketch with that end. **A cutout that was already repaired by hand can show this error too**: its hole was at the old distance; take the dimension again from the end that stays. Profiles that also have an End Miter work as before.
   - **BOM, cut list, Piece Table and Populate IDs warn when the target of a cut is in error.** FreeCAD does not recompute an End Miter, Extend / Cut or Notch while the piece it is cut against is in error, so its length could be an old one and nothing said so. The Report view now names the cut piece and its target, and the piece gets an ID and a row of its own until you correct the target and make the lists again.
 
 * v1.19.0 (2026-12-28)
