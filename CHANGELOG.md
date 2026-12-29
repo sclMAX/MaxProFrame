@@ -1,6 +1,8 @@
 ## Changelog
 
-* Unreleased
+* v1.19.0 (2026-12-28)
+
+  This version cuts and extends profiles up to a bent piece, and corrects cuts, lists and libraries that came out wrong without a warning. **One of those corrections can put a cut of your projects in error: see Extend / Cut to a whole beam, below.**
 
   - **Extend / Cut up to a bent piece**: click a flat face of one of its straight runs as the target, and the profile, straight or bent, ends there. Two bent pieces can close a frame with butt joints. The whole bent piece, its bends and its ends are not a target, and the panel says what to pick. If the lines or arcs of that piece, or the kind of its section, change so that the face cannot be told, the cut is in error with its last shape until you edit it and pick the face again.
   - **End Miter warns about sections of your own drawn with splines.** Their miters may come out with a wrong length. The panel now says which profiles have one, and to draw the section with lines and arcs. The miters are created as before.

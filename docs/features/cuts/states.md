@@ -200,7 +200,8 @@ The names a recompute links are in no Undo step. So after an Undo or Redo the fa
 (`_link_untouched`), and is read again from the link only when that step set the link. Known limit: a change of the
 section and then another face picked, both undone, both redone without a recompute between them, and the pick undone
 again. The link brought back then has the name the face had before the change of the section, and the cut may end on the
-other side of the leg, without an error. Tests: `tests/test_extend_cut_to_bent_run.py`.
+other side of the leg, without an error. So may it when the line of a leg is moved in the sketch to run towards the other
+side, instead of drawn again: it is still the same line. Tests: `tests/test_extend_cut_to_bent_run.py`.
 
 ## Findings
 
