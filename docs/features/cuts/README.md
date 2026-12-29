@@ -115,7 +115,7 @@ What a bent piece is belongs to [profiles](../profiles/README.md). A cut takes o
 | Joint | Piece being cut | Target or partner |
 |---|---|---|
 | End Miter | straight, or bent over several path edges | straight, or bent over several path edges |
-| Extend / Cut | straight, or bent over several path edges | straight only |
+| Extend / Cut | straight, or bent over several path edges | straight, or a flat face of a straight run of one bent over several path edges (`trimmed_profile.py:target_problem`) |
 | Notch | straight only | straight only |
 
 Even where bent pieces are taken, these are refused: a piece over a single arc, a Link to a bent piece, one with a hole

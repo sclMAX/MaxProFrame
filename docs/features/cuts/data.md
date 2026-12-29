@@ -81,7 +81,8 @@ erDiagram
   open (`TrimmedProfile.onDocumentRestored` → `take_target_face`) and after Undo / Redo
   (`TrimPlacementObserver.slotUndoDocument` → `remember_target_faces`). A trim without recorded moves counts as moved
   (`_moved_since_recompute`). The point and normal are stored in the frame of the path of the profile that the target is
-  built on (`_face_snapshot`, `_target_frame`), so they survive a resize of the sketch. See
+  built on (`_face_snapshot`, `_target_frame`), so they survive a resize of the sketch. Of a bent target other things
+  are remembered, only when the face is linked. See
   [states](states.md#extend-cut-target-face).
 - Two more module dictionaries only save work: `trimmed_profile.py:_NOTCH_KEPT_START` (whether the piece a Notch kept
   reaches the start of its path, read by `TrimmedProfile.kept_start`) and `miter_geometry.py:SECTIONS` (the section

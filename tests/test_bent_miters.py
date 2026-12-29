@@ -13,7 +13,7 @@ import Sketcher
 from miter_helpers import keep_auto_preview
 from test_bent_bevels import COMBINED, FLAT, OFF, SHARP, TILTS, BevelCase
 from test_bent_cut_list import PIPE, SPACE, mirrored, superpose
-from test_profile_chain import ANGLE, BEND, FRAME, REFUSED, TEARDROP, TUBE, line
+from test_profile_chain import ANGLE, BEND, FRAME, PICK, REFUSED, TEARDROP, TUBE, line
 
 from freecad.maxproframe import profile_factory
 from freecad.maxproframe.create_end_miter_tool import EndMiterTaskPanel, make_end_miter_profile
@@ -247,14 +247,14 @@ class TestOnlyItsEnd(MiterCase):
     def test_notch_and_a_bent_target_refuse_a_mitered_bent_piece(self):
         bent = self.bent(FLAT)
         miter, post = self.miter(bent, self.posts(bent)[0]), self.bar(Z * 0, Z * 300)
-        for call, pairs in (
-            (make_notch_profile, ((miter, post), (post, miter))),
-            (lambda a, b: make_extend_cut_profile(a, (b, ())), ((post, miter),)),
+        for call, pairs, refusal in (
+            (make_notch_profile, ((miter, post), (post, miter)), REFUSED),
+            (lambda a, b: make_extend_cut_profile(a, (b, ())), ((post, miter),), PICK),
         ):
             for pair in pairs:
                 with self.assertRaises(ValueError) as caught:
                     call(*pair)
-                self.assertEqual(str(caught.exception), f"{bent.Label} {REFUSED}")
+                self.assertEqual(str(caught.exception), f"{bent.Label} {refusal}")
 
 
 class TestLengthAndLists(MiterCase):

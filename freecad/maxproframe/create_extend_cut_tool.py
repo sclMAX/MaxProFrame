@@ -42,7 +42,7 @@ from freecad.maxproframe.folded_bar import bar_chain, release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar, whole_bar_target_message
 from freecad.maxproframe.folded_chain import base_profile
 from freecad.maxproframe.miter_geometry import TOLERANCE
-from freecad.maxproframe.profile_chain import bent_problem, is_chain, miter_problem, refuse_bent
+from freecad.maxproframe.profile_chain import bent_problem, is_chain, miter_problem
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import (
@@ -61,6 +61,7 @@ from freecad.maxproframe.trimmed_profile import (
     is_flat_face,
     leave_ends_whole,
     saved_end,
+    target_problem,
 )
 from freecad.maxproframe.ui_forms import load_form
 
@@ -169,9 +170,10 @@ def make_target_joint(
     default the active document); the target Name is looked up in the document of the body. ``target`` is (object or
     its Name, face names): one face ("Face3", ("Face3",), or a path such as "Box.Face3" into a Part or link), or none
     (()) for a whole profile. ``joint``: one of JOINTS. ValueError, before anything is made, for a Name in no object,
-    a body that is no profile, a bent target, a bent body an Extend Cut cannot take (one over a single arc, or with holes
-    or cutouts) or of another joint, a sub-element that is no face of the target or an unknown joint
-    (the message names the valid ones). An Extend Cut of a bent body keeps the end nearest the target (KeepEnd).
+    a body that is no profile, a bent target but for a flat face of a straight run in an Extend Cut, a bent body an
+    Extend Cut cannot take (one over a single arc, or with holes or cutouts) or of another joint, a sub-element that is
+    no face of the target or an unknown joint (the message names the valid ones). An Extend Cut of a bent body keeps the
+    end nearest the target (KeepEnd).
     No transaction, no recompute.
     """
     body = resolve_object(body, doc)
@@ -180,8 +182,11 @@ def make_target_joint(
         raise ValueError(problem)
     target_obj, faces = target
     target_obj = resolve_object(target_obj, body.Document)
-    refuse_bent(target_obj)
     faces = [faces] if isinstance(faces, str) else list(faces)
+    extends = joint == "Extend Cut"
+    problem = target_problem(target_obj, (*faces, "")[0], body) if extends else bent_problem(target_obj)
+    if problem is not None:
+        raise ValueError(problem)
     target = (target_obj, [check_subelement(target_obj, face, "Face") for face in faces])
     check_choice(joint, JOINTS, "joint")
     obj = body.Document.addObject("Part::FeaturePython", f"{body.Name}_Tr")
@@ -224,7 +229,8 @@ def _already_cut(body, target, joint):
     """Whether the trim chain of ``body`` already has a ``joint`` trim against ``target`` (object, face names).
 
     A target is the same whatever face of it was picked, whole or as a trim built on it: the profile end
-    it cuts is the same. Both ends of a bent piece may be cut against one target.
+    it cuts is the same. Both ends of a bent piece may be cut against one target, and those of any piece against a bent
+    one: each leg of a U.
     """
     obj, cuts = target[0], 0
     for link in _trim_chain(body):
@@ -233,7 +239,7 @@ def _already_cut(body, target, joint):
         for boundary, _subs in getattr(link, "TrimmingBoundary", None) or ():
             if boundary is not None and _related(boundary, obj):
                 cuts += 1
-    return cuts > (1 if is_chain(_base_profile(body)) else 0)
+    return cuts > (1 if is_chain(_base_profile(body)) or is_chain(_base_profile(obj)) else 0)
 
 
 def _kept_ends(cuts):
@@ -602,7 +608,7 @@ class ExtendCutTaskPanel:
             if not is_flat_face(face):
                 return (), translate("MaxProFrame", "{}: {} is not a planar face").format(obj.Label, faces[0])
             return tuple(faces[:1]), None
-        return (), trimmed_body_problem(None, obj)
+        return (), piece_problem(None, obj)
 
     def _picks(self, obj, subs, point, target):
         """[(object, sub-element names, problem or None)] the pick of ``subs`` of ``obj`` at ``point`` stands for.
@@ -643,7 +649,8 @@ class ExtendCutTaskPanel:
     def _set_target(self, obj, subs):
         """Make ``obj``, with the faces _target_faces keeps, the target; return the problems."""
         faces, problem = self._target_faces(obj, subs)
-        problem = problem or bent_problem(obj)
+        extends = self.joint == "Extend Cut"
+        problem = problem or (target_problem(obj, (*faces, "")[0]) if extends else bent_problem(obj))
         if problem is not None:
             return [problem]
         if any(_related(obj, profile) for profile in self.profiles):

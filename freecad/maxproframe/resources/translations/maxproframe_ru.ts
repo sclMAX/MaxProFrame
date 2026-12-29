@@ -1798,6 +1798,14 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Удлинение / Обрезка: целевая плоскость параллельна оси профиля.</translation>
     </message>
     <message>
+        <source>{} is a bent piece: pick a flat face of one of its straight runs, not the whole piece, a bend or an end.</source>
+        <translation>{} — гнутая деталь: выберите плоскую грань одного из её прямых участков, а не всю деталь, изгиб или торец.</translation>
+    </message>
+    <message>
+        <source>{}: the face this cut ends on cannot be told since the piece changed: edit the cut and pick the face again.</source>
+        <translation>{}: деталь изменилась, и грань, на которой заканчивается эта обрезка, определить нельзя: откройте обрезку и выберите грань снова.</translation>
+    </message>
+    <message>
         <source>{}: its path was bent and now is straight, or the other way round: edit this cut, check the side it keeps and press OK, or change it with Flip side</source>
         <translation>{}: траектория была изогнутой, а теперь прямая, или наоборот: откройте эту обрезку, проверьте оставляемую сторону и нажмите OK или измените её кнопкой «Обратная сторона»</translation>
     </message>

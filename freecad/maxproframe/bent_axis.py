@@ -268,6 +268,28 @@ def bent_axis(profile):
     return BentAxis(stretches, section, closed)
 
 
+def path_marks(profile):
+    """What tells the path of the bent ``profile`` is still the same edges in the same order (same_path): its object,
+    whether the profile is attached, and of each edge (name, place). The name is that of its line in the sketch, which
+    stays when others come or go; "" without one, as of a wire, or while the sketch is copied. The place is in the object.
+    """
+    source, subs = profile.Target
+    shape, home, marks = Part.getShape(source), source.Placement.inverse(), []
+    for sub in subs:
+        name = shape.getElementMappedName(sub).split(";")[0]
+        points = [home.multVec(vertex.Point) for vertex in source.getSubObject(sub).Vertexes]
+        place = [round(value, 3) for point in points for value in point]
+        marks.append(("" if name.startswith("Edge") else name, place))
+    return (source.Name, profile.MapMode == "Deactivated", len(marks)), marks
+
+
+def same_path(a, b):
+    """Whether two path_marks are of one path: its edges told by name, or by place when one of the two has none."""
+    return a[0] == b[0] and all(
+        name == other if name and other else place == there for (name, place), (other, there) in zip(a[1], b[1])
+    )
+
+
 def bent_path(piece, error=ValueError):
     """The BentAxis of the bent profile ``piece`` is made from; None when it is straight.
 
