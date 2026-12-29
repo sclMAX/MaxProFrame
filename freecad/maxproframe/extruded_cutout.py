@@ -223,9 +223,11 @@ def cut_face(fp):
 
 
 def may_lengthen(piece):
-    """Whether ``piece`` has a trim that shortens its profile or lengthens it: FreeCAD gives its faces other names as it
-    goes from one to the other. On any other piece it finds a lost face again by itself."""
-    return any(is_trimmedbody(part) and part.TrimmedProfileType != "Notch" for part in piece_stack(piece))
+    """Whether ``piece`` has an Extend Cut, and no End Miter: FreeCAD gives its faces other names as the cut goes from
+    shortening the profile to lengthening it, or back. On any other piece it finds a lost face again once the piece is as it
+    was, and a name written here would be that of another side then."""
+    joints = {part.TrimmedProfileType for part in piece_stack(piece) if is_trimmedbody(part)}
+    return "Extend Cut" in joints and "End Miter" not in joints
 
 
 def follow_face(fp):

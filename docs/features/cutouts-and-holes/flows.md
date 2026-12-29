@@ -203,7 +203,7 @@ sequenceDiagram
   face is square to the profile axis, the pattern has no direction.`. The comments in `execute` say this is on
   purpose: "too many cutouts fail the recompute, as a drill hole does". All that a bent piece refuses is raised there too:
   the messages are in [errors](../../operations/errors.md).
-- Also raised there, on a straight piece with an End Miter or an Extend / Cut: `Cutout / Hole: a dimension of <sketch> is
+- Also raised there, on a straight piece with an Extend / Cut and no End Miter: `Cutout / Hole: a dimension of <sketch> is
   taken from an edge of the piece that moved without it. …`, when FreeCAD lost that edge (`measured_from_moved_edge`). FreeCAD leaves the sketch at the old distance.
 - After the `try`, a cutout that takes nothing off a bent piece raises `Cutout / Hole: the sketch cuts nothing of …`:
   "never an uncut piece that looks right" (`ExtrudedCutout._cut`). On a straight piece it is a warning.
