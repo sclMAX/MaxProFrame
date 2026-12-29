@@ -155,7 +155,7 @@ original values and types, and removes the `Draft` group again if it did not exi
 |---|---|---|---|
 | User profile libraries | `<FreeCAD user data>/MaxProFrame/profiles` (`FreeCAD.getUserAppDataDir()`); outside FreeCAD `$XDG_DATA_HOME` or `~/.local/share` + `FreeCAD/MaxProFrame/profiles` | Personal libraries | `library_manager.py:get_default_user_profiles_dir` |
 | Folder library registry | `<user profiles dir>/.registry/folders.json` | Registered folder libraries | `library_manager.py:LibraryManager.__init__` |
-| System libraries | `freecad/maxproframe/resources/profiles/*.json` (read-only) | Metal, Wood, Aluminium Extrusion | `library_manager.py:get_default_stock_profiles_dir` |
+| System libraries | `freecad/maxproframe/resources/profiles/*.json` (read-only) | Metal, Metal US, Wood, Aluminium Extrusion | `library_manager.py:get_default_stock_profiles_dir` |
 | TechDraw PDF export folder | Chosen in a dialog; `FreeCAD.getUserAppDataDir()` for an unsaved document | Where **Export TechDraw** writes PDFs | `utilities.py:ExportTechDrawCommand.Activated` |
 | Checked copies of imported files | `mpf-section-asset-*`, `mpf-dxf-*`, and `ff_recalc_inspect_*` and `ff_thumb_inspect_*` for weights and thumbnails, in the system temporary directory, removed after use | What FreeCAD opens instead of a library section or a DXF file | `section_asset_guard.py:repacked_section_asset`, `dxf_section_import.py:import_dxf_section` |
 

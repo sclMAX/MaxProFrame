@@ -26,7 +26,7 @@ lives and who may write it ([states](states.md) has their lifecycles).
 
 | Kind (list tag) | Catalog file | Writable | Discovered by |
 |---|---|---|---|
-| Stock (`[System]`) | `freecad/maxproframe/resources/profiles/<file>.json` (`metal.json`, `wood.json`, `aluminium_extrusion.json`) | No | `LibraryManager.list_libraries`, `stock_dir` = `get_default_stock_profiles_dir()` |
+| Stock (`[System]`) | `freecad/maxproframe/resources/profiles/<file>.json` (`metal.json`, `metal_us.json`, `wood.json`, `aluminium_extrusion.json`) | No | `LibraryManager.list_libraries`, `stock_dir` = `get_default_stock_profiles_dir()` |
 | Legacy user (`[User]`) | `<user_dir>/<slug>.json` | Yes, `save_user_library` | `list_libraries`, top-level `*.json` of `user_dir` |
 | Folder (`[Folder]`) | `<folder>/library.json` plus `<folder>/sections/*.FCStd` | Yes, `save_folder_library` | `list_libraries`, folders listed in the registry |
 
@@ -119,7 +119,7 @@ Writes go to a `mkstemp` file in the same directory, `fsync`, then `os.replace`.
 
 ### Catalog — `_metadata`
 
-Stock catalogs have no `_metadata`; their name, material and density are derived
+Stock catalogs have no `_metadata`, but for `metal_us.json` (its name would be "Metal Us"); their name, material and density are derived
 (`LibraryManager._extract_library_metadata`): name from the file name
 (`metal.json` → "Metal"), material from `STANDARD_DENSITIES` or from the name
 (`alumin` → Aluminium 2.70, `wood`/`mader` → Wood (Soft) 0.55, otherwise Steel 7.85).
