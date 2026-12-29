@@ -6,8 +6,10 @@ and Drill Hole messages: up to two decimals, no trailing zeros, with the separat
 
 import unittest
 
+import FreeCAD as App
 from miter_helpers import use_language
 from PySide import QtWidgets
+from test_user_units import BUILDING, CENTIMETER, IMPERIAL_DECIMAL, use_schema
 
 from freecad.maxproframe.expression_fields import length_text
 
@@ -42,6 +44,21 @@ class TestLengthText(unittest.TestCase):
         use_language(self, "English", "en_US")
 
         self.assertTexts(".")
+
+    def test_it_writes_the_unit_of_the_user_without_trailing_zeros(self):
+        use_language(self, "English", "en_US")
+        self.doc = App.newDocument("LengthTextTest")
+        self.addCleanup(App.closeDocument, self.doc.Name)
+        for schema, value, text in (
+            (IMPERIAL_DECIMAL, 63.5, "2.5 in"),
+            (IMPERIAL_DECIMAL, 254.0, "10 in"),
+            (IMPERIAL_DECIMAL, 0.0, "0 in"),
+            (CENTIMETER, 12.5, "1.25 cm"),
+            (BUILDING, 38.1, '1" + 1/2"'),
+        ):
+            with self.subTest(schema=schema, value=value):
+                use_schema(self, schema)
+                self.assertEqual(text, length_text(value).replace(",", "."))
 
 
 if __name__ == "__main__":

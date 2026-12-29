@@ -8,6 +8,8 @@ A length field shows the unit schema of the active document, and its value is al
 shows inches, feet, cm or m the field is FreeCAD's ``Gui::QuantitySpinBox`` (see _LengthKeeper).
 """
 
+import re
+
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
@@ -78,6 +80,11 @@ def _keep_theme_text(spin):
 # FreeCAD's unit schemas that do not show lengths in mm, and the decimals that tell 0.01 mm apart in their unit:
 # Imperial, Imperial decimal, Centimeter, Imperial building (fractions), Imperial civil (feet), Meter decimal.
 LENGTH_DECIMALS = {2: 4, 3: 4, 4: 3, 5: 4, 7: 5, 9: 5}
+
+
+def shows_mm():
+    """Whether the unit schema of the user shows lengths in mm."""
+    return App.Units.getSchema() not in LENGTH_DECIMALS
 
 
 def length_quantity(value):
@@ -180,7 +187,7 @@ class _LengthKeeper(QtCore.QObject):
 
 def length_field(minimum, maximum, value, decimals=2):
     """A length field from ``minimum`` to ``maximum`` showing ``value``, all in mm; it shows the user's unit."""
-    if App.Units.getSchema() in LENGTH_DECIMALS:
+    if not shows_mm():
         spin = Gui.UiLoader().createWidget("Gui::QuantitySpinBox")
         if spin is not None:
             _keep_theme_text(spin)
@@ -192,6 +199,24 @@ def length_field(minimum, maximum, value, decimals=2):
     spin.setSuffix(" mm")
     spin.setValue(value)
     return spin
+
+
+def show_user_unit(form, names):
+    """Put a length_field in the place of each spin box of the .ui ``form`` in ``names``; in mm they stay."""
+    if shows_mm():
+        return
+    for name in names:
+        old = getattr(form, name)
+        spin = length_field(old.minimum(), old.maximum(), old.value())
+        spin.setToolTip(old.toolTip())
+        spin.setSizePolicy(old.sizePolicy())
+        spin.setEnabled(old.isEnabled())
+        old.parentWidget().layout().replaceWidget(old, spin)
+        old.setObjectName("")
+        old.hide()
+        old.deleteLater()
+        spin.setObjectName(name)
+        setattr(form, name, spin)
 
 
 def number_field(minimum, maximum, value, decimals=2):
@@ -337,11 +362,16 @@ def fit_width(spin, longest):
 
 
 def length_text(value):
-    """``value`` in mm as a pattern shows it: up to two decimals, no trailing zeros (12.5 mm).
+    """``value`` in mm as a pattern shows it, in the unit of the user: up to two decimals of a mm, no trailing
+    zeros (12.5 mm).
 
     The decimal separator is the current locale's, as the number fields show it (12,5 mm in Spanish); no group
     separator.
     """
+    if not shows_mm():
+        # 2.5000 in is 2.5 in and 2.0000 in is 2 in; the fractions of 1' 6" have no decimals.
+        text = length_quantity(value).UserString
+        return re.sub(r"([.,]\d*?)0+(?=\D*$)", lambda found: found.group(1).rstrip(".,"), text)
     locale = QtCore.QLocale()
     locale.setNumberOptions(QtCore.QLocale.OmitGroupSeparator)
     text = locale.toString(float(value), "f", 2)
