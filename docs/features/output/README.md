@@ -17,7 +17,7 @@ sources:
   - freecad/maxproframe/init_gui.py
   - freecad/maxproframe/resources/ui/populate_ids.ui
   - freecad/maxproframe/resources/ui/create_bom.ui
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 
@@ -138,6 +138,8 @@ All commands except Export walk the selection or the view sources with the same 
   (`populate_ids.py:originals`).
 - A piece in error is still a piece: it is named in the Report view with its reason (`populate_ids.py:bent_shape`,
   `warn_if_in_error`) and listed with the values of its last valid recompute, or 0.
+  A cut whose target is in error counts as one, though FreeCAD reports it as valid: "what it is trimmed to, X, is in
+  error (…)" (`_unseen_error`).
 
 ## Depends on / used by
 

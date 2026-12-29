@@ -26,7 +26,7 @@ sources:
   - freecad/maxproframe/section_asset_guard.py
   - freecad/maxproframe/file_limits.py
   - freecad/maxproframe/resources/**
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 
@@ -164,5 +164,5 @@ Each capability has its own document: [profiles](../features/profiles/README.md)
 - `package.xml` declares Sketcher, Part, PartDesign and TechDraw only; the code also uses Spreadsheet
   (`create_bom.py`), Draft (`extrusions.py`: `DraftGeomUtils`) and Import (`dxf_section_import.py`). Should they be
   declared? (owner: sclMAX)
-- macOS: the README says "Expected to work, not tested automatically yet"; is it a supported platform?
+- macOS: the README says "macOS should work, but is not tested"; is it a supported platform?
   (owner: sclMAX)

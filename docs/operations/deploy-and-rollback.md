@@ -19,7 +19,7 @@ status: current
 # Deploy and rollback
 
 A deploy is a new commit on the `release` branch, published by hand; the Addon Manager offers it to users as an update
-(`README.md` "Updating"). No workflow releases anything ([CI policy S6](../ci.md#policy-summary)). How the pieces fit
+([update](../installation.md#update)). No workflow releases anything ([CI policy S6](../ci.md#policy-summary)). How the pieces fit
 is in [deployment](../architecture/deployment.md); the exact commands of the release tool and its refusals are in
 [development.md: Releasing](../development.md#releasing).
 
@@ -84,7 +84,7 @@ tags that tip. The branch was never merged: the fix and the changelog entry went
 - `git log --stat -1 release` lists only `package.xml`, `README.md`, `CHANGELOG.md`, `LICENSE*` and `freecad/…`
   (`build_release_branch.py:is_release_path`).
 - `git log --oneline -2 origin/release` shows the previous release commit as the parent: users get a fast-forward.
-- In FreeCAD, **Tools → Addon Manager** shows the update for MaxProFrame (README "Updating"); after it and a restart,
+- In FreeCAD, **Tools → Addon Manager** shows the update for MaxProFrame ([update](../installation.md#update)); after it and a restart,
   `freecad.maxproframe.__version__` is the new version.
 - Post-release smoke test on an installed copy: TBD (owner: sclMAX).
 

@@ -8,7 +8,7 @@ sources:
   - ci/**
   - tools/**
   - .github/workflows/**
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 
@@ -66,6 +66,7 @@ These guides predate the architecture docs and stay where they are; the document
 
 | Guide | Topic |
 |---|---|
+| [installation.md](installation.md) | Installing, updating, and coming from FrameForge. |
 | [tutorial.md](tutorial.md) | A complete frame, step by step. |
 | [commands.md](commands.md) | The Create Profiles task panel: library, placement, per-edge settings. |
 | [scripting.md](scripting.md) | Scripting without the GUI: the factories, `describe()`, a worked example under `freecadcmd`, the MaxFCAgent adapter. |

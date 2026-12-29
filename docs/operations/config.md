@@ -18,7 +18,7 @@ sources:
   - tools/*.py
   - .github/workflows/**
   - tests/test_agent_tools.py
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 
@@ -188,7 +188,7 @@ Test and CI scripts only:
 | `GH_TOKEN` | `weekly-bump.yml` job `open-pr` (`github.token`) | Lists and opens the bump pull request | `gh` |
 | `GITHUB_STEP_SUMMARY` | GitHub Actions | Crash summary output | `ci/crash_diagnosis.py` |
 | `MPF_README_CAPTURE_ROOT`, `MPF_README_CAPTURE_OUT` | `tools/capture_readme_dialogs.py` | README screenshot capture, offscreen | same |
-| `MPF_README_SCENES_ROOT`, `MPF_README_SCENES_OUT`, `DISPLAY` | `tools/capture_readme_scenes.py`; `DISPLAY` by the desktop | README 3D and drawing screenshots (needs a display) | same |
+| `MPF_README_SCENES_ROOT`, `MPF_README_SCENES_OUT`, `MPF_README_SCENES_ONLY`, `MPF_README_SCENES_ARMCHAIR`, `DISPLAY` | `tools/capture_readme_scenes.py` (`ONLY` from `--only`, `ARMCHAIR` from `--armchair`); `DISPLAY` by the desktop | README 3D and drawing screenshots (needs a display): the scenes to capture, and a copy of the armchair document of `hero.png` | same |
 | `MPF_DEMO_ROOT`, `MPF_DEMO_FRAMES`, `DISPLAY` | `tools/record_demo_video.py` | Demo video recording (needs a display) | same |
 
 The token GitHub gives the job (`GITHUB_TOKEN`, `GH_TOKEN`) is the only secret, and only in the weekly bump

@@ -14,7 +14,7 @@ sources:
   - freecad/maxproframe/create_extend_cut_tool.py
   - freecad/maxproframe/create_end_miter_tool.py
   - freecad/maxproframe/create_drill_hole_tool.py
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 

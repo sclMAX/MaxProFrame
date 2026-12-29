@@ -20,7 +20,7 @@ sources:
   - freecad/maxproframe/help_viewer.py
   - freecad/maxproframe/resources/help/library-manager*.md
   - freecad/maxproframe/resources/profiles/*.json
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 

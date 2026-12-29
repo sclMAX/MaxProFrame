@@ -22,7 +22,7 @@ sources:
   - odd/tasks/folder-libraries-zip.md
   - odd/tasks/addons-220-review.md
   - odd/tasks/library-security.md
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 
@@ -198,7 +198,7 @@ Security-relevant gaps found while checking the code at `0e7f30c`, and their sta
    `get_or_import_section_sketch` wrote the canonical library root to `FF_Provenance` of every imported section
    sketch.
 
-Checked again at `8c47f7fd`: the four fixes above are in the code. New, open:
+Checked again at `dc999722`: the four fixes above are in the code. New, open:
 
 5. **A shared library can win over the stock catalog in scripts and agents** (B2/S): `make_profile` without a
    `material` takes folder libraries first. The profile records the library in `Material`. > Inferred: not

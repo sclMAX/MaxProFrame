@@ -11,7 +11,7 @@ sources:
   - freecad/maxproframe/miter_joints.py
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/recompute_gate.py
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 
@@ -153,10 +153,8 @@ Which end an Extend / Cut takes is in [states](states.md#which-end-of-a-bent-pie
 
 ## Findings
 
-- The tutorial gives the Notch shortcut as `M, C` (`docs/tutorial.md`, "Via Notch Command", step 1). The code
-  registers `M, N` (`create_notch_tool.py:NotchCommand.GetResources`).
-- The same tutorial says that choosing another target, also when editing, puts every profile back to **Auto** ("Via
-  Extend / Cut Command"). That holds for straight pieces; an edited trim of a bent piece keeps its end
+- The tutorial (`docs/tutorial.md`, "Via Extend / Cut Command") says that choosing another target, also when editing,
+  puts every profile back to **Auto**. That holds for straight pieces; an edited trim of a bent piece keeps its end
   (`create_extend_cut_tool.py:ExtendCutTaskPanel._keep_end`, `_held`), as its "Bent pieces" section says.
 
 ## Open questions

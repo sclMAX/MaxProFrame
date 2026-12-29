@@ -25,7 +25,7 @@ sources:
   - freecad/maxproframe/create_profile_pattern_tool.py
   - freecad/maxproframe/create_profiles_tool.py
   - freecad/maxproframe/library_manager_dialog.py
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 
@@ -110,7 +110,7 @@ flowchart TB
 | PieceFollower | Marks a document when something may change which piece is the newest. It runs `follow(doc)` once in that document's next recompute, and only when the document `concerns` the follower: before the recompute starts (`slotBeforeRecomputeDocument`, with the GUI and on FreeCAD 26.3). On FreeCAD 1.1.4 under `freecadcmd` that slot never fires, so it follows at the first `slotRecomputedObject` of the document recompute instead, then recomputes once, at `slotRecomputedDocument`, the followers that recompute left touched and the objects using them. A per-recompute mark (`_followed`) keeps it to once per recompute and clears itself when a recompute ends without `slotRecomputedDocument`. | `observers.py:PieceFollower`, `PIECE_LINKS`, `is_piece_on_another`, `_recompute_touched_followers` |
 | NewPieceObserver | Has every Folded Bar fold the newest piece of each of its tubes. Key `folded_bar.NewPieceObserver`. | `folded_bar.py:NewPieceObserver`, `ensure_observer` |
 | NewestPieceObserver | Has every pattern follow the newest piece and show it after Undo / Redo. Key `profile_pattern.NewestPieceObserver`. | `profile_pattern.py:NewestPieceObserver`, `ensure_observer` |
-| TrimPlacementObserver | Touches the trims that a moved Part concerns, reads the in-memory face memory again after Undo / Redo, and drops what is kept by object name: the sections of a profile whose shape changes (`miter_geometry.py:SECTIONS`), and everything of a deleted object or closed document. Key `trimmed_profile.TrimPlacementObserver`. | `trimmed_profile.py:TrimPlacementObserver`, `ensure_observer` |
+| TrimPlacementObserver | Touches the trims that a moved Part concerns, reads the in-memory face memory again after Undo / Redo (but for a cut to a bent target whose link that step did not set: `_link_untouched`), and drops what is kept by object name: the sections of a profile whose shape changes (`miter_geometry.py:SECTIONS`), and everything of a deleted object or closed document. Key `trimmed_profile.TrimPlacementObserver`. | `trimmed_profile.py:TrimPlacementObserver`, `remember_target_faces`, `ensure_observer` |
 | TreeSelection | Selection and document observer that draws the overlay of the Interlock selected on its own. Key `interlock_highlight.TreeSelection`, installed with `selection=True`. | `interlock_highlight.py:TreeSelection`, `ensure_tree_selection` |
 | view_restore | `restore_view(*objs)` gives each object opened without its MaxProFrame view provider the one its factory gives it (`VIEW_PROVIDERS`), shown or hidden as the file saves it. Does nothing without the GUI, or to an object that has its view provider. See [states](states.md#view-of-an-object-opened-in-the-gui). | `view_restore.py:restore_view`, `saved_visibility`, `replaced` |
 | error_messages | Shared texts and labels of the panels. See [message helpers](#message-helpers). | `error_messages.py` |

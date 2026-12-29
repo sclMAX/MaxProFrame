@@ -13,7 +13,7 @@ sources:
   - ci/targets.json
   - pyproject.toml
   - package.xml
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 
@@ -56,7 +56,7 @@ python3 tools/freecad-test.py 1.1.4 /absolute/path/to/copy.FCStd   # optionally 
 refuses to replace an unrelated module path. Your normal FreeCAD profile is not touched.
 
 Option B, your own FreeCAD. Link or clone the checkout into the FreeCAD `Mod` folder (the folder printed by
-`App.getUserAppDataDir()` plus `Mod`, as in `README.md` "Manual installation"):
+`App.getUserAppDataDir()` plus `Mod`, as in [installation](../installation.md#by-hand)):
 
 ```bash
 ln -s "$PWD" "<FreeCAD user data>/Mod/MaxProFrame"

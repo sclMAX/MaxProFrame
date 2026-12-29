@@ -10,7 +10,7 @@ sources:
   - ci/bump_weekly.py
   - .github/workflows/**
   - tools/build_release_branch.py
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 
@@ -107,7 +107,7 @@ Width and height cannot be edited, and a size the code does not draw raises `Val
 The workbench MaxProFrame was forked from. The name survives in some symbols, for example
 `freecad/maxproframe/frameforge_exceptions.py:FrameForgeException` and the command
 `MaxProFrame_RecomputeFrameForgeObjects`. Documents made with FrameForge open, but their profiles do not recompute
-in MaxProFrame (`README.md`, "Coming from FrameForge").
+in MaxProFrame ([installation](installation.md#coming-from-frameforge)).
 
 ### Neutral axis (bent piece)
 
@@ -239,7 +239,8 @@ extended up to that plane (`MiterExtend`). Created as `<Name>_Mt`. Code:
 ### Ends symbol
 
 A mark in the BOM and the piece table that shows how both ends of a piece sit: `\_/` (trapezoid), `/_/`
-(parallelogram) or `|_/` (one end square). A piece whose end is not one flat cut gets none. Code:
+(parallelogram) or `|_/` (one end square). A piece whose end is not one flat cut gets none, nor does a
+straight round one whose ends are cut in different planes. Code:
 `freecad/maxproframe/cut_ends.py:TRAPEZOID`, `PARALLELOGRAM`, `ONE_SQUARE`, `cut_ends`. See
 [cuts data](features/cuts/data.md#cut-angles).
 
@@ -312,10 +313,11 @@ A point where three or more End Miter members meet. It is not mitered, and the p
 ### Target, TrimmingBoundary
 
 What a trim cuts against: a planar face or a whole profile for Extend / Cut, a profile for Notch, one or more
-partner profiles for End Miter. Only End Miter takes a bent one. It is stored in `TrimmingBoundary`
+partner profiles for End Miter. End Miter takes a bent one, and Extend / Cut a flat
+face of one of its straight runs; Notch takes none. It is stored in `TrimmingBoundary`
 (`App::PropertyLinkSubList`). The piece being cut is `TrimmedBody`. Code:
-`freecad/maxproframe/trimmed_profile.py:TrimmedProfile`, `freecad/maxproframe/profile_chain.py:miter_problem`. See
-[cuts data](features/cuts/data.md).
+`freecad/maxproframe/trimmed_profile.py:TrimmedProfile`, `freecad/maxproframe/profile_chain.py:miter_problem`,
+`freecad/maxproframe/trimmed_profile.py:target_problem`. See [cuts data](features/cuts/data.md).
 
 ### Trim
 

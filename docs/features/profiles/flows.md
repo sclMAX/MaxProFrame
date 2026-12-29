@@ -13,7 +13,7 @@ sources:
   - freecad/maxproframe/custom_section_geometry.py
   - freecad/maxproframe/c_profile.py
   - freecad/maxproframe/_utils.py
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 

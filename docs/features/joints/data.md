@@ -15,7 +15,7 @@ sources:
   - freecad/maxproframe/extruded_cutout.py
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/_utils.py
-verified: 8c47f7fd
+verified: dc999722
 status: current
 ---
 

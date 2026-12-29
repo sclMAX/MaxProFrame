@@ -19,7 +19,7 @@ status: current
 
 MaxProFrame has no server: it is deployed by publishing a commit on the `release` branch of
 `https://github.com/sclMAX/MaxProFrame`, which the FreeCAD Addon Manager clones into the user's FreeCAD `Mod`
-folder (`package.xml` `<url type="repository" branch="release">`; `README.md` "Installation"). CI only tests; no
+folder (`package.xml` `<url type="repository" branch="release">`; [installation](../installation.md)). CI only tests; no
 workflow builds, tags or pushes a release ("No automated commits, releases, or package publications",
 [CI policy S6](../ci.md#policy-summary)). The release procedure is in
 [deploy and rollback](../operations/deploy-and-rollback.md).
@@ -46,7 +46,7 @@ flowchart TB
 
 | Environment | Where it runs | Deployed by | Data |
 |---|---|---|---|
-| User installation | The user's FreeCAD, `<FreeCAD user data>/Mod/MaxProFrame` (README "Manual installation") | Addon Manager from the `release` branch, or `git clone --branch release` | The user's documents, preferences and libraries |
+| User installation | The user's FreeCAD, `<FreeCAD user data>/Mod/MaxProFrame` ([by hand](../installation.md#by-hand)) | Addon Manager from the `release` branch, or `git clone --branch release` | The user's documents, preferences and libraries |
 | CI | GitHub-hosted `ubuntu-24.04` and `windows-latest` runners (`ci.yml` `runners`) | `.github/workflows/ci.yml` on every PR to and push on `main`, and on manual dispatch; `nightly.yml` and `weekly-bump.yml` on a schedule (`ubuntu-24.04` only) | Temporary isolated FreeCAD profiles (`ci/run_tests.py`) |
 | Local test profiles | `.freecad-test/<version>/` in the checkout | `tools/freecad-test.py` | Isolated; see [local setup](../operations/local-setup.md) |
 
