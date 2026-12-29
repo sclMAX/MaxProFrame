@@ -3,6 +3,7 @@ from collections import namedtuple
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe._utils import (
@@ -65,6 +66,15 @@ def _base_profile(obj):
         else:
             return None
     return None
+
+
+def _has_splines(obj):
+    """Whether ``obj`` has a section of the user's with a spline: its miters may come out with a wrong length."""
+    profile = _base_profile(obj)
+    if getattr(profile, "Family", "") != "Custom Profile":
+        return False
+    edges = getattr(getattr(profile.CustomProfile, "Shape", None), "Edges", ())
+    return any(isinstance(edge.Curve, (Part.BSplineCurve, Part.BezierCurve)) for edge in edges)
 
 
 def _clicked_piece(obj, sub="", point=None):
@@ -458,6 +468,15 @@ class EndMiterTaskPanel:
                     "Skipped ({:.1f}, {:.1f}, {:.1f}): three or more profiles meet here and are not mitered ({}).",
                 ).format(x, y, z, names)
             )
+        lines.extend(
+            translate(
+                "MaxProFrame",
+                "The section of {} has splines: its miters may come out with a wrong length. "
+                "Draw the section with lines and arcs.",
+            ).format(obj.Label)
+            for obj, _partners in self._planned
+            if _has_splines(obj)
+        )
         lines.extend(errors)
         self._lines = lines
         self._show_messages()

@@ -217,6 +217,8 @@ Offsets are optional: with **Extend** (on by default) a profile that stops short
 
    Profiles are met where their bodies really end: a profile shortened by [Extend / Cut](#via-extend--cut-command) (or another trim) is mitered at its new end, for example a side cut back to a crossbar and the crossbar form a corner. Selecting a profile together with a trim built on it lists it once, as the trim.
 
+   If a profile has a section of your own drawn with splines, the panel warns that its miters may come out with a wrong length. **OK** still creates them: draw the section with lines and arcs to get the right length.
+
 4. The miters are previewed live in the 3D view, like Create Profile does: the preview replaces the mitered profiles. Clicking a previewed miter stands for its profile, so Ctrl+click on it drops that profile. With **Update automatically** (on by default, remembered between sessions) the preview follows every change: adding or dropping a profile, Extend and Gap. Uncheck it to keep the preview as it is while you change things on a heavy frame; the panel then shows **Pending changes**, and checking it again updates the preview.
 
 5. Set the options and press **OK**:
@@ -266,7 +268,7 @@ In the BOM, a notched end shows the cutting angle `P`: it follows the target sha
 **Extend / Cut** brings the end of one or several profiles to a target: each profile gets one trim object, and its end nearest the target ends exactly on the target plane. A profile that stops short is extended (at most ten times its section diagonal, as End Miter); a profile that goes past is cut.
 
 1. Click on the **Extend / Cut** command. The button is always active while a document is open.
-2. Pick the target first: click a planar face (of a profile or of any other object), or select a whole profile in the tree. The target and the profiles can be in different Parts, placed anywhere: each profile ends on the target where it really is in the document. With a whole profile, each profile uses the face of the target it meets first, seen from its other end.
+2. Pick the target first: click a planar face (of a profile or of any other object), or select a whole profile in the tree. The target and the profiles can be in different Parts, placed anywhere: each profile ends on the target where it really is in the document. With a whole profile, each profile uses the face of the target it meets first, seen from its other end. If it meets the target at a hole or a cutout, the cut is in error: click the face to end on, outside or inside.
 3. Then click the profiles to extend or cut. A click adds the whole profile; Ctrl+click drops a listed one. The target itself, and the profiles it is built on, cannot be added: the panel says why.
 
    A click that cannot work is ignored and the panel says why in its message line, without a dialog: a curved face (any flat face is a target, also one of a NURBS solid), a click inside a sketch (its inner face, for example the frame's guide sketch between the profiles), or a target face parallel to a listed profile (and, the other way, a profile parallel to the target face). The current target and profiles stay as they were.

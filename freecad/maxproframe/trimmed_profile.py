@@ -812,6 +812,8 @@ class TrimmedProfile:
             )
         if is_bent(profile):
             # Made again with its ends cut as those of straight bars: no other leg of the piece is touched.
+            if joint == "Extend Cut":
+                self._check_openings(fp, self.extend_cut_plane(fp))
             miters = work_out_bent_miters(fp)
             fp.Shape, length = profile.Proxy.mitered(profile, miters)
             keep_bent_miters(fp, miters)
@@ -940,11 +942,36 @@ class TrimmedProfile:
                 ).format(get_profile_from_trimmedbody(fp.TrimmedBody).Label, fp.TrimmingBoundary[0][0].Label)
             )
         plane = self.extend_cut_plane(fp)
+        self._check_openings(fp, plane)
         body_shape = self._whole_end(fp, plane, body_shape, translate("MaxProFrame", "Extend / Cut"))
         body_shape, removed = self._up_to(plane, body_shape)
         self._check_seen(fp, body_shape, removed)
         self._keep_target_face(fp)
         return body_shape, [removed]
+
+    def _check_openings(self, fp, plane):
+        """Refuse a whole target whose cutout or drill hole the axis goes through before the face found, which gave
+        ``plane`` (extend_cut_plane): the piece would end inside the target."""
+        target, subs = fp.TrimmingBoundary[0]
+        if subs and subs[0]:
+            return
+        member = self._cut_member(fp.TrimmedBody)
+        plane = plane.shifted(-fp.TrimGap.Value)  # The face itself.
+        far, axis = member.far_point(plane.at_start), member.end(plane.at_start)[1]
+        way = axis * ((plane.origin - far).dot(plane.normal) / axis.dot(plane.normal))
+        if way.Length < TOLERANCE:
+            return
+        line = Part.makeLine(far, far + way)
+
+        def crossed(piece):
+            return line.common(in_frame_of(fp.TrimmedBody, piece, piece.Shape)).Length
+
+        piece = target
+        while is_trimmedbody(piece) or (is_extrudedcutout(piece) and piece.baseObject):
+            under = piece.TrimmedBody if is_trimmedbody(piece) else piece.baseObject[0]
+            if is_extrudedcutout(piece) and crossed(under) > crossed(piece) + CROSSING_TOLERANCE:
+                raise self._no_face(target)
+            piece = under
 
     def _check_seen(self, fp, body_shape, removed):
         """Refuse a straight piece left inside a whole target whose flat faces its axis does not cross: a rounded edge gave
@@ -972,7 +999,11 @@ class TrimmedProfile:
     @staticmethod
     def _no_face(target):
         return MiterError(
-            translate("MaxProFrame", "Extend / Cut: the profile axis crosses no face of {}.").format(target.Label)
+            translate(
+                "MaxProFrame",
+                "Extend / Cut: the profile axis crosses no face of {}, or enters it by a hole or a cutout. Pick the face "
+                "to end on.",
+            ).format(target.Label)
         )
 
     @staticmethod

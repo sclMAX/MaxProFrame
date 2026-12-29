@@ -213,7 +213,8 @@ The panel refuses a target or profile before anything is built, with these messa
 Recompute failures (`MiterError` in `trimmed_profile.py`):
 
 - "Extend / Cut: the target plane is parallel to the profile axis." (`_extend_cut_side`, `_bent_cut_side`)
-- "Extend / Cut: the profile axis crosses no face of {}." (whole target, `_crossed_face`, `_check_seen`)
+- "Extend / Cut: the profile axis crosses no face of {}, or enters it by a hole or a cutout. Pick the face to end on." (whole target,
+  `_crossed_face`, `_check_openings`, `_check_seen`)
 - The side to keep is not clear, or is asked again ([states](states.md#keepend))
 - An end of a bent piece that takes no cut, or that another trim stops ([README](README.md#bent-pieces))
 - "Extend / Cut: the target face {} of {} is not planar." (lost face, see [states](states.md#extend-cut-target-face))

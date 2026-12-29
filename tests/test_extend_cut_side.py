@@ -5,6 +5,7 @@ The profile runs along X from 0 to 400 and the target along Y, 50 mm wide: near 
 farthest from the target may be nearer to that same end than to the other one.
 """
 
+import math
 import unittest
 
 import FreeCAD as App
@@ -22,7 +23,9 @@ from freecad.maxproframe.profile_factory import make_profile
 from freecad.maxproframe.trimmed_profile import _open_outline
 
 UNCLEAR = "{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side."
-NO_FACE = "Extend / Cut: the profile axis crosses no face of {}."
+NO_FACE = (
+    "Extend / Cut: the profile axis crosses no face of {}, or enters it by a hole or a cutout. Pick the face to end on."
+)
 X = App.Vector(1, 0, 0)
 OPENING = ((-15, -15, 0), (15, -15, 0), (15, 15, 0), (-15, 15, 0))
 
@@ -349,6 +352,103 @@ class TestRoundedEdge(SideCase):
         for name, (face, is_open) in sections.items():
             with self.subTest(name=name):
                 self.assertEqual(_open_outline(face), is_open)
+
+
+class TestOpenings(SideCase):
+    """A whole target with an opening where the axis enters it: the cut asks for the face instead of ending inside."""
+
+    def slot(self, target, normal, at, size=20):
+        """A square cutout / Hole through one wall of ``target``, centred at ``at`` on its side towards ``normal``."""
+        name = self.face_towards(target, normal)
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Slot")
+        side = App.Vector(0, 1, 0)
+        sketch.Placement = App.Placement(at, App.Rotation(side, normal.cross(side), normal, "ZXY"))
+        corners = [App.Vector(x * size / 2, y * size / 2, 0) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for start, end in zip(corners, corners[1:] + corners[:1]):
+            sketch.addGeometry(Part.LineSegment(start, end))
+        self.doc.recompute()
+        cut = make_extruded_cutout(sketch, (target, [name]))
+        cut.CutType = "One wall"
+        self.doc.recompute()
+        self.assertEqual(cut.getStatusString(), "Valid")
+        self.assertLess(cut.Shape.Volume, target.Shape.Volume)
+        return cut
+
+    def slotted(self, at=100, y=0):
+        """A beam at ``at`` with a slot in its side towards the start, ``y`` mm along it from the axis."""
+        return self.slot(self.beam(at), X * -1, App.Vector(at - 25, y, 0))
+
+    def assert_no_face(self, trim, target):
+        self.assertEqual(trim.getStatusString(), NO_FACE.format(target.Label))
+
+    def test_only_the_side_of_the_opening_asks_for_the_face(self):
+        target = self.slotted()
+        self.assert_no_face(self.extend_cut(self.profile(0, 50), target), target)
+        trim = self.extend_cut(self.profile(0, 400), target)
+        for keep, kept in (("Auto", (125, 400)), ("Start", None), ("End", (125, 400))):
+            for gap in (0, 60):
+                with self.subTest(keep=keep, gap=gap):
+                    trim.KeepEnd, trim.TrimGap = keep, gap
+                    self.doc.recompute()
+                    if kept is None:
+                        self.assert_no_face(trim, target)
+                    else:
+                        self.assertEqual(trim.getStatusString(), "Valid")
+                        self.assertEqual(self.kept(trim), (kept[0] + gap, kept[1]))
+
+    def test_openings_on_both_sides(self):
+        target = self.slot(self.slotted(), X, App.Vector(125, 0, 0))
+        self.assert_no_face(self.extend_cut(self.profile(0, 50), target), target)
+
+    def test_a_picked_face_is_the_one_it_ends_on(self):
+        target, body = self.slotted(), self.profile(0, 50)
+        for x in (75, 123):
+            with self.subTest(x=x):
+                face = next(
+                    f"Face{i}"
+                    for i, f in enumerate(target.Shape.Faces, 1)
+                    if abs(f.CenterOfMass.x - x) < 1e-6 and (f.normalAt(0, 0) + X).Length < 1e-6
+                )
+                trim = self.extend_cut(body, target, (face,))
+                self.assertEqual(trim.getStatusString(), "Valid")
+                self.assertEqual(self.kept(trim), (0, x))
+
+    def test_an_opening_elsewhere_changes_nothing(self):
+        trim = self.extend_cut(self.profile(0, 50), self.slotted(y=80))
+        self.assertEqual(trim.getStatusString(), "Valid")
+        self.assertEqual(self.kept(trim), (0, 75))
+
+    def test_under_a_trim_of_the_target(self):
+        stop = self.make_profile(self.make_sketch(((-300, 150, 0), (300, 150, 0))), "Edge1", **CENTER)
+        for y in (0, 80):
+            with self.subTest(y=y):
+                target = self.extend_cut(self.slotted(y=y), stop)
+                self.assertEqual(target.getStatusString(), "Valid")
+                trim = self.extend_cut(self.profile(0, 50), target)
+                if y:
+                    self.assertEqual(trim.getStatusString(), "Valid")
+                    self.assertEqual(self.kept(trim), (0, 75))
+                else:
+                    self.assert_no_face(trim, target)
+
+    def test_a_bent_piece(self):
+        path = self.doc.addObject("Sketcher::SketchObject", "Bent")
+        bend = Part.ArcOfCircle(Part.Circle(App.Vector(200, 100, 0), App.Vector(0, 0, 1), 100), -math.pi / 2, 0)
+        lines = [((0, 0, 0), (200, 0, 0)), ((300, 100, 0), (300, 300, 0))]
+        first, last = (Part.LineSegment(*(App.Vector(*end) for end in ends)) for ends in lines)
+        path.addGeometry([first, bend, last], False)
+        self.doc.recompute()
+        (bent,) = make_profile([(path, [])], family="Square Hollow", size="40x3.0")
+        self.doc.recompute()
+        for y in (0, 80):
+            with self.subTest(y=y):
+                target = self.slot(self.beam(-60), X, App.Vector(-35, y, 0))
+                trim = self.extend_cut(bent, target)
+                if y:
+                    self.assertEqual(trim.getStatusString(), "Valid")
+                    self.assertEqual(self.kept(trim)[0], -35)
+                else:
+                    self.assert_no_face(trim, target)
 
 
 class TestLargeGap(SideCase):

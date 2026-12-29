@@ -1138,6 +1138,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>1 joint will be created.</source><translation>Se creará 1 unión.</translation></message>
     <message><source>{} joints will be created.</source><translation>Se crearán {} uniones.</translation></message>
     <message><source>Skipped ({:.1f}, {:.1f}, {:.1f}): three or more profiles meet here and are not mitered ({}).</source><translation>Omitido ({:.1f}, {:.1f}, {:.1f}): tres o más perfiles se juntan aquí y no se unen en inglete ({}).</translation></message>
+    <message><source>The section of {} has splines: its miters may come out with a wrong length. Draw the section with lines and arcs.</source><translation>La sección de {} tiene splines: sus ingletes pueden salir con un largo incorrecto. Dibujá la sección con líneas y arcos.</translation></message>
     <message><source>Update automatically</source><translation>Actualizar automáticamente</translation></message>
     <message><source>Profile Library Manager</source><translation>Gestor de bibliotecas de perfiles</translation></message>
     <message><source>Libraries</source><translation>Bibliotecas</translation></message>
@@ -1181,9 +1182,11 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>{} cannot be cut at its folded corner with {}.</source><translation>{} no se puede cortar en su esquina plegada con {}.</translation></message>
     <message><source>Extend / Cut: the target face {} of {} is not planar.</source><translation>Extender / cortar: la cara destino {} de {} no es plana.</translation></message>
     <message><source>Extend / Cut: the target plane is parallel to the profile axis.</source><translation>Extender / cortar: el plano destino es paralelo al eje del perfil.</translation></message>
+    <message><source>{} is a bent piece: pick a flat face of one of its straight runs, not the whole piece, a bend or an end.</source><translation>{} es una pieza curvada: elegí una cara plana de uno de sus tramos rectos, no la pieza entera, una curva ni un extremo.</translation></message>
+    <message><source>{}: the face this cut ends on cannot be told since the piece changed: edit the cut and pick the face again.</source><translation>{}: la pieza cambió y no se puede saber en qué cara termina este corte: editá el corte y elegí la cara de nuevo.</translation></message>
     <message><source>{}: its path was bent and now is straight, or the other way round: edit this cut, check the side it keeps and press OK, or change it with Flip side</source><translation>{}: su recorrido era curvo y ahora es recto, o al revés: editá este corte, revisá el lado que conserva y tocá OK, o cambialo con Invertir lado</translation></message>
     <message><source>{}: the side to keep is not clear: this cut would leave it going through {}. Choose the side with Flip side.</source><translation>{}: no está claro qué lado conservar: este corte lo dejaría atravesando {}. Elegí el lado con Invertir lado.</translation></message>
-    <message><source>Extend / Cut: the profile axis crosses no face of {}.</source><translation>Extender / cortar: el eje del perfil no atraviesa ninguna cara de {}.</translation></message>
+    <message><source>Extend / Cut: the profile axis crosses no face of {}, or enters it by a hole or a cutout. Pick the face to end on.</source><translation>Extender / cortar: el eje del perfil no atraviesa ninguna cara de {}, o entra por un agujero o un calado. Elegí la cara donde termina.</translation></message>
     <message><source>Notch: the gap of {} mm cannot be applied to {}. {}</source><translation>Encastrar: la separación de {} mm no se puede aplicar a {}. {}</translation></message>
     <message><source>{}: its CustomProfile link could not be turned into a global one.
 </source><translation>{}: su vínculo CustomProfile no se pudo convertir en global.

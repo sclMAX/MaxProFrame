@@ -1622,6 +1622,10 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Пропущено ({:.1f}, {:.1f}, {:.1f}): в этой точке сходятся три или более профиля, и они не соединены «на ус» ({}).</translation>
     </message>
     <message>
+        <source>The section of {} has splines: its miters may come out with a wrong length. Draw the section with lines and arcs.</source>
+        <translation>Сечение «{}» содержит сплайны: длина профиля с соединением «на ус» может оказаться неверной. Начертите сечение отрезками и дугами.</translation>
+    </message>
+    <message>
         <source>Update automatically</source>
         <translation>Обновлять автоматически</translation>
     </message>
@@ -1794,6 +1798,14 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Удлинение / Обрезка: целевая плоскость параллельна оси профиля.</translation>
     </message>
     <message>
+        <source>{} is a bent piece: pick a flat face of one of its straight runs, not the whole piece, a bend or an end.</source>
+        <translation>{} — гнутая деталь: выберите плоскую грань одного из её прямых участков, а не всю деталь, изгиб или торец.</translation>
+    </message>
+    <message>
+        <source>{}: the face this cut ends on cannot be told since the piece changed: edit the cut and pick the face again.</source>
+        <translation>{}: деталь изменилась, и грань, на которой заканчивается эта обрезка, определить нельзя: откройте обрезку и выберите грань снова.</translation>
+    </message>
+    <message>
         <source>{}: its path was bent and now is straight, or the other way round: edit this cut, check the side it keeps and press OK, or change it with Flip side</source>
         <translation>{}: траектория была изогнутой, а теперь прямая, или наоборот: откройте эту обрезку, проверьте оставляемую сторону и нажмите OK или измените её кнопкой «Обратная сторона»</translation>
     </message>
@@ -1802,8 +1814,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>{}: неясно, какую сторону оставить: при такой обрезке профиль проходил бы сквозь {}. Выберите сторону кнопкой «Обратная сторона».</translation>
     </message>
     <message>
-        <source>Extend / Cut: the profile axis crosses no face of {}.</source>
-        <translation>Продлить / Обрезать: ось профиля не пересекает ни одной грани {}.</translation>
+        <source>Extend / Cut: the profile axis crosses no face of {}, or enters it by a hole or a cutout. Pick the face to end on.</source>
+        <translation>Продлить / Обрезать: ось профиля не пересекает ни одной грани {} или входит через отверстие или вырез. Выберите грань, на которой закончить.</translation>
     </message>
     <message>
         <source>Notch: the gap of {} mm cannot be applied to {}. {}</source>
