@@ -18,7 +18,7 @@ Native runner: `../MaxProFrame/.freecad-test/tests-turn.sh stable|26.3|weekly <r
 - T2 (S1, S2) Common layer in expression_fields.py and the profile pattern panel. Route: inline. Done: L6.
 - T3 (S1, S2) Drill hole, cutout, parametric line, interlock and folded bar panels. Route: inline. Done: L6.
 - T4 (S1, S2) Create / edit profile fields (.ui) and the BOM panel fields. Route: inline. Done: L7.
-- T5 (S3, S4) BOM, cut list, piece table.
+- T5 (S3, S4) BOM, cut list, piece table. Route: inline. Done: L8.
 - T6 (S5) Messages and summaries.
 - T7 (S5, S6) Library editor.
 - T8 (S1, S2) Extend / cut, notch and end miter panels: last, other branches change them.
@@ -33,3 +33,4 @@ Native runner: `../MaxProFrame/.freecad-test/tests-turn.sh stable|26.3|weekly <r
 - L5. Decision: in the schemas that show mm the field stays today's Gui::DoubleSpinBox (the native one would show 12345 mm as 12,35 m and read a bare number in m). In the others it is the native one with a keeper that holds the exact mm and gives it value() / setValue() / valueChanged in mm.
 - L6. T2, T3: `_LengthKeeper` shows first and tells last, as Qt's fields do; its native range is 1000 times wider because 1.1.4 refuses the first m of "12 mm" (12 m) at the maximum. The K factor is a `number_field`. A document takes its own UnitSystem back on activation, so tests set it there (`use_schema`). Checks: 379 tests of the ten modules OK on 1.1.4 and 26.3; the panel modules also ran with the native field forced in mm: what fails there is a test typing the K factor with the decimal point of another field.
 - L7. T4: T2 left Create / Edit Profile unable to open in inches (the offsets use setPrefix); fixed here. `show_user_unit` replaces a .ui field in the layout of its parent (from the form's layout it was left as a window of its own). The section fields of create_profiles2.ui are never shown and stay in mm; the Information labels show them in the user's unit. `length_text` writes the user's unit. Checks: 161 tests OK on 1.1.4 and 26.3. `test_container_switch_replaces_previews_live_and_ok_commits_what_is_shown` fails with a NULL shape when run after test_task_panel_edge_properties, test_create_profile_apply, test_task_panel_preview, test_profile_edit_expressions and test_c_profile_ui: main (6156a573) fails the same.
+- L8. T5: scripts and agents share `make_bom_from_objects`, so the unit is an option (`user_units`, off) that the panel turns on: S6 holds. In the schemas in mm no cell changes, titles included. Weights follow too (lb in the imperial schemas). The size in `45.0 <80` is a face of the section and stays in mm. Checks: 322 tests of twelve list modules on 1.1.4 and 26.3, the only failures in the expectations of the new test, corrected.

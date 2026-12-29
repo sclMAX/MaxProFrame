@@ -111,6 +111,7 @@ class CreateBOMTaskPanel:
                 bom_spreadsheet=bom_spreadsheet,
                 cutlist_spreadsheet=cutlist_spreadsheet,
                 doc=App.ActiveDocument,
+                user_units=True,
             )
 
             App.ActiveDocument.commitTransaction()
