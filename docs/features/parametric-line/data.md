@@ -8,7 +8,7 @@ sources:
   - freecad/maxproframe/create_profiles_tool.py
   - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/profile_factory.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -58,7 +58,7 @@ Group `ParametricLine` for every property.
 | ParametricLine.CustomDirection | `App::PropertyVector` | Global direction when `Custom`; only its direction counts | non-zero vector (a zero vector empties the shape). Panel fields: −1e6 to 1e6, 3 decimals (`VECTOR_LIMIT`) | — (normalized) | `_add_direction_properties` (default `(0, 0, -1)`), `make_line_from_vertex`, `_update` |
 | ParametricLine.Plane | `App::PropertyEnumeration` | Global plane of `Angle` | `XY`, `XZ`, `YZ` (`PLANES`) | — | `_add_direction_properties` (first item `XY`), `make_line_from_vertex`, `_update`, drag (`_set_fields`) |
 | ParametricLine.Angle | `App::PropertyAngle` | Angle in `Plane`, counterclockwise from its first axis (XY and XZ from X, YZ from Y) | property: no constraint set in code. Panel field: −180 to 180, 2 decimals (`angle_field(-180, 180, …)`). Drag: multiples of 15 | degrees (`angle_direction` uses `math.radians`) | `make_line_from_vertex`, `_update`, drag (`snapped_direction`) |
-| ParametricLine.Length | `App::PropertyLength` | Length of a line along a direction; ignored for `Vertex2` | > 0 (≤ 0 empties the shape). Panel field: 0.01 to 1e7, 2 decimals. Drag: multiples of 10 (or 1 with Shift), at least one step | mm (`length_field` suffix " mm") | `_add_direction_properties` (default `DEFAULT_LENGTH = 100.0`), `make_line_from_vertex`, `_update`, drag |
+| ParametricLine.Length | `App::PropertyLength` | Length of a line along a direction; ignored for `Vertex2` | > 0 (≤ 0 empties the shape). Panel field: 0.01 to 1e7, 2 decimals in mm, or in the unit of the user. Drag: multiples of 10 (or 1 with Shift), at least one step | mm, also when the field shows another unit (`length_field`) | `_add_direction_properties` (default `DEFAULT_LENGTH = 100.0`), `make_line_from_vertex`, `_update`, drag |
 | ParametricLine.Shape | Part shape (inherited from `Part::FeaturePython`) | The segment, in the coordinates of the line's group | one `Part.LineSegment` edge, or an empty `Part.Shape()` | mm | `ParametricLine.execute` |
 
 ## Migrations on restore

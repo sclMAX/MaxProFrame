@@ -10,7 +10,7 @@ sources:
   - freecad/maxproframe/cut_ends.py
   - freecad/maxproframe/describe.py
   - freecad/maxproframe/_utils.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -163,8 +163,8 @@ in-memory dictionaries are dropped when the trim or its document is deleted
   (`_update_structure_data`), while `Length` is the trimmed tape length. An Extend Cut that extends or shortens a
   profile, or a Notch, does not change them. Open question below.
 - **Extra boundary items are ignored.** Extend Cut and Notch read only `TrimmingBoundary[0]`. Items added in the
-  property editor have no effect and no warning, except that a bent one puts the trim in error (`execute` checks every
-  item). `describe.py:_trim_treatments` reports them as cutting nothing.
+  property editor have no effect and no warning, except that `execute` checks every item: a bent one puts a Notch
+  in error, and an Extend Cut only when `miter_problem` refuses it. `describe.py:_trim_treatments` reports them as cutting nothing.
 - **Two cuts on one end are written one on each end.** When one end has two cuts and the other none,
   `_utils.py:readable_trimmed_cutting_angles` passes both to `get_readable_cutting_angles`, which gives the first to
   `CuttingAngleA` and the second to `CuttingAngleB`. With three or more both read `"?"`. The lists are right where

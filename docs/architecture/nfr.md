@@ -18,7 +18,7 @@ sources:
   - freecad/maxproframe/agent_tools.py
   - tests/test_headless_import.py
   - freecad/maxproframe/create_*_tool.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -36,10 +36,10 @@ latency, throughput) do not apply; the open targets are listed as `TBD (owner: s
 | FreeCAD 26.3 | Final release 26.3 (Python 3.13, Linux AppImage), on ready pull requests and `main` | Blocking CI target `26.3` | `ci/targets.json` `26.3` |
 | FreeCAD development builds | Informative only: a pinned weekly | CI target `weekly`, `"blocking": false` | `ci/targets.json` `weekly` |
 | Windows | Informative only: FreeCAD 1.1.4 portable, push to `main` and dispatch only | CI target `windows`, `"blocking": false`, `"pull_request": false` | `ci/targets.json` `windows` |
-| macOS | Not tested automatically | — | `README.md` "Compatibility and testing" |
+| macOS | Not tested automatically | — | `README.md` "Good to know" |
 | Use without the GUI | The scripting modules import and run under `freecadcmd` | `tests/test_headless_import.py` (every module of `HEADLESS_MODULES`), in the native suite of each target | `ff_tools.py:add_command`, [scripting](../scripting.md) |
 | Linux | Blocking targets | `ubuntu-24.04` runners | `ci.yml` |
-| Languages | English, Spanish, Russian | `.qm` catalogs | `freecad/maxproframe/resources/translations/`, `README.md` "Languages" |
+| Languages | English, Spanish, Russian | `.qm` catalogs | `freecad/maxproframe/resources/translations/`, `README.md` "Good to know" |
 | Document compatibility across add-on versions | TBD (owner: sclMAX) | — | — |
 
 The compatibility policy (pinning, never `latest`, strict version validation) is in

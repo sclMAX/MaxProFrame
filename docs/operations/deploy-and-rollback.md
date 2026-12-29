@@ -12,23 +12,24 @@ sources:
   - .github/workflows/**
   - ci/targets.json
   - freecad/maxproframe/view_restore.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
 # Deploy and rollback
 
 A deploy is a new commit on the `release` branch, published by hand; the Addon Manager offers it to users as an update
-(`README.md` "Updating"). No workflow releases anything ([CI policy S6](../ci.md#policy-summary)). How the pieces fit
+([update](../installation.md#update)). No workflow releases anything ([CI policy S6](../ci.md#policy-summary)). How the pieces fit
 is in [deployment](../architecture/deployment.md); the exact commands of the release tool and its refusals are in
 [development.md: Releasing](../development.md#releasing).
 
 ## Deploy
 
-The steps below are the ones the last releases followed: PR #294, the 1.18.0 release (commit `8c47f7fd`), changed
-exactly `CHANGELOG.md`, `freecad/maxproframe/version.py`, `package.xml`, `pyproject.toml` and
-`tests/test_version_property.py`, and `origin/release` holds `6da67ce4 release: MaxProFrame 1.18.0 from 8c47f7f`;
-the tag `v1.18.0` is on the source commit `8c47f7fd`. 1.17.5 took another path: see [Hotfix](#hotfix).
+The steps below are the ones the last releases followed: PR #314, the 1.20.0 release (commit `5cb3c2bd`), changed
+`CHANGELOG.md`, `freecad/maxproframe/version.py`, `package.xml`, `pyproject.toml` and `tests/test_version_property.py`,
+and four texts for the user (`README.md`, `docs/commands.md` and the help of the library manager). `origin/release` holds
+`7b615a5e release: MaxProFrame 1.20.0 from c87fbb4`; the tag `v1.20.0` is on that source commit, the merge `c87fbb4f`.
+1.17.5 took another path: see [Hotfix](#hotfix).
 
 1. **Bump the version** in one PR to `main`, all to the same value:
    - `package.xml` `<version>` and `<date>`;
@@ -84,7 +85,7 @@ tags that tip. The branch was never merged: the fix and the changelog entry went
 - `git log --stat -1 release` lists only `package.xml`, `README.md`, `CHANGELOG.md`, `LICENSE*` and `freecad/…`
   (`build_release_branch.py:is_release_path`).
 - `git log --oneline -2 origin/release` shows the previous release commit as the parent: users get a fast-forward.
-- In FreeCAD, **Tools → Addon Manager** shows the update for MaxProFrame (README "Updating"); after it and a restart,
+- In FreeCAD, **Tools → Addon Manager** shows the update for MaxProFrame ([update](../installation.md#update)); after it and a restart,
   `freecad.maxproframe.__version__` is the new version.
 - Post-release smoke test on an installed copy: TBD (owner: sclMAX).
 

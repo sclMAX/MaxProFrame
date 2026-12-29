@@ -14,10 +14,12 @@ sources:
   - freecad/maxproframe/create_link.py
   - freecad/maxproframe/utilities.py
   - freecad/maxproframe/_utils.py
+  - freecad/maxproframe/user_units.py
+  - freecad/maxproframe/expression_fields.py
   - freecad/maxproframe/init_gui.py
   - freecad/maxproframe/resources/ui/populate_ids.ui
   - freecad/maxproframe/resources/ui/create_bom.ui
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -110,7 +112,8 @@ flowchart TB
 | apply_in_transaction | Runs a change as one undo step; on an exception aborts it and reports the error. | `create_edit_balloons_tool.py:apply_in_transaction` |
 | Piece table | Builds the rows (ID order) and writes them with `write_list` into a `Spreadsheet::Sheet` shown by a `TechDraw::DrawViewSpreadsheet` that remembers its views. | `piece_table.py`; `create_piece_table_tool.py:create_piece_table`, `find_table`, `add_table` |
 | CreateBOMTaskPanel | Loads `create_bom.ui`, restores and saves the options, takes the target sheets from the selection and calls `make_bom_from_objects`. Transaction "Make BOM". | `create_bom_tool.py:CreateBOMTaskPanel` |
-| create_bom | Reads each piece into a row (`traverse_assembly`), groups rows, has the pieces packed, writes both sheets and their legend, formats numbers. Runs without the GUI. | `create_bom.py:make_bom_from_objects`, `make_bom`, `make_cut_list` |
+| create_bom | Reads each piece into a row (`traverse_assembly`), groups rows, has the pieces packed, writes both sheets and their legend, formats numbers, in the units of the user when the panel asks for them (`user_units`). Runs without the GUI. | `create_bom.py:make_bom_from_objects`, `make_bom`, `make_cut_list` |
+| user_units | The unit, size and decimals the lists and the library manager show for the unit schema of FreeCAD; what is stored stays in mm and kg. | `user_units.py:ListUnits`, `SCHEMA_UNITS`, `user_list_units` |
 | write_list | Replaces the list a sheet has, or leaves the sheet alone and writes a new one when something of the user could be lost. | `create_bom.py:write_list`, `why_not_replaced` |
 | best_fit | Best-fit-decreasing packing of pieces (length + kerf) into stock bars. | `best_fit.py:CutPart`, `Stock`, `best_fit_decreasing` |
 | cut_ends | Cut angle text and Ends symbol read from the finished solid, for a bent piece from its straight bar. Documented in [cuts](../cuts/data.md#cut-angles). | `cut_ends.py:cut_ends` |
@@ -138,6 +141,8 @@ All commands except Export walk the selection or the view sources with the same 
   (`populate_ids.py:originals`).
 - A piece in error is still a piece: it is named in the Report view with its reason (`populate_ids.py:bent_shape`,
   `warn_if_in_error`) and listed with the values of its last valid recompute, or 0.
+  A cut whose target is in error counts as one, though FreeCAD reports it as valid: "what it is trimmed to, X, is in
+  error (…)" (`_unseen_error`).
 
 ## Depends on / used by
 

@@ -14,7 +14,7 @@ sources:
   - freecad/maxproframe/ff_tools.py
   - freecad/maxproframe/profile.py
   - freecad/maxproframe/resources/profiles/*.json
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -148,7 +148,8 @@ with an unreadable `library.json` is listed as "Library".
 ### Catalog — size entry (`sizes.<code>`)
 
 Dimension values are stored as strings of numbers (the table text,
-`_commit_current_family_edits`). Columns: `ProfileLibraryManagerDialog.TABLE_COLUMNS`.
+`_commit_current_family_edits`). Columns: `ProfileLibraryManagerDialog.TABLE_COLUMNS`. The units below are the stored
+ones; the manager may show others (`user_units.py:user_list_units`).
 
 | Field | Type | Meaning | Valid values | Units | Written by |
 |---|---|---|---|---|---|

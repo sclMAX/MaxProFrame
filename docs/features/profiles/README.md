@@ -17,9 +17,10 @@ sources:
   - freecad/maxproframe/alignment_widget.py
   - freecad/maxproframe/task_panel_widgets.py
   - freecad/maxproframe/expression_fields.py
+  - freecad/maxproframe/user_units.py
   - freecad/maxproframe/ui_forms.py
   - freecad/maxproframe/resources/ui/create_profiles*.ui
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -109,7 +110,7 @@ flowchart TB
 | Profile | Holds the properties (see [data](data.md)), builds the section per family and extrudes it, or sweeps it along its bends, in `execute`, migrates old documents in `onDocumentRestored` | `profile.py:Profile` |
 | profile_factory | Makes profiles without Qt: `build_profile` adds one object from checked values (the panel uses it too), `make_profile` checks its input, groups the edges and makes them all, `find_profiles` lists the catalog | `profile_factory.py:build_profile`, `make_profile`, `find_profiles` |
 | profile_chain | Groups picked edges into pieces, follows a chain as runs (straight or bent), tells whether a path overlaps itself, refuses bent pieces for tools that need one straight axis | `profile_chain.py:group_edges`, `apart`, `chain_runs`, `overlap`, `bent_problem` |
-| bent_axis | Tells where things are on a bent piece: its two ends as ends of a straight bar, and any point or face by its distance from end A | `bent_axis.py:bent_ends`, `BentAxis`, `bent_axis` |
+| bent_axis | Tells where things are on a bent piece: its two ends as ends of a straight bar, any point or face by its distance from end A, and whether its path is still the same edges | `bent_axis.py:bent_ends`, `BentAxis`, `bent_axis`, `path_marks`, `same_path` |
 | error_messages | Shows in a panel why its pieces are in error, and the text of a section that reaches the axis of a bend | `error_messages.py:show_failures`, `tell`, `axis_reached` |
 | view_restore | Gives a profile saved without the GUI its view provider, colour and visibility when it opens in the GUI | `view_restore.py:restore_view` |
 | ViewProviderProfile | Tree icon, A/B end markers and path line shown while selected, opens the edit panel | `profile.py:ViewProviderProfile` |
@@ -120,7 +121,8 @@ flowchart TB
 | V-Slot and T-Slot sections | Fixed aluminium extrusion faces, 20x20 to 20x80 only | `extrusions.py:vslot20x20` … `tslot20x20_one_slot` |
 | AlignmentWidget | 2D section preview with nine clickable anchors, rotation, mirrors and the offset marker | `alignment_widget.py:AlignmentWidget` |
 | EdgeListWidget | List of edited paths with rotation and mirror badges, multi-selection | `task_panel_widgets.py:EdgeListWidget` |
-| expression_fields | Binds spin boxes to profile properties (Fx expressions) and reads or restores expressions | `expression_fields.py:bind`, `expression_of`, `restore_expressions` |
+| expression_fields | Binds spin boxes to profile properties (Fx expressions), reads or restores expressions, and makes the length fields: their value is in mm, shown in the unit of the user | `expression_fields.py:bind`, `expression_of`, `restore_expressions`, `length_field`, `show_user_unit`, `length_text` |
+| user_units | Writes the weight per metre in the unit of the user | `user_units.py:linear_weight_text` |
 | load_form | Loads the `.ui` forms without the loader resetting translated texts | `ui_forms.py:load_form` |
 
 ## Depends on / used by

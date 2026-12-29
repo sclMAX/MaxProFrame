@@ -10,7 +10,7 @@ sources:
   - ci/bump_weekly.py
   - .github/workflows/**
   - tools/build_release_branch.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -107,7 +107,7 @@ Width and height cannot be edited, and a size the code does not draw raises `Val
 The workbench MaxProFrame was forked from. The name survives in some symbols, for example
 `freecad/maxproframe/frameforge_exceptions.py:FrameForgeException` and the command
 `MaxProFrame_RecomputeFrameForgeObjects`. Documents made with FrameForge open, but their profiles do not recompute
-in MaxProFrame (`README.md`, "Coming from FrameForge").
+in MaxProFrame ([installation](installation.md#coming-from-frameforge)).
 
 ### Neutral axis (bent piece)
 
@@ -239,7 +239,8 @@ extended up to that plane (`MiterExtend`). Created as `<Name>_Mt`. Code:
 ### Ends symbol
 
 A mark in the BOM and the piece table that shows how both ends of a piece sit: `\_/` (trapezoid), `/_/`
-(parallelogram) or `|_/` (one end square). A piece whose end is not one flat cut gets none. Code:
+(parallelogram) or `|_/` (one end square). A piece whose end is not one flat cut gets none, nor does a
+straight round one whose ends are cut in different planes. Code:
 `freecad/maxproframe/cut_ends.py:TRAPEZOID`, `PARALLELOGRAM`, `ONE_SQUARE`, `cut_ends`. See
 [cuts data](features/cuts/data.md#cut-angles).
 
@@ -265,7 +266,7 @@ states](features/cuts/states.md#keepend).
 
 A linked face, edge or vertex that FreeCAD can no longer find after the shape changed. FreeCAD prefixes its name with
 `?` (for example `?Face3`). Trims, drill holes, Interlocks and patterns find the element again from the plane or
-position they remembered. Code: `freecad/maxproframe/trimmed_profile.py:MISSING_ELEMENT_PREFIX`, `_TARGET_FACES`,
+position they remembered, and a cutout over an Extend / Cut from the plane of its sketch. Code: `freecad/maxproframe/trimmed_profile.py:MISSING_ELEMENT_PREFIX`, `_TARGET_FACES`,
 `freecad/maxproframe/drill_hole.py:_resolve_face`, `freecad/maxproframe/profile_pattern.py:find_element`. See
 [cuts states](features/cuts/states.md#extend-cut-target-face).
 
@@ -312,10 +313,11 @@ A point where three or more End Miter members meet. It is not mitered, and the p
 ### Target, TrimmingBoundary
 
 What a trim cuts against: a planar face or a whole profile for Extend / Cut, a profile for Notch, one or more
-partner profiles for End Miter. Only End Miter takes a bent one. It is stored in `TrimmingBoundary`
+partner profiles for End Miter. End Miter takes a bent one, and Extend / Cut a flat
+face of one of its straight runs; Notch takes none. It is stored in `TrimmingBoundary`
 (`App::PropertyLinkSubList`). The piece being cut is `TrimmedBody`. Code:
-`freecad/maxproframe/trimmed_profile.py:TrimmedProfile`, `freecad/maxproframe/profile_chain.py:miter_problem`. See
-[cuts data](features/cuts/data.md).
+`freecad/maxproframe/trimmed_profile.py:TrimmedProfile`, `freecad/maxproframe/profile_chain.py:miter_problem`,
+`freecad/maxproframe/trimmed_profile.py:target_problem`. See [cuts data](features/cuts/data.md).
 
 ### Trim
 
@@ -1283,6 +1285,14 @@ FreeCAD's message panel, where `App.Console.PrintError` and `PrintWarning` outpu
 A form shown in FreeCAD's task view with `Gui.Control.showDialog`. Most MaxProFrame commands open one, often added as a
 selection observer while it is open. Code: for example `freecad/maxproframe/create_extend_cut_tool.py:show_panel`. See
 [recompute flows](features/recompute-and-observers/flows.md).
+
+### Unit schema, unit of the user
+
+The unit system chosen in FreeCAD's preferences or in the document. MaxProFrame shows lengths and weights of panels,
+lists and the library manager in it, and stores mm, kg and kg/m. Lists use one decimal unit, also for feet and fractions.
+Code: `freecad/maxproframe/expression_fields.py:shows_mm`, `length_field`,
+`freecad/maxproframe/user_units.py:ListUnits`, `SCHEMA_UNITS`. See
+[output data](features/output/data.md#bom-sheet-create_bompymake_bom).
 
 ### Transaction, Undo step
 

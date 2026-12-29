@@ -6,7 +6,7 @@ sources:
   - freecad/maxproframe/create_end_miter_tool.py
   - freecad/maxproframe/create_extend_cut_tool.py
   - freecad/maxproframe/create_notch_tool.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -224,4 +224,5 @@ side, instead of drawn again: it is still the same line. Tests: `tests/test_exte
   > after reopening; the user has to pick a new face in the panel.
 - **F5: a trim whose body or target is gone is not in error.** `TrimmedProfile.execute` returns without raising when
   `TrimmedBody` is None or `TrimmingBoundary` is empty, so FreeCAD reports the trim as valid with its last shape.
-  `populate_ids.py:_unseen_error` covers the case of the target for the IDs ("what it is trimmed to is gone").
+  `populate_ids.py:_unseen_error` covers the case of the target for the IDs ("what it is trimmed to is gone"), and that
+  of a target in error, after which FreeCAD does not recompute the trim ("what it is trimmed to, X, is in error (…)").

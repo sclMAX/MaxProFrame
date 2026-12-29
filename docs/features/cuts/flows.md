@@ -12,7 +12,7 @@ sources:
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/recompute_gate.py
   - freecad/maxproframe/_utils.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -101,6 +101,9 @@ What the panel tells the user before any recompute (`EndMiterTaskPanel._plan`):
   `SKIPPED`): "Skipped (x, y, z): three or more profiles meet here and are not mitered (names)."
 - A member whose path cannot be measured is listed as "Label: error" (`analysis`), and a bent one that End Miter does not
   take with [its refusal](README.md#bent-pieces).
+- A member that is mitered and whose custom section has splines gets a warning, and OK still makes its miters: "The section
+  of {} has splines: its miters may come out with a wrong length. Draw the section with lines and arcs."
+  (`create_end_miter_tool.py:_has_splines`).
 
 A straight piece and a bent one, or two bent ones, may meet at two pairs of ends, as a bar that closes a U. The second
 pair makes a joint only when it is as close as the closest pair, or its ends are within half the diagonal of the smaller
@@ -145,8 +148,8 @@ sequenceDiagram
 
 The edit panel has no preview. Cancel changes nothing because nothing was written before OK (`reject`).
 `miters_to_edit` adds every End Miter whose body is a partner of the edited miter and whose boundary points back at
-it, so both sides of a joint keep the same gap. A Gap the user does not touch keeps its exact value: the field shows two
-decimals (`accept_edit`).
+it, so both sides of a joint keep the same gap. A Gap the user does not touch keeps its exact value: in mm the field shows
+two decimals, in another unit it holds the exact value (`accept_edit`, `expression_fields.py:_LengthKeeper`).
 
 ## Extend / Cut: create, with Apply and continue
 
@@ -238,7 +241,9 @@ that face toward the piece ([near or far face](states.md#keepend)).
   sharp: of the flat sides that edge rounds, the last one whose plane the axis crosses (`_face_beside_round`). An edge
   whose sides are parallel, such as the toe of a flange, does not count.
 - **Openings.** A piece that would be left inside the target, because its axis goes through an opening and crosses no
-  flat face, is refused (`_check_seen`). It may stay in the hollow of an open profile (`_is_open`).
+  flat face, is refused (`_check_seen`). It may stay in the hollow of an open profile (`_is_open`). So is a cut, of a
+  straight or a bent piece, whose axis goes through a cutout or drill hole of the target before it reaches the face found
+  (`_check_openings`). Both ask to pick the face to end on (`_no_face`).
 
 ### Beveled end that is extended
 
@@ -268,6 +273,12 @@ sequenceDiagram
     alt refused piece, or Extend Cut whose side is asked again
         T-->>D: MiterError, last shape kept
     end
+    opt Extend Cut to a whole target
+        T->>T: _check_openings
+        alt the axis enters the target by a cutout or drill hole
+            T-->>D: MiterError, last shape kept
+        end
+    end
     T->>B: work_out_bent_miters: the planes at each end
     B->>B: check_end, go_on, check_reach
     alt end takes no cut, or an earlier trim stops it
@@ -294,7 +305,7 @@ no transaction and do not recompute. They raise `ValueError` before anything is 
 |---|---|
 | the body, target or boundary is an object, or the Name or unique Label of one | `_utils.py:resolve_object` |
 | the body is a profile or a piece made from one: "{} is not a profile" | `create_extend_cut_tool.py:piece_problem` |
-| a bent body, target or boundary is [one the joint takes](README.md#bent-pieces) | `profile_chain.py:miter_problem`, `refuse_bent`, `trimmed_profile.py:target_problem` |
+| a bent body, target or boundary is [one the joint takes](README.md#bent-pieces) | `profile_chain.py:miter_problem`, `bent_problem`, `trimmed_profile.py:target_problem` |
 | a sub-element exists; for a target it is a face | `_utils.py:check_subelement` |
 | the joint is `Notch`, `End Miter` or `Extend Cut` (`make_target_joint`) | `_utils.py:check_choice` |
 

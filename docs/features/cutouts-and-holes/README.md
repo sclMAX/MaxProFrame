@@ -11,7 +11,7 @@ sources:
   - freecad/maxproframe/bent_axis.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/view_restore.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -184,9 +184,6 @@ holes, and also for the Interlock pieces of [joints](../joints/README.md) (`tab_
 
 ## Findings
 
-- **Shortcut in the tutorial.** `docs/tutorial.md` ("Cutout / Hole", first line) gives the shortcut `E, C`. The code
-  registers `M, H` (`create_extruded_cutout_tool.py:AddExtrudedCutoutCommandClass.GetResources`). S2 keeps the
-  tutorial as it is, so the fix is the owner's call.
 - **The depth panel cannot open on a cutout whose face is gone.** `CreateExtrudedCutoutTaskPanel._moved` calls
   `extruded_cutout.py:cutout_moved`, which calls `cut_face`. When the face is gone, `cut_face` raises
   `FrameForgeException`, which derives from `BaseException` (`frameforge_exceptions.py`). `_moved` catches only

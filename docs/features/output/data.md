@@ -13,7 +13,8 @@ sources:
   - freecad/maxproframe/create_link.py
   - freecad/maxproframe/cut_ends.py
   - freecad/maxproframe/_utils.py
-verified: 8c47f7fd
+  - freecad/maxproframe/user_units.py
+verified: c87fbb4f
 status: current
 ---
 
@@ -183,7 +184,8 @@ sheet, so a numeric ID or length becomes a number.
 From the panel (`user_units=True`), with a unit schema of FreeCAD that does not show mm (`SCHEMA_UNITS`), lengths, bend
 radii and weights are written in the `ListUnits` of the user and the titles name the unit: `Length (in)`,
 `ApproxWeight (lb)`. Feet and fractions are written in decimal inches, so a column adds up. The length is that of the
-piece (`exact_length`), not the one rounded to 0.1 mm to group. The same goes for the cut list and the piece table.
+piece (`exact_length`), not the one rounded to 0.1 mm to group. The same goes for the cut list, and for the
+piece table always: it has no `user_units` argument (`piece_table.py:piece_texts`, `table_rows`, `write_table`).
 
 Grouping key (`group_profiles`): parent, family, `round(length, 1)`, material, size, both angles, ends, cutout and
 bends. Pieces bent alike take the length, angles and ends of the first of them (`bend_keys`); a piece in
@@ -212,9 +214,10 @@ on row 1:
 | I | Bends | As in the BOM, only when a listed piece is bent |
 
 Then "Stock statistics": per key, Length Used (sum of `used`), Stock Used (sum of bar lengths), Stock Count, written
-as `f"{…}"` of the floats with no rounding; then the Legend.
+as `f"{…}"` of the floats with no rounding, or with `length_number` in the unit of the user; then the Legend.
 
-Packing (`best_fit.py`): each piece is a `CutPart` of `cut_size = length + kerf`. Pieces are sorted by `cut_size`,
+Packing (`best_fit.py`), in mm: each piece is a `CutPart` of `cut_size = length + kerf`, its length rounded to 0.1 mm, or
+`exact_length` when the lists show another unit. Pieces are sorted by `cut_size`,
 largest first, and each goes into the open bar with the least room left that still fits it, else a new
 `Stock(stock_length)`. `used` = sum of `cut_size`; `left = length − used`. A piece with `cut_size` above the stock
 length raises `ValueError("Can't fit …")` (`Stock.add_part`).
@@ -235,14 +238,14 @@ Every non-empty cell below the header is written as quoted text (`"'" + text`) s
 ### Bends column
 
 `create_bom.py:bends_text`: `R<radius> <angle>°` per bend, joined by ` / `, from end A to end B
-(`R100.0 90.0° / R150.0 45.0°`). The radius is on the neutral axis, in mm. An arc drawn as several edges is one bend
+(`R100.0 90.0° / R150.0 45.0°`). The radius is on the neutral axis, in mm or in the unit of the user. An arc drawn as several edges is one bend
 (`populate_ids.py:_merged_bends`). A straight piece leaves it blank, and a list without bent pieces has no such column.
 The straights between the bends and their planes are not shown, so two rows can read the same and be different pieces.
 
 ### Number formatting
 
 - `create_bom.py:decimal_text`: one decimal, the decimal point of the default `QtCore.QLocale()`, no group separator
-  (`1442.0` / `1442,0`). Used for Piece Table lengths and Cut List titles.
+  (`1442.0` / `1442,0`); in the unit of the user, the decimals of its `ListUnits`. Used for Piece Table lengths and Cut List titles.
 - `create_bom.py:localized`: replaces a `.` between two digits with `QLocale().decimalPoint()`. Used for every angle
   and bends text.
 - All other numbers (BOM Length, Quantity, ApproxWeight, Price/U, Cut List Length, statistics) are Python strings
@@ -260,8 +263,8 @@ The straights between the bends and their planes are not shown, so two rows can 
   - A Folded Bar uses `DevelopedLength`.
 - **Cut angle text** comes from `cut_ends.py:_angle_text`: `<angle:.1f> <<face size>>` per tilted face, joined by
   ` + `; `0.0` for a square end; one angle without face on Round Bar and Pipe. The cuts of a bent piece
-  are those of the straight bar it is bent from. When an end is not one flat cut, or a bent piece is in error, it
-  falls back to `CuttingAngleA/B` ([cuts data](../cuts/data.md#cut-angles)). The marks are explained by the sheet
+  are those of the straight bar it is bent from. When an end is not one flat cut, a straight round piece has its ends cut in
+  different planes, or a bent piece is in error, it falls back to `CuttingAngleA/B` ([cuts data](../cuts/data.md#cut-angles)). The marks are explained by the sheet
   Legend (`create_bom.py:LEGEND`) and the tutorial ("About Angles").
 
 ## Money rules
