@@ -6,7 +6,7 @@ sources:
   - freecad/maxproframe/library_manager_dialog.py
   - freecad/maxproframe/library_archive.py
   - odd/tasks/folder-libraries-zip.md
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 

@@ -13,7 +13,7 @@ sources:
   - freecad/maxproframe/create_drill_hole_tool.py
   - freecad/maxproframe/create_folded_bar_tool.py
   - freecad/maxproframe/create_interlock_tool.py
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 

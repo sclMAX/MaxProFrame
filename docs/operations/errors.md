@@ -48,7 +48,7 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/best_fit.py
   - freecad/maxproframe/create_*_tool.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -168,6 +168,7 @@ RotationAngle, OffsetX and OffsetY: …` (`profile.py:bending_roll`, an expressi
 | `<tool>: the profile section is not a closed face and cannot be extended.` | `miter_geometry.py` | Open section. | Object in error; panel shows it. | yes |
 | `<tool>: the joint is too far to extend the profile (<n> mm, limit <m> mm).` | `miter_geometry.py` | Extension longer than `EXTENSION_LIMIT` (10) section diagonals. | Object in error; panel shows it. | yes |
 | `End Miter: profiles overlap in the same direction.`, `End Miter: the profile does not cross its own path.` | `miter_geometry.py` | Degenerate joint. | Object in error. | yes |
+| `The section of <piece> has splines: its miters may come out with a wrong length. Draw the section with lines and arcs.` | `create_end_miter_tool.py:EndMiterTaskPanel._plan` (`_has_splines`) | A mitered profile has a custom section with splines. | Panel message; OK still makes the miters. | yes, draw the section again |
 | `<profile>: the side to keep is not clear: this cut would leave it going through <target>. Choose the side with Flip side.` | `trimmed_profile.py:TrimmedProfile._extend_cut` | `KeepEnd` is Auto, the target is a whole profile near the middle, and the piece Auto keeps would go through it. | Object in error, with its last shape; panel message. | yes, Flip side (`KeepEnd` Start or End) |
 | `Extend / Cut: the target plane is parallel to the profile axis.` | `trimmed_profile.py` (`_extend_cut_side`, `_bent_cut_side`) | Target face parallel to the profile. | Object in error; panel message. | yes |
 | `<profile> runs parallel to the target: it cannot reach it`, `<profile> cannot be cut at its folded corner with <target>.` | `create_extend_cut_tool.py:parallel_problem`, `fold_problem` | The same case found when picking; a trim at a folded corner of a Folded Bar. | Panel message. | yes |
@@ -188,8 +189,8 @@ RotationAngle, OffsetX and OffsetY: …` (`profile.py:bending_roll`, an expressi
 
 | Message | Raised in | Cause | What the user sees | Recoverable |
 |---|---|---|---|---|
-| `Cutout / Hole: no face to cut.` / `… <body> no longer has the face <face>.` | `extruded_cutout.py:cut_face` | Face missing after the body changed, and no other face where the sketch is (`follow_face`). | Object in error: `cut_face` runs before the `try` of `ExtrudedCutout._cut`. The depth panel gives no warning on a straight piece (`pattern_extents` returns `None`). | yes, pick the face again |
-| `Cutout / Hole: a dimension of <sketch> is taken from an edge of the piece that moved without it. …` | `extruded_cutout.py:ExtrudedCutout._cut` (`measured_from_moved_edge`) | A trim went from shortening the piece to lengthening it, or the reverse: FreeCAD lost the edge and left the sketch at the old distance. | Object in error. | yes: dimension the sketch from the other end, or put the beam back |
+| `Cutout / Hole: no face to cut.` / `… <body> no longer has the face <face>.` | `extruded_cutout.py:cut_face` | Face missing after the body changed, and no other face where the sketch is. That face is looked for (`follow_face`) only on a straight piece with an Extend / Cut and no End Miter (`may_lengthen`). | Object in error: `cut_face` runs before the `try` of `ExtrudedCutout._cut`. The depth panel gives no warning on a straight piece (`pattern_extents` returns `None`). | yes, pick the face again |
+| `Cutout / Hole: a dimension of <sketch> is taken from an edge of the piece that moved without it. …` | `extruded_cutout.py:ExtrudedCutout._cut` (`measured_from_moved_edge`) | A trim went from shortening the piece to lengthening it, or the reverse: FreeCAD lost the edge and left the sketch at the old distance. Checked only on a straight piece with an Extend / Cut and no End Miter (`may_lengthen`). | Object in error. | yes: dimension the sketch from the other end, or put the beam back |
 | `Cutout / Hole: the pattern makes <n> cutouts, at most 1000.` | `extruded_cutout.py:pattern_offsets` | Pattern too large (`MAX_CUTOUTS`). | Object in error. The depth panel shows it on a bent piece only ([finding](../features/cutouts-and-holes/README.md#findings)). | yes |
 | `Cutout / Hole: the face is square to the profile axis, the pattern has no direction.` | `extruded_cutout.py:path_direction` | Pattern on an end face. | Object in error; panel warning when copies are asked for. | yes |
 | `Cutout / Hole: the sketch is not parallel to the face …`, `… the pattern has no direction: its face does not go along the straight or bend.`, `… a cutout is past the end of its straight or bend: …` | `extruded_cutout.py:_bent_regions`, `_run_extent`, `_bent_cut` | A cutout on a bent piece. | Object in error; panel warning. | yes |

@@ -17,9 +17,10 @@ sources:
   - freecad/maxproframe/alignment_widget.py
   - freecad/maxproframe/task_panel_widgets.py
   - freecad/maxproframe/expression_fields.py
+  - freecad/maxproframe/user_units.py
   - freecad/maxproframe/ui_forms.py
   - freecad/maxproframe/resources/ui/create_profiles*.ui
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 
@@ -120,7 +121,8 @@ flowchart TB
 | V-Slot and T-Slot sections | Fixed aluminium extrusion faces, 20x20 to 20x80 only | `extrusions.py:vslot20x20` … `tslot20x20_one_slot` |
 | AlignmentWidget | 2D section preview with nine clickable anchors, rotation, mirrors and the offset marker | `alignment_widget.py:AlignmentWidget` |
 | EdgeListWidget | List of edited paths with rotation and mirror badges, multi-selection | `task_panel_widgets.py:EdgeListWidget` |
-| expression_fields | Binds spin boxes to profile properties (Fx expressions) and reads or restores expressions | `expression_fields.py:bind`, `expression_of`, `restore_expressions` |
+| expression_fields | Binds spin boxes to profile properties (Fx expressions), reads or restores expressions, and makes the length fields: their value is in mm, shown in the unit of the user | `expression_fields.py:bind`, `expression_of`, `restore_expressions`, `length_field`, `show_user_unit`, `length_text` |
+| user_units | Writes the weight per metre in the unit of the user | `user_units.py:linear_weight_text` |
 | load_form | Loads the `.ui` forms without the loader resetting translated texts | `ui_forms.py:load_form` |
 
 ## Depends on / used by

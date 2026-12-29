@@ -11,7 +11,7 @@ sources:
   - freecad/maxproframe/miter_joints.py
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/recompute_gate.py
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 

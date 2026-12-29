@@ -10,7 +10,7 @@ sources:
   - freecad/maxproframe/cut_ends.py
   - freecad/maxproframe/describe.py
   - freecad/maxproframe/_utils.py
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 

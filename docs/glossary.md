@@ -10,7 +10,7 @@ sources:
   - ci/bump_weekly.py
   - .github/workflows/**
   - tools/build_release_branch.py
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 
@@ -266,7 +266,7 @@ states](features/cuts/states.md#keepend).
 
 A linked face, edge or vertex that FreeCAD can no longer find after the shape changed. FreeCAD prefixes its name with
 `?` (for example `?Face3`). Trims, drill holes, Interlocks and patterns find the element again from the plane or
-position they remembered. Code: `freecad/maxproframe/trimmed_profile.py:MISSING_ELEMENT_PREFIX`, `_TARGET_FACES`,
+position they remembered, and a cutout over an Extend / Cut from the plane of its sketch. Code: `freecad/maxproframe/trimmed_profile.py:MISSING_ELEMENT_PREFIX`, `_TARGET_FACES`,
 `freecad/maxproframe/drill_hole.py:_resolve_face`, `freecad/maxproframe/profile_pattern.py:find_element`. See
 [cuts states](features/cuts/states.md#extend-cut-target-face).
 
@@ -1285,6 +1285,14 @@ FreeCAD's message panel, where `App.Console.PrintError` and `PrintWarning` outpu
 A form shown in FreeCAD's task view with `Gui.Control.showDialog`. Most MaxProFrame commands open one, often added as a
 selection observer while it is open. Code: for example `freecad/maxproframe/create_extend_cut_tool.py:show_panel`. See
 [recompute flows](features/recompute-and-observers/flows.md).
+
+### Unit schema, unit of the user
+
+The unit system chosen in FreeCAD's preferences or in the document. MaxProFrame shows lengths and weights of panels,
+lists and the library manager in it, and stores mm, kg and kg/m. Lists use one decimal unit, also for feet and fractions.
+Code: `freecad/maxproframe/expression_fields.py:shows_mm`, `length_field`,
+`freecad/maxproframe/user_units.py:ListUnits`, `SCHEMA_UNITS`. See
+[output data](features/output/data.md#bom-sheet-create_bompymake_bom).
 
 ### Transaction, Undo step
 

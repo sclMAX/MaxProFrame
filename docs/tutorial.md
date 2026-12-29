@@ -817,7 +817,7 @@ MaxProFrame shows and takes lengths in the units you chose in FreeCAD (**Edit > 
 - **Panel fields**: with inches, feet, centimeters or meters a number alone is in that unit, and you can also write another one: `2 in`, `1' 6"` or `12 mm`. A whole number with a fraction is written `1" + 1/2"`: FreeCAD does not read `1 1/2 in`. In the systems that show millimeters the fields are in mm only.
 - **BOM, Cut List and Piece Table**: the titles name the unit, for example `Length (in)` and `ApproxWeight (lb)`. With feet and inches or fractions the lists use decimal inches, so that a column can be added up and sorted. A list keeps the units it was made with: make it again after changing them.
 - **Profile Library Manager**: sizes and weights are shown and typed in your units (`Height [in]`, `Weight [lb/ft]`); the library file keeps mm and kg/m, so it can be shared with anyone.
-- **Always in mm**: error messages and warnings, the snap while drawing lines by dragging, names of catalog sizes, the face sizes next to the cut angles (`45.0 <80`), and Python scripts.
+- **Always in mm**: error messages and most warnings, the snap while drawing lines by dragging, names of catalog sizes, the face sizes next to the cut angles (`45.0 <80`), and Python scripts.
 
 Choose the units before opening a panel or the library: one that is open keeps the units it was opened with.
 
@@ -955,7 +955,7 @@ About Length (the Length property of a piece, in the BOM, the CutList, its stock
 - A round tube or bar has no straight side along its axis: its length stays tip to tip.
 
 About Bends (bent pieces, in the BOM, the CutList and the Piece Table):
-- A list with a bent piece has one more column at its end, **Bends** (Spanish *Curvas*): the radius on the neutral axis, in mm, and the angle, in degrees, of each bend, in order from end A of the piece. A list without bent pieces does not have the column. When you update an existing list it is replaced with its bends, or a new sheet is made, by the rule below for every list.
+- A list with a bent piece has one more column at its end, **Bends** (Spanish *Curvas*): the radius on the neutral axis, in the unit of the list, and the angle, in degrees, of each bend, in order from end A of the piece. A list without bent pieces does not have the column. When you update an existing list it is replaced with its bends, or a new sheet is made, by the rule below for every list.
 - A bent piece is cut straight at its Length, the developed length on the same axis, and bent afterwards: it takes that length of the stock bar. Its bevels, miters and Extend / Cuts are cut on that straight bar: its Length is then the longest side of the bar, and CutAngle1, CutAngle2 and Ends are those of the bar, as About Length and About CutAngle say. Its weight and price are those of the developed length. An end takes a bevel, a miter or an Extend / Cut when it finishes in a straight run at least as long as the cut (`OffsetA`/`OffsetB` count in it): on a bend, or on a shorter straight, the profile is in error and asks for a longer one. The two ends of a closed piece meet at its joint and take none.
 
 | Piece | Length | CutAngle1 | CutAngle2 | Bends |

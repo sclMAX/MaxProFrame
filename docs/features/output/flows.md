@@ -15,7 +15,7 @@ sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/resources/ui/create_bom.ui
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 

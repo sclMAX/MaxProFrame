@@ -14,6 +14,7 @@ sources:
   - freecad/maxproframe/create_extruded_cutout_tool.py
   - freecad/maxproframe/trimmed_profile.py
   - freecad/maxproframe/miter_joints.py
+  - freecad/maxproframe/user_units.py
   - freecad/maxproframe/extruded_cutout.py
   - freecad/maxproframe/drill_hole.py
   - freecad/maxproframe/folded_bar.py
@@ -33,7 +34,7 @@ sources:
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/agent_tools.py
   - freecad/maxproframe/agent/skill.md
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -219,7 +220,7 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
 - Extend / Cut takes the same pieces as the body, cut or extended at one of those ends up to its target, and
   refuses the same ends and pieces; a cut that takes off all of the straight run is refused too. The end that moves is
   the nearest to the target plane measured along its own straight run; of two as near, the one nearest the target, then
-  end A. `KeepEnd` is `"Start"` for end A and `"End"` for end B: it chooses while the plane crosses the lines of both
+  end A. Against a face of a bent target, the end nearest that face goes first. `KeepEnd` is `"Start"` for end A and `"End"` for end B: it chooses while the plane crosses the lines of both
   ends, or when the other end can end on the plane too (both legs of a U against one target: one trim over the other,
   `"End"` and `"Start"`). `make_extend_cut_profile` sets it to hold the end it cuts, unless the body or the target changed since the
   last recompute, or that end is in a bend: `KeepEnd` is then `"Auto"`, and the recompute chooses. The end it keeps is never cut: when the other one cannot end on the target, as when the target
@@ -271,7 +272,8 @@ create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
 - `make_extend_cut_profile` extends or cuts the body up to `target`: `(object, "Face3")` for a face, or
   `(object, ())` for the whole profile. `KeepEnd` (`"Start"`, `"End"`) then keeps that side of a target that crosses
   a straight body, up to the face that looks at it. With `"Auto"`, near the middle, a cut that would leave the body
-  going through the target is in error at the recompute and asks for the side.
+  going through the target is in error at the recompute and asks for the side. So is one to a whole target that the axis
+  of the body enters by a hole or a cutout: give the face to end on.
 - An Extend / Cut made on a bent piece is in error once its path is straight, and once it is bent again, as is one made
   on a straight piece that is bent later, until `KeepEnd` is set (also to the value it has) or its panel is accepted, with
   its body out of error: of two trims that ask, answer the lower one and recompute first:

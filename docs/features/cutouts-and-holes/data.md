@@ -9,7 +9,7 @@ sources:
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/populate_ids.py
   - freecad/maxproframe/bent_axis.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 

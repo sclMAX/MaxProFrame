@@ -13,7 +13,7 @@ sources:
   - ci/targets.json
   - pyproject.toml
   - package.xml
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 

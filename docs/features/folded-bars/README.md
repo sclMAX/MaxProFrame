@@ -16,7 +16,7 @@ sources:
   - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/init_gui.py
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 

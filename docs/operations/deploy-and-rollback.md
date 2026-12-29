@@ -12,7 +12,7 @@ sources:
   - .github/workflows/**
   - ci/targets.json
   - freecad/maxproframe/view_restore.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -25,10 +25,11 @@ is in [deployment](../architecture/deployment.md); the exact commands of the rel
 
 ## Deploy
 
-The steps below are the ones the last releases followed: PR #294, the 1.18.0 release (commit `8c47f7fd`), changed
-exactly `CHANGELOG.md`, `freecad/maxproframe/version.py`, `package.xml`, `pyproject.toml` and
-`tests/test_version_property.py`, and `origin/release` holds `6da67ce4 release: MaxProFrame 1.18.0 from 8c47f7f`;
-the tag `v1.18.0` is on the source commit `8c47f7fd`. 1.17.5 took another path: see [Hotfix](#hotfix).
+The steps below are the ones the last releases followed: PR #314, the 1.20.0 release (commit `5cb3c2bd`), changed
+`CHANGELOG.md`, `freecad/maxproframe/version.py`, `package.xml`, `pyproject.toml` and `tests/test_version_property.py`,
+and four texts for the user (`README.md`, `docs/commands.md` and the help of the library manager). `origin/release` holds
+`7b615a5e release: MaxProFrame 1.20.0 from c87fbb4`; the tag `v1.20.0` is on that source commit, the merge `c87fbb4f`.
+1.17.5 took another path: see [Hotfix](#hotfix).
 
 1. **Bump the version** in one PR to `main`, all to the same value:
    - `package.xml` `<version>` and `<date>`;

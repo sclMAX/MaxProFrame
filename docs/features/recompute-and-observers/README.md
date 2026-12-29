@@ -25,7 +25,7 @@ sources:
   - freecad/maxproframe/create_profile_pattern_tool.py
   - freecad/maxproframe/create_profiles_tool.py
   - freecad/maxproframe/library_manager_dialog.py
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 

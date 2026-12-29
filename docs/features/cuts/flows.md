@@ -12,7 +12,7 @@ sources:
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/recompute_gate.py
   - freecad/maxproframe/_utils.py
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 
@@ -148,8 +148,8 @@ sequenceDiagram
 
 The edit panel has no preview. Cancel changes nothing because nothing was written before OK (`reject`).
 `miters_to_edit` adds every End Miter whose body is a partner of the edited miter and whose boundary points back at
-it, so both sides of a joint keep the same gap. A Gap the user does not touch keeps its exact value: the field shows two
-decimals (`accept_edit`).
+it, so both sides of a joint keep the same gap. A Gap the user does not touch keeps its exact value: in mm the field shows
+two decimals, in another unit it holds the exact value (`accept_edit`, `expression_fields.py:_LengthKeeper`).
 
 ## Extend / Cut: create, with Apply and continue
 

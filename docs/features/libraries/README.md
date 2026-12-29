@@ -17,10 +17,11 @@ sources:
   - freecad/maxproframe/custom_profile_editor.py
   - freecad/maxproframe/safe_xml.py
   - freecad/maxproframe/error_messages.py
+  - freecad/maxproframe/user_units.py
   - freecad/maxproframe/help_viewer.py
   - freecad/maxproframe/resources/help/library-manager*.md
   - freecad/maxproframe/resources/profiles/*.json
-verified: dc999722
+verified: c87fbb4f
 status: current
 ---
 
@@ -110,7 +111,7 @@ flowchart TB
 | Component | Responsibility | Code |
 |---|---|---|
 | ManageProfileLibrariesCommand | Registers the command; keeps one live manager per main window (`mw._frameforge_library_manager`) and re-raises it | `library_manager_dialog.py:ManageProfileLibrariesCommand.Activated`, `_is_live_manager` |
-| ProfileLibraryManagerDialog | The manager window: library list, families, sizes table/cards, edit buffer and dirty flag, staged section assets, Save | `library_manager_dialog.py:ProfileLibraryManagerDialog` |
+| ProfileLibraryManagerDialog | The manager window: library list, families, sizes table/cards, edit buffer and dirty flag, staged section assets, Save. Shows and takes sizes and weights in the units of the user; the table items and the files keep mm and kg/m | `library_manager_dialog.py:ProfileLibraryManagerDialog`, `_UnitDelegate`, `_in_user_unit`; `user_units.py:shown_number`, `stored_number` |
 | NewLibraryDialog | Name, material/density, destination folder (default `<user_dir>/<slug>`), "recalculate weights" for duplicates | `library_manager_dialog.py:NewLibraryDialog` |
 | AddFamilyDialog | Pick a canonical family and fillet variant | `library_manager_dialog.py:AddFamilyDialog`, `_on_add_family` |
 | CustomProfileCardsView / CustomProfileCard | Card view of Custom Profile sizes, kept in sync with the sizes table; thumbnails | `custom_profile_cards.py` |

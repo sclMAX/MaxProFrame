@@ -11,7 +11,7 @@ sources:
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/profile_factory.py
-verified: 8c47f7fd
+verified: c87fbb4f
 status: current
 ---
 
@@ -81,7 +81,7 @@ flowchart TB
 | ParametricLineTaskPanel | Form (direction, X/Y/Z, plane, angle, length, drag buttons), preview lines, vertex picks, transactions, OK / Cancel / Apply and continue, remembered values | `parametric_line_panel.py:ParametricLineTaskPanel`, `remembered_values`, `show_panel` |
 | ViewDrag | Draws the plane squares in the scene graph, listens to mouse and keys of the 3D view, and forwards drag events to the panel | `parametric_line_drag.py:ViewDrag` |
 | Drag math | Ray–plane hit, picking a square, edge-on test, snapping angle and length | `parametric_line_drag.py:plane_point`, `plane_at`, `edge_on`, `snapped_direction` |
-| expression_fields | Length and Angle spin boxes, Fx binding to the first line, reading and restoring expressions | `expression_fields.py:length_field`, `angle_field`, `bind`, `unbind`, `expressions_of`, `restore_expressions` |
+| expression_fields | Length and Angle spin boxes (Length in the unit of the user), Fx binding to the first line, reading and restoring expressions | `expression_fields.py:length_field`, `angle_field`, `bind`, `unbind`, `expressions_of`, `restore_expressions` |
 | qt_lifetime | Keeps the panel form and the dialog button row from being freed under live PySide wrappers | `qt_lifetime.py:keep_alive_until_destroyed`, `invalidate_wrapper_on_destroy` |
 
 ## Depends on / used by
