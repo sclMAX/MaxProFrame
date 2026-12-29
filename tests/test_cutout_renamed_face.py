@@ -14,6 +14,10 @@ from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, make_extruded_cutout
 
 LOST_FACE = "Cutout / Hole: {} no longer has the face ?Face"
+MOVED_EDGE = (
+    "Cutout / Hole: a dimension of {} is taken from an edge of the piece that moved without it. Edit the sketch and take it "
+    "from the end that stays."
+)
 SIDES = (App.Vector(0, 0, 1), App.Vector(0, 1, 0), App.Vector(0, 0, -1), App.Vector(0, -1, 0))
 # Where the middle of the post is: the bar, 500 long, is shorter up to the first ones and longer up to the others.
 SHORTER, LONGER = (400, 450), (600, 700)
@@ -148,11 +152,58 @@ class TestCutoutRenamedFace(RenamedCase):
             self.move(line, 600)
             with self.subTest(end=end):
                 if wrong:
-                    self.assertEqual(cutout.getStatusString(), f"{sketch.Label} is in error.")
+                    self.assertEqual(cutout.getStatusString(), MOVED_EDGE.format(sketch.Label))
                 else:
                     self.assert_cut(cutout, SIDES[0])
                 self.move(line, 450)
                 self.assert_cut(cutout, SIDES[0], PLACE + (50 if wrong else 0))
+
+    def test_a_bevel_taken_away_and_put_back(self):
+        """On a piece without a trim FreeCAD finds the face again by itself once its shape is back."""
+        for prop in ("BevelACutY", "BevelBCutY", "BevelACutX", "BevelBCutX"):
+            bar = self.straight(500)
+            setattr(bar, prop, 20)
+            self.doc.recompute()
+            cutouts = [(self.cut_on(bar, side), side) for side in SIDES]
+            for bevel in (0, 20):
+                setattr(bar, prop, bevel)
+                self.doc.recompute()
+            for cutout, side in cutouts:
+                with self.subTest(prop=prop, side=tuple(side)):
+                    self.assert_cut(cutout, side)
+
+    def test_a_bevel_and_a_trim_that_change(self):
+        for prop in ("BevelACutY", "BevelBCutY", "BevelACutX", "BevelBCutX"):
+            for start, moved in ((400, 600), (600, 400)):
+                trim, line = self.trimmed_to(start)
+                cutouts = [(self.cut_on(trim, side), side) for side in SIDES]
+                for bevel, x in ((20, start), (20, moved), (0, moved), (0, start), (20, start), (0, moved)):
+                    setattr(trim.TrimmedBody, prop, bevel)
+                    self.move(line, x)
+                    for cutout, side in cutouts:
+                        with self.subTest(prop=prop, start=start, bevel=bevel, x=x, side=tuple(side)):
+                            self.assert_cut(cutout, side)
+
+    def test_a_dimension_that_does_not_place_the_hole(self):
+        """A reference dimension from the end that moved, or one that is off, is no reason for an error."""
+        for switch in ("setDriving", "setActive"):
+            trim, line = self.trimmed_to(400)
+            cutout = self.cut_on(trim, SIDES[0])
+            sketch = cutout.Sketch
+            corner = next(
+                (index, place)
+                for index in range(-3, -7, -1)
+                for place in (1, 2)
+                if abs(sketch.Placement.multVec(sketch.getPoint(index, place)).x - 380) < 1e-6
+            )
+            away = sketch.getPoint(0, 3) - sketch.getPoint(*corner)
+            getattr(sketch, switch)(
+                sketch.addConstraint(Sketcher.Constraint("DistanceX", *corner, 0, 3, away.x)), False
+            )
+            self.doc.recompute()
+            self.move(line, 600)
+            with self.subTest(switch):
+                self.assert_cut(cutout, SIDES[0])
 
 
 if __name__ == "__main__":

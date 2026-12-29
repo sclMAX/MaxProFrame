@@ -16,7 +16,9 @@ from freecad.maxproframe._utils import (
     hide,
     is_extrudedcutout,
     is_foldedbar,
+    is_trimmedbody,
     length_along_normal,
+    piece_stack,
     readable_trimmed_cutting_angles,
     restore_custom_profile_link,
     restore_length,
@@ -220,9 +222,15 @@ def cut_face(fp):
         ) from error
 
 
+def may_lengthen(piece):
+    """Whether ``piece`` has a trim that shortens its profile or lengthens it: FreeCAD gives its faces other names as it
+    goes from one to the other. On any other piece it finds a lost face again by itself."""
+    return any(is_trimmedbody(part) and part.TrimmedProfileType != "Notch" for part in piece_stack(piece))
+
+
 def follow_face(fp):
-    """Link the cutout ``fp`` of a straight piece by the name its face has now, when FreeCAD lost it ("?Face6") as it
-    recomputed the piece, and its sketch too when it is attached to that face.
+    """Link the cutout ``fp`` of a straight piece that may_lengthen by the name its face has now, when FreeCAD lost it
+    ("?Face6") as it recomputed the piece, and its sketch too when it is attached to that face.
 
     It is the face on the plane of the sketch, looking as the sketch does, that the outline of the sketch is on, or would
     be moved along the piece, which may end before it now: the nearest one. The sketch is still where it was, as it is
@@ -231,7 +239,7 @@ def follow_face(fp):
     piece, (lost, *_) = fp.baseObject
     sketch, profile = fp.Sketch, get_profile_from_extrudedcutout(fp)
     wires = [wire for wire in sketch.Shape.Wires if wire.isClosed()] if sketch is not None else []
-    if not wires or is_bent(profile):
+    if not wires or is_bent(profile) or not may_lengthen(piece):
         return
     turn, box, center = sketch.Placement.Rotation, piece.Shape.BoundBox, wires[0].CenterOfMass
     # Profiles are extruded along their local Z.
@@ -258,6 +266,8 @@ def measured_from_moved_edge(fp):
     longer where the sketch has it: FreeCAD leaves the lost edge, and what is measured from it, where they were."""
     sketch, piece = fp.Sketch, fp.baseObject[0]
     for constraint in getattr(sketch, "Constraints", ()):
+        if not (constraint.Driving and constraint.IsActive):
+            continue
         for index, place in (
             (constraint.First, constraint.FirstPos),
             (constraint.Second, constraint.SecondPos),
@@ -943,8 +953,14 @@ class ExtrudedCutout:
                         "Cutout / Hole: it is on another side of {} now. Double-click the cutout, check where it is and press OK.",
                     ).format(fp.baseObject[0].Label)
                 )
-            if path is None and measured_from_moved_edge(fp):
-                raise FrameForgeException(translate("MaxProFrame", "{} is in error.").format(fp.Sketch.Label))
+            if path is None and may_lengthen(fp.baseObject[0]) and measured_from_moved_edge(fp):
+                raise FrameForgeException(
+                    translate(
+                        "MaxProFrame",
+                        "Cutout / Hole: a dimension of {} is taken from an edge of the piece that moved without it. Edit the "
+                        "sketch and take it from the end that stays.",
+                    ).format(fp.Sketch.Label)
+                )
             if path is not None:
                 bent = _bent_cut(fp, path, face, offsets)
             elif len(offsets) > 1:

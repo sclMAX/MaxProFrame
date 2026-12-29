@@ -85,7 +85,7 @@ erDiagram
   piece it must be a flat side of a straight or of a bend (`bent_axis.py:bent_face_problem`). After the
   base changes, FreeCAD may rename the face `?FaceN`. A drill hole strips the prefix and finds the face again from
   its plane (`drill_hole.py:MISSING_ELEMENT_PREFIX`, `_resolve_face`), then links it by the name it has now
-  (`DrillHole._keep_names`). A cutout of a straight piece takes the face on the plane of its sketch, looking the same
+  (`DrillHole._keep_names`). A cutout of a straight piece with an End Miter or an Extend / Cut takes the face on the plane of its sketch, looking the same
   way, that the outline is on or would be moved along the piece, and links itself and its sketch to it before the sketch
   is recomputed (`extruded_cutout.py:follow_face`). Without one it fails with
   `Cutout / Hole: <body> no longer has the face <face>.` (`extruded_cutout.py:cut_face`), or FreeCAD does not recompute
