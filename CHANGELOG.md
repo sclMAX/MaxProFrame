@@ -1,5 +1,9 @@
 ## Changelog
 
+* Unreleased
+
+  - **BOM, cut list, Piece Table and Populate IDs warn when the target of a cut is in error.** FreeCAD does not recompute an End Miter, Extend / Cut or Notch while the piece it is cut against is in error, so its length could be an old one and nothing said so. The Report view now names the cut piece and its target, and the piece gets an ID and a row of its own until you correct the target and make the lists again.
+
 * v1.19.0 (2026-12-28)
 
   This version cuts and extends profiles up to a bent piece, and corrects cuts, lists and libraries that came out wrong without a warning. **One of those corrections can put a cut of your projects in error: see Extend / Cut to a whole beam, below.**

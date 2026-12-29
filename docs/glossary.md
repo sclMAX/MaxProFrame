@@ -1027,9 +1027,9 @@ cutouts and pattern copies take the ID of their profile or piece. Code:
 
 ### Piece in error
 
-A piece whose recompute failed, or that is made from one, or that lost its path, target, sketch or section. It is
-still numbered and listed, with the values of its last valid recompute or 0, and the Report view names it with the
-reason. Code: `freecad/maxproframe/populate_ids.py:PieceInError`, `bent_shape`, `warn_if_in_error`. See
+A piece whose recompute failed, or that is made from one, or that lost its path, target, sketch or section, or
+whose target is in error. It is still numbered and listed, with the values of its last valid recompute or 0, and the
+Report view names it with the reason. Code: `freecad/maxproframe/populate_ids.py:PieceInError`, `bent_shape`, `warn_if_in_error`. See
 [output](features/output/README.md#which-objects-count-as-pieces).
 
 ### Piece Table

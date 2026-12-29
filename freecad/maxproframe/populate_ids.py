@@ -571,6 +571,12 @@ def _unseen_error(piece):
     """Why ``piece``, which FreeCAD reports as valid, is in error by itself; None when it is sound."""
     if is_trimmedbody(piece) and not piece.TrimmingBoundary:
         return f"{piece.Label}: what it is trimmed to is gone"
+    if is_trimmedbody(piece):
+        # FreeCAD does not recompute it then, and it keeps the length it had.
+        for target, _ in piece.TrimmingBoundary:
+            reason = _error_of(target)
+            if reason is not None:
+                return f"{piece.Label}: what it is trimmed to, {target.Label}, is in error ({reason})"
     # A drill hole and the pieces of an Interlock are cutouts that never have a sketch.
     if is_extrudedcutout(piece) and piece.Sketch is None:
         if not {"ReferenceVertex", "InterlockRole"}.intersection(piece.PropertiesList):
