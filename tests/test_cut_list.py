@@ -1,5 +1,6 @@
 """BOM and Cut List: cut angles with their face, the Ends column, identical pieces and bars grouped, legends."""
 
+import math
 import unittest
 
 from miter_helpers import use_language
@@ -196,6 +197,33 @@ class TestBOMGrouping(CutListFixture):
         make_bom(profiles, links, spreadsheet=sheet)
         self.doc.recompute()
         self.assertEqual([cell(sheet, f"{column}6") for column in "ABCEF"], ["", "", "Box", "1", "Box"])
+
+
+class TestTurnedPipes(CutListFixture):
+    def rows(self, *pipes):
+        """(angles, ends, quantity) of each row of ``pipes``, all with ID 1, in the BOM and in the cut list."""
+        for pipe in pipes:
+            pipe.PID = "1"
+        data = self.pieces(*pipes)
+        sheets = ((self.bom(group_profiles(data)), 3, "FGHJ"), (self.cut_list(data), 2, "EFGH"))
+        return [
+            [[cell(sheet, f"{column}{row}") for column in columns] for row in range(first, first + len(pipes))]
+            for sheet, first, columns in sheets
+        ]
+
+    def test_the_turned_sides_of_a_frame_share_one_row_apart_from_a_parallelogram(self):
+        bom, cut_list = self.rows(*self.pipe_frame((0, 30, 45, 90)), self.mitered_pipe(30, 180))
+        frame, other, empty = ["45.0", "45.0", "\\_/", "4"], ["45.0", "45.0", "/_/", "1"], [""] * 4
+        self.assertEqual(sorted(bom[:2]), sorted([frame, other]))
+        self.assertEqual(sorted(cut_list[:2]), sorted([frame, other]))
+        self.assertEqual((bom[2], cut_list[2]), (empty, empty))
+
+    def test_pipes_cut_in_different_planes_stay_apart(self):
+        bevels = (dict(BevelBCutX=45.0), dict(BevelBCutX=math.degrees(math.atan(0.5**0.5)), BevelBCutY=30.0))
+        pipes = [self.pipe_along_x(BevelACutY=45.0, **bevel) for bevel in bevels]
+        self.assertEqual(*(f"{pipe.Length.Value:.1f}" for pipe in pipes))
+        for rows in self.rows(*pipes):
+            self.assertEqual([row[3] for row in rows], ["1", "1"])
 
 
 class TestBOMAngles(CutListFixture):
