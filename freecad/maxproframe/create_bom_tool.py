@@ -2,6 +2,7 @@ import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe._utils import (
     is_extrudedcutout,
@@ -13,8 +14,10 @@ from freecad.maxproframe._utils import (
     is_profile,
     is_trimmedbody,
 )
+from freecad.maxproframe.best_fit import PieceTooLong
 from freecad.maxproframe.create_bom import is_bom_source, make_bom_from_objects
-from freecad.maxproframe.expression_fields import show_user_unit
+from freecad.maxproframe.error_messages import color_errors, tell
+from freecad.maxproframe.expression_fields import length_text, show_user_unit
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
     QT_TRANSLATE_NOOP,
@@ -41,6 +44,19 @@ class CreateBOMTaskPanel:
             self.form.cut_list_cb.setChecked(param.GetBool("Generate Cut List", False))
             self.form.stock_length_sb.setValue(param.GetFloat("Stock Length", 6000.0))
             self.form.kerf_sb.setValue(param.GetFloat("Kerf", 1.0))
+
+        self.label_errors = QtWidgets.QLabel()
+        self.label_errors.setTextFormat(QtCore.Qt.PlainText)
+        self.label_errors.setWordWrap(True)
+        self.label_errors.hide()
+        color_errors(self.label_errors)
+        self.form.groupBox_2.layout().addWidget(self.label_errors)
+        for changed in (
+            self.form.cut_list_cb.toggled,
+            self.form.stock_length_sb.valueChanged,
+            self.form.kerf_sb.valueChanged,
+        ):
+            changed.connect(self.label_errors.hide)
 
     def _translate_form(self):
         """Designer strings are not in the catalog: set their translations here."""
@@ -99,20 +115,29 @@ class CreateBOMTaskPanel:
             param.SetFloat("Stock Length", self.form.stock_length_sb.value())
             param.SetFloat("Kerf", self.form.kerf_sb.value())
 
-            make_bom_from_objects(
-                sel,
-                name=self.form.bom_name_te.text(),
-                full_parent_path=self.form.full_parent_path.isChecked(),
-                include_links=self.form.include_links_cb.isChecked(),
-                group=self.form.group_profiles_cb.isChecked(),
-                cut_list=self.form.cut_list_cb.isChecked(),
-                stock_length=self.form.stock_length_sb.value(),
-                kerf=self.form.kerf_sb.value(),
-                bom_spreadsheet=bom_spreadsheet,
-                cutlist_spreadsheet=cutlist_spreadsheet,
-                doc=App.ActiveDocument,
-                user_units=True,
-            )
+            try:
+                make_bom_from_objects(
+                    sel,
+                    name=self.form.bom_name_te.text(),
+                    full_parent_path=self.form.full_parent_path.isChecked(),
+                    include_links=self.form.include_links_cb.isChecked(),
+                    group=self.form.group_profiles_cb.isChecked(),
+                    cut_list=self.form.cut_list_cb.isChecked(),
+                    stock_length=self.form.stock_length_sb.value(),
+                    kerf=self.form.kerf_sb.value(),
+                    bom_spreadsheet=bom_spreadsheet,
+                    cutlist_spreadsheet=cutlist_spreadsheet,
+                    doc=App.ActiveDocument,
+                    user_units=True,
+                )
+            except PieceTooLong as error:
+                tell(
+                    translate(
+                        "MaxProFrame", "{} ({}) plus the kerf is longer than the stock ({}): no list was made."
+                    ).format(error.part.name, length_text(error.part.length), length_text(error.stock_length)),
+                    self.label_errors,
+                )
+                return False
 
             App.ActiveDocument.commitTransaction()
             App.ActiveDocument.recompute()

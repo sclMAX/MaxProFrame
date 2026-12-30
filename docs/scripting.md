@@ -122,8 +122,6 @@ These errors leave something in the document. Without a transaction to abort, re
 - `make_folded_bar` checks the `joint` of its corners after it made the bar: an unknown one leaves the bar and the corners
   before it ([folded bars](features/folded-bars/flows.md#checks-of-the-make_-functions)).
 - `make_cutout_sketch` does not check the face of a straight piece: a wrong name raises with the sketch already made.
-- `make_bom_from_objects` with `cut_list=True` raises `ValueError` ("Can't fit …") for a piece that, with the `kerf`, is
-  longer than `stock_length`, after it wrote the BOM.
 - A plain value of the wrong type, such as a text for a `gap` or a `count`, is not checked beforehand.
   > Inferred: it fails when it is set on the object, which is already made. Read from the code, not run.
 

@@ -2675,6 +2675,10 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Ширина пропила</translation>
     </message>
     <message>
+        <source>{} ({}) plus the kerf is longer than the stock ({}): no list was made.</source>
+        <translation>{} ({}) с учётом ширины пропила длиннее заготовки ({}): списки не созданы.</translation>
+    </message>
+    <message>
         <source>Count and pitch</source>
         <translation>Количество и шаг</translation>
     </message>

@@ -696,6 +696,32 @@ class CommandsKeepTheirGuiTest(unittest.TestCase):
         self.assertEqual("", links[0].PID)
         self.assertTrue(self.Gui.Control.activeDialog())
 
+    def test_link_command_waits_for_the_open_panel(self):
+        from freecad.maxproframe.create_link import LinkCommand
+
+        self.select(self.bottom)
+        self.addCleanup(self.Gui.Control.closeDialog)
+        LinkCommand().Activated()
+
+        self.assertFalse(LinkCommand().IsActive())
+        self.Gui.Control.closeDialog()
+        self.assertTrue(LinkCommand().IsActive())
+
+    def test_link_command_links_several_pieces_without_the_editor(self):
+        from freecad.maxproframe.create_link import LinkCommand
+
+        self.doc.UndoMode = 1
+        self.select(self.bottom, self.right)
+        self.addCleanup(self.Gui.Control.closeDialog)
+        LinkCommand().Activated()
+
+        links = [obj for obj in self.doc.Objects if obj.TypeId == "App::Link"]
+        self.assertEqual({self.bottom, self.right}, {obj.LinkedObject for obj in links})
+        self.assertFalse(self.Gui.Control.activeDialog())
+        self.assertFalse(self.doc.HasPendingTransaction)
+        self.doc.undo()
+        self.assertEqual([], [obj for obj in self.doc.Objects if obj.TypeId == "App::Link"])
+
     def test_create_bom_panel_writes_what_the_bom_functions_write(self):
         from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
         from freecad.maxproframe.create_bom import group_profiles, make_bom, make_cut_list, traverse_assembly
