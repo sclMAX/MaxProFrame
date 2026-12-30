@@ -220,7 +220,7 @@ Packing (`best_fit.py`), in mm: each piece is a `CutPart` of `cut_size = length 
 `exact_length` when the lists show another unit. Pieces are sorted by `cut_size`,
 largest first, and each goes into the open bar with the least room left that still fits it, else a new
 `Stock(stock_length)`. `used` = sum of `cut_size`; `left = length − used`. A piece with `cut_size` above the stock
-length raises `ValueError("Can't fit …")` (`Stock.add_part`).
+length raises `PieceTooLong`, a `ValueError` ("Can't fit …"), before any sheet is written (`Stock.add_part`).
 
 ### Piece Table sheet (`piece_table.py`)
 

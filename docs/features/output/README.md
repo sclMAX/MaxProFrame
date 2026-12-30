@@ -117,7 +117,7 @@ flowchart TB
 | write_list | Replaces the list a sheet has, or leaves the sheet alone and writes a new one when something of the user could be lost. | `create_bom.py:write_list`, `why_not_replaced` |
 | best_fit | Best-fit-decreasing packing of pieces (length + kerf) into stock bars. | `best_fit.py:CutPart`, `Stock`, `best_fit_decreasing` |
 | cut_ends | Cut angle text and Ends symbol read from the finished solid, for a bent piece from its straight bar. Documented in [cuts](../cuts/data.md#cut-angles). | `cut_ends.py:cut_ends` |
-| LinkCommand | Creates one Attached Link per root object of the selection (`makeLink`, which runs without the GUI) and opens the attachment editor. Transaction "Create Links". | `create_link.py:LinkCommand` |
+| LinkCommand | Creates one Attached Link per root object of the selection (`makeLink`, which runs without the GUI) and, for a single one, opens the attachment editor. Disabled while a panel is open. Transaction "Create Links". | `create_link.py:LinkCommand` |
 | ExportTechDrawCommand | Asks for a folder and exports every `TechDraw::DrawPage` with `TechDrawGui.exportPageAsPdf`. | `utilities.py:ExportTechDrawCommand` |
 
 > Inferred: `best_fit.py` is listed among the profile files elsewhere, but `create_bom.py` is its only importer,
@@ -167,8 +167,6 @@ All commands except Export walk the selection or the view sources with the same 
 
 - Should Export TechDraw stop when the user cancels the folder dialog? See [flows](flows.md#export-techdraw).
   TBD (owner: sclMAX)
-- Should the Cut List catch a piece longer than the stock length instead of raising? See
-  [flows](flows.md#bom-and-cut-list). TBD (owner: sclMAX)
 
 ## See also
 

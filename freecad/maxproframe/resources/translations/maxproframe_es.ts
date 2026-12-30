@@ -1411,6 +1411,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Generate Cut List</source><translation>Generar lista de cortes</translation></message>
     <message><source>Stock Material Length</source><translation>Longitud de la barra</translation></message>
     <message><source>Kerf</source><translation>Ancho de corte (kerf)</translation></message>
+    <message><source>{} ({}) plus the kerf is longer than the stock ({}): no list was made.</source><translation>{} ({}) más el ancho de corte supera la longitud de la barra ({}): no se hizo ninguna lista.</translation></message>
     <message><source>Count and pitch</source><translation>Cantidad y paso</translation></message>
     <message><source>Between faces</source><translation>Entre caras</translation></message>
     <message><source>Edge sense</source><translation>Sentido de la arista</translation></message>

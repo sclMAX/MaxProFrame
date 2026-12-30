@@ -3,6 +3,8 @@
 * Unreleased
 
   - **AI agents know that Extend / Cut goes up to a bent piece.** The description of the tools still said that it refused one, so an agent could rule out a cut that works since 1.19.0. It now says to give a flat face of one of its straight runs.
+  - **Create BOM says which piece is longer than the stock.** With a cut list and a piece that did not fit in the bar, OK wrote only the BOM, showed a Python error in the Report view, and each new OK added another BOM sheet. The panel now names the piece and its length, writes nothing and stays open, so you can change the Stock Length and press OK again.
+  - **Attached Link works with several pieces selected.** It made the links and ended in an error. It now makes one link per piece, and Undo removes them together; the attachment editor opens only when you link one piece. The command is also disabled while a panel is open: using it then left an extra link and an error.
 
 * v1.21.0 (2026-12-29)
 
