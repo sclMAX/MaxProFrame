@@ -320,6 +320,8 @@ class BaseProfileTaskPanel(ABC):
         show_user_unit(self.form[0], ("sb_length",))
         for form in self.form + [self._legacy_form]:
             invalidate_wrapper_on_destroy(form)
+        # The task view deletes only the form it shows.
+        self.form[0].destroyed.connect(self._legacy_form.deleteLater)
 
         # Replace before FormProxy discovers children, so no stale label survives.
         raw_image = getattr(self.form[0], "label_image", None)
