@@ -337,9 +337,27 @@ Select the bent piece and click **Unfold Bar**, on the **MaxProFrame Folded Mite
 - A hole or cutout on a bend keeps the shape and size you drew, with its center at its distance along the bend. A round hole is cut round and comes out slightly oval once bent; to have it exactly round, drill it after bending.
 - A cutout keeps its drawn length too: a long one that starts on a straight and goes on past a bend is cut whole on the bar. Check it, or draw it on one run only.
 - The bar is not counted by the BOM, the cut list or the IDs: it is the same piece.
-- **Lengths are nominal.** Each bend counts by its length along the center of the section, and a real bender stretches the metal, so the tube can come out a few mm long and the holes after a bend shift by as much. Try one piece before cutting a batch.
+- **Set the K-factor before you cut.** A bender stretches the metal: with the theoretical length the tube comes out a few mm long, and the holes after a bend shift by as much. See [The K-factor of your bender](#the-k-factor-of-your-bender).
 
 It makes no bar, and says why, when a cut has no one place on it: one that reaches another leg of the piece, one on the joint of a closed piece, or one beside a bend on a side that does not follow it; and when two cuts were made side by side on the same piece instead of one on the other. For a bent tube of a Folded Bar, unfold that bar.
+
+### The K-factor of your bender
+
+By default each bend counts by its length along the center of the section. A real bender stretches the metal, how much depends on the machine, the tube and the radius, and the tube has to be cut shorter. The **K-factor** (Spanish *Factor K*) of the piece is that correction. MaxProFrame does not guess it: you measure it once for each tube and radius.
+
+1. Cut a piece of the tube with square ends and measure it, for example 537 mm.
+2. Bend it as the real part, with one bend or more.
+3. Lay a tape on its **outer face**, along the bend, from end to end: for example 557 mm. On a round tube draw a line first, so that the tape does not slip.
+4. In **Create Profile** or **Edit Profile**, with the bent piece selected, click **Calculator** next to **K-factor**. Type both lengths and the total angle, 90° for one square bend and 180° for two.
+5. Click **Use**. With a 20 mm tube the example gives a K-factor of 0.363.
+
+![The K-factor of a bent piece, with its calculator open](images/bent-piece-k-factor.png)
+
+- The length to cut, the BOM, the cut list, the price and the bar of **Unfold Bar** follow it, and so does the length of a Folded Bar with bent tubes. The drawn piece does not change.
+- 0.5 is the center of the section, with no correction. A smaller K-factor cuts the tube shorter; it can be under 0 with a large radius.
+- It is good for that tube and that radius only, so a new piece always starts at 0.5.
+- An error of 1 mm with the tape is 1 mm in each bend of 90°. With two bends in the test piece it is half of that.
+- Pieces with another K-factor are cut to another length, so they do not share an ID.
 
 ### Bring both legs up to a beam
 
@@ -366,7 +384,8 @@ When you add or take off lines or arcs of the piece clicked, or change the kind 
 ### What to know
 
 - **Length** is measured on the axis through the section's centroid. When the section is moved off the path with an anchor or an offset, the radius of the bends in the lists is that of this axis, not the one of the sketch.
-- **The lengths and angles are those of the finished piece.** Springback is not added, and the smallest radius your machine can bend is not checked.
+- **To draw with outside sizes and outer radii**, draw the outer outline and align the profile to its inner side, left or right in the alignment picture as you drew it: the preview shows which. An outline of 200 mm, radius 100, 200 mm, radius 100 and 200 mm gives with a 20 mm tube a U of 400 x 300 mm outside. The lists give the radius on the axis, 90 mm.
+- **The lengths and angles are those of the finished piece.** The stretch of the metal is the [K-factor](#the-k-factor-of-your-bender) you set; springback is not added, and the smallest radius your machine can bend is not checked.
 - **A sharp corner ends the piece**. The path is split there and the panel names the edges.
 - **Only arcs of a circle are followed**. Whole circles, ellipses and splines are left out, and the panel names them.
 - **Bevels, miters and Extend / Cut need a straight end** longer than the cut. At an end that finishes in a bend, draw a straight line after the arc.

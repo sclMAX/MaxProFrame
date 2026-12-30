@@ -112,8 +112,8 @@ in MaxProFrame ([installation](installation.md#coming-from-frameforge)).
 ### Neutral axis (bent piece)
 
 The line through the centroid of the section, along the path. Lengths, bend radii, the offsets of the ends, and the
-distances of holes and patterns along a bend are measured on it. It has no K-factor: compare [K-factor](#k-factor),
-which places the neutral axis inside the wall of a folded corner. Code:
+distances of holes and patterns along a bend are measured on it. The K-factor of the piece (`BendKFactor`, 0.5 on this line) corrects only
+the length to cut. Compare [K-factor](#k-factor), which places the neutral axis inside the wall of a folded corner. Code:
 `freecad/maxproframe/profile.py:Profile._bent_shape`, `freecad/maxproframe/bent_axis.py:Stretch`. See
 [profiles](features/profiles/README.md#bent-pieces).
 

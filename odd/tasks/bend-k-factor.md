@@ -3,9 +3,11 @@ A bent piece gives its straight bar, and its cut length takes a correction each 
 branch and PR for each step; T0 in feat/unfold-bent-piece, from main 00474865 (PR #324, folded bars with bent members).
 
 ## Specs
-- S1 K-factor (L2): "podriamos usar un factor K para la curva (despues de todo es similar a un pliegue)" -> a bent profile
-  has a K-factor: each bend counts as angle x (inner radius + K x depth of the section in the plane of the bend). Empty, the
-  default, measures on the axis through the centroid, as today: no existing project changes.
+- S1 K-factor (L2, L10): "podriamos usar un factor K para la curva (despues de todo es similar a un pliegue)" -> a bent
+  profile has a K-factor, 0.5 by default. Each bend counts as angle x (R + (K - 0.5) x H): R is its radius on the axis
+  through the centroid, H the depth of the section in the plane of that bend, from its inner side to its outer one. 0.5 is
+  the axis through the centroid with any section, as today to the last digit: no existing project changes. In a section
+  that is symmetric this is the usual angle x (inner radius + K x H).
 - S2 Any machine (L3): "debemos pensar una solucion agnostica de que maquina se usa" -> no table of machines, no suggested
   value, no DIN 6935 (it is for sheet). The value comes from a test bend of the user.
 - S3 Accepted proposal (L4): it changes only the length to cut and what comes from it (BOM, cut list, stock bars, price),
@@ -29,25 +31,37 @@ branch and PR for each step; T0 in feat/unfold-bent-piece, from main 00474865 (P
 ## Tasks
 - T0 [S5, S6] Unfold Bar of a bent piece, with the nominal lengths. First: it is of use by itself. route=worker;
   commit b2246195 [x]
-- T1 [S1, S2, S3, S5] property, length, straight bar, lists, IDs, describe and scripting; ADR that amends 0009 ("no K-factor") [ ]
-- T2 [S1, S3] field in Create / Edit Profile, translations, tutorial with the test bend [ ]
-- T3 [S4] calculator in the panel [ ]
+- T1 [S1, S2, S3, S5] property, length, straight bar, lists, IDs, describe and scripting; ADR that amends 0009 ("no K-factor").
+  route=worker, the ADR by the parent; commit "feat(profiles): K-factor of bent pieces" [x]
+- T2 [S1, S3] field in Create / Edit Profile, translations, tutorial with the test bend.
+  route=worker, texts and docs by the parent [x]
+- T3 [S4] calculator in the panel. route=worker, with T2 [x]
 
 ## Checks to write first
 - Example of the forum (L1), tube 20 deep (read off the drawing, asked): straights 200, 200, 200, two bends of 90 degrees,
   outer radius 100: 882.74 mm without K, 874.16 mm with K = 0.3634.
 - Calculator, H 20: cut 537.08, outer 557.08, 90 degrees -> K = 0.3634; the U of L1, cut 874.16, outer 914.16, 180 degrees
   -> the same; cut 541.37, outer 557.08, 90 degrees -> K = 0.5.
-- K empty: every length, ID and list as before.
 - Unfold Bar, the U of L1 with its three holes in the middle of the straights: 882.74 long with the holes at 100, 441.37 and
   782.74 mm; with K = 0.3634, 874.16 long and at 100, 437.08 and 774.16.
 - Unfold Bar, a round hole of 10 through the flat sides in the middle of the first bend of that U, on the axis: at 270.69 mm,
   round, of 10.
+- K = 0.3634 and a round hole in the middle of the first bend: on the straight bar at 268.54 mm.
+- Tube 40 x 20 bent flat and on edge in one piece: each bend takes its own H.
+- K = 0.5: every length, price, ID, list and straight bar exactly as before, in new and in saved documents.
 
-## Open
-- Section that is not symmetric (angle, C): from which side the depth is measured, and what K gives the centroid.
-- OffsetA and OffsetB on an end that is a bend, measured on the neutral axis today.
-- A profile extended whole along its bend by a trim, and the bent members of a folded bar: they read the same length.
+## Design (L10)
+- What K adds to the length of a piece is the sum over its bends of angle x (K - 0.5) x H. It is worked out in one place
+  and added to Length and ProfileLength, bevels, miters and trims included; to the leg of each bend in the straight bar
+  (Unfold Bar and Folded Bars, so DevelopedLength too); and so to stock bars, price and weight by length.
+- It never moves what is drawn: solids, OffsetA and OffsetB, the place of holes and cutouts, the distances of describe.
+  On the straight bar a cut on a bend goes to the same part of its length.
+- A K-factor that leaves a bend without length is an error that names the piece.
+- Panel (T2, T3): the field is in Create Profile and in Edit Profile, only for a piece that is bent, next to Curved path,
+  and belongs to each piece of the list like its offsets. It always starts at 0.5: a K remembered from another tube would
+  cut this one wrong without a word. The calculator opens under it in the panel, not in a window (ADR 0013): length cut,
+  outer face by tape, total angle (90), the K it gives, and a button that puts it in the field. H and e are those of the
+  first bend of the piece. Lengths in the unit of the user (ADR 0011).
 
 ## Log
 - L1 (2026-12-30, doubters, https://forum.freecad.org/t/97874/19): "Generally, when bending pipes, the metal stretches at
@@ -73,3 +87,14 @@ branch and PR for each step; T0 in feat/unfold-bent-piece, from main 00474865 (P
   chain; the command takes only a Folded Bar (UnfoldBarCommand.IsActive).
 - L9 (user, asked how the holes on a bend come out on the straight bar): "Con la forma dibujada, bien ubicados". The user also
   wants them done here for the single piece, and reused by the folded bars afterwards (told by the session of folded bars).
+- L10 (parent, to close what was open): "empty" would need a second property, as 0 and less are values a shop can measure.
+  Measured from the centroid, 0.5 is today's length with any section, also an angle or a C, and needs none. The calculator
+  goes the same way: with e from the centroid to the outer side, K = 0.5 + e / H - (outer - cut) / (angle in radians x H),
+  which is the formula of S4 when e = H / 2.
+- L11 (T0): tried by the user in FreeCAD, "si todo ok". PR #326.
+- L12 (2026-12-30, doubters, post 21 of the forum): the 20 mm are "a specific setting for this machine, tailored to a
+  particular tube with specific parameters. Under different conditions, all these values would change."; in proportion to
+  the angle "Most likely, yes (we typically bend at 90 degrees)"; "Holes (and other cutouts) are created using a laser
+  cutting machine prior to the bending process."; and "one of the available settings could be a fully manual mode". They
+  test after the holidays. Answered in post 22.
+- L13 (T1 to T3): tried by the user in FreeCAD with the U: "Medidas OK :)".

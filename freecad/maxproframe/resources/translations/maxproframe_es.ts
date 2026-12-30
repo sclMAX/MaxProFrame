@@ -1509,6 +1509,15 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Key diameter</source><translation>Diámetro de la llave</translation></message>
     <message><source>Default</source><translation>Predeterminado</translation></message>
     <message><source>K-factor</source><translation>Factor K</translation></message>
+    <message><source>{}: with a K-factor of {} nothing is left of the bend at {} to cut: make it larger than {}</source><translation>{}: con un factor K de {} no queda nada para cortar de la curva en {}: poné uno mayor que {}</translation></message>
+    <message><source>It only changes the length to cut. 0.5 is the center of the section; a test bend gives the value of your tube.</source><translation>Solo cambia el largo a cortar. 0,5 es el centro de la sección; el valor de tu tubo lo da una curva de prueba.</translation></message>
+    <message><source>Calculator</source><translation>Calculadora</translation></message>
+    <message><source>Work out the K-factor from a test piece with square ends</source><translation>Calcula el factor K con una pieza de prueba de puntas rectas</translation></message>
+    <message><source>Length cut</source><translation>Largo cortado</translation></message>
+    <message><source>Outer face, by tape</source><translation>Cara exterior, con cinta</translation></message>
+    <message><source>Total angle</source><translation>Ángulo total</translation></message>
+    <message><source>Use</source><translation>Usar</translation></message>
+    <message><source>It is good for that tube and that radius.</source><translation>Vale para ese tubo y ese radio.</translation></message>
     <message><source>Folded Miters</source><translation>Ingletes plegados</translation></message>
     <message><source>Tube</source><translation>Tubo</translation></message>
     <message><source>Material and wall thickness of the tubes, from their profile</source><translation>Material y espesor de pared de los tubos, tomados de su perfil</translation></message>
