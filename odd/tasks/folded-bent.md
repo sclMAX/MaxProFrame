@@ -35,7 +35,7 @@ too. Stage 3: closed frames. One PR per stage.
 
 - T1 | S1-S6, S8 | chain, folded and unfolded solids, checks, Folded Bar object and panel | worker | done (commit with this line)
 - T2 | S7, S8 | BOM, cut list, Piece Table, IDs, docs, CHANGELOG, translations; Fingers next to a bend | worker | done (commit with this line)
-- T3 | S1-S8 | saved documents against main, independent verification, native review | verifier | pending
+- T3 | S1-S8 | saved documents against main, independent verification, native review | verifier | done, but the native review
 
 ## Log
 
@@ -58,3 +58,9 @@ too. Stage 3: closed frames. One PR per stage.
   folded bars share an ID and a row, as on main (S6). Limit: an arc drawn as two edges gets another ID than in one edge.
 - L6 (2026-12-30). User: "ok Ojo con la sobreingenieria :)". T3 is one comparison of saved documents and one verification;
   far-fetched cases are noted in one line, no code.
+- L7 (T3). 13 documents of straight folded bars made with main and 8 of bent pieces: 978 records (shapes, faces, lengths,
+  IDs, lists; opened and recomputed) without a difference against main on stable and on 26.3. gentle-ai-verify on f3061eda:
+  nothing blocks, S1-S8 met; 210 tests on weekly. Noted: a bar in error leaves its Unfolded Bar Valid with its old solid;
+  `folded_bar.py` is as on main.
+- L8 (2026-12-30). User, "si" to a separate PR after this one: straight folded bars that are mirror images, or differ in
+  their holes, get their own ID and row.
