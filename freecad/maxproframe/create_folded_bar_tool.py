@@ -35,6 +35,7 @@ import Part
 from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe._utils import is_foldedbar
+from freecad.maxproframe.create_edit_balloons_tool import apply_in_transaction
 from freecad.maxproframe.create_end_miter_tool import (
     GAP_DELAY_MS,
     _alive,
@@ -77,6 +78,7 @@ from freecad.maxproframe.folded_chain import (
     section_offset,
 )
 from freecad.maxproframe.folded_corner import SETTINGS_PROPERTIES, corner_key, corner_settings, make_folded_corner
+from freecad.maxproframe.profile_chain import is_bent
 from freecad.maxproframe.profile_pattern import container_placement, newest_piece, placed
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, is_alive, keep_alive_until_destroyed
 from freecad.maxproframe.unfolded_geometry import JOINTS, MITER, STEPPED, CornerSettings, UnfoldError, check_settings
@@ -1780,7 +1782,7 @@ class FoldedBarCommand:
 
 
 class UnfoldBarCommand:
-    """Unfold Bar: the straight bar of the selected Folded Bar, to export for a tube laser."""
+    """Unfold Bar: the straight bar of the selected Folded Bar or bent piece, to export for a tube laser."""
 
     def GetResources(self):
         return {
@@ -1789,8 +1791,8 @@ class UnfoldBarCommand:
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_UnfoldBar", "Unfold Bar"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_UnfoldBar",
-                "<b>Unfold Bar</b><br><br>Select a Folded Bar: its straight bar with every cut is made from X = 0 "
-                "along X, to export with File > Export (STEP, IGES, BREP) for a tube laser.",
+                "<b>Unfold Bar</b><br><br>Select a Folded Bar or a bent piece: its straight bar with every cut is made "
+                "from X = 0 along X, to export with File > Export (STEP, IGES, BREP) for a tube laser.",
             ),
         }
 
@@ -1798,14 +1800,12 @@ class UnfoldBarCommand:
         if App.ActiveDocument is None:
             return False
         selection = Gui.Selection.getSelection()
-        return len(selection) == 1 and is_foldedbar(selection[0])
+        return len(selection) == 1 and (is_foldedbar(selection[0]) or is_bent(base_profile(selection[0])))
 
     def Activated(self):
         bar = Gui.Selection.getSelection()[0]
-        doc = bar.Document
-        doc.openTransaction("Unfold Bar")
-        make_unfolded_bar(bar)
-        doc.commitTransaction()
+        title = translate("MaxProFrame_UnfoldBar", "Unfold Bar")
+        apply_in_transaction(bar.Document, "Unfold Bar", title, lambda: make_unfolded_bar(bar))
 
 
 add_command("MaxProFrame_FoldedBar", FoldedBarCommand())

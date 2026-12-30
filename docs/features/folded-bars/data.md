@@ -4,6 +4,7 @@ owner: sclMAX
 sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/folded_bent.py
+  - freecad/maxproframe/unfolded_bent.py
   - freecad/maxproframe/folded_corner.py
   - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/unfolded_geometry.py
@@ -135,8 +136,9 @@ remembered last values are listed in [config](../../operations/config.md) (`LAST
 | Field | Type | Meaning | Valid values | Units | Written by |
 |---|---|---|---|---|---|
 | MaxProFrameVersion | String | Version that created it | — | — | `add_properties` |
-| FoldedBar | LinkGlobal | The bar this is the straight solid of | A Folded Bar, or None (then `execute` does nothing) | — | `make_unfolded_bar`; `onDocumentRestored` turns an old local link into a global one |
-| Label | — | `<bar label>_Unfolded` | Renamed with its bar only while it still has that form (`FoldedBar.onChanged`) | — | `make_unfolded_bar`, `FoldedBar.onChanged` |
+| FoldedBar | LinkGlobal | The bar, or the bent profile, this is the straight solid of | A Folded Bar, a bent Profile, or None (then `execute` does nothing) | — | `make_unfolded_bar`; `onDocumentRestored` turns an old local link into a global one |
+| BentPiece | LinkGlobal, hidden; only on the bar of a bent piece | Newest trim, cutout or drill hole of that profile, so the bar recomputes after it | — | — | `folded_bar.py:follow_piece` |
+| Label | — | `<bar label>_Unfolded`, or of the bent profile | Renamed with its Folded Bar only while it still has that form (`FoldedBar.onChanged`); not with a bent profile | — | `make_unfolded_bar`, `FoldedBar.onChanged` |
 | Shape | Part shape | Straight solid from X = 0 along +X, with every cut | One sound solid | mm | `UnfoldedBar.execute` (`_at_its_place`) |
 
 ## Runtime structures (not saved)

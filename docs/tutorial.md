@@ -329,6 +329,18 @@ This example makes a U with two rounded corners and closes it with a straight tu
 | 1654.2 | 45.0 <40 | 45.0 <40 | `\_/` | 1 | R100.0 90.0° / R100.0 90.0° |
 | 740.0 | 45.0 <40 | 45.0 <40 | `\_/` | 1 | |
 
+### The straight bar to cut
+
+Select the bent piece and click **Unfold Bar**, on the **MaxProFrame Folded Miters** toolbar (Spanish *Desplegar barra*). It makes the straight tube you cut before bending: one solid at the document origin, from X = 0 along X, with end A of the piece at X = 0 and its bevels, miters, trims, holes and cutouts in their place. Export it with **File > Export** for a tube laser (see [Unfold and export](#unfold-and-export)), or dimension it on a drawing.
+
+- You can select the profile or any trim, cutout or hole made on it: the bar always has all of them, and follows the piece when you change it or add a cut.
+- A hole or cutout on a bend keeps the shape and size you drew, with its center at its distance along the bend. A round hole is cut round and comes out slightly oval once bent; to have it exactly round, drill it after bending.
+- A cutout keeps its drawn length too: a long one that starts on a straight and goes on past a bend is cut whole on the bar. Check it, or draw it on one run only.
+- The bar is not counted by the BOM, the cut list or the IDs: it is the same piece.
+- **Lengths are nominal.** Each bend counts by its length along the center of the section, and a real bender stretches the metal, so the tube can come out a few mm long and the holes after a bend shift by as much. Try one piece before cutting a batch.
+
+It makes no bar, and says why, when a cut has no one place on it: one that reaches another leg of the piece, one on the joint of a closed piece, or one beside a bend on a side that does not follow it; and when two cuts were made side by side on the same piece instead of one on the other. For a bent tube of a Folded Bar, unfold that bar.
+
 ### Bring both legs up to a beam
 
 [Extend / Cut](#via-extend--cut-command) works at the straight ends of a bent piece, one end at a time. Here the U of the example, without its miters, reaches a 40 mm beam whose axis is 100 mm away from its ends:

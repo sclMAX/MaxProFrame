@@ -104,7 +104,7 @@ def is_foldedbar(obj):
 
 
 def is_unfoldedbar(obj):
-    """An Unfolded Bar: the straight bar of a Folded Bar, the same piece."""
+    """An Unfolded Bar: the straight bar of a Folded Bar or of a bent piece, the same piece."""
     return obj.TypeId == "Part::FeaturePython" and hasattr(obj, "FoldedBar")
 
 
@@ -164,7 +164,7 @@ def get_profiles_and_links_from_object(profiles, links, obj):
                 get_profiles_and_links_from_object(profiles, links, child)
 
     elif is_unfoldedbar(obj) or folded_into_bar(obj):
-        # The straight bar and the pieces folded into a bar are that bar.
+        # The straight bar is the piece it is made from, and the pieces folded into a bar are that bar.
         pass
 
     elif is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj) or is_pattern_link(obj) or is_foldedbar(obj):

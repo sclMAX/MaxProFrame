@@ -356,7 +356,9 @@ miter_finger_interlock.make_miter_fingers(first, second, *, doc=None, **settings
   A piece may be bent, over one arc or several edges: it folds at its straight ends. A hole or cutout on a bend, a
   Stepped open corner in a closed frame with a bent piece (`open_settings`, by default the settings of the first
   corner) or too little straight between a fold and a bend leave the bar in error.
-- `make_unfolded_bar` makes the straight development of a bar, from X = 0 along +X, and **recomputes the document**.
+- `make_unfolded_bar` makes the straight development of a bar, from X = 0 along +X, and **recomputes the document**. It also
+  takes a bent piece in no Folded Bar, with all its trims, holes and cutouts; recompute it before. A bent piece in error, or
+  with a cut that has no place on the straight bar, raises `ValueError` with the reason and makes nothing.
 - `make_folded_corner` makes one corner of a bar; `make_folded_bar` already calls it for each corner.
 - `make_interlock` adds fingers at a folded corner of a Folded Bar, between `piece_a` and `piece_b`, with its properties by
   name (`Count=5`, `Tip="Chamfer"`, `Clearance=0.4`). An unknown property, `Tip` or `Kind` raises `ValueError` and leaves the

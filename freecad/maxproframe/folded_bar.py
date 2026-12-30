@@ -6,7 +6,8 @@ Folded Corner object it links in ``Corners`` (``folded_corner``, odd/tasks/folde
 clearance, key and K-factor, and the open corner of a closed frame; the bar keeps no bend setting of its own (S7), the
 wall thickness is the one of its tubes. It hides the segment tips and is one piece for the BOM, the cut list and the
 IDs, as long as its developed length. The Unfolded Bar is its straight solid from X = 0 along +X, the one exported
-(STEP, IGES, BREP) for a tube laser. See odd/tasks/folded-miter.md, "T5 design".
+(STEP, IGES, BREP) for a tube laser. See odd/tasks/folded-miter.md, "T5 design". It is also made of a bent piece in no
+Folded Bar (``unfolded_bent``), and then follows its newest trim, cutout or drill hole as a bar does its tubes.
 
 The click-to-add tools work on a bar through its tubes (odd/tasks/folded-bar-tools.md, T1): ``segment_at`` names the
 tube under a click on the bar and that tube's own face, a piece made later on a tube is folded into the bar at the next
@@ -30,12 +31,13 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe import observers
-from freecad.maxproframe._utils import is_foldedbar, name_and_label, piece_stack, resolve_object
+from freecad.maxproframe._utils import is_foldedbar, is_unfoldedbar, name_and_label, piece_stack, resolve_object
 from freecad.maxproframe.ff_tools import ICONPATH, get_param_group, place_in_container_of, translate
-from freecad.maxproframe.folded_chain import ChainError, build_chain
+from freecad.maxproframe.folded_chain import ChainError, base_profile, build_chain
 from freecad.maxproframe.folded_corner import corner_key, corner_settings, make_folded_corner, set_corner_settings
 from freecad.maxproframe.folded_geometry import fold_bar
 from freecad.maxproframe.interlock import interlock_key, interlock_settings, on_folded_corner
+from freecad.maxproframe.profile_chain import is_bent
 from freecad.maxproframe.profile_pattern import (
     container_placement,
     global_element,
@@ -44,6 +46,7 @@ from freecad.maxproframe.profile_pattern import (
     newest_piece,
     placed,
 )
+from freecad.maxproframe.unfolded_bent import unfold_piece
 from freecad.maxproframe.unfolded_geometry import CornerSettings, UnfoldError, sound_solid, unfold
 from freecad.maxproframe.version import __version__ as ff_version
 from freecad.maxproframe.view_restore import restore_view
@@ -250,15 +253,35 @@ def follow_new_pieces(doc):
     of the document (``NewPieceObserver``, also without the GUI), the bar then recomputes after the new piece in that
     same recompute, folds it and hides it. A script may still call it itself before the recompute. A segment whose
     piece was removed folds its tube again, or the piece left on it (``bar_tubes``); one whose tube was removed is
-    dropped.
+    dropped. The Unfolded Bar of a bent piece follows its newest piece in the same way.
     """
     for obj in list(doc.Objects):
         try:
-            if not is_foldedbar(obj):
-                continue
-            set_segments(obj, bar_tips(obj))
+            if is_foldedbar(obj):
+                set_segments(obj, bar_tips(obj))
+            elif unfolds_piece(obj):
+                follow_piece(obj)
         except Exception as error:
             App.Console.PrintWarning(f"MaxProFrame: {getattr(obj, 'Label', obj)} does not follow its pieces: {error}\n")
+
+
+def unfolds_piece(obj):
+    """Whether ``obj`` is the Unfolded Bar of a bent piece, not of a Folded Bar."""
+    return is_unfoldedbar(obj) and _alive(obj.FoldedBar) and not is_foldedbar(obj.FoldedBar)
+
+
+def follow_piece(unfolded):
+    """Link the newest piece made from the bent profile of the Unfolded Bar ``unfolded``, which recomputes after it;
+    returns whether it changed."""
+    _add(
+        unfolded, "App::PropertyLinkGlobal", "BentPiece", "UnfoldedBar",
+        translate("App::Property", "Newest trim, cutout or drill hole of the bent piece"), hidden=True,
+    )  # fmt: skip
+    piece = newest_piece(base_tube(unfolded.FoldedBar))
+    if unfolded.BentPiece == piece:
+        return False
+    unfolded.BentPiece = piece
+    return True
 
 
 def release_piece(piece):
@@ -666,8 +689,8 @@ class FoldedBar:
 
 
 class NewPieceObserver(observers.PieceFollower):
-    """Has every Folded Bar fold the newest piece of each of its tubes at the recompute after one is made (S4;
-    ``PieceFollower``)."""
+    """Has every Folded Bar fold the newest piece of each of its tubes, and the Unfolded Bar of a bent piece unfold its
+    newest one, at the recompute after one is made (S4; ``PieceFollower``)."""
 
     # A bar given a tube (or a piece) names it, not the newest piece made on it.
     OWN_LINKS = ("Segments", "BaseTubes")
@@ -676,10 +699,10 @@ class NewPieceObserver(observers.PieceFollower):
         follow_new_pieces(doc)
 
     def concerns(self, doc):
-        return any(is_foldedbar(obj) for obj in doc.Objects)
+        return any(self.is_follower(obj) for obj in doc.Objects)
 
     def is_follower(self, obj):
-        return is_foldedbar(obj)
+        return is_foldedbar(obj) or unfolds_piece(obj)
 
 
 # The key ``observers`` installs ``NewPieceObserver`` under.
@@ -720,7 +743,7 @@ class UnfoldedBar:
         # link made FreeCAD report it out of scope on every recompute.
         _add(
             obj, "App::PropertyLinkGlobal", "FoldedBar", "UnfoldedBar",
-            translate("App::Property", "The folded bar this is the straight bar of"),
+            translate("App::Property", "The folded bar or bent profile this is the straight bar of"),
         )  # fmt: skip
 
     def onDocumentRestored(self, obj):
@@ -736,11 +759,19 @@ class UnfoldedBar:
             if not touched:
                 obj.purgeTouched()
         self.add_properties(obj)
+        if "BentPiece" in obj.PropertiesList:
+            ensure_observer().wait(obj.Document)
         restore_view(obj)
 
     def execute(self, obj):
         bar = obj.FoldedBar
         if bar is None:
+            return
+        if not is_foldedbar(bar):
+            # A piece the recompute has not reached yet is computed first, as a Folded Bar does with its tubes.
+            if follow_piece(obj) and ("Touched" in obj.BentPiece.State or obj.BentPiece.Shape.isNull()):
+                obj.BentPiece.recompute()
+            obj.Shape = _at_its_place(unfold_piece(bar).shape)
             return
         unfolded = bar.Proxy.unfolded_bar(bar)
         if not _one_solid(unfolded.shape):
@@ -903,13 +934,25 @@ def make_unfolded_bar(
 ) -> "App.DocumentObject":
     """The Unfolded Bar of ``folded_bar``: its straight solid from X = 0 along +X (mm), at the document origin.
 
-    ``folded_bar``: a Folded Bar or its Name in ``doc`` (by default the active document); ValueError for anything
-    else, before anything is made. Its label is the folded bar's label followed by ``_Unfolded`` (see
-    ``FoldedBar.onChanged`` for renames). The document is recomputed. No transaction.
+    ``folded_bar``: a Folded Bar, or a bent piece in none (a Profile over an arc or a tangent chain, or a trim, cutout
+    or drill hole made from it), or its Name in ``doc`` (by default the active document). The bar of a bent piece has
+    its end A at X = 0 and all that is made from its profile. ValueError before anything is made for anything else, and
+    for a bent piece in error, not recomputed yet or with a cut that has no place on the straight bar. Its label is that
+    of the folded bar, or of the bent profile, followed by ``_Unfolded`` (see ``FoldedBar.onChanged`` for renames). The
+    document is recomputed. No transaction.
     """
     folded_bar = resolve_object(folded_bar, doc)
     if not is_foldedbar(folded_bar):
-        raise ValueError(f"{name_and_label(folded_bar)} is not a Folded Bar.")
+        profile = base_profile(folded_bar)
+        if not is_bent(profile):
+            raise ValueError(f"{name_and_label(folded_bar)} is not a Folded Bar.")
+        folding = folding_bar(profile)
+        if folding is not None:
+            raise ValueError(
+                translate("MaxProFrame", "{} is folded into {}: unfold that bar.").format(profile.Label, folding.Label)
+            )
+        unfold_piece(folded_bar)
+        folded_bar = profile
     doc = folded_bar.Document
     obj = doc.addObject("Part::FeaturePython", "UnfoldedBar")
     obj.Label = unfolded_label(folded_bar.Label)
@@ -917,5 +960,8 @@ def make_unfolded_bar(
     if getattr(obj, "ViewObject", None) is not None:
         ViewProviderUnfoldedBar(obj.ViewObject)
     obj.FoldedBar = folded_bar
+    if unfolds_piece(obj):
+        ensure_observer()
+        follow_piece(obj)
     doc.recompute()
     return obj

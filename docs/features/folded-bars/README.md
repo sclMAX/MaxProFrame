@@ -8,6 +8,7 @@ sources:
   - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/folded_corner.py
   - freecad/maxproframe/folded_geometry.py
+  - freecad/maxproframe/unfolded_bent.py
   - freecad/maxproframe/unfolded_geometry.py
   - freecad/maxproframe/create_folded_bar_tool.py
   - freecad/maxproframe/create_extend_cut_tool.py
@@ -41,8 +42,9 @@ Main use cases:
   (`FoldedBarTaskPanel._removal`).
 - **Extend a bar.** While editing, a clicked tube that meets one end of the bar joins it. In the new-bar panel, a
   click on another Folded Bar closes the panel and edits that bar with the listed tubes (`_extend`, `_extend_other`).
-- **Unfold.** Command `MaxProFrame_UnfoldBar` ("Unfold Bar"), active with exactly one Folded Bar selected, makes its
-  Unfolded Bar labelled `<bar>_Unfolded` (`UnfoldBarCommand`, `folded_bar.py:make_unfolded_bar`).
+- **Unfold.** Command `MaxProFrame_UnfoldBar` ("Unfold Bar"), active with exactly one Folded Bar or bent piece selected,
+  makes its Unfolded Bar labelled `<bar>_Unfolded` (`UnfoldBarCommand`, `folded_bar.py:make_unfolded_bar`). A bent piece
+  in no Folded Bar is laid out by `unfolded_bent.py`, its cuts on a bend too ([flow](flows.md#unfold-a-bent-piece)).
 - **Cut the tubes of a bar.** Drill Hole, Cutout, End Miter, Extend Cut, Notch and Interlock work on a tube of the
   bar through a click on it. The bar then folds the new piece (`folded_bar.segment_at`, `follow_new_pieces`).
 - **Do it from a script.** `make_folded_bar`, `make_unfolded_bar` and `make_folded_corner` work without the GUI. How to
@@ -123,16 +125,17 @@ flowchart TB
 | Component | Responsibility | Code |
 |---|---|---|
 | FoldedBarCommand | Registers `MaxProFrame_FoldedBar`; active with an open document; opens the panel with the selection and adds it as selection observer | `create_folded_bar_tool.py:FoldedBarCommand` |
-| UnfoldBarCommand | Registers `MaxProFrame_UnfoldBar`; makes the Unfolded Bar in transaction "Unfold Bar" | `create_folded_bar_tool.py:UnfoldBarCommand` |
+| UnfoldBarCommand | Registers `MaxProFrame_UnfoldBar`; makes the Unfolded Bar in transaction "Unfold Bar", undone when it is refused | `create_folded_bar_tool.py:UnfoldBarCommand` |
 | FoldedBarTaskPanel | Corner list, Corner fields, live preview, Remove, extend, transaction "Create Folded Bar" or "Edit Folded Bar", waits while a recompute runs (S15) | `create_folded_bar_tool.py:FoldedBarTaskPanel` |
 | FoldedBar | Document object proxy: builds the chain from its tubes, unfolds and folds it, hides the segment tips, copies the profile data the BOM reads, warns past the stock length | `folded_bar.py:FoldedBar` |
 | FoldedCorner | Shapeless `App::FeaturePython` holding the settings of one corner; the bar links it, so editing it recomputes the bar | `folded_corner.py:FoldedCorner` |
-| UnfoldedBar | Document object proxy: the straight solid of its bar at the document root | `folded_bar.py:UnfoldedBar` |
+| UnfoldedBar | Document object proxy: the straight solid of its bar or bent piece at the document root | `folded_bar.py:UnfoldedBar` |
 | ViewProviderFoldedBar | Tree children (segments, corners, interlocks), double-click edit, shows the tips again on delete | `folded_bar.py:ViewProviderFoldedBar` |
-| NewPieceObserver | `PieceFollower` that relinks every bar to the newest piece of each of its tubes at the next recompute, with or without the GUI | `folded_bar.py:NewPieceObserver`, `ensure_observer` |
+| NewPieceObserver | `PieceFollower` that relinks every bar to the newest piece of each of its tubes, and the Unfolded Bar of a bent piece to its newest one, at the next recompute, with or without the GUI | `folded_bar.py:NewPieceObserver`, `ensure_observer` |
 | build_chain | Validates the selection (family, size, material, meeting ends, foldable corners) and returns segments and corners; raises `ChainError` | `folded_chain.py:build_chain` |
 | unfold / check_settings | Checks every corner (radius, K-factor, step, fingers, key, tube lengths) and builds the straight solid; raises `UnfoldError` | `unfolded_geometry.py:unfold`, `check_settings` |
 | folded_bent | Bent pieces in a bar: `BentSegment` with its straight end runs, `check_bent`, `unfold_bent`, `fold_bent` | `folded_bent.py` |
+| unfold_piece / lay_out | The straight bar of a bent piece in no Folded Bar; `lay_out` places a cut of a bend on it, rigidly | `unfolded_bent.py` |
 | fold_bar | Bends the unfolded solid back into the frame | `folded_geometry.py:fold_bar` |
 | segment_at / release_piece / follow_new_pieces | Let the cut tools act on the tube under a click and keep the bar linked to the right piece | `folded_bar.py` |
 | free_end_tubes / is_whole_bar | A whole bar picked in End Miter or Extend Cut stands for the tubes at its free ends | `folded_bar_ends.py` |

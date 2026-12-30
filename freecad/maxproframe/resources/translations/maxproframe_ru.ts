@@ -2911,6 +2911,34 @@ All files and sketches on disk will be kept intact.</source>
         <translation>{} — гнутая деталь: открытый угол её рамы не может быть «Ступенчатое соединение», выберите в поле «Соединение» значение «Соединение под углом».</translation>
     </message>
     <message>
+        <source>{} is folded into {}: unfold that bar.</source>
+        <translation>{} входит в {}: разверните эту заготовку.</translation>
+    </message>
+    <message>
+        <source>{} is not bent any more.</source>
+        <translation>{} больше не является изогнутой деталью.</translation>
+    </message>
+    <message>
+        <source>{} is not up to date: recompute it, and check its sketch and values.</source>
+        <translation>{} не обновлён: пересчитайте его и проверьте эскиз и значения.</translation>
+    </message>
+    <message>
+        <source>{} is on a side of {} that does not follow its bend there: it has no place on its straight bar.</source>
+        <translation>{} находится на стороне {}, которая там не следует изгибу: на прямой заготовке для него нет места.</translation>
+    </message>
+    <message>
+        <source>{} cuts {} in places that are apart along it: they have no one place on its straight bar. Use a cut for each.</source>
+        <translation>{} режет {} в местах, удалённых друг от друга вдоль детали: на прямой заготовке у них нет одного места. Сделайте отдельный вырез для каждого.</translation>
+    </message>
+    <message>
+        <source>{} has cuts that are not made one on another: its straight bar would lack some of them.</source>
+        <translation>У {} есть вырезы, сделанные не один на другом: на прямой заготовке не хватало бы некоторых из них.</translation>
+    </message>
+    <message>
+        <source>{} does not unfold into one valid solid: check its cuts.</source>
+        <translation>{} не разворачивается в одно корректное тело: проверьте вырезы.</translation>
+    </message>
+    <message>
         <source>{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.</source>
         <translation>У {} есть вырез на изгибе: в гнутой заготовке отверстия и вырезы делаются только на её прямых участках.</translation>
     </message>
@@ -3825,8 +3853,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Развернуть заготовку</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Unfold Bar&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a Folded Bar: its straight bar with every cut is made from X = 0 along X, to export with File &gt; Export (STEP, IGES, BREP) for a tube laser.</source>
-        <translation>&lt;b&gt;Развернуть заготовку&lt;/b&gt;&lt;br&gt;&lt;br&gt;Выберите гнутую заготовку: создается ее прямая заготовка со всеми резами, от X = 0 вдоль оси X, для экспорта через «Файл &gt; Экспорт» (STEP, IGES, BREP) на лазер для резки труб.</translation>
+        <source>&lt;b&gt;Unfold Bar&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a Folded Bar or a bent piece: its straight bar with every cut is made from X = 0 along X, to export with File &gt; Export (STEP, IGES, BREP) for a tube laser.</source>
+        <translation>&lt;b&gt;Развернуть заготовку&lt;/b&gt;&lt;br&gt;&lt;br&gt;Выберите гнутую заготовку или изогнутую деталь: создается ее прямая заготовка со всеми резами, от X = 0 вдоль оси X, для экспорта через «Файл &gt; Экспорт» (STEP, IGES, BREP) на лазер для резки труб.</translation>
     </message>
 </context>
 <context>
@@ -3891,8 +3919,12 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Длина развёрнутой заготовки: длина для резки</translation>
     </message>
     <message>
-        <source>The folded bar this is the straight bar of</source>
-        <translation>Гнутая заготовка, прямой заготовкой которой является этот объект</translation>
+        <source>The folded bar or bent profile this is the straight bar of</source>
+        <translation>Гнутая заготовка или изогнутый профиль, прямой заготовкой которых является этот объект</translation>
+    </message>
+    <message>
+        <source>Newest trim, cutout or drill hole of the bent piece</source>
+        <translation>Последняя обрезка, вырез или отверстие изогнутой детали</translation>
     </message>
     <message>
         <source>How the inner wall is cut: Miter, at half the bend angle (a bevel cut); Stepped, an interlock of straight cuts only</source>

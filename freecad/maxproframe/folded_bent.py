@@ -129,7 +129,7 @@ class BentSegment(Segment):
         leg = self.legs[index]
         if leg.bent:
             return self.plain(index)
-        if index not in (0, len(self.legs) - 1):
+        if index not in (0, len(self.legs) - 1) or self.path.closed:
             return self.cut(self.plain(index))
         # At a free end the bevels of the profile and what a trim adds count too: what of the tip is past the joint.
         joint = placed(Part.Face(self.path.section.Faces[0].OuterWire), leg.frames[1 if index == 0 else 0])
@@ -270,7 +270,7 @@ def _refine_flat(shape):
 def _joined(chain, shapes, merge):
     """The solid of ``shapes``, which meet end to end, its faces merged by ``merge``. UnfoldError when some of them go
     through each other."""
-    joined = merge(shapes[0].fuse(shapes[1:]))
+    joined = merge(shapes[0].fuse(shapes[1:]) if len(shapes) > 1 else shapes[0])
     volume = sum(shape.Volume for shape in shapes)
     if chain.closed:
         # Its ends may overlap at the open corner, as those of straight tubes without an End Miter there.
@@ -306,13 +306,14 @@ def check_bent(chain, corners, open_corner=None):
 
 
 def unfold_bent(chain, corners, open_corner=None):
-    """``unfold`` of a ``chain`` with bent pieces: the UnfoldedBar of each straight sub-chain is in its ``folds``."""
+    """``unfold`` of a ``chain`` with bent pieces: the UnfoldedBar of each straight sub-chain is in its ``folds``, and
+    its one placement is that of the start of the chain."""
     _refuse_stepped(chain, open_corner)
     corners = iter(_per_corner(chain, corners))
     first = chain.segments[0]
     rotation = App.Rotation(first.direction, first.x_axis, first.y_axis, "XYZ").inverted()
     # Where a drawn point goes on the bar: rigid until the next bend or corner.
-    lay = App.Placement(rotation.multVec(first.start) * -1, rotation)
+    begin = lay = App.Placement(rotation.multVec(first.start) * -1, rotation)
     shapes, folds = [], []
     for part in _parts(chain):
         if isinstance(part, Chain):
@@ -333,8 +334,9 @@ def unfold_bent(chain, corners, open_corner=None):
         lay = App.Placement(enter.Base + along, enter.Rotation).multiply(leg.frames[1].inverse())
     x_min, x_max = _box(shapes[0]).XMin, _box(shapes[-1]).XMax
     bar = _joined(chain, shapes, _refine_flat)
-    bar.translate(App.Vector(-x_min, 0, 0))
-    return UnfoldedBar(bar, x_max - x_min, [], folds=folds)
+    shift = App.Vector(-x_min, 0, 0)
+    bar.translate(shift)
+    return UnfoldedBar(bar, x_max - x_min, [], [App.Placement(shift, App.Rotation()).multiply(begin)], folds)
 
 
 def fold_bent(chain, unfolded):

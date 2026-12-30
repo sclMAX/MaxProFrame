@@ -73,7 +73,7 @@ Draw lines joined by arcs and get **one tube to bend**: the cut list gives its l
 
 ![A rectangular frame folded from one square tube, and the straight bar with V notches it is cut from](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/folded-bar.png)
 
-**Folded Bar** turns a square or rectangular tube frame into a single notched tube, and **Unfold Bar** gives the straight solid to export as STEP for your tube laser. Corners for bevel-head or straight-cut lasers, with a real bend radius and K-factor. [Folded miters tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#folded-miters).
+**Folded Bar** turns a square or rectangular tube frame into a single notched tube, and **Unfold Bar** gives the straight solid to export as STEP for your tube laser, also for a bent tube. Corners for bevel-head or straight-cut lasers, with a real bend radius and K-factor. [Folded miters tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#folded-miters).
 
 ### Document it
 
