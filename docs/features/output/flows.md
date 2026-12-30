@@ -222,14 +222,16 @@ sequenceDiagram
         P->>B: objects, options, target sheets
         B->>B: check objects, traverse_assembly per object, group (optional)
         B-->>U: Report warning per piece in error, lost link, Folded Bar over stock
-        B->>D: make_bom, write_list: replace the old list, or a new sheet
         opt Generate Cut List
             B->>F: best_fit_decreasing(stock length, parts) per material-family-size
-            alt a piece plus kerf longer than stock
-                F-->>P: ValueError "Can't fit ..." (not caught)
-            else packed
-                B->>D: make_cut_list, write_list: replace the old list, or a new sheet
+            opt a piece plus kerf longer than stock
+                F-->>P: PieceTooLong, nothing written
+                P-->>U: names the piece in the panel, which stays open
             end
+        end
+        B->>D: make_bom, write_list: replace the old list, or a new sheet
+        opt Generate Cut List
+            B->>D: make_cut_list, write_list: replace the old list, or a new sheet
         end
         B-->>P: the sheets written
         P->>D: commitTransaction, recompute
@@ -250,11 +252,10 @@ sequenceDiagram
   (`create_bom.py:listed`).
 - Stock length and kerf come from the panel (`stock_length_sb`, an integer box from 0 to 999999999, and `kerf_sb`);
   their saved defaults are in [config](../../operations/config.md#output).
-- **Failure path, not handled.** `Stock.add_part` raises when `length + kerf` exceeds the stock length, so a Folded
-  Bar over the stock, any piece with a stock length of 0, or a long piece stops `accept` after the BOM sheet was
-  written or replaced. A script gets the `ValueError` at the same point.
-  > Inferred: FreeCAD reports the traceback and keeps the panel open with the transaction still open; Cancel aborts
-  > it and removes the BOM sheet.
+- **A piece longer than the stock.** `Stock.add_part` raises `PieceTooLong` when `length + kerf` exceeds the stock
+  length: a Folded Bar over the stock, any piece with a stock length of 0, or a long piece. The bars are packed before
+  the BOM is written, so nothing changes in the document. `accept` names the piece in the panel and returns False: the
+  panel stays open with its transaction, and OK works again once the values fit. A script gets the `ValueError`.
 - > Inferred: after the "other objects" path, the transaction is already aborted but the panel stays open; a second
   > OK then writes outside any transaction, so Undo cannot remove it.
 
@@ -287,9 +288,9 @@ two labels that clean to the same name write to the same file.
 ## Attached Link
 
 `LinkCommand.Activated` opens "Create Links", makes one link per distinct root (`_utils.getRootObject`: a PartDesign
-feature becomes its Body) with `makeLink`, which recomputes, opens the attachment editor for each, then commits.
-> Inferred: with several roots the loop asks FreeCAD to show a second task dialog while the first is open, which
-> FreeCAD refuses; selecting one root at a time avoids it.
+feature becomes its Body) with `makeLink`, which recomputes, then commits. With one root it opens
+the attachment editor on its link; with several it opens none, since the editor attaches one link and FreeCAD shows one
+panel at a time. The command is disabled while a panel is open.
 
 ## Messages
 
@@ -318,12 +319,11 @@ Messages this feature shows that the [error catalog](../../operations/errors.md)
 | `The {profiles or links} prefix '{}' cannot end in a letter …` / `… cannot end in " x" when its IDs use numbers: …` (not translated) | `populate_ids.py:check_prefix` | `ValueError`, scripts |
 | `start number must be a whole number ≥ 1, got …` / `start letter must be letters A-Z, such as A or AA, got …` (not translated) | `populate_ids.py:check_start` | `ValueError`, scripts |
 | `Not a piece, group, Part or fusion: {}. …` / `The sheet '{}' is given for both lists: …` (not translated) | `create_bom.py:make_bom_from_objects` | `ValueError`, scripts |
-| `Can't fit {name} ({length}) in {stock}` (not translated) | `best_fit.py:Stock.add_part` | uncaught `ValueError` |
+| `{} ({}) plus the kerf is longer than the stock ({}): no list was made.` | `CreateBOMTaskPanel.accept` | panel, Report |
+| `Can't fit {name} ({length}) in {stock}` (not translated) | `best_fit.py:PieceTooLong` | `ValueError`, scripts |
 
 ## Open questions
 
-- Should Create BOM catch the `Can't fit` error and report the piece instead of stopping? TBD (owner: sclMAX)
 - Should Export TechDraw stop on Cancel, and ask before overwriting files? TBD (owner: sclMAX)
-- Should Attached Link with several roots open the attachment editor once, or one at a time? TBD (owner: sclMAX)
 
 See also: [README](README.md) · [Data](data.md) · [States](states.md)

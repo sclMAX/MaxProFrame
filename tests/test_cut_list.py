@@ -2,12 +2,21 @@
 
 import math
 import unittest
+from unittest.mock import Mock, patch
 
+import FreeCADGui as Gui
 from miter_helpers import use_language
 from test_cut_ends import CutEndsFixture
 
 from freecad.maxproframe.best_fit import CutPart, best_fit_decreasing
-from freecad.maxproframe.create_bom import group_links, group_profiles, make_bom, make_cut_list, traverse_assembly
+from freecad.maxproframe.create_bom import (
+    group_links,
+    group_profiles,
+    make_bom,
+    make_bom_from_objects,
+    make_cut_list,
+    traverse_assembly,
+)
 from freecad.maxproframe.create_bom_tool import CreateBOMTaskPanel
 
 KERF = 1.0
@@ -70,6 +79,57 @@ class CutListFixture(CutEndsFixture):
         obj = self.tube_along_x(**bevels)
         obj.PID = pid
         return obj
+
+
+class TestPieceLongerThanTheBar(CutListFixture):
+    """A piece that does not fit in a bar: no list is written, and the panel says which piece it is and stays open."""
+
+    def setUp(self):
+        super().setUp()
+        use_language(self, "English", "en_US")
+        self.doc.UndoMode = 1
+        self.tube = self.tube_with_id("1")  # 300 mm
+        self.doc.recompute()
+        Gui.Selection.clearSelection()
+        self.addCleanup(Gui.Selection.clearSelection)
+        Gui.Selection.addSelection(self.tube)
+        settings = patch("freecad.maxproframe.create_bom_tool.get_param_group", return_value=Mock())
+        settings.start()
+        self.addCleanup(settings.stop)
+        self.panel = CreateBOMTaskPanel()
+        self.addCleanup(self.panel.form.deleteLater)
+        form = self.panel.form
+        for box in (form.full_parent_path, form.include_links_cb, form.group_profiles_cb):
+            box.setChecked(False)
+        form.cut_list_cb.setChecked(True)
+        form.stock_length_sb.setValue(300)  # The piece fits, not with its kerf.
+        form.kerf_sb.setValue(1.0)
+
+    def sheets(self):
+        return [obj.Name for obj in self.doc.Objects if obj.TypeId == "Spreadsheet::Sheet"]
+
+    def test_the_panel_names_the_piece_and_writes_nothing(self):
+        self.panel.open()
+        for _ in range(2):
+            self.assertFalse(self.panel.accept())
+            self.assertEqual(self.sheets(), [])
+        self.assertFalse(self.panel.label_errors.isHidden())
+        self.assertEqual(
+            self.panel.label_errors.text(),
+            f"{self.tube.Label} (300 mm) plus the kerf is longer than the stock (300 mm): no list was made.",
+        )
+
+        self.panel.form.stock_length_sb.setValue(301)
+        self.assertTrue(self.panel.label_errors.isHidden())
+        self.assertTrue(self.panel.accept())
+        self.assertEqual(len(self.sheets()), 2)
+        self.doc.undo()
+        self.assertEqual(self.sheets(), [])
+
+    def test_a_script_gets_the_error_before_anything_is_written(self):
+        with self.assertRaisesRegex(ValueError, r"^Can't fit .* \(300\.0\) in 300\.0$"):
+            make_bom_from_objects([self.tube], cut_list=True, stock_length=300.0, doc=self.doc)
+        self.assertEqual(self.sheets(), [])
 
 
 class TestCutListGrouping(CutListFixture):

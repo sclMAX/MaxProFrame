@@ -273,7 +273,7 @@ Reasons of a refused section (`section_asset_guard.py`; the checks behind them a
 | `<title>: <error>` | `create_edit_balloons_tool.py:apply_in_transaction` | Balloon or Piece Table creation or refresh failed. | Report view error and 10 s status-bar message; transaction aborted. | yes |
 | `No active document` | `utilities.py:ExportTechDrawCommand.Activated` | Export without a document. | Exception (the command is inactive without a document, `IsActive`). | yes |
 
-The remaining Output messages (Piece Table, balloons, Reset IDs and the uncaught `Can't fit` of the cut list) are catalogued in [output flows](../features/output/flows.md#messages).
+The remaining Output messages (Piece Table, balloons, Reset IDs and the piece longer than the stock of the cut list) are catalogued in [output flows](../features/output/flows.md#messages).
 
 ### Profile pattern ([profile pattern](../features/profile-pattern/README.md))
 

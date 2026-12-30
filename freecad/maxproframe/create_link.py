@@ -68,7 +68,8 @@ class LinkCommand:
     def IsActive(self):
         import FreeCADGui as Gui
 
-        return bool(App.ActiveDocument) and bool(Gui.Selection.getSelection())
+        # With a panel open the attachment editor cannot open.
+        return bool(App.ActiveDocument) and bool(Gui.Selection.getSelection()) and not Gui.Control.activeDialog()
 
     def Activated(self):
         # The attachment editor needs the GUI: imported here, so makeLink and add_link run without it.
@@ -86,9 +87,10 @@ class LinkCommand:
         for obj in sel:
             roots.add(getRootObject(obj))
 
-        for root in roots:
-            link = makeLink(root)
-            panel = TaskAttachmentEditor.AttachmentEditorTaskPanel(link)
+        links = [makeLink(root) for root in roots]
+        # The editor attaches one link, and FreeCAD shows one panel at a time.
+        if len(links) == 1:
+            panel = TaskAttachmentEditor.AttachmentEditorTaskPanel(links[0])
             invalidate_wrapper_on_destroy(panel.form)
             Gui.Control.showDialog(panel)
         App.ActiveDocument.commitTransaction()
