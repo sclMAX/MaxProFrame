@@ -240,7 +240,7 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
 - Notch and the Interlocks refuse a bent piece for now, over one arc or several edges, as a body or as a target, and
   Extend / Cut refuses as the target one over a single arc, one with holes or cutouts and a Link to one: "... is a bent
   piece: this tool does not follow its bends yet." A piece made with them on a straight profile is in error with that message once the profile is bent.
-  Folded Bar takes straight profiles only: with another one `make_folded_bar` does not raise, and the bar is in error.
+  Fingers at a folded corner (`make_interlock`) do work next to the bend of a bent piece.
   Profile Pattern between faces refuses a piece over several edges, and moves one on an arc only
   along the axis of its bend. The straight pieces made with `one_piece=False` take every tool.
 
@@ -352,6 +352,8 @@ miter_finger_interlock.make_miter_fingers(first, second, *, doc=None, **settings
   `unfolded_geometry.CornerSettings` for every corner, or one per corner in chain order; `open_corner` is the pair
   where a closed frame opens. It makes a Folded Corner per corner and **recomputes the document**. Pieces that do not fold
   do not raise: the bar is made without corners and is in error with the reason, so check `bar.isValid()`.
+  A piece may be bent, over one arc or several edges, in an open bar: it folds at its straight ends. A hole or cutout on
+  a bend, a closed frame with a bent piece or too little straight between a fold and a bend leave the bar in error.
 - `make_unfolded_bar` makes the straight development of a bar, from X = 0 along +X, and **recomputes the document**.
 - `make_folded_corner` makes one corner of a bar; `make_folded_bar` already calls it for each corner.
 - `make_interlock` adds fingers at a folded corner of a Folded Bar, between `piece_a` and `piece_b`, with its properties by

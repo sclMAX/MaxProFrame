@@ -132,7 +132,7 @@ See the [scripting guide](https://github.com/sclMAX/MaxProFrame/blob/main/docs/s
 ## Good to know
 
 - **Units**: the panels, the BOM, the cut list and the libraries use the units you chose in FreeCAD: millimeters, inches, feet, centimeters or meters. Your model does not change when you change them. Error messages are in millimeters. [More about units](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#units).
-- **Bent pieces**: Notch, Interlock and Folded Bar do not work on them yet, and say so. Extend / Cut *up to* one ends on a flat face of a straight run, not on a bend.
+- **Bent pieces**: Notch and Interlock do not work on them yet, and say so, but for the fingers of a Folded Bar. A Folded Bar takes them in an open bar, without holes on the bends. Extend / Cut *up to* one ends on a flat face of a straight run, not on a bend.
 - **Updating with projects in progress**: read what changes in the [release notes](https://github.com/sclMAX/MaxProFrame/releases), and keep a copy. The lists you already made are not updated: make them again.
 - **Platforms**: each version is tested on Linux with FreeCAD 1.1.4, 26.3 and a weekly build, and on Windows with 1.1.4. macOS should work, but is not tested.
 - **Languages**: English, Spanish and Russian, as set in FreeCAD. The Russian translation is by [@c0n5t](https://github.com/c0n5t). [Add yours](https://github.com/sclMAX/MaxProFrame/blob/main/docs/library-translations.md#translation-maintenance).

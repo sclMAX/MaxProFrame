@@ -43,7 +43,7 @@ to that plane; a profile that needs none does not have the property. Code:
 
 One [profile](#profile) whose path has a bend: a single open circular arc, or a [tangent chain](#tangent-chain) of
 straight edges and arcs. The section is swept along it as one solid. Not to be confused with a
-[Folded Bar](#folded-bar), which joins several straight tubes. Some tools refuse a bent piece, or take only its
+[Folded Bar](#folded-bar), which joins several tubes, straight or bent. Some tools refuse a bent piece, or take only its
 straight ends or flat sides. Code: `freecad/maxproframe/profile_chain.py:is_bent`, `is_chain`, `bent_problem`,
 `freecad/maxproframe/profile.py:bent_path`. See [profiles](features/profiles/README.md#bent-pieces).
 
@@ -618,7 +618,7 @@ clicking another Folded Bar edits that bar instead. Code:
 ### Folded Bar
 
 One tube that is laser-notched and bent at each corner. It replaces a chain of square or rectangular hollow profiles
-that meet end to end. For the BOM, cut list and IDs it is one piece. Code:
+that meet end to end; an open bar may have bent ones. For the BOM, cut list and IDs it is one piece. Code:
 `freecad/maxproframe/folded_bar.py:FoldedBar`, `freecad/maxproframe/folded_chain.py:FOLDABLE_FAMILIES`. See
 [folded bars](features/folded-bars/README.md).
 
@@ -977,7 +977,8 @@ The spreadsheet of pieces packed into [stock bars](#stock-bar-stock-length-best-
 
 Pieces that get the same ID when that option is set: the same material, family and size, and finished solids with
 the same measures (faces, volume, area, moments) wherever they are placed. Bent pieces are compared by their bends and
-by what their holes and cutouts take off, so a left-hand and a right-hand one differ. Only pieces without a solid are
+by what their holes and cutouts take off, and Folded Bars with bent pieces by where their faces are, so a left-hand and
+a right-hand one differ. Only pieces without a solid are
 compared by length (a Folded Bar by developed length). A [piece in error](#piece-in-error) equals no other. Code:
 `freecad/maxproframe/populate_ids.py:group_identical_profiles`, `shape_measures`, `same_bends`, `same_cuts`. See
 [output data](features/output/data.md#identical-pieces).

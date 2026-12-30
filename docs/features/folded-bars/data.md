@@ -3,6 +3,7 @@ title: Folded bars — data model
 owner: sclMAX
 sources:
   - freecad/maxproframe/folded_bar.py
+  - freecad/maxproframe/folded_bent.py
   - freecad/maxproframe/folded_corner.py
   - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/unfolded_geometry.py
@@ -37,7 +38,7 @@ erDiagram
     FOLDED_CORNER }o--|| PROFILE : "PieceB"
     INTERLOCK }o--|| PROFILE : "PieceA, PieceB"
     PIECE }o--|| PROFILE : "piece_stack (trims, cutouts, holes)"
-    PROFILE }o--|| PATH_EDGE : "Target (one straight line)"
+    PROFILE }o--|| PATH_EDGE : "Target (a line, an arc or a tangent chain)"
     UNFOLDED_BAR }o--|| FOLDED_BAR : "FoldedBar (global link)"
     FOLDED_BAR {
         linklist Segments
@@ -81,11 +82,11 @@ the tube size across the bent wall (`folded_chain.Corner.depth`), *θ* the bend 
 |---|---|---|---|---|---|
 | MaxProFrameVersion | String | Version that created the object | — | — | `add_properties` (`version.__version__`) |
 | PID | String, read-only | Piece ID shown in the BOM | — | — | `populate_ids.py` ([output](../output/README.md)) |
-| Segments | LinkList, read-only | Pieces folded, in chain order from the start | ≥ 2 pieces of foldable straight tubes (`build_chain`) | — | `set_segments` (from `make_folded_bar`, the panel preview, `follow_new_pieces`, `FoldedBar._follow_tips`); `release_piece`; `_restore_edited` |
+| Segments | LinkList, read-only | Pieces folded, in chain order from the start | ≥ 2 pieces of foldable tubes, straight or bent (`build_chain`) | — | `set_segments` (from `make_folded_bar`, the panel preview, `follow_new_pieces`, `FoldedBar._follow_tips`); `release_piece`; `_restore_edited` |
 | BaseTubes | LinkList, hidden | Tube (bottom of the piece stack) of each segment, same order. Lets a segment fall back to its tube when its piece is removed (`bar_tips`) | Same order as `Segments` | — | `set_segments`; `onDocumentRestored` fills it for old bars; `_restore_edited` |
 | Corners | LinkList | Folded Corner objects in chain order, then the open corner of a closed frame | One per folded corner, plus one `Open` when closed | — | `update_corners` (makes, reorders, removes); `_restore_edited` |
 | Interlocks | LinkList | Interlock objects on the corners | Each on a folded corner; at most one per corner (`corner_interlocks`) | — | `interlock.py:make_interlock` (appends) |
-| DevelopedLength | Length, read-only | Length of the unfolded bar: the length to cut | > 0 | mm | `FoldedBar.execute` (`unfold(...).length`) |
+| DevelopedLength | Length, read-only | Length of the unfolded bar, its bends on their neutral axis: the length to cut | > 0 | mm | `FoldedBar.execute` (`unfold(...).length`) |
 | Family, CatalogFamily, SizeName, Material | String, read-only | Copied from the first segment's profile for the BOM | `CatalogFamily` falls back to `Family` | — | `FoldedBar._copy_profile` |
 | ApproxWeight | Float, read-only | `LinearWeight × DevelopedLength / 1000` | ≥ 0 | kg ("Approximate weight in Kilogram") | `_copy_profile` |
 | Price | Float, read-only | `UnitPrice × DevelopedLength / 1000` | ≥ 0 | currency TBD (owner: sclMAX), as for [profiles](../profiles/data.md) | `_copy_profile` |
@@ -144,9 +145,10 @@ remembered last values are listed in [config](../../operations/config.md) (`LAST
 |---|---|---|
 | `Chain` | `segments`, `corners`, `closed`, `open_point` | `folded_chain.py:Chain` |
 | `Segment` | profile, tip, start, end, direction, length, section axes, width, height, thickness | `folded_chain.py:Segment` |
+| `BentSegment` | the segment of a bent piece: also its path, its `legs` (bends and straight runs, in chain order) and its straight end runs `first` and `last` | `folded_bent.py:BentSegment` |
 | `Corner` | indexes `before` / `after`, point, `bend_angle` (degrees), axis, `outer_normal`, `depth` | `folded_chain.py:Corner` |
 | `CornerSettings` | the corner settings above plus `interlock` (finger or tab settings) | `unfolded_geometry.py:CornerSettings` |
-| `UnfoldedBar` (dataclass) | shape, length, `UnfoldedCorner` list, segment placements | `unfolded_geometry.py:UnfoldedBar` |
+| `UnfoldedBar` (dataclass) | shape, length, `UnfoldedCorner` list, segment placements; with bent pieces, those of each straight part in `folds` | `unfolded_geometry.py:UnfoldedBar` |
 | `UnfoldedCorner` | bend angle, inside radius, bend allowance, start X, frame, step split, finger split, hinge height | `unfolded_geometry.py:UnfoldedCorner` |
 | Unfold cache | the last `unfold` result, reused by the Unfolded Bar unless the bar is touched | `FoldedBar.execute` (`self.unfolded`), `unfolded_bar` |
 

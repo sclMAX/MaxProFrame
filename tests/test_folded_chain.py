@@ -263,7 +263,7 @@ class RefusedChainTest(ChainFixture):
 
         self.assertRefused("Profile001 turns back on Profile: a corner can fold less than 180 degrees.", [a, b])
 
-    def test_curved_path_is_refused(self):
+    def test_curved_path_tangent_to_the_tube_is_refused(self):
         sketch = self.make_sketch(((0, 0, 0), (200, 0, 0)))
         sketch.addGeometry(
             Part.ArcOfCircle(Part.Circle(vector((200, 100, 0)), vector((0, 0, 1)), 100), -math.pi / 2, 0)
@@ -272,7 +272,7 @@ class RefusedChainTest(ChainFixture):
         a = self.make_profile(sketch, "Edge1")
         b = self.make_profile(sketch, "Edge2")
 
-        self.assertRefused("Profile001 follows a curved path: only straight profiles can be folded.", [a, b])
+        self.assertRefused("Profile and Profile001 are in line: there is nothing to fold.", [a, b])
 
     def test_other_families_are_refused(self):
         sketch = self.make_sketch(((0, 0, 0), (200, 0, 0)), ((200, 0, 0), (200, 100, 0)))

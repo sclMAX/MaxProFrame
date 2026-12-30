@@ -4,6 +4,7 @@ owner: sclMAX
 sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/folded_bar_ends.py
+  - freecad/maxproframe/folded_bent.py
   - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/folded_corner.py
   - freecad/maxproframe/folded_geometry.py
@@ -48,9 +49,10 @@ Main use cases:
   call them is in [scripting](../../scripting.md#folded-bars-and-interlocks), and what they check in
   [flows](flows.md#checks-of-the-make_-functions).
 
-The tubes must be straight. A [bent piece](../profiles/README.md#bent-pieces) does not fold: the panel refuses it, and a
-bar whose tube is bent later goes in error (`folded_chain.py:_path_edge`). The bends of a bar are its folded corners,
-not those of a bent piece.
+An open bar takes [bent pieces](../profiles/README.md#bent-pieces) too, anywhere in it, folded at their straight ends
+(`folded_bent.py`). The bends may be in the plane of the folds or in another one. Refused for now: a hole or cutout on
+a bend, a closed frame with a bent piece, and too little straight between a fold and a bend. A bar whose tube is bent
+later folds it too.
 
 Both commands are in the "MaxProFrame Folded Miters" toolbar and the "Folded Miters" menu
 (`init_gui.py:toolbox_folded`). The design notes behind the code are in `odd/tasks/folded-miter.md`,
@@ -71,6 +73,11 @@ the V at the inner wall band and cuts that band with tube cross-sections only.
 `folded_geometry.fold_bar` bends the unfolded solid back: each bend strip is revolved around the bend axis, and each
 segment goes back where its profile was drawn. Both shapes are therefore built from the same cuts
 (`folded_geometry.py` and `unfolded_geometry.py` module docstrings).
+
+A bar with bent pieces is split at its bends (`folded_bent.py:_parts`). The straight parts, which hold every corner, go
+through `unfold` and `fold_bar` as above. Folded, the rest of each bent piece stays where it is drawn. Unfolded, each
+bend is its section along its length on the neutral axis. The parts are then joined (`_joined`); the unfolded bar shows
+where each bend starts on the rounded edges of the tube (`_refine_flat`). `DevelopedLength` includes the bends.
 
 ## Components (C4 level 3)
 
@@ -121,8 +128,9 @@ flowchart TB
 | UnfoldedBar | Document object proxy: the straight solid of its bar at the document root | `folded_bar.py:UnfoldedBar` |
 | ViewProviderFoldedBar | Tree children (segments, corners, interlocks), double-click edit, shows the tips again on delete | `folded_bar.py:ViewProviderFoldedBar` |
 | NewPieceObserver | `PieceFollower` that relinks every bar to the newest piece of each of its tubes at the next recompute, with or without the GUI | `folded_bar.py:NewPieceObserver`, `ensure_observer` |
-| build_chain | Validates the selection (family, size, material, straight paths and no bent piece, meeting ends, foldable corners) and returns segments and corners; raises `ChainError` | `folded_chain.py:build_chain` |
+| build_chain | Validates the selection (family, size, material, meeting ends, foldable corners, no bent piece in a closed frame) and returns segments and corners; raises `ChainError` | `folded_chain.py:build_chain` |
 | unfold / check_settings | Checks every corner (radius, K-factor, step, fingers, key, tube lengths) and builds the straight solid; raises `UnfoldError` | `unfolded_geometry.py:unfold`, `check_settings` |
+| folded_bent | Bent pieces in a bar: `BentSegment` with its straight end runs, `check_bent`, `unfold_bent`, `fold_bent` | `folded_bent.py` |
 | fold_bar | Bends the unfolded solid back into the frame | `folded_geometry.py:fold_bar` |
 | segment_at / release_piece / follow_new_pieces | Let the cut tools act on the tube under a click and keep the bar linked to the right piece | `folded_bar.py` |
 | free_end_tubes / is_whole_bar | A whole bar picked in End Miter or Extend Cut stands for the tubes at its free ends | `folded_bar_ends.py` |
@@ -155,7 +163,9 @@ flowchart TB
     skips its segments and its Unfolded Bar (`_utils.py:folded_into_bar`, `is_unfoldedbar`). `populate_ids.py`
     groups identical bars like any piece, by family, material, size and the measures of the finished solid; only a
     bar without a solid falls back to its developed length (`group_identical_profiles`, `shape_measures`). A bar in error
-    is not compared: it is a group of its own (`bent_shape`, `PieceInError`).
+    is not compared: it is a group of its own (`bent_shape`, `PieceInError`). A bar with bent pieces is compared by where
+    each face of its solid is and by its developed length, so its mirror image is another piece (`BentBar`), in the BOM
+    and the cut list too, which show its factory bends.
   - [Cuts](../cuts/README.md) and [cutouts and holes](../cutouts-and-holes/README.md):
     `create_drill_hole_tool.py`, `create_extruded_cutout_tool.py`, `create_end_miter_tool.py` and
     `create_extend_cut_tool.py` call `segment_at` and `release_piece`. The Extend Cut panel, and the Notch panel made

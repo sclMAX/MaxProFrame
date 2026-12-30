@@ -564,11 +564,25 @@ The commands are on the **MaxProFrame Folded Miters** toolbar and in the **MaxPr
 
 ### Draw the frame
 
-Draw the frame as usual: a sketch with its lines and **Create Profiles** on them, for example a rectangle of four 50x50x2 tubes. The tubes must be **Square Hollow** or **Rectangular Hollow**, straight, the same size and material, and continue each other across every fold: give them the same anchor, offsets and rotation. A square tube may be turned a quarter turn. Corners at any angle fold, from almost straight to almost turning back (less than 180 degrees), and each corner can bend over its own wall, so a zig-zag chain folds too. A corner must bend over a wall of the tube, not across one of its edges.
+Draw the frame as usual: a sketch with its lines and **Create Profiles** on them, for example a rectangle of four 50x50x2 tubes. The tubes must be **Square Hollow** or **Rectangular Hollow**, the same size and material, and continue each other across every fold: give them the same anchor, offsets and rotation. A square tube may be turned a quarter turn. Corners at any angle fold, from almost straight to almost turning back (less than 180 degrees), and each corner can bend over its own wall, so a zig-zag chain folds too. A corner must bend over a wall of the tube, not across one of its edges.
 
 The wall thickness and the material of the bar are the ones of the profile of its tubes: there is nothing else to set up before folding.
 
 Holes and cutouts made on the profiles (**Cutout / Hole**, **Drill Hole**) and the **End Miter** of the open corner and of the free ends are part of the bar: they are carried to the unfolded bar. An open corner with a **Stepped** joint replaces the End Miter of its two ends with its own cut (see [The open corner of a closed frame](#the-open-corner-of-a-closed-frame)). A corner that folds must have no miter or trim of its own: the panel says which one cuts there, to delete it or to make that corner the open one.
+
+### Tubes with bends in the bar
+
+A tube bent over an arc, or over lines and arcs, can be part of an open bar, at an end or between two others. The bend may be in the plane of the folds or in another one.
+
+1. Draw the path in a sketch: lines, with an arc tangent to its neighbors where the tube bends and a sharp corner where it folds. Leave a straight between each bend and each fold.
+2. Run **Create Profiles** on its edges: each run of tangent lines and arcs is one bent tube (see [Bent pieces](#bent-pieces)).
+3. Click **Folded Bar** and the tubes in order, as below. The bent tube folds at its straight ends, and its bends stay where you drew them.
+
+**Unfold Bar** gives one straight solid with the bends laid out: cut it, bend it at the factory, then fold it. For now the bar is refused, and the panel says which tube is the cause, when:
+
+- a hole or cutout is on a bend: "Profile001 has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.". On the straight runs they work;
+- the frame is closed: "Profile001 is bent: a closed frame folds with straight tubes only.";
+- the straight is too short: "Profile001 needs at least 20 mm of straight between its fold and its bend: it has 15 mm.".
 
 ### Folded and open corners
 
@@ -800,6 +814,8 @@ To send it to the tube laser, select the Unfolded Bar and use FreeCAD's **File >
 ### BOM, cut list and IDs
 
 The BOM and the Cut List count a Folded Bar as one piece of its developed length, with its family, size and material, and no cutting angles: its notches are laser cuts. The tubes folded into it and its Unfolded Bar are not counted again. **Populate IDs** gives it one ID, and **Reset IDs** clears it; both take a Folded Bar selected directly.
+
+When a tube of the bar is bent, the length includes its bends, and the lists show them under **Bends**, from the start of the bar: radius and angle, as for a bent piece. The folds are not listed. Two of these bars share an ID or a row only when one is the other moved or turned: bars bent differently, or left and right hand, are kept apart.
 
 When the developed length is longer than the **Stock Length** of the cut list (set in the **Create BOM** panel, 6000 mm by default), the Report view warns at each recompute of the bar and when the BOM is made, for example "FoldedBar: its developed length (6120.0 mm) is longer than the stock length of the cut list (6000.0 mm)." Use longer stock, or split the frame into two bars.
 

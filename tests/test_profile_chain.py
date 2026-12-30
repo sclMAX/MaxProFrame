@@ -17,7 +17,6 @@ from freecad.maxproframe import (
     create_extruded_cutout_tool,
     create_interlock_tool,
     create_notch_tool,
-    folded_chain,
     profile_chain,
     profile_factory,
     profile_pattern,
@@ -1265,10 +1264,7 @@ class TestToolsRefuseAChain(ChainCase):
         bar.AttachmentSupport = [(path, "Edge3")]
         self.assert_recompute_refuses(tabs)
 
-    def test_folded_bar_and_between_faces(self):
-        with self.assertRaises(folded_chain.ChainError) as caught:
-            folded_chain.build_chain([self.chain, self.post])
-        self.assertEqual(str(caught.exception), self.message)
+    def test_between_faces(self):
         self.assertEqual(profile_pattern.between_faces_problem(self.chain, Z), self.message)
         with self.assertRaises(ValueError) as caught:
             profile_pattern.offset_axes(self.chain)
