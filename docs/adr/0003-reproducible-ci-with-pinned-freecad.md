@@ -54,8 +54,10 @@ We will run CI as follows (quotes are the accepted rules):
 
 - **Good:** a CI result names the exact FreeCAD build it ran on; a red build is not hidden by a retry.
 - **Bad:** a new FreeCAD release is not covered until someone pins it; the weekly pin is bumped by a workflow that
-  opens a PR (`.github/workflows/weekly-bump.yml`), the one job with `contents: write`.
+  commits the new pin to a branch and opens a PR (`.github/workflows/weekly-bump.yml`), the one job with
+  `contents: write` and the one exception to S6: it never merges or releases.
 - **Bad:** releases are manual by rule (S6), which shaped how the release branch is built
   ([0008](0008-release-branch-built-by-a-local-tool.md)).
 - **Follow-ups:** later tasks added the weekly and Windows targets (informative, non-blocking), shards, and ruff and
-  bandit in the format job, and FreeCAD 26.3 (blocking); [docs/ci.md](../ci.md) keeps the current state.
+  bandit in the format job, and FreeCAD 26.3 (blocking); [docs/ci.md](../ci.md) keeps the current state. Two workflows also
+  run on a schedule, besides the triggers of S5: `nightly.yml` and `weekly-bump.yml`.

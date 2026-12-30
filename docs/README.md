@@ -41,7 +41,7 @@ Each feature folder holds its components (`README.md`), its document objects and
 
 ## Decisions
 
-All ADRs were recovered from the ODD task logs (`odd/tasks/`) and the code; the owner (sclMAX) confirmed all eight as accepted on 2026-12-11.
+All ADRs were recovered from the ODD task logs (`odd/tasks/`) and the code. The owner (sclMAX) confirmed 0001 to 0008 as accepted on 2026-12-11; 0009 records what they decided on 2026-12-26, and they confirmed 0010 to 0013 on 2026-12-30.
 
 | ADR | Status | Decision |
 |---|---|---|
@@ -50,9 +50,14 @@ All ADRs were recovered from the ODD task logs (`odd/tasks/`) and the code; the 
 | [0003](adr/0003-reproducible-ci-with-pinned-freecad.md) | accepted | CI on pinned FreeCAD builds, no retries, no automatic releases. |
 | [0004](adr/0004-folder-only-custom-libraries-and-zip-exchange.md) | accepted | Custom libraries always live in their own folder and are shared as a validated ZIP. |
 | [0005](adr/0005-no-frameforge-compatibility.md) | accepted | No FrameForge aliases or migration from 1.0.0. |
-| [0006](adr/0006-piece-length-is-the-tape-length.md) | accepted | A piece's length is its tape length, the longest straight side along its axis. Does not cover bent pieces, which use their developed length ([profiles](features/profiles/data.md)). |
+| [0006](adr/0006-piece-length-is-the-tape-length.md) | accepted | A piece's length is its tape length, the longest straight side along its axis. Straight pieces only: 0009 covers the bent ones. |
 | [0007](adr/0007-recompute-gate-for-task-panels.md) | accepted | Task panels do no geometry while their own recompute runs. |
 | [0008](adr/0008-release-branch-built-by-a-local-tool.md) | accepted | The `release` branch holds only the add-on and is built by a local tool. |
+| [0009](adr/0009-bent-piece-length-is-its-developed-length.md) | accepted | A bent piece's length is that of the straight bar it is cut from: its developed length on the axis through the centroid. |
+| [0010](adr/0010-section-files-open-only-as-a-repacked-copy.md) | accepted | FreeCAD never opens a library section file, only a checked copy of it. |
+| [0011](adr/0011-lengths-are-stored-in-mm.md) | accepted | Lengths are stored and calculated in mm; only what the user reads or types is in their unit. |
+| [0012](adr/0012-factories-leave-transaction-and-recompute-to-the-caller.md) | accepted | Functions that create objects use no GUI, open no transaction and leave the recompute to the caller. |
+| [0013](adr/0013-errors-show-where-the-user-is-looking.md) | accepted | Errors show in the open panel or by FreeCAD's notification; a window only for a decision. |
 
 ## Operations and security
 
