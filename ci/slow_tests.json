@@ -100,21 +100,6 @@
     "test_miter_finger_interlock.MiterFingersLifeTest.test_touching_a_tube_or_an_end_miter_recomputes_both_pieces_the_same": 4.6,
     "test_bent_holes_panel.TestCircles.test_nine_on_each_straight_and_on_the_bend": 4.5,
     "test_folded_bar_panel.PickAsYouGoTest.test_ok_cancel_and_closing_stop_listening_and_leave_nothing_selected": 4.5,
-    "test_interlock.InterlockObjectTest.test_an_interlock_on_no_folded_corner_or_a_second_one_on_a_corner_leaves_the_bar_in_error": 4.5,
-    "test_bent_trims.TestEditedToAnotherTarget.test_back_to_its_target_in_one_panel": 4.4,
-    "test_bent_cut_list.TestCutPieces.test_ids_still_tell_the_holes_apart": 4.3,
-    "test_drill_hole_renamed_face.TestStraight.test_the_pieces_recomputed_one_by_one": 4.3,
-    "test_bent_trims.TestWhichEnd.test_the_panel": 4.2,
-    "test_bent_holes_panel.TestHoles.test_from_each_kind_of_circle": 4.1,
-    "test_folded_geometry.SteppedOpenCornerFoldTest.test_clearance_opens_every_mating_face_pair_by_all_of_it": 4.1,
-    "test_folded_geometry.SteppedOpenCornerFoldTest.test_nothing_sticks_out_past_the_outer_faces_at_120_and_60_degrees": 4.1,
-    "test_interlock.InterlockObjectTest.test_the_interlock_keeps_its_corner_after_a_hole_is_drilled_in_one_of_its_tubes": 4.1,
-    "test_interlock_panel.InterlockSettingsTest.test_a_refusal_of_the_bar_shows_in_the_panel_and_disables_ok": 4.1,
-    "test_profile_pattern_resize.TestPatternOnAResizedTable.test_between_faces_keeps_equal_gaps_after_each_new_size": 4.1,
-    "test_bent_holes_panel.TestEdit.test_the_run_is_gone_and_the_same_names_are_picked_again": 4,
-    "test_bent_miters.TestItFollows.test_a_miter_keeps_its_cut_without_a_recompute": 4,
-    "test_bent_miters_verify.TestBentMitersVerify.test_the_work_grows_with_the_pieces": 4,
-    "test_folded_bar.FoldedBarObjectTest.test_changing_a_corner_recomputes_the_bar": 4,
-    "test_folded_bar_panel.CornerSelectionTest.test_ok_cancel_and_closing_remove_the_corner_overlay": 4
+    "test_interlock.InterlockObjectTest.test_an_interlock_on_no_folded_corner_or_a_second_one_on_a_corner_leaves_the_bar_in_error": 4.5
   }
 }
