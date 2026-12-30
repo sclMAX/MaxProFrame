@@ -13,7 +13,7 @@ status: current
 
 # 0009. The length of a bent piece is its developed length
 
-- **Status:** accepted
+- **Status:** accepted; since [0014](0014-the-k-factor-of-a-bent-piece-comes-from-the-shop.md) a K-factor corrects it
 - **Date:** 2026-12-26 (commits `6c7c717c` and `f5247a65`; released in 1.18.0)
 - **Deciders:** the user, in `odd/tasks/curved-profiles.md` L2 and L42; the axis it is measured on, the development
   session (L4)

@@ -167,7 +167,7 @@ to the active document.
 find_profiles(family=None, query=None) -> list[dict]
 make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("Center", "Center"),
              offset_x=0.0, offset_y=0.0, rotation=0.0, mirror_h=False, mirror_v=False, make_fillet=None,
-             pre_extend=False, parent=None, doc=None, warnings=None, one_piece=True) -> list
+             pre_extend=False, parent=None, doc=None, warnings=None, one_piece=True, bend_k_factor=0.5) -> list
 ```
 
 - `find_profiles` lists the catalog sizes, one dict per library, family and size: `material` (the library name, as the
@@ -178,7 +178,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   them in input order. `edges` is a list of
   `(object, ["Edge1", ...])`; an empty list stands for every edge of a sketch, wire, `Part::Line` or parametric
   line. Every edge must be straight or an open circular arc, which gives a bent profile (`Length` is its developed
-  length on the axis through the section's centroid, `BendRadius` and `BendAngle` its bend); another curve (a whole
+  length on the axis through the section's centroid, `BendRadius` and `BendAngle` its bend; `bend_k_factor` corrects the
+  length to cut of its bends for the stretch of the metal, and 0.5 is that axis); another curve (a whole
   circle, an ellipse, a spline) raises `ValueError` naming it, also when it comes from an empty list. Without `dims`, `family` and `size` are catalog names and `material` picks the library (by default the first
   one holding them). With `dims`, the catalog is not read: `family` is a section family and `dims` holds the
   dimensions it needs. `alignment` is `(x, y)` with `"Left"`/`"Center"`/`"Right"` and `"Bottom"`/`"Center"`/`"Top"`

@@ -34,8 +34,8 @@ branch and PR for each step; T0 in feat/unfold-bent-piece, from main 00474865 (P
 - T1 [S1, S2, S3, S5] property, length, straight bar, lists, IDs, describe and scripting; ADR that amends 0009 ("no K-factor").
   route=worker, the ADR by the parent; commit "feat(profiles): K-factor of bent pieces" [x]
 - T2 [S1, S3] field in Create / Edit Profile, translations, tutorial with the test bend.
-  route=worker, texts and docs by the parent [ ]
-- T3 [S4] calculator in the panel. route=worker, with T2 [ ]
+  route=worker, texts and docs by the parent [x]
+- T3 [S4] calculator in the panel. route=worker, with T2 [x]
 
 ## Checks to write first
 - Example of the forum (L1), tube 20 deep (read off the drawing, asked): straights 200, 200, 200, two bends of 90 degrees,
