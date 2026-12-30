@@ -133,7 +133,8 @@ TOOLS = [
                     "type": "boolean",
                     "description": "Tangent straight edges and arcs as one bent tube, else one piece per edge to weld; "
                     "left out: the factory default (currently true). End Miter and Extend / Cut take a bent piece at "
-                    "its straight ends; Notch, and Extend / Cut to a bent target, refuse it for now.",
+                    "its straight ends, and Extend / Cut goes up to a flat face of one of its straight runs; Notch "
+                    "refuses it for now.",
                 },
             },
         },
@@ -196,7 +197,10 @@ TOOLS = [
             "required": ["body", "target"],
             "properties": {
                 "body": {"type": "string", "description": "The piece to extend or cut. " + _NAME},
-                "target": _reference("One face such as 'Face3' (or a path 'Part.Face3'); left out: the whole profile."),
+                "target": _reference(
+                    "One face such as 'Face3' (or a path 'Part.Face3'); left out: the whole profile. Of a bent "
+                    "target, always a flat face of one of its straight runs."
+                ),
                 "gap": {"type": "number", "description": "mm"},
             },
         },
