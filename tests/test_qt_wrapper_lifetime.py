@@ -23,6 +23,7 @@ from test_error_messages import notified
 
 from freecad.maxproframe.create_bom_tool import CreateBOMTaskPanel
 from freecad.maxproframe.create_link import LinkCommand
+from freecad.maxproframe.create_profiles_tool import CreateProfileTaskPanel
 from freecad.maxproframe.library_manager import LibraryManager
 from freecad.maxproframe.library_manager_dialog import ManageProfileLibrariesCommand, ProfileLibraryManagerDialog
 
@@ -108,6 +109,22 @@ class TestQtWrapperLifetime(unittest.TestCase):
 
         # At once, with no event processed: what is allocated next can already take the place of the form.
         self.assertEqual(sorted(set(stale_wrappers()) - self.baseline), [])
+
+    def test_create_profiles_leaves_no_widget_once_closed(self):
+        """Its second form is never shown: the task view does not delete it."""
+        doc = App.newDocument("CreateProfilesForms")
+        self.addCleanup(App.closeDocument, doc.Name)
+        self.addCleanup(Gui.Control.closeDialog)
+        counts = []
+        for _ in range(3):
+            Gui.Control.showDialog(CreateProfileTaskPanel())
+            QtCore.QCoreApplication.processEvents()
+            Gui.Control.closeDialog()
+            _flush_deferred_deletes()
+            counts.append(len(QtWidgets.QApplication.allWidgets()))
+        # The first one also makes widgets FreeCAD keeps.
+        self.assertEqual(counts[1:], counts[:1] * 2)
+        self.assert_no_new_stale_wrappers()
 
     def test_loadui_form_dropped_by_python_is_deleted_only_by_qt(self):
         panel = CreateBOMTaskPanel()
