@@ -49,3 +49,8 @@ Status: planned. Starts when feat/folded-bent (folded bars with bent members) is
 - L6 (user): "Para calcular el k me parece mas facil (en el taller) medir con una cinta el exterior del caño sobre la cara
   curvada, que opinas?" Replaces the first idea, two outside sizes with a square, which needed the radius and 90 degrees.
   The 20 mm of L1 are this same difference, outer less cut. Several bends in the test piece share the error of the tape.
+- L7 (session of the folded bars, about PR #324; read, not checked here): radius x angle is worked out in two places,
+  bent_axis.bent_axis and Profile._bent_shape. Stretch.length and Stretch.radius also place things (frame_at, distance_of,
+  holes): K must not go there. For a bar the place is the length to cut of a bent Leg (folded_bent.bent_segment, unfold_bent);
+  check BentSegment.length and path_points too. Its next PR, fix/mirrored-folded-bars, compares bars by DevelopedLength, so
+  K tells their IDs apart by itself. T1 starts after both.
