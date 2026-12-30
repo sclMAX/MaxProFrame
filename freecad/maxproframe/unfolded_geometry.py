@@ -1145,7 +1145,7 @@ def check_settings(chain, corners, open_corner=None):
     from freecad.maxproframe import folded_bent
 
     if folded_bent.is_bent_chain(chain):
-        folded_bent.check_bent(chain, corners)
+        folded_bent.check_bent(chain, corners, open_corner)
         return
     bends = _bends(chain, corners)
     _check_open_lengths(chain, bends, _open_step(chain, open_corner))
@@ -1351,12 +1351,12 @@ def unfold(chain, corners, open_corner=None):
     Raises UnfoldError when the radius, the K-factor, the step, the fingers or the key of a corner do not suit the tube,
     or when a tube is too short for the bends at its ends or, at a stepped open corner, for that joint and its folded
     corner.
-    A chain with bent pieces, always open, is unfolded by ``folded_bent.unfold_bent``.
+    A chain with bent pieces is unfolded by ``folded_bent.unfold_bent``: its open corner cannot be ``Stepped``.
     """
     from freecad.maxproframe import folded_bent
 
     if folded_bent.is_bent_chain(chain):
-        return folded_bent.unfold_bent(chain, corners)
+        return folded_bent.unfold_bent(chain, corners, open_corner)
     bends = _bends(chain, corners)
     step = _open_step(chain, open_corner)
     _check_open_lengths(chain, bends, step)

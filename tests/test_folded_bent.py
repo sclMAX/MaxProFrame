@@ -19,12 +19,12 @@ from test_profile_chain import BEND, BEND_LENGTH, FRAME, HALF_PI, RING, S_SHAPE,
 
 from freecad.maxproframe import profile_factory
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
-from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
+from freecad.maxproframe.create_extend_cut_tool import fold_problem, make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.ff_tools import translate
-from freecad.maxproframe.folded_bar import make_folded_bar, make_unfolded_bar
-from freecad.maxproframe.folded_chain import ChainError, build_chain
+from freecad.maxproframe.folded_bar import bar_chain, make_folded_bar, make_unfolded_bar
+from freecad.maxproframe.folded_chain import ChainError, build_chain, cut_at_fold_message, cuts_at_folds
 from freecad.maxproframe.folded_geometry import fold_bar
 from freecad.maxproframe.profile_pattern import global_shape, placed
 from freecad.maxproframe.unfolded_geometry import CornerSettings, UnfoldError, check_settings, sound_solid, unfold
@@ -44,8 +44,15 @@ LONG = (*BEND, arc(500, 300, 100, 90, 180), line(500, 400, 700, 400))
 LONG_LENGTH = 300 + 200 * HALF_PI + 200 + 200
 SHORT = "{} needs at least {:g} mm of straight between its fold and its bend: it has {:g} mm."
 CUT_BEND = "{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only."
-CLOSED = "{} is bent: a closed frame folds with straight tubes only."
+OPEN_STEPPED = "{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter."
+CUT_AT_FOLD = "{} cuts {} at its folded corner with {}: delete it or make that corner the open one."
 THROUGH = "The bar goes through itself with the bends of {}."
+# The frame of the user (L11): two bent pieces that meet at both corners, at LOW and at HIGH.
+FLAT = {"family": "Rectangular Hollow", "dims": {"width": 40.0, "height": 80.0, "thickness": 3.0}}
+LOW, HIGH = App.Vector(400, -300, 0), App.Vector(-400, 300, 0)
+LEFT = (line(400, -300, -300, -300), arc(-300, -200, 100, 180, 270), line(-400, -200, -400, 300))
+RIGHT = (line(400, -300, 400, -100), arc(0, -100, 400, 0, 90), line(0, 300, -400, 300))
+TWO_LENGTH = 700 + 100 * HALF_PI + 500 + 200 + 400 * HALF_PI + 400
 
 
 def straight_ends(length, out=False):
@@ -379,14 +386,8 @@ class TestRefused(ChainCase, Pieces):
         bent = self.bent(BEND[1:])
         self.assert_refused(SHORT.format(bent.Label, 20, 0), [self.tube((300, 250, 0), (300, 0, 0)), bent])
 
-    def test_a_closed_chain(self):
-        """Also one that a bent piece closes on its own."""
-        bent = self.bent()
-        others = [self.tube((400, 300, 0), (0, 300, 0)), self.tube((0, 300, 0), (0, 0, 0))]
-        self.assert_no_chain(CLOSED.format(bent.Label), [bent, *others])
-        self.assert_no_chain(CLOSED.format(bent.Label), [*others, bent])
-        ring, other = self.bent(FRAME), self.bent(RING)
-        self.assert_no_chain(CLOSED.format(ring.Label), [ring, other])
+    def test_a_piece_closed_on_its_own(self):
+        self.assert_no_chain("The selected profiles do not form one chain.", [self.bent(FRAME), self.bent(RING)])
 
     def test_a_piece_in_error(self):
         """Its shape is the one it had before: it is named, not folded."""
@@ -403,6 +404,98 @@ class TestRefused(ChainCase, Pieces):
         with self.assertRaises(UnfoldError) as caught:
             fold_bar(chain, unfold(chain, MITER))
         self.assertEqual(THROUGH.format(bent.Label), str(caught.exception))
+
+
+def fold_gain(angle, corners):
+    """What a corner folded ``angle`` degrees adds to the length of the paths of a tube 40 mm deep, 3 mm thick."""
+    turn = math.radians(angle)
+    return (40 - 2 * corners.outer_radius) * math.tan(turn / 2) + turn * (
+        corners.outer_radius - 3 + corners.k_factor * 3
+    )
+
+
+class Frames(Pieces):
+    """Closed frames with bent pieces."""
+
+    def butt(self, piece, other, point, way):
+        """An Extend / Cut of ``piece`` to the flat wall of ``other`` that looks to ``way`` at ``point``."""
+        trim = make_extend_cut_profile(piece, (other, self.wall(other, point, way)))
+        self.doc.recompute()
+        self.assertEqual("Valid", trim.getStatusString())
+        return trim
+
+    def wall(self, piece, point, way):
+        return next(
+            f"Face{index}"
+            for index, face in enumerate(piece.Shape.Faces, 1)
+            if isinstance(face.Surface, Part.Plane)
+            and (face.normalAt(0, 0) - way).Length < 1e-6
+            and face.distToShape(Part.Vertex(App.Vector(*point)))[0] < 1e-3
+        )
+
+    def two(self):
+        return self.bent(LEFT, FLAT), self.bent(RIGHT, FLAT)
+
+    def butt_low(self, left, right):
+        """The joint of the user at LOW: the left piece goes on to the outside of the right one, which stops on it."""
+        left = self.butt(left, right, (420, -200, 0), X)
+        return left, self.butt(right, left, (300, -280, 0), Y)
+
+    def butt_high(self, left, right):
+        left = self.butt(left, right, (-300, 320, 0), Y)
+        return left, self.butt(right, left, (-380, 200, 0), X)
+
+    def cut_messages(self, chain):
+        return [cut_at_fold_message(chain, cut) for cut in cuts_at_folds(chain)]
+
+    def expected(self, trims, left, right):
+        return [
+            CUT_AT_FOLD.format(trims[0].Label, left.Label, right.Label),
+            CUT_AT_FOLD.format(trims[1].Label, right.Label, left.Label),
+        ]
+
+
+class TestClosedFrames(ChainCase, Frames):
+    def test_two_pieces_that_meet_at_both_corners(self):
+        left, right = self.two()
+        self.assertEqual((40, 80), (left.ProfileWidth, left.ProfileHeight))
+        low = self.butt_low(left, right)
+        # Each opens the frame at one corner, and only the trims at the folded one are in the way.
+        chain, other = build_chain([left, right]), build_chain([right, left])
+        self.assertLess((chain.open_point - LOW).Length + (chain.corners[0].point - HIGH).Length, 1e-6)
+        self.assertLess((other.open_point - HIGH).Length + (other.corners[0].point - LOW).Length, 1e-6)
+        self.assertEqual([], self.cut_messages(chain))
+        self.assertCountEqual(self.expected(low, left, right), self.cut_messages(other))
+        corners = CornerSettings(outer_radius=6, k_factor=0.4)
+        folded, _, length = self.shapes([left, right], corners)
+        self.assertAlmostEqual(TWO_LENGTH + fold_gain(90, corners), length, places=4)
+        # Away from the fold it is the two pieces as they are drawn.
+        corner = Part.makeBox(120, 120, 120, HIGH - App.Vector(60, 60, 60))
+        drawn = [global_shape(piece).cut(corner) for piece in low]
+        self.assert_same_solid(folded.cut(corner), drawn[0].fuse(drawn[1]))
+        high = self.butt_high(*low)
+        self.assertCountEqual(self.expected(high, left, right), self.cut_messages(build_chain([left, right])))
+        self.assertCountEqual(self.expected(low, left, right), self.cut_messages(build_chain([right, left])))
+
+    def test_four_pieces_open_where_chosen(self):
+        """Its ends are as drawn: they go into each other at the open corner, as those of straight tubes."""
+        points = (400, 300, 0), (100, 300, 0), (0, 200, 0), (0, 0, 0)
+        bent, tubes = self.bent(), [self.tube(*ends) for ends in zip(points, points[1:])]
+        pieces, corners = [bent, *tubes], CornerSettings(outer_radius=6, k_factor=0.4)
+        length = BEND_LENGTH + 300 + 100 * 2**0.5 + 200 + 2 * fold_gain(45, corners)
+        for pair, start in ((None, (0, 0, 0)), ((bent, tubes[0]), (400, 300, 0))):
+            with self.subTest(start=start):
+                chain = build_chain(pieces, open_corner=pair)
+                self.assertLess((chain.open_point - App.Vector(*start)).Length, 1e-6)
+                unfolded = unfold(chain, corners, open_corner=corners)
+                folded = fold_bar(chain, unfolded)
+                for shape in (folded, unfolded.shape):
+                    self.assertIs(shape, sound_solid(shape))
+                self.assertAlmostEqual(length + fold_gain(90, corners), unfolded.length, places=4)
+        for call in (check_settings, unfold):
+            with self.assertRaises(UnfoldError) as caught:
+                call(chain, corners, open_corner=STEPPED)
+            self.assertEqual(OPEN_STEPPED.format(bent.Label), str(caught.exception))
 
 
 class TestFoldedBar(ChainCase, Pieces):
@@ -491,7 +584,61 @@ class TestFoldedBar(ChainCase, Pieces):
         self.assert_bar(bar, [first, middle, last], length)
 
 
-class TestPanel(FoldedPanelFixture, Pieces):
+class TestPanel(FoldedPanelFixture, Frames):
+    def test_the_panel_opens_a_frame_of_two_pieces_at_either_corner(self):
+        left, right = self.two()
+        high = self.butt_high(left, right)
+        panel = self.run_command(*high)
+        in_the_way = self.expected(high, left, right)
+        self.assertCountEqual(in_the_way, panel.problems())
+        self.pick(panel, 0)
+        self.assertTrue(panel.remove_corners())
+        self.assertEqual([], panel.problems())
+        self.assertEqual(f"Open · {left.Label} → {right.Label}", self.rows(panel)[1])
+        self.pick(panel, 1)
+        panel.form.combo_joint.setCurrentIndex(1)
+        self.assertEqual([OPEN_STEPPED.format(right.Label)], panel.problems())
+        self.assertFalse(panel.can_accept())
+        panel.form.combo_joint.setCurrentIndex(0)
+        self.assertTrue(panel.accept(), panel.problems())
+
+        (bar,) = self.bars()
+        self.assertEqual("Valid", bar.getStatusString())
+        names = [obj.Name for obj in bar.Corners]
+        self.assertEqual([False, True], [obj.Open for obj in bar.Corners])
+        # A cut at the open corner is welcome, one at the folded corner is not.
+        faces = self.wall(right, (-300, 320, 0), Y), self.wall(right, (420, -200, 0), X)
+        self.assertIsNone(fold_problem(left, (right, (faces[0],))))
+        message = f"{left.Label} cannot be cut at its folded corner with {right.Label}."
+        self.assertEqual(message, fold_problem(left, (right, (faces[1],))))
+
+        self.close_dialog()
+        # Opened at the other corner and back, with another radius: the same corner objects.
+        panel = self.edit(bar)
+        for problems in (in_the_way, []):
+            self.pick(panel, 0)
+            self.assertTrue(panel.remove_corners())
+            self.assertCountEqual(problems, panel.problems())
+        self.pick(panel, 0)
+        panel.form.spin_outer_radius.setValue(12)
+        self.assertTrue(panel.accept())
+        self.assertEqual(names, [obj.Name for obj in bar.Corners])
+        self.assertEqual((12, [False, True]), (bar.Corners[0].OuterRadius.Value, [obj.Open for obj in bar.Corners]))
+
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        length, name, file = bar.DevelopedLength.Value, bar.Name, os.path.join(folder, "frame.FCStd")
+        self.doc.saveCopy(file)
+        again = App.openDocument(file)
+        self.addCleanup(App.closeDocument, again.Name)
+        bar = again.getObject(name)
+        bar.touch()
+        again.recompute()
+        self.assertEqual("Valid", bar.getStatusString())
+        self.assertLess((bar_chain(bar).open_point - HIGH).Length, 1e-6)
+        self.assertEqual(names, [obj.Name for obj in bar.Corners])
+        self.assertAlmostEqual(length, bar.DevelopedLength.Value, places=5)
+
     def test_the_panel_folds_a_bent_piece(self):
         first, last = (self.tube(*end) for end in ENDS)
         bent = self.bent()
@@ -534,7 +681,7 @@ class TestPanel(FoldedPanelFixture, Pieces):
             "sus tramos rectos."
         )
         self.assertEqual([expected], self.run_command(first, bent).problems())
-        for text in (SHORT, CLOSED, THROUGH):
+        for text in (SHORT, OPEN_STEPPED, THROUGH):
             source = text.replace("{:g}", "{need:g}", 1).replace("{:g}", "{length:g}", 1)
             self.assertNotEqual(source, translate("MaxProFrame", source))
 

@@ -584,7 +584,7 @@ Holes and cutouts made on the profiles (**Cutout / Hole**, **Drill Hole**) and t
 
 ### Tubes with bends in the bar
 
-A tube bent over an arc, or over lines and arcs, can be part of an open bar, at an end or between two others. The bend may be in the plane of the folds or in another one.
+A tube bent over an arc, or over lines and arcs, can be part of a bar, open or closed, at an end or between two others. The bend may be in the plane of the folds or in another one.
 
 1. Draw the path in a sketch: lines, with an arc tangent to its neighbors where the tube bends and a sharp corner where it folds. Leave a straight between each bend and each fold.
 2. Run **Create Profiles** on its edges: each run of tangent lines and arcs is one bent tube (see [Bent pieces](#bent-pieces)).
@@ -593,14 +593,14 @@ A tube bent over an arc, or over lines and arcs, can be part of an open bar, at 
 **Unfold Bar** gives one straight solid with the bends laid out: cut it, bend it at the factory, then fold it. For now the bar is refused, and the panel says which tube is the cause, when:
 
 - a hole or cutout is on a bend: "Profile001 has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.". On the straight runs they work;
-- the frame is closed: "Profile001 is bent: a closed frame folds with straight tubes only.";
+- the open corner of a closed frame has a **Stepped** joint: "Profile001 is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter.". The folded corners can be Stepped;
 - the straight is too short: "Profile001 needs at least 20 mm of straight between its fold and its bend: it has 15 mm.".
 
 ### Folded and open corners
 
 Every corner where two of the selected tubes meet folds, except one: a closed frame (the rectangle) has to stay open at one corner, where the bar starts and ends. So a rectangle of four tubes has three folded corners and one open corner. An open chain (an L, a U) folds at every corner and has its two free ends.
 
-The first tube you select is where the bar starts. In a closed frame the bar opens, at first, where the first and the last selected tubes meet; **Remove** on another corner opens the frame there instead (see below). In an open chain, the first selected tube must be at one end of the chain.
+The first tube you select is where the bar starts. In a closed frame the bar opens, at first, where the first and the last selected tubes meet; **Remove** on another corner opens the frame there instead (see below). A frame of only two tubes, at least one of them bent, has the same two at both corners: the one you select first says which corner opens, and **Remove** changes it. In an open chain, the first selected tube must be at one end of the chain.
 
 ### Create the Folded Bar
 
@@ -628,7 +628,7 @@ The first tube you select is where the bar starts. In a closed frame the bar ope
    Every notch also gets a round relief at the bottom of the V, next to the wall that bends, so the walls do not collide while bending. It is always cut and has no setting: its radius is the inside radius of its corner, so the round part of the side wall it keeps folds around the bend axis and meets the bent wall with no gap and no overlap.
 6. **Remove** (Spanish *Quitar*) acts on the selected corner:
    - In an open bar, only the first and the last corner can be removed: Remove takes off the tube at that end of the bar. A corner in the middle cannot be removed, and the button is disabled. A bar being edited keeps at least two tubes.
-   - In a closed frame, select one folded corner: Remove opens the frame there. That corner becomes the open one, the bar now starts and ends there, and the former open corner folds, with the values last set.
+   - In a closed frame, select one folded corner: Remove opens the frame there. That corner becomes the open one, the bar now starts and ends there, and the former open corner folds, with the values last set. In a frame of two tubes the folded corner keeps its values.
 7. With **Update automatically** checked (remembered) the preview follows the panel; unchecked, the panel says **Pending changes** and the bar waits for **OK**.
 8. **OK** creates the Folded Bar in one Undo step, in the same Part or folder as the first tube; **Cancel** leaves the document unchanged. The tubes are hidden and shown under the bar in the tree, followed by its corners: the bar replaces them.
 

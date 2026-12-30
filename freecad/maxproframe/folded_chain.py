@@ -5,7 +5,8 @@ selected one. A closed frame opens at one corner: the one given, else where the 
 meet, else the start of the first selected one's path. Every other corner folds: its bend angle is how far the path
 turns, its axis is normal to both paths, and its outer wall (the one that stays whole and bends) faces away from the
 turn. The chain is refused, saying why, when its profiles are not one tube that folds into one bar. A bent piece (a
-profile over a tangent chain) folds at its straight ends, in an open chain only (``folded_bent``).
+profile over a tangent chain) folds at its straight ends (``folded_bent``). Two pieces that meet at both corners have
+the same pair of profiles at both: the first one says which corner opens (``build_chain``).
 """
 
 import math
@@ -19,7 +20,7 @@ from freecad.maxproframe.bent_axis import bent_path
 from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.profile import section_shift
 from freecad.maxproframe.profile_chain import is_bent, meeting_points, parallel, walk
-from freecad.maxproframe.profile_pattern import container_placement, newest_piece
+from freecad.maxproframe.profile_pattern import container_placement, global_shape, newest_piece
 
 FOLDABLE_FAMILIES = ("Square Hollow", "Rectangular Hollow")
 # A section moved less than this across a fold continues the previous one (mm).
@@ -244,6 +245,28 @@ def _corner(index, before, after):
     return Corner(index, index + 1, App.Vector(first.end), bend_angle, axis, outer, depth)
 
 
+def meet_twice(chain):
+    """Whether ``chain`` is a closed frame of two pieces: they meet at its folded corner and at its open one."""
+    return chain.closed and len(chain.segments) == 2
+
+
+def nearer_open(chain, point):
+    """Whether ``point`` is nearer the open corner of a ``chain`` whose two pieces ``meet_twice`` than its fold."""
+    return point.distanceToPoint(chain.open_point) < point.distanceToPoint(chain.corners[0].point)
+
+
+def _cuts_open_end(chain, trim):
+    """Whether ``trim`` changes nothing at the folded corner of a ``chain`` of two pieces that ``meet_twice``: the
+    vertexes it makes are at the open one."""
+    before = [vertex.Point for vertex in global_shape(trim.TrimmedBody).Vertexes]
+    made = [
+        vertex.Point
+        for vertex in global_shape(trim).Vertexes
+        if not any(vertex.Point.isEqual(point, CONTINUITY_TOLERANCE) for point in before)
+    ]
+    return all(nearer_open(chain, point) for point in made)
+
+
 def cuts_at_folds(chain):
     """(trim, segment profile, other profile) of each trim of a segment against the other segment of one of its
     folded corners: an End Miter, an Extend / Cut or a Notch there would cut what the fold keeps (S12)."""
@@ -252,8 +275,10 @@ def cuts_at_folds(chain):
         for mine, other in ((corner.before, corner.after), (corner.after, corner.before)):
             segment, partner = chain.segments[mine], chain.segments[other].profile
             for piece in piece_stack(segment.tip):
-                if is_trimmedbody(piece) and any(
-                    base_profile(link[0]) == partner for link in piece.TrimmingBoundary if link[0] is not None
+                if (
+                    is_trimmedbody(piece)
+                    and any(base_profile(link[0]) == partner for link in piece.TrimmingBoundary if link[0] is not None)
+                    and not (meet_twice(chain) and _cuts_open_end(chain, piece))
                 ):
                     found.append((piece, segment.profile, partner))
     return found
@@ -275,7 +300,9 @@ def build_chain(selection, open_corner=None):
     """The chain of the profiles in ``selection``, from the first selected one.
 
     ``open_corner`` is an optional pair of objects of ``selection`` (or made from its profiles) whose profiles meet at
-    the corner a closed frame opens at; the first selected profile must be one of them.
+    the corner a closed frame opens at; the first selected profile must be one of them. Two pieces that meet at both
+    corners open at the first end of the path of the one of the lower Name when it is selected first, and at the other
+    corner when the other one is.
     """
     from freecad.maxproframe.folded_bent import bent_segment, path_points
 
@@ -296,13 +323,6 @@ def build_chain(selection, open_corner=None):
     partner = _meeting_points(ends, labels)
     free_ends = [(index, end) for index in range(len(profiles)) for end in (0, 1) if (index, end) not in partner]
     closed = not free_ends
-    if closed and any(paths):
-        raise ChainError(
-            translate("MaxProFrame", "{} is bent: a closed frame folds with straight tubes only.").format(
-                next(label for label, path in zip(labels, paths) if path)
-            )
-        )
-
     if not closed:
         if open_corner is not None:
             raise ChainError(
@@ -337,6 +357,9 @@ def build_chain(selection, open_corner=None):
     else:
         found = _corner_between(partner, 0, len(profiles) - 1)
         start_end, open_point = found if found else (0, partner[(0, 0)][1])
+    if closed and len(profiles) == 2:
+        start_end = 0 if profiles[0].Name < profiles[1].Name else partner[(1, 1)][0][1]
+        open_point = partner[(0, start_end)][1]
 
     order = walk(partner, 0, start_end, len(profiles))
     if len(order) != len(profiles):

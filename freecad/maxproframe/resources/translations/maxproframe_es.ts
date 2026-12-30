@@ -1459,7 +1459,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Profiles Group</source><translation>Grupos de perfiles</translation></message>
     <message><source>{} has no path to fold.</source><translation>{} no tiene trayectoria para plegar.</translation></message>
     <message><source>{} follows a curved path: only straight profiles can be folded.</source><translation>{} sigue una trayectoria curva: solo se pueden plegar perfiles rectos.</translation></message>
-    <message><source>{} is bent: a closed frame folds with straight tubes only.</source><translation>{} es curvo: un marco cerrado se pliega solo con tubos rectos.</translation></message>
+    <message><source>{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter.</source><translation>{} es curvo: la esquina abierta de su marco no puede ser Escalonada, poné su Unión en Inglete.</translation></message>
     <message><source>{} is folded into {}: unfold that bar.</source><translation>{} está plegado en {}: desplegá esa barra.</translation></message>
     <message><source>{} is not bent any more.</source><translation>{} ya no es una pieza curvada.</translation></message>
     <message><source>{} is not up to date: recompute it, and check its sketch and values.</source><translation>{} no está actualizado: recalculalo y revisá su croquis y sus valores.</translation></message>

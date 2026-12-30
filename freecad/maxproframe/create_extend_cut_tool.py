@@ -46,9 +46,10 @@ from freecad.maxproframe.ff_tools import (
 )
 from freecad.maxproframe.folded_bar import bar_chain, release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar, whole_bar_target_message
-from freecad.maxproframe.folded_chain import base_profile
+from freecad.maxproframe.folded_chain import base_profile, meet_twice, nearer_open
 from freecad.maxproframe.miter_geometry import TOLERANCE
 from freecad.maxproframe.profile_chain import bent_problem, is_chain, miter_problem
+from freecad.maxproframe.profile_pattern import container_placement
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import (
@@ -336,6 +337,20 @@ def _bar_profiles(bar):
     return [base_profile(segment) for segment in bar.Segments if _alive(segment)]
 
 
+def _cuts_open_end(body, target, bar):
+    """Whether an Extend Cut of ``body`` against ``target`` (object, face names) cuts it at the open corner of ``bar``,
+    a frame of two tubes that meet at both corners. False when the end it cuts cannot be told."""
+    try:
+        chain, trim = bar_chain(bar), _unmade_trim(body, "Extend Cut")
+        if not meet_twice(chain):
+            return False
+        kept_start = trim.Proxy.kept_end(trim, (target[0], target[1] or ("",)), AUTO)[0]
+        end = trim.Proxy._cut_member(body).end(not kept_start)[2]
+    except Exception:
+        return False
+    return nearer_open(chain, container_placement(body).multVec(end))
+
+
 def _folded_pairs(bar):
     """The (profile, profile) pairs meeting at a folded corner of ``bar``: not at the open corner of a closed frame."""
     try:
@@ -348,16 +363,18 @@ def _folded_pairs(bar):
 
 
 def fold_problem(body, target):
-    """Why ``body`` cannot be cut against the object ``target``: they meet at a folded corner of a Folded Bar
+    """Why ``body`` cannot be cut against ``target`` (object, face names): they meet at a folded corner of a Folded Bar
     (folded_chain.cuts_at_folds, folded-miter S12), where the bar bends and keeps both. None when it can."""
-    profile, other = base_profile(body), base_profile(target)
+    profile, other = base_profile(body), base_profile(target[0])
     if profile is None or other is None or profile == other:
         return None
     for bar in profile.InListRecursive:
         if not is_foldedbar(bar) or profile not in _bar_profiles(bar):
             continue
         for pair in _folded_pairs(bar):
-            if {getattr(p, "Name", None) for p in pair} == {profile.Name, other.Name}:
+            if {getattr(p, "Name", None) for p in pair} == {profile.Name, other.Name} and not _cuts_open_end(
+                body, target, bar
+            ):
                 return translate("MaxProFrame", "{} cannot be cut at its folded corner with {}.").format(
                     profile.Label, other.Label
                 )
@@ -663,7 +680,7 @@ class ExtendCutTaskPanel:
         if any(_related(obj, profile) for profile in self.profiles):
             return [translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)]
         for profile in self.profiles:
-            problem = fold_problem(profile, obj)
+            problem = fold_problem(profile, (obj, faces))
             if problem is not None:
                 return [problem]
             if self.edited is None and _already_cut(profile, (obj, faces), self.joint):
@@ -693,7 +710,7 @@ class ExtendCutTaskPanel:
             return [problem]
         if self.target is not None and _related(obj, self.target[0]):
             return [translate("MaxProFrame", "{} cannot trim itself").format(obj.Label)]
-        problem = fold_problem(obj, self.target[0]) if self.target is not None else None
+        problem = fold_problem(obj, self.target) if self.target is not None else None
         if problem is not None:
             return [problem]
         if self.target is not None and _already_cut(obj, self.target, self.joint):
