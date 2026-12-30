@@ -159,7 +159,8 @@ stateDiagram-v2
    (`create_notch_tool.py:NotchTaskPanel`). `FoldedBar.execute` does not call `cuts_at_folds`,
    `create_end_miter_tool.py` checks neither, and the factories (`make_end_miter_profile`, `make_target_joint` and those
    built on it) do not either. An End Miter made later at a folded corner, or any trim a script makes there, is
-   therefore folded without a message.
+   therefore folded without a message. In a frame of two pieces that meet at both corners the bar leaves out what any
+   trim against the other piece takes off at the fold (`Segment.cut_at_fold`).
    > Inferred: the fold then cuts away what the bend keeps (the `cuts_at_folds` docstring: "would cut what the fold
    > keeps").
 2. **The Unfolded Bar outlives its bar.** `FoldedBar.unsetupObject` removes corners and Interlocks only. With

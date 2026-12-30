@@ -599,7 +599,7 @@ Draw the frame as usual: a sketch with its lines and **Create Profiles** on them
 
 The wall thickness and the material of the bar are the ones of the profile of its tubes: there is nothing else to set up before folding.
 
-Holes and cutouts made on the profiles (**Cutout / Hole**, **Drill Hole**) and the **End Miter** of the open corner and of the free ends are part of the bar: they are carried to the unfolded bar. An open corner with a **Stepped** joint replaces the End Miter of its two ends with its own cut (see [The open corner of a closed frame](#the-open-corner-of-a-closed-frame)). A corner that folds must have no miter or trim of its own: the panel says which one cuts there, to delete it or to make that corner the open one.
+Holes and cutouts made on the profiles (**Cutout / Hole**, **Drill Hole**) and the **End Miter** of the open corner and of the free ends are part of the bar: they are carried to the unfolded bar. An open corner with a **Stepped** joint replaces the End Miter of its two ends with its own cut (see [The open corner of a closed frame](#the-open-corner-of-a-closed-frame)). A corner that folds must have no miter or trim of its own: the panel says which one cuts there, to delete it or to make that corner the open one. Only in a frame of two tubes may the End Miter of the open corner cut at the fold too (see [Tubes with bends in the bar](#tubes-with-bends-in-the-bar)).
 
 ### Tubes with bends in the bar
 
@@ -608,6 +608,8 @@ A tube bent over an arc, or over lines and arcs, can be part of a bar, open or c
 1. Draw the path in a sketch: lines, with an arc tangent to its neighbors where the tube bends and a sharp corner where it folds. Leave a straight between each bend and each fold.
 2. Run **Create Profiles** on its edges: each run of tangent lines and arcs is one bent tube (see [Bent pieces](#bent-pieces)).
 3. Click **Folded Bar** and the tubes in order, as below. The bent tube folds at its straight ends, and its bends stay where you drew them.
+
+In a closed frame of two tubes, join the open corner with **End Miter** or **Extend / Cut**, before or after folding, on the bar or on its tubes. An End Miter cuts the two tubes at both corners: the bar takes it, with its gap, at the open corner and leaves it out at the fold, so it also serves when you open the frame at the other corner.
 
 **Unfold Bar** gives one straight solid with the bends laid out: cut it, bend it at the factory, then fold it. Holes and cutouts can be on the bends too: the folded bar has them where you drew them, and the straight one as in [The straight bar to cut](#the-straight-bar-to-cut), with the shape you drew and the center in its place. The bar is refused, and the panel says which tube or cut is the cause, when:
 

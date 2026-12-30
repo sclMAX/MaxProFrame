@@ -58,7 +58,8 @@ touches a bend is cut whole at the end: where the piece has it and, unfolded, wi
 with no one place on the straight bar or that reaches a fold, a Stepped open corner in a closed frame with a bent piece, and
 too little straight between a fold and a bend. Two pieces that meet at both corners have the same pair of profiles at both:
 the order of the two says which corner opens (`build_chain`), and `cuts_at_folds` tells the corner a trim cuts by the
-vertexes it makes. A bar whose tube is bent later folds it too.
+vertexes it makes. An End Miter cuts at both: it is welcome, and the bar leaves out what it takes off at the fold
+(`Segment.cut_at_fold`). A bar whose tube is bent later folds it too.
 
 Both commands are in the "MaxProFrame Folded Miters" toolbar and the "Folded Miters" menu
 (`init_gui.py:toolbox_folded`). The design notes behind the code are in `odd/tasks/folded-miter.md`,

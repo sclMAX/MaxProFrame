@@ -40,6 +40,7 @@
     "test_folded_bent.TestShapes.test_s_shape": 10.6,
     "test_folded_bent.TestFoldedBar.test_a_straight_member_becomes_bent": 9.8,
     "test_drill_hole_renamed_face.TestStraight.test_every_corner_can_be_picked_after_the_names_changed": 9.6,
+    "test_folded_bent.TestFrameTrims.test_a_u_closed_by_a_straight_tube": 9.3,
     "test_bent_cut_list.TestCutPieces.test_the_place_of_a_small_hole_counts_however_long_the_bar": 9.2,
     "test_curved_profile.TestWeldedPieces.test_the_ends_match_in_every_sketch": 9.1,
     "test_folded_bar_panel.DarkThemeTest.test_a_mixed_field_shows_mixed_values_and_not_the_value_under_it": 9,
@@ -53,6 +54,7 @@
     "test_bent_cutouts.TestFollows.test_the_offsets_of_the_ends": 8.3,
     "test_rewritten_lists.TestKeptWithANewSheet.test_rows_or_columns_were_inserted_or_removed": 8.2,
     "test_folded_bent.TestClosedFrames.test_two_pieces_that_meet_at_both_corners": 8.2,
+    "test_folded_bent.TestPanel.test_a_mitered_frame_opens_at_either_corner": 8.2,
     "test_bent_trims.TestWhichEnd.test_keep_end_chooses_where_the_plane_crosses_both": 8.1,
     "test_error_messages.TestReadable.test_the_errors_are_read_on_the_background_of_any_theme": 8,
     "test_drill_hole_cuts_nothing.TestOneHole.test_the_section_changed": 7.9,
@@ -84,6 +86,7 @@
     "test_bent_straight_asks.TestTheSideIsAskedAgain.test_ok_flip_side_and_keep_end_confirm_it": 5.7,
     "test_expression_fields.TestExpressionFieldColors.test_a_field_driven_by_an_expression_keeps_freecads_expression_color": 5.7,
     "test_interlock_panel.InterlockApplyContinueTest.test_apply_and_continue_keeps_the_interlock_in_its_own_undo_step_and_takes_the_next_corner": 5.6,
+    "test_folded_bent.TestFrameTrims.test_an_end_miter_after_folding": 5.5,
     "test_end_miter_folded_bar.EndMiterFoldedBarTest.test_cancel_leaves_the_bar_as_before": 5.4,
     "test_bent_cut_list.TestWhatIsMeasured.test_small_holes_at_a_corner_of_the_face_never_stop_the_numbering": 5.3,
     "test_bent_cutouts.TestPanel.test_a_pattern_and_its_warnings": 5.3,
@@ -95,11 +98,8 @@
     "test_folded_geometry.SteppedOpenCornerFoldTest.test_second_step_makes_the_groove_at_the_outer_edge_smaller": 5.1,
     "test_interlock_panel.InterlockEditTest.test_a_double_click_edits_the_interlock_and_cancel_puts_its_values_back": 5.1,
     "test_miter_finger_interlock.FoldedBarBesideMiterFingersTest.test_a_bar_folds_its_fingers_and_leaves_a_miter_interlock_out": 5.1,
+    "test_folded_bent.TestFrameTrims.test_extend_cuts_after_folding": 5.1,
     "test_tape_length.TestTapeLength.test_an_extended_round_piece_notched_over_a_thicker_one": 5,
-    "test_folded_bar_panel.NoFreezeTest.test_enter_in_every_corner_field_applies_and_keeps_the_panel": 4.9,
-    "test_folded_bar_panel.RemoveTest.test_an_open_bar_loses_the_end_tube_of_its_first_or_last_corner": 4.9,
-    "test_bent_cutouts.TestFollows.test_on_a_closed_path_that_grows": 4.7,
-    "test_bent_straight_asks.TestTheSideIsAskedAgain.test_a_piece_trimmed_straight_and_bent_later": 4.7,
-    "test_folded_bar.SteppedCornerObjectTest.test_a_stepped_open_corner_steps_both_ends_of_the_bar": 4.7
+    "test_folded_bar_panel.NoFreezeTest.test_enter_in_every_corner_field_applies_and_keeps_the_panel": 4.9
   }
 }
