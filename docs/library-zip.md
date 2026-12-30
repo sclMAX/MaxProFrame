@@ -1,7 +1,20 @@
+---
+title: Exchange custom libraries as ZIP
+owner: sclMAX
+sources:
+  - freecad/maxproframe/library_archive.py
+  - freecad/maxproframe/library_manager.py
+  - freecad/maxproframe/library_manager_dialog.py
+  - freecad/maxproframe/section_library.py
+verified: 95c3a0d0
+status: current
+---
+
 # Exchange custom libraries as ZIP
 
 Share custom folder libraries as self-contained ZIP archives from the Profile Library
-Manager. Stock libraries must first be duplicated into a custom folder.
+Manager. Stock libraries and legacy single-file user libraries must first be
+duplicated into a custom folder.
 
 ## Quick path
 
@@ -51,7 +64,8 @@ provenance from its in-memory catalog copy because folder duplication may record
 machine-local source location there. Original source and duplicate manifests remain
 unchanged; all other catalog semantics are retained. Absolute local paths in every
 remaining catalog value are still rejected rather than exported, and asset confinement
-validation is unchanged. Source symlinks are refused for ZIP export. The archive's
+validation is unchanged. Symlinked section assets, including a symlinked
+`sections/` directory, are refused for ZIP export. The archive's
 `library.json` always uses `/` in `asset_path`: libraries saved by MaxProFrame 1.0.0
 on Windows with `sections\<file>` export as `sections/<file>`; exporting does not
 change the source manifest (saving the library writes `/`). Import still rejects archive members and catalog

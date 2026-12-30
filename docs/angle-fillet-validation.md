@@ -1,13 +1,22 @@
+---
+title: Angle fillet validation
+owner: sclMAX
+sources:
+  - freecad/maxproframe/profile.py
+verified: 95c3a0d0
+status: current
+---
+
 # Angle Fillet Validation
 
-FrameForge validates Equal Leg Angle and Unequal Leg Angle fillet parameters before geometry generation to prevent self-intersecting or invalid profiles and provide clear user diagnostics.
+MaxProFrame validates Equal Leg Angle and Unequal Leg Angle fillet parameters before geometry generation to prevent self-intersecting or invalid profiles and provide clear user diagnostics.
 
 ## Geometric Model
 
 For angle profiles with fillets enabled (`MakeFillet = True`):
 
 - **Root radius (`RadiusLarge`, $R$):** Fillets the inside corner between the two perpendicular legs.
-- **Tip/corner radius (`RadiusSmall`, $r$):** Rounds the outer corner at the end (tip) of each leg. It is a corner rounding, not a full semicircular tip.
+- **Tip/corner radius (`RadiusSmall`, $r$):** Rounds the inner-face corner at the end (tip) of each leg; the outer-face corner stays sharp. It is a corner rounding, not a full semicircular tip.
 - **Leg thickness (`Thickness`, $T$):** The constant thickness of the angle legs.
 
 ## Validation Rules
@@ -15,7 +24,9 @@ For angle profiles with fillets enabled (`MakeFillet = True`):
 When `MakeFillet = True`, validation runs after compatibility migrations and before profile geometry and weight/price updates. The following checks are enforced in the generator before geometry construction:
 
 1. **Finite and strictly positive radii:**
-   - Both `RadiusLarge` and `RadiusSmall` must be finite numbers (`not math.isnan(...)` and `not math.isinf(...)`).
+   - Both `RadiusLarge` and `RadiusSmall` must be finite numbers:
+     - `RadiusLarge must be a finite number, got <value>`
+     - `RadiusSmall must be a finite number, got <value>`
    - Radii must be strictly positive:
      - `RadiusLarge cannot be negative, got <value>`
      - `RadiusLarge must be greater than zero for filleted angle profiles, got <value>`

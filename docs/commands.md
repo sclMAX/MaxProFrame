@@ -1,3 +1,18 @@
+---
+title: Profile task panel, and adding a command
+owner: sclMAX
+sources:
+  - freecad/maxproframe/create_profiles_tool.py
+  - freecad/maxproframe/edit_profile_tool.py
+  - freecad/maxproframe/alignment_widget.py
+  - freecad/maxproframe/task_panel_widgets.py
+  - freecad/maxproframe/profile.py
+  - freecad/maxproframe/profile_chain.py
+  - freecad/maxproframe/init_gui.py
+verified: 5cb3c2bd
+status: current
+---
+
 # Profile task panel
 
 Create Profiles separates catalog selection from placement. **Profile** and **Placement** start expanded and can be collapsed independently without changing values or previews; **Settings** starts collapsed. Use the heading buttons or Space when focused.

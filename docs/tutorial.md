@@ -1,4 +1,11 @@
-
+---
+title: MaxProFrame tutorial
+owner: sclMAX
+sources:
+  - freecad/maxproframe/*.py
+verified: 95c3a0d0
+status: current
+---
 
 # MaxProFrame Tutorial
 

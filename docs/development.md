@@ -1,3 +1,17 @@
+---
+title: "Development: formatting, lint and releasing"
+owner: sclMAX
+sources:
+  - .pre-commit-config.yaml
+  - pyproject.toml
+  - ci/requirements-dev.txt
+  - ci/requirements-format.txt
+  - ci/install_format_hook.py
+  - tools/build_release_branch.py
+verified: 95c3a0d0
+status: current
+---
+
 # Automatic Python formatting
 
 Install the hook once per clone. Python 3.12 with `venv` and network access are required for the tool installation and initial hook environment setup. From the repository root:

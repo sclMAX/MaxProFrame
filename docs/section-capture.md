@@ -1,3 +1,16 @@
+---
+title: Section sketch capture and persistence
+owner: sclMAX
+sources:
+  - freecad/maxproframe/section_capture.py
+  - freecad/maxproframe/custom_section_geometry.py
+  - freecad/maxproframe/library_manager.py
+  - freecad/maxproframe/library_manager_dialog.py
+  - freecad/maxproframe/section_library.py
+verified: 95c3a0d0
+status: current
+---
+
 # Autonomous Section Sketch Capture and Persistence
 
 Autonomous section sketch capture converts valid FreeCAD sketch profiles—whether standalone, parametric, attached to 3D geometry, or referencing external geometry—into self-contained, editable native sketches. These sketches are serialized into standalone `.FCStd` assets inside folder libraries under `sections/`, enabling portable cross-workstation sharing without external document links or broken references.
@@ -42,7 +55,7 @@ Autonomous section sketch capture converts valid FreeCAD sketch profiles—wheth
 |-------|--------------------------|
 | **Stateless Geometry Validator** | Extracted from `Profile._validate_and_build_custom_section` into `custom_section_geometry.build_custom_section_face`. Imports `Part` only; enforces single connected material region (S5), closed contours, positive area, and coplanar wire bullseye facemaker. `Profile` retains backward-compatible forwarding. |
 | **Materializing External Projections** | Projections in `ExternalGeo` are cloned into local geometry. Negative constraint references (`-3`, `-4`, ...) are remapped to local geometry indices while internal axes (`-1`, `-2`) and sentinels (`-2000`) are preserved. |
-| **Defining vs Construction Status** | External geometry extension flags are checked via `testFlag('Defining')`. Defining curves remain material (`setConstruction(idx, False)`), while reference projections become local construction geometry. Local geometry is locked with `Block` constraints without hardcoded orientation recipes. |
+| **Defining vs Construction Status** | External geometry extension flags are checked via `testFlag('Defining')`. Defining curves remain material (`setConstruction(idx, False)`), while reference projections become local construction geometry. The geometry materialized from external references is locked with `Block` constraints, without hardcoded orientation recipes. |
 | **External Parameter Freezing** | References to external objects (such as `VarSet` properties or external object dimensions) are frozen to native typed `Quantity` values via `getDatum`/`setDatum`. Units and values are preserved without string re-parsing or untrusted Python evaluation. |
 | **Internal Formula Preservation** | Expressions referencing only internal sketch constraints (supporting canonical paths with leading dots like `.Constraints.Width`) are preserved in `ExpressionEngine`, allowing dynamic local formula recalculation in the autonomous copy. |
 | **Support Detachment & Local Frame** | Attached or 3D-rotated sketches are detached into identity `Placement`, `AttachmentSupport = None`, and `MapMode = 'Deactivated'`. Local coordinate dimensions, area, wire topology, and hole centers match within native CAD tolerances. |
@@ -54,7 +67,7 @@ Autonomous section sketch capture converts valid FreeCAD sketch profiles—wheth
 ## API Reference
 
 ### `build_custom_section_face(source)`
-Validates that `source` (a `Part.Face`, `Part.Wire`, or `Sketcher::SketchObject`) produces exactly one connected material region with valid closed contours and positive area, returning the resulting `Part.Face`.
+Validates that `source` (a `Sketcher::SketchObject`, or another object whose `Shape` is a face, a wire or a compound of wires) produces exactly one connected material region with valid closed contours and positive area, returning the resulting `Part.Face`.
 - Supports single wires, multi-wire hollow sections, and curved contours via `Part::FaceMakerBullseye`.
 - Ignores construction geometry via the sketch shape path.
 - Rejects open contours, crossing contours, multiple disconnected material islands, non-coplanar wires, or invalid faces with descriptive `ValueError` messages.

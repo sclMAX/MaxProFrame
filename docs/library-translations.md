@@ -1,3 +1,15 @@
+---
+title: Library UI language
+owner: sclMAX
+sources:
+  - tools/compile_translations.py
+  - tests/test_translation_placeholders.py
+  - freecad/maxproframe/library_manager_dialog.py
+  - freecad/maxproframe/error_messages.py
+verified: 95c3a0d0
+status: current
+---
+
 # Library UI language
 
 The library manager uses the language selected in **FreeCAD Preferences → General → Language**, not the operating system language. English remains English when selected. FreeCAD owns translation catalogs for the whole application; closing a library window does not unload them.
