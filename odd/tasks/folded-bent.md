@@ -72,7 +72,7 @@ too. Stage 3: closed frames. One PR per stage.
 
 - T6 | S11 | holes and cutouts on a bend; branch `feat/folded-bend-holes` | worker | done
 
-- T7 | S12 | miter and Extend / Cut on closed frames of two pieces; branch `fix/frame-miter-open-corner` | worker | pending
+- T7 | S12 | miter and Extend / Cut on closed frames of two pieces; branch `fix/frame-miter-open-corner` | worker | done
 
 ## Log
 
@@ -121,3 +121,8 @@ too. Stage 3: closed frames. One PR per stage.
   bisel con 1mm de gap en la esquina inferior derecha, se rompre el plegado"; "para la release falta el marco cerrado con curva
   plegado y bisel o extend/cut". Measured by that session: each miter takes 5395.9 mm3 at both ends; the bar and its Unfolded Bar
   stay Valid, 2656.94 mm instead of 2618.36, without the key and the bend. The release waits for it.
+- L16 (T7). On the part of the user (2618.359 mm without trims): with the miter, made before or after folding, 2656.945 with gap 1
+  (+2 x 20 - sqrt 2: the tips go on to the outer corner) and 2654.116 with gap 3; with the butt joint 2618.359; the fold is the
+  same in all. So the length L15 gives was right and the fold was not. Also in a U closed by a straight tube. Not handled: a
+  hole made after the miter inside what it takes at the fold. Frames of three or more tubes mitered at a fold after folding
+  stay as on main (finding 1 of docs/features/folded-bars/states.md).

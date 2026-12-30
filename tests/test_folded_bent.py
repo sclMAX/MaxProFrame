@@ -594,6 +594,73 @@ class TestClosedFrames(ChainCase, Frames):
             self.assertEqual(OPEN_STEPPED.format(bent.Label), str(caught.exception))
 
 
+class FrameTrims(Frames):
+    """S12: the joint of the open corner of a frame of two pieces is made by a trim; its fold is that of the bar without
+    it."""
+
+    CORNERS = CornerSettings(outer_radius=6, k_factor=0.4)
+
+    def miters(self, left, right, gap=1.0):
+        made = [make_end_miter_profile(*pair, gap=gap) for pair in ((left, [right]), (right, [left]))]
+        self.doc.recompute()
+        self.assertEqual(["Valid"] * 2, [miter.getStatusString() for miter in made])
+        return made
+
+    def assert_frame(self, bar, whole, trims, open_at, length):
+        """``bar`` has the fold of ``whole``, its shape without trims, and ``trims`` as they are at ``open_at``; it and
+        its straight bar are as long as ``length``."""
+        self.assertEqual("Valid", bar.getStatusString())
+        self.assertEqual((1, True), (len(bar.Shape.Solids), bar.Shape.isValid()))
+        fold_at = HIGH if open_at is LOW else LOW
+        near = [Part.makeBox(160, 160, 160, point - App.Vector(80, 80, 80)) for point in (fold_at, open_at)]
+        self.assert_same_solid(bar.Shape.common(near[0]), whole.common(near[0]))
+        drawn = [global_shape(trim).common(near[1]) for trim in trims]
+        self.assert_same_solid(bar.Shape.common(near[1]), drawn[0].fuse(drawn[1]))
+        self.assertAlmostEqual(length, bar.DevelopedLength.Value, places=4)
+        straight = next((obj for obj in self.doc.Objects if "FoldedBar" in obj.PropertiesList), None)
+        straight = straight or make_unfolded_bar(bar)
+        self.assertEqual("Valid", straight.getStatusString())
+        self.assertEqual((1, True), (len(straight.Shape.Solids), straight.Shape.isValid()))
+        self.assertAlmostEqual(length, straight.Shape.BoundBox.XMax, places=4)
+
+
+class TestFrameTrims(ChainCase, FrameTrims):
+    LENGTH = TWO_LENGTH + fold_gain(90, FrameTrims.CORNERS)
+
+    def test_an_end_miter_after_folding(self):
+        """It cuts both ends of each piece. Each end of the bar is 20 mm longer, less half the gap along it."""
+        left, right = self.two()
+        bar = make_folded_bar([left, right], self.CORNERS)
+        whole = bar.Shape.copy()
+        made = self.miters(left, right)
+        self.assert_frame(bar, whole, made, LOW, self.LENGTH + 40 - 2**0.5)
+        for miter in made:
+            miter.MiterGap = 3
+        self.doc.recompute()
+        self.assert_frame(bar, whole, made, LOW, self.LENGTH + 40 - 3 * 2**0.5)
+
+    def test_extend_cuts_after_folding(self):
+        """The left piece goes on 20 mm, to the outside of the right one, which stops 20 mm before."""
+        left, right = self.two()
+        bar = make_folded_bar([left, right], self.CORNERS)
+        whole = bar.Shape.copy()
+        self.assert_frame(bar, whole, self.butt_low(left, right), LOW, self.LENGTH)
+
+    def test_a_u_closed_by_a_straight_tube(self):
+        """The miter also cuts both ends of the straight one. At LOW it turns the tube by 2 a, with tan(a) = 3: each end
+        is 20 tan(a) longer, less half the gap over cos(a)."""
+        curves = (line(400, -300, -300, -300), arc(-300, -200, 100, 180, 270), line(-400, -200, -400, 300))
+        pieces = self.bent(curves), self.tube(tuple(HIGH), tuple(LOW))
+        corners = CornerSettings(outer_radius=6, k_factor=0.4, key=False)
+        chain = build_chain(pieces)
+        unfolded = unfold(chain, corners)
+        whole = fold_bar(chain, unfolded)
+        made = self.miters(*pieces)
+        self.assertEqual([], self.cut_messages(build_chain(pieces)))
+        bar = make_folded_bar(pieces, corners)
+        self.assert_frame(bar, whole, made, LOW, unfolded.length + 120 - 10**0.5)
+
+
 class TestFoldedBar(ChainCase, Pieces):
     def pieces(self):
         """The three pieces of a path drawn in one sketch, and it."""
@@ -683,7 +750,30 @@ class TestFoldedBar(ChainCase, Pieces):
         self.assert_bar(bar, [first, middle, last], length)
 
 
-class TestPanel(FoldedPanelFixture, Frames):
+class TestPanel(FoldedPanelFixture, FrameTrims):
+    def test_a_mitered_frame_opens_at_either_corner(self):
+        """No miter is in the way: each serves at the corner that is open."""
+        left, right = self.two()
+        corners = CornerSettings(outer_radius=10, clearance=0.5)
+        whole = {}
+        for name, pieces in (("low", [left, right]), ("high", [right, left])):
+            chain = build_chain(pieces)
+            whole[name] = fold_bar(chain, unfold(chain, corners))
+        length = unfold(chain, corners).length + 40 - 2**0.5
+        made = self.miters(left, right)
+        panel = self.run_command(*made)
+        self.assertEqual(([], True), (panel.problems(), panel.can_accept()))
+        self.assertTrue(panel.accept(), panel.problems())
+        (bar,) = self.bars()
+        self.assert_frame(bar, whole["low"], made, LOW, length)
+        self.close_dialog()
+        panel = self.edit(bar)
+        self.pick(panel, 0)
+        self.assertTrue(panel.remove_corners())
+        self.assertEqual([], panel.problems())
+        self.assertTrue(panel.accept(), panel.problems())
+        self.assert_frame(bar, whole["high"], made, HIGH, length)
+
     def test_the_panel_opens_a_frame_of_two_pieces_at_either_corner(self):
         left, right = self.two()
         high = self.butt_high(left, right)

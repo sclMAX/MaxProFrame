@@ -87,6 +87,21 @@ class RunPiece:
         return max((_box(solid).ZMax - start for solid in segment.laid), default=0)
 
 
+class UncutAtFold:
+    """The tip of a straight piece without what its trims take off at the fold (``cut_at_fold``), read by ``unfold``."""
+
+    def __init__(self, segment):
+        self._segment = segment
+
+    def __getattr__(self, name):
+        return getattr(self._segment.tip, name)
+
+    @cached_property
+    def Shape(self):
+        whole = global_shape(self._segment.tip).fuse(self._segment.cut_at_fold)
+        return placed(whole, container_placement(self._segment.tip).inverse())
+
+
 @dataclass
 class BentSegment(Segment):
     """The segment of a bent piece. Its direction and axes are those where the chain enters it, its length is that of
@@ -111,11 +126,13 @@ class BentSegment(Segment):
 
     @cached_property
     def _removed(self):
-        """(what the trims, and the holes and cutouts that touch no bend, take off the profile, None without them;
+        """(what the trims, but at the fold of a frame of two pieces (``cut_at_fold``), and the holes and cutouts that
+        touch no bend, take off the profile, None without them;
         [(hole or cutout that touches a bend, what it takes off)]), global."""
         if self.tip is self.profile:
             return None, []
         removed, on_bends = global_shape(self.profile).cut(global_shape(self.tip)), []
+        removed = _without(removed, self.cut_at_fold)
         bends = Part.Compound([self.plain(index) for index, leg in enumerate(self.legs) if leg.bent])
         if removed.common(bends).Volume > VOLUME_TOLERANCE:
             for cut in filter(is_extrudedcutout, piece_stack(self.tip)):
@@ -270,7 +287,7 @@ def _parts(chain):
 
     for index, segment in enumerate(chain.segments):
         if not isinstance(segment, BentSegment):
-            run.append(segment)
+            run.append(replace(segment, tip=UncutAtFold(segment)) if segment.cut_at_fold else segment)
             continue
         legs = [(segment, leg) for leg in range(len(segment.legs))]
         if index > 0:

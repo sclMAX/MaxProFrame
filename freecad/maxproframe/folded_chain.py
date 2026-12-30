@@ -10,7 +10,8 @@ the same pair of profiles at both: the first one says which corner opens (``buil
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import cached_property
 
 import FreeCAD as App
 import Part
@@ -47,6 +48,22 @@ class Segment:
     thickness: float
     # Whether it is a straight end run of a bent piece: its other end goes into a bend.
     to_bend: bool = False
+    # Its chain when the two pieces of it ``meet_twice``.
+    frame: object = field(default=None, repr=False, compare=False)
+
+    @cached_property
+    def cut_at_fold(self):
+        """The solids that trims against the other piece of its ``frame`` take off at the fold, global: the fold makes
+        that joint, and the bar leaves them out (folded-bent.md, S12)."""
+        if self.frame is None:
+            return []
+        partner = next(it.profile for it in self.frame.segments if it.profile != self.profile)
+        return [
+            solid
+            for trim in _trims_against(self, partner)
+            for solid in global_shape(trim.TrimmedBody).cut(global_shape(trim)).Solids
+            if not nearer_open(self.frame, solid.CenterOfMass)
+        ]
 
     @property
     def first(self):
@@ -256,30 +273,37 @@ def nearer_open(chain, point):
 
 
 def _cuts_open_end(chain, trim):
-    """Whether ``trim`` changes nothing at the folded corner of a ``chain`` of two pieces that ``meet_twice``: the
-    vertexes it makes are at the open one."""
+    """Whether ``trim`` cuts at the open corner of a ``chain`` of two pieces that ``meet_twice``, also when it cuts at
+    the folded one too, as an End Miter does: some of the vertexes it makes are there."""
     before = [vertex.Point for vertex in global_shape(trim.TrimmedBody).Vertexes]
     made = [
         vertex.Point
         for vertex in global_shape(trim).Vertexes
         if not any(vertex.Point.isEqual(point, CONTINUITY_TOLERANCE) for point in before)
     ]
-    return all(nearer_open(chain, point) for point in made)
+    return not made or any(nearer_open(chain, point) for point in made)
+
+
+def _trims_against(segment, partner):
+    """The trims ``segment`` is made of against the profile ``partner``, or a piece made from it."""
+    return [
+        piece
+        for piece in piece_stack(segment.tip)
+        if is_trimmedbody(piece)
+        and any(base_profile(link[0]) == partner for link in piece.TrimmingBoundary if link[0] is not None)
+    ]
 
 
 def cuts_at_folds(chain):
     """(trim, segment profile, other profile) of each trim of a segment against the other segment of one of its
-    folded corners: an End Miter, an Extend / Cut or a Notch there would cut what the fold keeps (S12)."""
+    folded corners: an End Miter, an Extend / Cut or a Notch there would cut what the fold keeps (S12). In a frame of
+    two pieces that ``meet_twice``, only those that do not cut at its open corner."""
     found = []
     for corner in chain.corners:
         for mine, other in ((corner.before, corner.after), (corner.after, corner.before)):
             segment, partner = chain.segments[mine], chain.segments[other].profile
-            for piece in piece_stack(segment.tip):
-                if (
-                    is_trimmedbody(piece)
-                    and any(base_profile(link[0]) == partner for link in piece.TrimmingBoundary if link[0] is not None)
-                    and not (meet_twice(chain) and _cuts_open_end(chain, piece))
-                ):
+            for piece in _trims_against(segment, partner):
+                if not (meet_twice(chain) and _cuts_open_end(chain, piece)):
                     found.append((piece, segment.profile, partner))
     return found
 
@@ -373,4 +397,8 @@ def build_chain(selection, open_corner=None):
         for index, entry in order
     ]
     corners = [_corner(index, segments[index], segments[index + 1]) for index in range(len(segments) - 1)]
-    return Chain(segments, corners, closed, App.Vector(open_point) if open_point is not None else None)
+    chain = Chain(segments, corners, closed, App.Vector(open_point) if open_point is not None else None)
+    if meet_twice(chain):
+        for segment in segments:
+            segment.frame = chain
+    return chain
