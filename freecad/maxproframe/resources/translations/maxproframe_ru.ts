@@ -2903,6 +2903,22 @@ All files and sketches on disk will be kept intact.</source>
         <translation>{} идет по криволинейной траектории: гнуть можно только прямые профили.</translation>
     </message>
     <message>
+        <source>{} is bent: a closed frame folds with straight tubes only.</source>
+        <translation>{} — гнутая деталь: замкнутую раму можно гнуть только из прямых труб.</translation>
+    </message>
+    <message>
+        <source>{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.</source>
+        <translation>У {} есть вырез на изгибе: в гнутой заготовке отверстия и вырезы делаются только на её прямых участках.</translation>
+    </message>
+    <message>
+        <source>{} needs at least {need:g} mm of straight between its fold and its bend: it has {length:g} mm.</source>
+        <translation>{}: между гнутым углом и изгибом нужно не менее {need:g} мм прямого участка, а есть {length:g} мм.</translation>
+    </message>
+    <message>
+        <source>The bar goes through itself with the bends of {}.</source>
+        <translation>Заготовка проходит сквозь саму себя из-за изгибов {}.</translation>
+    </message>
+    <message>
         <source>{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded.</source>
         <translation>{} — профиль типа {}: гнуть можно только трубы «Квадратный полый профиль» и «Прямоугольный полый профиль».</translation>
     </message>

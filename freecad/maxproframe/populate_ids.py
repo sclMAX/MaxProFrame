@@ -23,7 +23,12 @@ from freecad.maxproframe._utils import (
     resolve_object,
 )
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
+from freecad.maxproframe.folded_bar import bar_chain, bar_tubes
+from freecad.maxproframe.folded_bent import BentSegment, chain_ways
+from freecad.maxproframe.folded_chain import ChainError
 from freecad.maxproframe.profile import bent_path, cut_normals, cut_slope, section_shift
+from freecad.maxproframe.profile_chain import parallel
+from freecad.maxproframe.profile_pattern import global_shape
 from freecad.maxproframe.section_outline import build_section_face
 from freecad.maxproframe.trimmed_profile import BentMember, face_normal, in_frame_of
 from freecad.maxproframe.version import __version__ as ff_version
@@ -472,6 +477,17 @@ class BentShape:
 
 
 @dataclass(frozen=True)
+class BentBar:
+    """What a Folded Bar with bent pieces is, wherever it is placed: the ``bends`` [(radius, angle)] of those pieces
+    from its start, its developed ``length`` and the ``readings`` of its faces (``_moments``) from its start and end.
+    """
+
+    bends: list
+    length: float
+    readings: tuple
+
+
+@dataclass(frozen=True)
 class PieceInError:
     """A piece in error, bent or straight: why, and the ``bends`` [(radius, angle)] it had."""
 
@@ -504,10 +520,13 @@ def warn_not_measured(obj, error):
 
 
 def bent_shape(obj):
-    """The BentShape of the piece ``obj``, None when it is straight, a PieceInError when it is in error, bent or not."""
+    """The BentShape of the piece ``obj``, the BentBar of a Folded Bar with bent pieces, None when it is straight, a
+    PieceInError when it is in error, bent or not."""
     if not (is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj) or is_foldedbar(obj)):
         return None
     reason, profile = _error_of(obj), bent_profile(obj)
+    if is_foldedbar(obj) and any(map(bent_profile, bar_tubes(obj))):
+        return _bent_bar(obj, reason)
     if profile is None:
         return None if reason is None else PieceInError(reason)
     entries, runs, bends = bend_list(profile), [], None
@@ -527,6 +546,30 @@ def bent_shape(obj):
     if reason is not None:
         return PieceInError(reason, tuple(bends))
     return _read_bends(profile, runs, bends, cuts, *section)
+
+
+def _bent_bar(bar, reason):
+    """The BentBar of the Folded Bar ``bar``, which has bent pieces; a PieceInError when in error, for ``reason``."""
+    try:
+        chain = bar_chain(bar)
+        tubes = [(it.profile, isinstance(it, BentSegment) and it.turned) for it in chain.segments]
+    except ChainError as error:
+        reason, tubes = reason or str(error), [(tube, False) for tube in bar_tubes(bar)]
+    bends = []
+    for tube, turned in tubes:
+        shape = bent_shape(tube)
+        if shape is not None:
+            bends += shape.bends[:: -1 if turned else 1]
+    if reason is not None:
+        return PieceInError(reason, tuple(bends))
+    solid, ways = global_shape(bar).Solids[0], chain_ways(chain)
+    readings = []
+    for path in (ways, [way * -1 for way in reversed(ways)]):
+        # The plane of the first turn, a fold or a bend, with the hand of the bar: its mirror image reads otherwise.
+        ahead = path[0]
+        axis = ahead.cross(next(way for way in path if not parallel(way, ahead))).normalize()
+        readings.append(_moments(solid.Faces, solid.CenterOfMass, (ahead, axis, ahead.cross(axis))))
+    return BentBar(bends, bar.DevelopedLength.Value, tuple(readings))
 
 
 def bent_cuts(obj):
@@ -756,9 +799,13 @@ def bend_matches(a, b):
 
 def same_bends(a, b):
     """Whether the ``bent_shape`` ``a`` and ``b`` may be those of one piece: both straight, or bent alike
-    (``bend_matches``). One in error is equal to no other."""
+    (``bend_matches``). One in error is equal to no other. Two Folded Bars with bent pieces are one when moving and
+    turning puts each face of one on one of the other, and they are cut as long."""
     if isinstance(a, BentShape) and isinstance(b, BentShape):
         return bool(bend_matches(a, b))
+    if isinstance(a, BentBar) and isinstance(b, BentBar):
+        same_length = abs(a.length - b.length) < BEND_TOLERANCE
+        return same_length and any(_same_parts(a.readings[0], reading) for reading in b.readings)
     return a is None and b is None
 
 
@@ -778,17 +825,20 @@ def cut_moments(obj, bends):
         return None
     if not all(solid.Volume for solid in solids):  # So does OCC with some small holes at a vertex.
         raise ValueError("a solid without volume")
+    return [_moments(solids, middle, reading.axes) for reading in bends.readings]
+
+
+def _moments(parts, middle, axes):
+    """[(volume, center from ``middle``, second moments by volume about its own center)] of each of the solids ``parts``
+    on the ``axes``; of faces, by their area."""
     pairs = list(itertools.combinations_with_replacement(range(3), 2))
     return [
-        [
-            (
-                solid.Volume,
-                [(solid.CenterOfMass - middle).dot(axis) for axis in axes],
-                [axes[i].dot(solid.MatrixOfInertia.multVec(axes[j])) / solid.Volume for i, j in pairs],
-            )
-            for solid in solids
-        ]
-        for axes in (reading.axes for reading in bends.readings)
+        (
+            part.Mass,
+            [(part.CenterOfMass - middle).dot(axis) for axis in axes],
+            [axes[i].dot(part.MatrixOfInertia.multVec(axes[j])) / part.Mass for i, j in pairs],
+        )
+        for part in parts
     ]
 
 
@@ -796,11 +846,11 @@ def same_cuts(a, b, ways):
     """Whether the ``cut_moments`` ``a`` and ``b`` are those of one piece in one of the ``bend_matches`` ``ways``."""
     if a is None or b is None:
         return a is b
-    return any(_same_solids(a[0], b[way]) for way in ways)
+    return any(_same_parts(a[0], b[way]) for way in ways)
 
 
-def _same_solids(ours, theirs):
-    """Whether each solid of one reading of ``cut_moments`` is one of the other: the same volume, place and way it sits.
+def _same_parts(ours, theirs):
+    """Whether each part of the ``_moments`` of one reading is one of the other: the same volume, place and way it sits.
 
     One by one: cuts far apart would hide in their common moments how each one sits.
     """
@@ -829,7 +879,8 @@ def group_identical_profiles(profiles):
     """Profiles of the same material, family and size whose finished solids are the same shape, wherever placed.
 
     Bent profiles are compared by their bends (``same_bends``), as the BOM and the cut list do; those with cutouts or
-    drill holes by what these take off too, and never as mirror images (``same_cuts``).
+    drill holes by what these take off too, and never as mirror images (``same_cuts``). So are the Folded Bars with bent
+    pieces, by their faces.
     A piece in error is named on the console and is a group of its own, as one whose cuts cannot be measured to compare
     it with another.
     Objects without a solid are grouped by their length, cutting angles and cutout flag, as before.
@@ -871,7 +922,7 @@ def group_identical_profiles(profiles):
             else:
                 same_shape = measures is group_measures
             same_shape = same_shape and group_key == key and same_bends(bends, group_bends)
-            if same_shape and bends is not None:
+            if same_shape and isinstance(bends, BentShape):
                 (known, cuts), (group_known, group_cuts) = cuts_of(obj, bends), cuts_of(members[0], group_bends)
                 same_shape = known and group_known and same_cuts(cuts, group_cuts, bend_matches(bends, group_bends))
             if same_shape:

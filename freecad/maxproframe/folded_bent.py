@@ -81,6 +81,11 @@ class BentSegment(Segment):
     path: object = None
     legs: list = None
 
+    @property
+    def turned(self):
+        """Whether the chain enters the piece by its end B."""
+        return self.legs[0].stretches[0] is not self.path.stretches[0]
+
     @cached_property
     def first(self):
         return self._end_run(0)
@@ -209,6 +214,20 @@ def is_bent_chain(chain):
     return any(isinstance(segment, BentSegment) for segment in chain.segments)
 
 
+def chain_ways(chain):
+    """The unit directions of the path of ``chain`` from its start, global: of each straight and, of each bend, where
+    it starts, across it and where it ends."""
+    ways = []
+    for segment in chain.segments:
+        if not isinstance(segment, BentSegment):
+            ways.append(segment.direction)
+            continue
+        for leg in segment.legs:
+            start, end = (frame.Base for frame in leg.frames)
+            ways += [leg.ways[0], (end - start).normalize(), leg.ways[1]]
+    return ways
+
+
 def _parts(chain):
     """What ``chain`` is made of, in order: straight sub-chains (Chain), which hold its corners, and the legs of its
     bent pieces that are in none, each as (its BentSegment, index of the leg)."""
@@ -237,9 +256,19 @@ def _parts(chain):
     return parts
 
 
-def _joined(chain, shapes):
-    """The solid of ``shapes``, which meet end to end. UnfoldError when some of them go through each other."""
-    joined = refine(shapes[0].fuse(shapes[1:]))
+def _refine_flat(shape):
+    """``refine`` of an unfolded bar, but for the rounded edges of the tube where its parts meet: OCC never ends merging
+    some of them, where two bent pieces have their sections turned from one another."""
+    unify = Part.ShapeUpgrade.UnifySameDomain(shape, False, True, False)
+    unify.keepShapes([edge for edge in shape.Edges if not isinstance(edge.Curve, Part.Line)])
+    unify.build()
+    return unify.shape()
+
+
+def _joined(chain, shapes, merge):
+    """The solid of ``shapes``, which meet end to end, its faces merged by ``merge``. UnfoldError when some of them go
+    through each other."""
+    joined = merge(shapes[0].fuse(shapes[1:]))
     volume = sum(shape.Volume for shape in shapes)
     if abs(joined.Volume - volume) > SAME_VOLUME * volume:
         bent = [segment.profile.Label for segment in chain.segments if isinstance(segment, BentSegment)]
@@ -286,7 +315,7 @@ def unfold_bent(chain, corners):
         shapes.append(placed(segment.path.section, enter).extrude(along))
         lay = App.Placement(enter.Base + along, enter.Rotation).multiply(leg.frames[1].inverse())
     x_min, x_max = _box(shapes[0]).XMin, _box(shapes[-1]).XMax
-    bar = _joined(chain, shapes)
+    bar = _joined(chain, shapes, _refine_flat)
     bar.translate(App.Vector(-x_min, 0, 0))
     return UnfoldedBar(bar, x_max - x_min, [], folds=folds)
 
@@ -301,4 +330,4 @@ def fold_bent(chain, unfolded):
         else:
             segment, index = part
             shapes.append(segment.leg_shape(index))
-    return _joined(chain, shapes)
+    return _joined(chain, shapes, refine)

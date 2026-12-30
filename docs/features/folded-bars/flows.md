@@ -5,6 +5,7 @@ sources:
   - freecad/maxproframe/create_folded_bar_tool.py
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/folded_bar_ends.py
+  - freecad/maxproframe/folded_bent.py
   - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/folded_corner.py
   - freecad/maxproframe/folded_geometry.py
@@ -245,7 +246,7 @@ The factories need no GUI and open no transaction. How to call them is in
 
 | Function | Refused with `ValueError`, nothing made | Not refused: what stays in the document |
 |---|---|---|
-| `folded_bar.py:make_folded_bar` (recomputes) | no piece ("A Folded Bar needs tube pieces: none given."); a piece that is not found; a wrong number of corner settings, when the pieces chain (`_per_corner`) | pieces that do not chain, a bent one included: a bar in error without corners. Settings that do not unfold: a bar in error with its corners |
+| `folded_bar.py:make_folded_bar` (recomputes) | no piece ("A Folded Bar needs tube pieces: none given."); a piece that is not found; a wrong number of corner settings, when the pieces chain (`_per_corner`) | pieces that do not chain: a bar in error without corners. Settings that do not unfold: a bar in error with its corners |
 | `folded_bar.py:make_unfolded_bar` (recomputes) | anything but a Folded Bar ("{} is not a Folded Bar.") | a bar that does not unfold: an Unfolded Bar in error |
 | `folded_corner.py:make_folded_corner` (does not recompute) | an object that is not found; an unknown joint (`_utils.py:check_choice`) | the corner is made but no bar links it: the caller adds it to `Corners`, as `update_corners` does |
 
@@ -268,8 +269,12 @@ The factories need no GUI and open no transaction. How to call them is in
 | Not a profile / duplicate | "{} is not a profile." / "{} is selected more than once." | `build_chain` | same |
 | Family | "{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded." | `_check_tubes` | same |
 | Size or material | "{} is not the same tube as {}: {} instead of {}." | `_check_tubes` | same |
-| Path | "{} has no path to fold." / "{} follows a curved path: only straight profiles can be folded." (a profile over one arc) | `_path_edge` | same |
-| Bent piece | "{} is a bent piece: this tool does not follow its bends yet." (a profile over several path edges) | `_path_edge` (`profile_chain.refuse_chain`) | same |
+| Path | "{} has no path to fold." / "{} follows a curved path: only straight profiles can be folded." (a path that is neither straight nor bent) | `_path_ends` | same |
+| Bent piece in error | "{} is in error." | `bent_axis.bent_path` | same |
+| Bent piece in a closed frame | "{} is bent: a closed frame folds with straight tubes only." | `build_chain` | same |
+| Cut on a bend | "{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only." | `BentSegment.removed` | same |
+| Straight next to a bend | "{} needs at least {need} mm of straight between its fold and its bend: it has {length} mm." | `_check_runs` | same |
+| Bends across the bar | "The bar goes through itself with the bends of {}." | `folded_bent._joined` | recompute error of the preview, bar in error |
 | Topology | "More than two of the selected profiles meet at one point." / "The selected profiles do not form one chain: {} meets none of the others." / "The selected profiles do not form one chain." | `_meeting_points`, `build_chain` | same |
 | Corner geometry | "{} and {} are in line: there is nothing to fold." / "{1} turns back on {0}: a corner can fold less than 180 degrees." / "… bends across a corner of the tube: its walls must be parallel to the bend." / "{1} does not continue {0} across the fold: give both the same anchor, offsets and rotation." | `folded_chain._corner` | same |
 | Open corner | "Only a closed frame has an open corner: …" / "{} and {} do not meet at a corner." / "The open corner must be at one end of the first selected profile ({})." | `build_chain` | same |
@@ -286,7 +291,7 @@ The factories need no GUI and open no transaction. How to call them is in
 | Stock length | "{}: its developed length ({:.1f} mm) is longer than the stock length of the cut list ({:.1f} mm)." | `warn_if_longer_than_stock` | Report view warning |
 
 While a bar is edited, "{} meets neither end of the bar." is also what a clicked tube gets when `build_chain` refuses it
-for another reason, such as a bent piece or another size: `_extend` tries both ends and drops the `ChainError`.
+for another reason, such as another size: `_extend` tries both ends and drops the `ChainError`.
 
 There are no retries. A refused state stays until the user changes the pieces or the settings; the next recompute
 or panel refresh checks again.

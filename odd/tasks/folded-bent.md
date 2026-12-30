@@ -34,7 +34,7 @@ too. Stage 3: closed frames. One PR per stage.
 ## Tasks
 
 - T1 | S1-S6, S8 | chain, folded and unfolded solids, checks, Folded Bar object and panel | worker | done (commit with this line)
-- T2 | S7, S8 | BOM, cut list, Piece Table, IDs, docs, CHANGELOG, translations; Fingers next to a bend | worker | pending
+- T2 | S7, S8 | BOM, cut list, Piece Table, IDs, docs, CHANGELOG, translations; Fingers next to a bend | worker | done (commit with this line)
 - T3 | S1-S8 | saved documents against main, independent verification, native review | verifier | pending
 
 ## Log
@@ -53,3 +53,8 @@ too. Stage 3: closed frames. One PR per stage.
   the direction of the whole segment at a corner: with a bent piece it must read that of its end run (T2).
 - L4. PR #321 (another session) also changes create_bom.py, the catalogs, CHANGELOG and docs: merge main once it is in; .qm
   conflicts are solved by building them again from the .ts.
+- L5 (T2). 14 tests more; the suites of lists, IDs, interlocks, folded bars and translations green on stable and 26.3. OCC
+  never ended merging the faces of some unfolded bars with two bent pieces (12 of 40): `_refine_flat`. Mirrored STRAIGHT
+  folded bars share an ID and a row, as on main (S6). Limit: an arc drawn as two edges gets another ID than in one edge.
+- L6 (2026-12-30). User: "ok Ojo con la sobreingenieria :)". T3 is one comparison of saved documents and one verification;
+  far-fetched cases are noted in one line, no code.

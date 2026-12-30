@@ -280,6 +280,8 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["exact_length"] = obj.DevelopedLength.Value
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = "", "", ""
         p["piece"], p["bent_shape"] = obj, bent_shape(obj)
+        # Those of its bent pieces, not its folds.
+        p["bends"] = bends_text(p["bent_shape"])
         if isinstance(p["bent_shape"], PieceInError) and not listed(obj, profiles_data):
             warn_if_in_error(obj, p["bent_shape"])
         p["cutout"] = translate("MaxProFrame", "Yes")

@@ -3,6 +3,7 @@
 * Unreleased
 
   - **AI agents know that Extend / Cut goes up to a bent piece.** The description of the tools still said that it refused one, so an agent could rule out a cut that works since 1.19.0. It now says to give a flat face of one of its straight runs.
+  - **Folded Bar takes bent tubes.** An open bar can now have tubes bent over arcs, folded at their straight ends, with the bends in any plane. Unfold Bar lays the bends out too, and the length, the BOM, the cut list and the Piece Table include them, with the radius and angle of each. Bars bent differently, or left and right hand, get their own ID and row. Fingers also work next to a bend. **A Folded Bar that was in error because one of its tubes was bent now folds when it is recomputed.** Refused for now, with a message that names the tube: a hole or cutout on a bend, a closed frame with a bent tube, and too little straight between a fold and a bend. See [Tubes with bends in the bar](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#tubes-with-bends-in-the-bar).
 
 * v1.21.0 (2026-12-29)
 

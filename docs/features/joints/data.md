@@ -72,8 +72,8 @@ erDiagram
   what it links".
 - **PROFILE**: `PieceA` and `PieceB` always link the tube profiles at the bottom of each stack
   (`folded_chain.base_profile`). The `interlock.py` docstring says that keeps the link when a trim, cutout or drill hole
-  is later made on one of the tubes. Both must be straight: a [bent piece](../profiles/README.md#bent-pieces) is refused
-  (`tab_interlock.refuse_bent_tubes`).
+  is later made on one of the tubes. Both must be straight, but for fingers at a folded corner: a
+  [bent piece](../profiles/README.md#bent-pieces) is refused (`tab_interlock.refuse_bent_tubes`).
 - **PIECE_UNDER** is the newest piece of the tube when the Interlock was made (`profile_pattern.newest_piece` in
   `tab_interlock._located` and `miter_finger_interlock._located`). Its face is remembered as a plane local to the
   profile (see [Face snapshots](#face-snapshots)).

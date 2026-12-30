@@ -42,8 +42,8 @@ disabled. Double-clicking an Interlock, or one of its pieces, opens the same pan
 The tubes must be straight. A [bent piece](../profiles/README.md#bent-pieces), or a Link to one, is refused with "{} is
 a bent piece: this tool does not follow its bends yet." (`profile_chain.py:bent_problem`). The panel checks it first
 (`_deduce`), Tabs and miter fingers check it again when they are made and at every recompute
-(`tab_interlock.py:refuse_bent_tubes`), and a Folded Bar folds no bent piece
-([folded bars](../folded-bars/flows.md#failure-catalogue)).
+(`tab_interlock.py:refuse_bent_tubes`). Fingers at a folded corner are the exception: a bent piece of a Folded Bar takes
+them on its straight end run (`create_interlock_tool.py:_run_at`).
 
 The **interlock highlight** draws the two faces of an Interlock and its corner over the 3D view. It shows in the
 panel and whenever exactly one Interlock is selected (`interlock_highlight.py`).

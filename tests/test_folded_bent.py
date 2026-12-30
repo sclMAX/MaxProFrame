@@ -13,6 +13,7 @@ import unittest
 
 import FreeCAD as App
 import Part
+from miter_helpers import use_language
 from test_folded_bar_panel import FoldedPanelFixture, overlay_points
 from test_profile_chain import BEND, BEND_LENGTH, FRAME, HALF_PI, RING, S_SHAPE, ChainCase, arc, line
 
@@ -21,6 +22,7 @@ from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
 from freecad.maxproframe.drill_hole import make_drill_hole
+from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.folded_bar import make_folded_bar, make_unfolded_bar
 from freecad.maxproframe.folded_chain import ChainError, build_chain
 from freecad.maxproframe.folded_geometry import fold_bar
@@ -208,6 +210,15 @@ class TestShapes(ChainCase, Pieces):
         far = 150 + 100 * HALF_PI + 100
         middle = self.tube((0, 0, 0), (BEND_LENGTH, 0, 0))
         self.assert_as_straight([first, second], [middle, self.tube((BEND_LENGTH, 0, 0), (BEND_LENGTH, far, 0))])
+
+    def test_two_with_their_sections_turned(self):
+        """Merging every face of this bar unfolded, OCC never ended (UnifySameDomain)."""
+        ends = App.Vector(400, 300, 0), App.Vector(600, 300, 0), App.Vector(700, 300, 100), App.Vector(700, 300, 300)
+        middle = App.Vector(600 + 100 * 0.5**0.5, 300, 100 - 100 * 0.5**0.5)
+        up = [Part.makeLine(*ends[:2]), Part.Arc(ends[1], middle, ends[2]).toShape(), Part.makeLine(*ends[2:])]
+        far = 400 + 100 * HALF_PI
+        straight = self.tube((0, 0, 0), (BEND_LENGTH, 0, 0)), self.tube((BEND_LENGTH, 0, 0), (BEND_LENGTH, far, 0))
+        self.assert_as_straight([self.bent(), self.make(self.path(up), SQUARE)], straight)
 
     def test_a_piece_that_ends_in_a_bend(self):
         """At a free end of the bar a bend may be the last thing of it."""
@@ -513,6 +524,19 @@ class TestPanel(FoldedPanelFixture, Pieces):
         panel = self.run_command(first, bent)
         self.assertEqual([CUT_BEND.format(bent.Label)], panel.problems())
         self.assertFalse(panel.can_accept())
+
+    def test_the_messages_in_spanish(self):
+        use_language(self, "Spanish", "es_ES")
+        first, bent = self.tube(*ENDS[0]), self.bent()
+        self.cutout(bent, (250, 0, 20), 295, 0)
+        expected = (
+            f"{bent.Label} tiene un corte sobre una curva: en una barra plegada, los agujeros y calados van solo en "
+            "sus tramos rectos."
+        )
+        self.assertEqual([expected], self.run_command(first, bent).problems())
+        for text in (SHORT, CLOSED, THROUGH):
+            source = text.replace("{:g}", "{need:g}", 1).replace("{:g}", "{length:g}", 1)
+            self.assertNotEqual(source, translate("MaxProFrame", source))
 
 
 del ChainCase, FoldedPanelFixture
