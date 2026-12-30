@@ -48,7 +48,7 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/best_fit.py
   - freecad/maxproframe/create_*_tool.py
-verified: 95c3a0d0
+verified: b6263bd7
 status: current
 ---
 
@@ -88,7 +88,7 @@ in the [findings of cutouts and holes](../features/cutouts-and-holes/README.md#f
 | Object in error | An exception in a FeaturePython `execute` leaves the object invalid; FreeCAD shows it in the tree and its status string holds the message. Panels read it back with `obj.isValid()` and `obj.getStatusString()`: `error_messages.py:failures` gives one line per object, `show_failures` the first 3 (`MAX_SHOWN`) in the label of the panel. With no panel open, FreeCAD itself notifies the pieces a recompute leaves in error, all in one box, and writes them to the Report view (`error_messages.py` module docstring). | `MiterError` in `TrimmedProfile.execute` |
 | Panel message, OK disabled | Task panels collect problems and show them in the panel; OK stays disabled until they are fixed. | `create_folded_bar_tool.py` `_check` / `problems`; `create_interlock_tool.py` `_refusal` |
 | Panel message, OK refused | OK stays enabled; pressing it shows the reason and leaves the panel open. | `populate_ids_tool.py:PopulateIDsTaskPanel._show_message`; `create_drill_hole_tool.py:DrillHoleTaskPanel.accept` |
-| Text in the open panel | `error_messages.py:tell` with a label: shown there and written once to the Report view, without a notification. | `create_profiles_tool.py`, `custom_profile_editor.py` (`label_errors`); `library_manager_dialog.py:ProfileLibraryManagerDialog._tell` (status line, or the profile editor while it is up) and `_add_dxf_section` (the capture or DXF review) |
+| Text in the open panel | `error_messages.py:tell` with a label: shown there and written once to the Report view, without a notification. | `create_profiles_tool.py`, `custom_profile_editor.py`, `create_bom_tool.py` (`label_errors`); `library_manager_dialog.py:ProfileLibraryManagerDialog._tell` (status line, or the profile editor while it is up) and `_add_dxf_section` (the capture or DXF review) |
 | Notice under the library list | Stays while its cause does. | `library_manager_dialog.py:ProfileLibraryManagerDialog._show_library_notices` |
 | FreeCAD notification | `error_messages.py:tell` without a label, when no panel is open: `App.Console.PrintError` notifies and writes to the Report view. | `create_profiles_tool.py:CreateProfileTaskPanel._finalize_accept`, once OK has closed the panel |
 | Modal dialog | `QMessageBox`, only when the user must decide something or loses changes. | `library_manager_dialog.py` (unsaved changes, deletions, a section edit closed with its changes lost), `custom_profile_editor.py` |

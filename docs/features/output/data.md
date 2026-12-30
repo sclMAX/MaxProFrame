@@ -14,7 +14,7 @@ sources:
   - freecad/maxproframe/cut_ends.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/user_units.py
-verified: c87fbb4f
+verified: b6263bd7
 status: current
 ---
 
@@ -91,7 +91,7 @@ erDiagram
 | piece.PID | PropertyString (profile: group "Profile", editable; trim, cutout, Folded Bar: read-only) | Piece ID. Created by the piece's own feature; see [profiles data](../profiles/data.md) | `""` or an [ID text](#id-text) | — | `populate_ids.set_profile_pid`, `set_piece_pid` (count); `populate_ids.reset_ids` (`""`); user (profile only) |
 | link.PID | PropertyString, group "MaxProFrame", "Profile ID" | ID of an Attached Link | as above | — | `create_link.add_link` (`""`); `populate_ids.add_link_properties`, which `PopulateIDsTaskPanel.accept` calls on each selected link, when it lacks it; `populate_ids`; `reset_ids` (`""`) |
 | link.MaxProFrameVersion | PropertyString, group "MaxProFrame" | Workbench version that created the link | `version.py:__version__` | — | `add_link`; `populate_ids.add_link_properties` |
-| link (extension) | `Part::AttachExtensionPython`, `MapMode = "Deactivated"` | Lets the link be attached; the attachment editor opens after creation | — | — | `add_link`, `LinkCommand.Activated` |
+| link (extension) | `Part::AttachExtensionPython`, `MapMode = "Deactivated"` | Lets the link be attached; the attachment editor opens after creation, when a single link is made | — | — | `add_link`, `LinkCommand.Activated` |
 | balloon.TargetName | PropertyString, group "MaxProFrame", "Target Profile" | `Name` of the piece the balloon marks; also how a MaxProFrame balloon is recognised (`is_maxproframe_balloon`) | an object name | — | `create_balloon` |
 | balloon.SourceView, Text, OriginX/Y, X/Y | TechDraw properties | View; ID text (`piece_id`); arrow tip at the piece's centre of gravity projected on the view; bubble at `BUBBLE_OFFSET_MM = 20` paper mm from the tip (divided by the view scale) | — | view units (mm, unscaled) | `create_balloon`, `place_balloon` (bubble only on creation) |
 | table.SourceViews | PropertyStringList, group "MaxProFrame" | Names of the views whose pieces the table lists; the key to find the table again (sorted, any order) | view names | — | `add_table` |

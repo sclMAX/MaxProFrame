@@ -34,7 +34,7 @@ sources:
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/agent_tools.py
   - freecad/maxproframe/agent/skill.md
-verified: 95c3a0d0
+verified: b6263bd7
 status: current
 ---
 
