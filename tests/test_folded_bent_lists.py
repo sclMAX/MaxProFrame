@@ -104,16 +104,13 @@ class TestBendsOfABar(BarCase):
         self.assertEqual([["1", " / ".join(BENDS)]] * 2, self.rows(bom, 3, "JO") or None)
         self.assertNotEqual(*self.number(*bars))
 
-    def test_straight_bars_are_listed_as_before(self):
-        """No bends; and mirror images share the row and, by the measures of their solids, the ID."""
-        points = (0, 250, 0), (0, 0, 0), (400, 0, 0)
-        bars = [self.straight_bar(*points, (400, 0, height)) for height in (300, -300)]
+    def test_straight_bars_have_no_bends(self):
+        bars = [self.straight_bar((0, 250, z), (0, 0, z), (400, 0, z)) for z in (0, 500)]
         self.assertEqual(["1", "1"], self.number(*bars))
         bom, cuts = self.lists(*bars)
         self.assertEqual([["2", ""]], self.rows(bom, 3, "JO"))
         self.assertEqual([["2", ""]], self.rows(cuts, 2, "HI"))
         self.assertEqual(["", ""], [cell(bom, "O2"), cell(cuts, "I1")])
-        self.assertEqual([None] * 2, [bent_shape(bar) for bar in bars])
 
 
 class TestSameBar(BarCase):
@@ -143,6 +140,26 @@ class TestSameBar(BarCase):
         # A flat bar turned over is its mirror image.
         flat = App.Placement(App.Vector(0, 2000, 0), App.Rotation(X, 180))
         self.assert_same(True, self.bar(STEPS, Y * 250), self.bar(STEPS, Y * 250, place=flat))
+
+    def test_mirrored_straight_bars(self):
+        points = (0, 250, 0), (0, 0, 0), (400, 0, 0)
+        up, down = (self.straight_bar(*points, (400, 0, height)) for height in (300, -300))
+        self.assert_same(False, up, down)
+        self.assert_same(True, up, self.straight_bar((400, 0, 300), *points[::-1]))
+
+    def test_holes_of_straight_bars(self):
+        """In another place, and on the left and right hand of one bar."""
+
+        def drilled(along, height=250):
+            tube, corner = self.tube(App.Vector(), App.Vector(400, 0, 0)), App.Vector(400, 0, 0)
+            hole = self.drill(tube, (150, 0, 0), (0, 0, 0), along)
+            return self.fold([hole, self.tube(corner, corner + Y * height)])
+
+        bar = drilled(100)
+        self.assert_same(True, bar, drilled(100))
+        self.assert_same(False, bar, drilled(120))
+        # The hole goes through one wall: turned over, it is not on top any more.
+        self.assert_same(False, bar, drilled(100, -250))
 
     def test_the_bends_and_where_they_are(self):
         """Each as long as the first one: another radius, another place, another plane, another way."""

@@ -126,7 +126,7 @@ material and size must be the same, and:
 - **Straight piece**: each solid has the same face count, and volume, area and principal moments within
   `SHAPE_TOLERANCE = 1e-6`, relative (`shape_measures`, `same_measures`). A piece and its mirror image have the same
   measures, so the left-hand and the right-hand one share an ID.
-- **Piece without a solid**: the same length, `CuttingAngleA/B` and cutout flag; a Folded Bar, its developed length.
+- **Piece without a solid**: the same length, `CuttingAngleA/B` and cutout flag.
 - **Bent piece** ([profiles](../profiles/README.md)): the two are bent alike read from end A or turned end for end
   (`same_bends`, `bend_matches`). Straights, radii, developed lengths, angles, the turn between the planes of
   consecutive bends, the cuts of the ends and the section as it sits in the bends must each agree within
@@ -135,10 +135,9 @@ material and size must be the same, and:
 - **Bent piece with cutouts or drill holes**: also what these take off, solid by solid, on the axes of its bends: volume
   within `CUT_VOLUME_TOLERANCE = 1e-3` (relative), place within `CUT_DISTANCE = 0.05` mm, and how it sits
   (`cut_moments`, `same_cuts`).
-- **Folded Bar with bent pieces**: each face of one is on a face of the other once moved and turned, within the same
-  tolerances as those cuts, and the developed lengths agree within `BEND_TOLERANCE` (`BentBar`, `same_bends`). Its mirror
-  image is another piece, unless it is the same bar turned over. The BOM and the cut list give each its own row too. A
-  Folded Bar of straight tubes is compared as a straight piece.
+- **Folded Bar**: each face of one is on a face of the other once moved and turned, within the same
+  tolerances as those cuts, and the developed lengths agree within `BEND_TOLERANCE` (`BarShape`, `same_bends`). Its mirror
+  image is another piece, unless it is the same bar turned over. The BOM and the cut list give each its own row too.
   A bar whose arc is drawn as several edges is another piece than one with the same arc in one edge.
 
 A piece in error, and a bent piece whose cuts cannot be measured to compare it with another, are each a group of their

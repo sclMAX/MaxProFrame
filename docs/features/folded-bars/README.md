@@ -161,11 +161,9 @@ flowchart TB
 - **Used by**
   - [Output](../output/README.md): `create_bom.py` counts a Folded Bar as one piece (`DevelopedLength`, `PID`) and
     skips its segments and its Unfolded Bar (`_utils.py:folded_into_bar`, `is_unfoldedbar`). `populate_ids.py`
-    groups identical bars like any piece, by family, material, size and the measures of the finished solid; only a
-    bar without a solid falls back to its developed length (`group_identical_profiles`, `shape_measures`). A bar in error
-    is not compared: it is a group of its own (`bent_shape`, `PieceInError`). A bar with bent pieces is compared by where
-    each face of its solid is and by its developed length, so its mirror image is another piece (`BentBar`), in the BOM
-    and the cut list too, which show its factory bends.
+    groups identical bars by family, material, size, where each face of the solid is and the developed length, so the
+    mirror image of a bar is another piece (`BarShape`), in the BOM and the cut list too, which show the factory bends.
+    A bar in error is not compared: it is a group of its own (`bent_shape`, `PieceInError`).
   - [Cuts](../cuts/README.md) and [cutouts and holes](../cutouts-and-holes/README.md):
     `create_drill_hole_tool.py`, `create_extruded_cutout_tool.py`, `create_end_miter_tool.py` and
     `create_extend_cut_tool.py` call `segment_at` and `release_piece`. The Extend Cut panel, and the Notch panel made
