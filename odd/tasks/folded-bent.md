@@ -15,6 +15,7 @@ too. Stage 3: closed frames. One PR per stage.
 - S4. Too little straight between a fold and a bend is refused with a message that names the piece and says how much it
   needs, in the panel too: today's length check does not see it and a wrong solid came out without a warning.
 - S5. A closed bar with a bent member is refused with a message (stage 3).
+  Since stage 3 (S9) it folds.
 - S6. "las barras rectas que ya tenés guardadas den exactamente lo mismo que hoy": a chain of straight members gives the
   same shapes, length, properties and messages as main.
 - S7. The developed length is that of the straight members and folds as today plus the bends on their neutral axis. The
@@ -23,7 +24,17 @@ too. Stage 3: closed frames. One PR per stage.
 - S8. Errors: panel open, fixed in the panel (OK disabled); no panel, the notification of FreeCAD; no new pop-ups.
   Messages translated (es) as the others.
 
+- S9 (stage 3, L11). A closed frame with bent tubes folds as one of straight tubes does: one corner stays open, at the tips
+  the pieces have there (their End Miter or Extend / Cut), and every other corner folds. "Remove" on a corner opens the frame
+  there. The frame of the user has two bent pieces that meet at BOTH corners, so its two corners have the same two pieces:
+  each can be the open one, a trim at the open one stays, and one at the folded one is refused with the message of today.
+- S10. A Stepped open corner in a frame with a bent tube is refused with a message; Miter works. A later step if asked for.
+
 ## Design
+
+- Two pieces that meet twice: no new property. The frame opens at end 0 of the piece of the lower Name when that one is
+  first in the bar, and at the other corner when the other piece is first; opening the other corner swaps them. Which corner a
+  trim cuts is told by what it takes off or adds: nearer the open point or the folded one.
 
 - Straight chains go through `unfold` and `fold_bar` unchanged. A chain with bent members is split at its bends into
   straight sub-chains (straight members and the straight end runs of the bent ones, which hold every corner); the results
@@ -39,6 +50,8 @@ too. Stage 3: closed frames. One PR per stage.
 
 - T4 | L8 | own ID and row for mirrored straight bars, and for those with other holes; branch `fix/mirrored-folded-bars` | inline |
   done
+
+- T5 | S9, S10 | closed frames with bent tubes; branch `feat/closed-bent-frames` | worker | pending
 
 ## Log
 
@@ -71,3 +84,6 @@ too. Stage 3: closed frames. One PR per stage.
   400 s in all and the shards did not know it. Repeated cases taken out, their seconds added to `ci/slow_tests.json`.
 - L10 (T4). PR #324 merged as 00474865; its CI had one crash of Qt in the End Miter panel test, of the known family, and passed
   when run again. T4: every Folded Bar is compared by `BarShape`; the branch of bars without a solid is gone.
+- L11 (2026-12-30). User, with a picture of a frame of two bent 80x40x3 pieces, butt joints by Extend / Cut at both corners:
+  "porque no funciona?". To starting stage 3 with it as the test: "/home/max/Documentos/FreeCad/Prueba_Curba.FCStd , hay otro
+  agente trabajando en el repo ojo con eso". A copy is in `.freecad-test/curvas/max` of the main checkout.
