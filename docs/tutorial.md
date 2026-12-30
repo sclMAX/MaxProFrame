@@ -813,7 +813,7 @@ To send it to the tube laser, select the Unfolded Bar and use FreeCAD's **File >
 
 ### BOM, cut list and IDs
 
-The BOM and the Cut List count a Folded Bar as one piece of its developed length, with its family, size and material, and no cutting angles: its notches are laser cuts. The tubes folded into it and its Unfolded Bar are not counted again. **Populate IDs** gives it one ID, and **Reset IDs** clears it; both take a Folded Bar selected directly.
+The BOM and the Cut List count a Folded Bar as one piece of its developed length, with its family, size and material, and no cutting angles: its notches are laser cuts. The tubes folded into it and its Unfolded Bar are not counted again. Two bars are the same piece when one can be moved or turned onto the other: the left-hand and the right-hand bar, or two with their holes in other places, have their own ID and row, unless they are the same bar turned over. **Populate IDs** gives it one ID, and **Reset IDs** clears it; both take a Folded Bar selected directly.
 
 When a tube of the bar is bent, the length includes its bends, and the lists show them under **Bends**, from the start of the bar: radius and angle, as for a bent piece. The folds are not listed. Two of these bars share an ID or a row only when one is the other moved or turned: bars bent differently, or left and right hand, are kept apart.
 

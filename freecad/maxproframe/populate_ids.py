@@ -477,9 +477,9 @@ class BentShape:
 
 
 @dataclass(frozen=True)
-class BentBar:
-    """What a Folded Bar with bent pieces is, wherever it is placed: the ``bends`` [(radius, angle)] of those pieces
-    from its start, its developed ``length`` and the ``readings`` of its faces (``_moments``) from its start and end.
+class BarShape:
+    """What a Folded Bar is, wherever it is placed: the ``bends`` [(radius, angle)] of its bent pieces from its start,
+    its developed ``length`` and the ``readings`` of its faces (``_moments``) from its start and end.
     """
 
     bends: list
@@ -520,13 +520,13 @@ def warn_not_measured(obj, error):
 
 
 def bent_shape(obj):
-    """The BentShape of the piece ``obj``, the BentBar of a Folded Bar with bent pieces, None when it is straight, a
+    """The BentShape of the piece ``obj``, the BarShape of a Folded Bar, None when it is straight, a
     PieceInError when it is in error, bent or not."""
     if not (is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj) or is_foldedbar(obj)):
         return None
     reason, profile = _error_of(obj), bent_profile(obj)
-    if is_foldedbar(obj) and any(map(bent_profile, bar_tubes(obj))):
-        return _bent_bar(obj, reason)
+    if is_foldedbar(obj):
+        return _bar_shape(obj, reason)
     if profile is None:
         return None if reason is None else PieceInError(reason)
     entries, runs, bends = bend_list(profile), [], None
@@ -548,8 +548,8 @@ def bent_shape(obj):
     return _read_bends(profile, runs, bends, cuts, *section)
 
 
-def _bent_bar(bar, reason):
-    """The BentBar of the Folded Bar ``bar``, which has bent pieces; a PieceInError when in error, for ``reason``."""
+def _bar_shape(bar, reason):
+    """The BarShape of the Folded Bar ``bar``; a PieceInError when in error, for ``reason``."""
     try:
         chain = bar_chain(bar)
         tubes = [(it.profile, isinstance(it, BentSegment) and it.turned) for it in chain.segments]
@@ -569,7 +569,7 @@ def _bent_bar(bar, reason):
         ahead = path[0]
         axis = ahead.cross(next(way for way in path if not parallel(way, ahead))).normalize()
         readings.append(_moments(solid.Faces, solid.CenterOfMass, (ahead, axis, ahead.cross(axis))))
-    return BentBar(bends, bar.DevelopedLength.Value, tuple(readings))
+    return BarShape(bends, bar.DevelopedLength.Value, tuple(readings))
 
 
 def bent_cuts(obj):
@@ -799,11 +799,11 @@ def bend_matches(a, b):
 
 def same_bends(a, b):
     """Whether the ``bent_shape`` ``a`` and ``b`` may be those of one piece: both straight, or bent alike
-    (``bend_matches``). One in error is equal to no other. Two Folded Bars with bent pieces are one when moving and
+    (``bend_matches``). One in error is equal to no other. Two Folded Bars are one when moving and
     turning puts each face of one on one of the other, and they are cut as long."""
     if isinstance(a, BentShape) and isinstance(b, BentShape):
         return bool(bend_matches(a, b))
-    if isinstance(a, BentBar) and isinstance(b, BentBar):
+    if isinstance(a, BarShape) and isinstance(b, BarShape):
         same_length = abs(a.length - b.length) < BEND_TOLERANCE
         return same_length and any(_same_parts(a.readings[0], reading) for reading in b.readings)
     return a is None and b is None
@@ -879,8 +879,8 @@ def group_identical_profiles(profiles):
     """Profiles of the same material, family and size whose finished solids are the same shape, wherever placed.
 
     Bent profiles are compared by their bends (``same_bends``), as the BOM and the cut list do; those with cutouts or
-    drill holes by what these take off too, and never as mirror images (``same_cuts``). So are the Folded Bars with bent
-    pieces, by their faces.
+    drill holes by what these take off too, and never as mirror images (``same_cuts``). So are the Folded Bars, by
+    their faces.
     A piece in error is named on the console and is a group of its own, as one whose cuts cannot be measured to compare
     it with another.
     Objects without a solid are grouped by their length, cutting angles and cutout flag, as before.
@@ -906,9 +906,6 @@ def group_identical_profiles(profiles):
         measures = shape_measures(obj) if bends is None else None
         if bends is not None:
             key = (profile_family(obj), obj.Material, obj.SizeName)
-        elif measures is None and is_foldedbar(obj):
-            # A Folded Bar has no cutting angles: its developed length tells it apart.
-            key = (profile_family(obj), round(float(obj.DevelopedLength.Value), 1), obj.Material, obj.SizeName)
         elif measures is None:
             key = (
                 profile_family(obj), round(float(obj.Length.Value), 1), obj.Material, obj.SizeName,

@@ -37,6 +37,9 @@ too. Stage 3: closed frames. One PR per stage.
 - T2 | S7, S8 | BOM, cut list, Piece Table, IDs, docs, CHANGELOG, translations; Fingers next to a bend | worker | done (commit with this line)
 - T3 | S1-S8 | saved documents against main, independent verification, native review | verifier | done, but the native review
 
+- T4 | L8 | own ID and row for mirrored straight bars, and for those with other holes; branch `fix/mirrored-folded-bars` | inline |
+  done
+
 ## Log
 
 - L1 (2026-12-30). User: "Hola, veamos el tema de barra curbada y plegada". Asked what their pieces need: "Nada más,
