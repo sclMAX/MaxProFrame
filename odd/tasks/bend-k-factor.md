@@ -27,7 +27,8 @@ branch and PR for each step; T0 in feat/unfold-bent-piece, from main 00474865 (P
   to the command: folded bars with bent members reuse it later (they refuse such a hole today, and go on doing so in T0).
 
 ## Tasks
-- T0 [S5, S6] Unfold Bar of a bent piece, with the nominal lengths. First: it is of use by itself [ ]
+- T0 [S5, S6] Unfold Bar of a bent piece, with the nominal lengths. First: it is of use by itself. route=worker;
+  commit b2246195 [x]
 - T1 [S1, S2, S3, S5] property, length, straight bar, lists, IDs, describe and scripting; ADR that amends 0009 ("no K-factor") [ ]
 - T2 [S1, S3] field in Create / Edit Profile, translations, tutorial with the test bend [ ]
 - T3 [S4] calculator in the panel [ ]
