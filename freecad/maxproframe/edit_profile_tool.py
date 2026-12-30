@@ -7,11 +7,19 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
+from freecad.maxproframe._utils import bend_k_factor
 from freecad.maxproframe.create_profiles_tool import BaseProfileTaskPanel
-from freecad.maxproframe.expression_fields import bind, expression_of, expressions_of, restore_expressions
+from freecad.maxproframe.expression_fields import (
+    bind,
+    expression_of,
+    expressions_of,
+    length_changed,
+    restore_expressions,
+)
 from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.library_manager import get_canonical_family
 from freecad.maxproframe.profile import ANCHOR_X, ANCHOR_Y, Profile, ViewProviderProfile
+from freecad.maxproframe.profile_chain import is_bent
 
 # Each field takes an expression (Fx) bound to the profile property it edits.
 BOUND_FIELDS = (
@@ -27,6 +35,7 @@ BOUND_FIELDS = (
     ("sb_unitprice", "UnitPrice"),
     ("sb_offset_x", "OffsetX"),
     ("sb_offset_y", "OffsetY"),
+    ("sb_bend_k_factor", "BendKFactor"),
 )
 # The section a material, family or size change refills from the catalog.
 CATALOG_SECTION = (
@@ -132,6 +141,8 @@ class EditProfileTaskPanel(BaseProfileTaskPanel):
         self.set_offset(
             offset_x.Value if offset_x is not None else 0.0, offset_y.Value if offset_y is not None else 0.0
         )
+        self.form_proxy.sb_bend_k_factor.setValue(bend_k_factor(self.profile))
+        self.widget_bend_k.setVisible(is_bent(self.profile))
         self.form_proxy.cb_mirror_h.setChecked(getattr(self.profile, "MirrorH", False))
         self.form_proxy.cb_mirror_v.setChecked(getattr(self.profile, "MirrorV", False))
 
@@ -192,6 +203,16 @@ class EditProfileTaskPanel(BaseProfileTaskPanel):
         super().on_size_changed(index)
         self._show_expression_values()
 
+    def update_profile(self, profile):
+        super().update_profile(profile)
+        field = self.form_proxy.sb_bend_k_factor
+        # The field rounds it: one nobody changed stays to the last digit.
+        if expression_of(profile, "BendKFactor") is None and length_changed(field, bend_k_factor(profile), 1e-9):
+            profile.BendKFactor = field.value()
+
+    def _bent_profile(self):
+        return self.profile if is_bent(self.profile) else None
+
     def _show_expression_values(self):
         """Expression-driven fields show their property, not the catalog value filled over them."""
         for name, prop in self._bound_fields:
@@ -241,6 +262,12 @@ class EditProfileTaskPanel(BaseProfileTaskPanel):
         self._replace_part_in_label(old_family, self._family_label_part())
 
         self.profile.recompute()
+        if is_bent(self.profile):
+            # Its length to cut comes from its path, its section and its K-factor.
+            length = self.form_proxy.sb_length
+            blocked = length.blockSignals(True)
+            length.setValue(self.profile.ProfileLength)
+            length.blockSignals(blocked)
 
     def _family_label_part(self):
         """The family as Create Profiles writes it in the label."""

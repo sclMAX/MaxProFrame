@@ -378,12 +378,16 @@ class Run:
         outward = section.Faces[0].CenterOfMass - self.center
         return outward.dot(self.start - self.center) > 0 and section.distToShape(axis)[0] > AXIS_CLEARANCE
 
-    def depth_of(self, section):
-        """How deep (mm) ``section``, at the start of the bend, is in its plane, from inner to outer side."""
+    def _facing_out(self, section):
+        """``section``, at the start of the bend, turned to have its outer side toward +X."""
         outward = self.start - self.center
         outward -= self.axis * outward.dot(self.axis)
         frame = App.Placement(App.Vector(), App.Rotation(outward, self.axis, App.Vector(), "XYZ"))
-        return section.transformed(frame.inverse().toMatrix()).optimalBoundingBox(False).XLength
+        return section.transformed(frame.inverse().toMatrix())
+
+    def depth_of(self, section):
+        """How deep (mm) ``section``, at the start of the bend, is in its plane, from inner to outer side."""
+        return self._facing_out(section).optimalBoundingBox(False).XLength
 
     def cut_gain(self, section, k_factor):
         """Mm the ``k_factor`` of a piece adds to what the run takes of its straight bar, its ``section`` at the start
@@ -391,6 +395,16 @@ class Run:
         if not self.bent or k_factor == NOMINAL_K:
             return 0.0
         return self.size * (k_factor - NOMINAL_K) * self.depth_of(section)
+
+    def measured_k(self, section, cut, outer, angle):
+        """The K-factor that a test piece with ``section``, at the start of the bend, gives: cut ``cut`` mm long, it is
+        ``outer`` mm along its outer face once bent ``angle`` radians in all. None without the three of them."""
+        if min(cut, outer, angle) <= 0:
+            return None
+        section = self._facing_out(section)
+        box, area = section.optimalBoundingBox(False), sum(face.Area for face in section.Faces)
+        centroid = sum(face.CenterOfMass.x * face.Area for face in section.Faces) / area
+        return NOMINAL_K + (box.XMax - centroid - (outer - cut) / angle) / box.XLength
 
     def extended(self, before, after, radius):
         """The run made longer by ``before`` and ``after`` mm, measured at ``radius`` (radius_of)."""
