@@ -85,7 +85,7 @@ Draw lines joined by arcs and get **one tube to bend**: the cut list gives its l
 
 ![The Profile Library Manager with cards of custom sections](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/library-manager-cards.png)
 
-- **Included**: HEA, HEB, HEM, IPE, IPN, UPN and UPE beams, angles, square, rectangular and round tubes, bars, flats, T-Slot and V-Slot extrusions, and wood.
+- **Included**: HEA, HEB, HEM, IPE, IPN, UPN and UPE beams, angles, square, rectangular and round tubes, bars, flats, T-Slot and V-Slot extrusions, and wood. For the USA: tubes, pipe, angles, S beams and C channels in inch sizes.
 - **Yours**: duplicate a library, add your sizes, capture a section from a sketch or [import a DXF](https://github.com/sclMAX/MaxProFrame/blob/main/docs/dxf-section-import.md), and share it all as a [folder](https://github.com/sclMAX/MaxProFrame/blob/main/docs/folder-libraries.md) or a [ZIP](https://github.com/sclMAX/MaxProFrame/blob/main/docs/library-zip.md).
 - **Inches**: the included sizes are metric. Choose an imperial unit system in FreeCAD to add yours in inches and lb/ft, and reuse them in every project.
 

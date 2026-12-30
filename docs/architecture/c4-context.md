@@ -151,7 +151,7 @@ flowchart TB
 | Library manager | Python, JSON, ZIP, Qt dialog | System, user and folder libraries; section capture; DXF import; ZIP exchange. | `library_manager.py`, `library_manager_dialog.py`, `section_library.py`, `library_archive.py`, `dxf_section_import.py`, `section_capture.py`, `section_asset_guard.py`, `file_limits.py`, `safe_xml.py` | same |
 | Output | Spreadsheet, TechDraw | IDs, BOM, Cut List, Piece Table, balloons, PDF export. | `populate_ids.py`, `create_bom.py`, `piece_table.py`, `create_edit_balloons_tool.py`, `utilities.py` | same |
 | Preferences | FreeCAD user parameters | Remembered panel values; one-time legacy migration. See [config](../operations/config.md). | `ff_tools.py:get_param_group` | same |
-| Resources | SVG, PNG, `.ui`, JSON, `.qm` | Icons, forms, the three system libraries (`metal.json`, `wood.json`, `aluminium_extrusion.json`), translations (es, ru), library-manager help. | `resources/` | packaged by `[tool.setuptools.package-data]` |
+| Resources | SVG, PNG, `.ui`, JSON, `.qm` | Icons, forms, the four system libraries (`metal.json`, `metal_us.json`, `wood.json`, `aluminium_extrusion.json`), translations (es, ru), library-manager help. | `resources/` | packaged by `[tool.setuptools.package-data]` |
 
 Each capability has its own document: [profiles](../features/profiles/README.md), [cuts](../features/cuts/README.md),
 [cutouts and holes](../features/cutouts-and-holes/README.md), [joints](../features/joints/README.md),

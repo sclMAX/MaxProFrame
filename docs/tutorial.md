@@ -821,6 +821,15 @@ MaxProFrame shows and takes lengths in the units you chose in FreeCAD (**Edit > 
 
 Choose the units before opening a panel or the library: one that is open keeps the units it was opened with.
 
+### Profiles of the USA
+
+The library **Metal US** has the sizes sold in the USA, named in inches: `2x2x1/8` or `2x2x11ga` in **Square Tube**, `4x2x1/4` in **Rectangular Tube**, `1-1/2x14ga` in **Round Tube**, `1-1/2 STD` in **Steel Pipe**, `2x2x1/4` in **Equal Angle** and **Unequal Angle**, `S4x7.7` in **S Beam** and `C4x5.4` in **C Channel**. Choose it in **Library** of Create Profiles. You can use it with any units.
+
+- Fractions and `STD`, `XS`, `XXS` are nominal walls; the gauges are 16ga = 0.065 in, 14ga = 0.083 in, 12ga = 0.109 in and 11ga = 0.120 in. Square and rectangular tubes go up to 12 in.
+- Weights are the published ones, or for tubes in gauges those of the section with an outer corner radius of twice the wall.
+- S beams and C channels are drawn with the flange slope of IPN and UPN, less than the 1:6 of the real ones: their height, width, thicknesses and weight are right, the inside of the flange is not exact.
+- To add or remove sizes, duplicate the library in the Profile Library Manager.
+
 ## Decimal separator in number fields
 
 The number fields take the decimal separator of the FreeCAD language: a comma in Spanish (`0,2 mm`). There, the period is the thousands separator, so typing `0.2` in a field gives **2 mm**, not 0.2 mm. To type decimals with the period of the numeric keypad, turn on **Edit > Preferences > General > Substitute decimal separator**: FreeCAD then types the decimal separator of the language when you press the keypad period, in every field (MaxProFrame's and FreeCAD's). It does not change the period of the main keyboard, nor the Python console and the macro editor, where a period is always a period.
