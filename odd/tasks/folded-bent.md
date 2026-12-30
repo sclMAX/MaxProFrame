@@ -30,7 +30,15 @@ too. Stage 3: closed frames. One PR per stage.
   each can be the open one, a trim at the open one stays, and one at the folded one is refused with the message of today.
 - S10. A Stepped open corner in a frame with a bent tube is refused with a message; Miter works. A later step if asked for.
 
+- S11 (stage 2, L13). A hole or cutout on a bend of a bent tube of a Folded Bar is made: folded, where the piece has it;
+  unfolded, as Unfold Bar lays out that of a single bent piece (`unfolded_bent.lay_out`; odd/tasks/bend-k-factor.md, S6: "Un
+  agujero redondo se corta redondo, con el centro en su lugar."). What that refuses for a single piece is refused here with
+  the same messages. Replaces the refusal of S3. Bars without a cut on a bend stay as they are.
+
 ## Design
+
+- A cut that touches a bend is cut whole at the end, with its own tool: in place in the folded bar and laid out in the
+  unfolded one. The straight runs carry only the cuts that touch no bend, as now, so none is cut twice in two places.
 
 - Two pieces that meet twice: no new property. The frame opens at end 0 of the piece of the lower Name when that one is
   first in the bar, and at the other corner when the other piece is first; opening the other corner swaps them. Which corner a
@@ -52,6 +60,8 @@ too. Stage 3: closed frames. One PR per stage.
   done
 
 - T5 | S9, S10 | closed frames with bent tubes; branch `feat/closed-bent-frames` | worker | done
+
+- T6 | S11 | holes and cutouts on a bend; branch `feat/folded-bend-holes` | worker | pending
 
 ## Log
 
@@ -91,3 +101,5 @@ too. Stage 3: closed frames. One PR per stage.
   the cut list show its two bends. 357 tests of folded bars, interlocks and Extend / Cut on stable and 26.3. Not handled, one
   line each: Flip side that moves a cut to the fold; Fingers when the frame is opened at the other corner; a trim that lost
   its target cannot be edited (as on main).
+- L13 (2026-12-30). User, on who lays out the holes of a bend: "La otra sesión", for the single piece, reused here. It is in main
+  with PR #326. Stage 3 merged with PR #327 (a393a301).
