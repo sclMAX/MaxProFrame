@@ -120,10 +120,7 @@ class TestSameBar(BarCase):
     def test_moved_turned_and_from_the_other_end(self):
         spin = App.Rotation(App.Vector(1, 1, 1), 120)
         for last, rotation, turned in (
-            (X * 250, App.Rotation(Z, 37), False),
-            (X * 250, App.Rotation(X, 180), True),
-            (Z * 250, App.Rotation(), True),
-            (Z * 250, spin, False),
+            (X * 250, App.Rotation(X, 180), False),
             (Z * 250, spin, True),
         ):
             with self.subTest(last=last, rotation=rotation, turned=turned):

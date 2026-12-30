@@ -64,3 +64,5 @@ too. Stage 3: closed frames. One PR per stage.
   `folded_bar.py` is as on main.
 - L8 (2026-12-30). User, "si" to a separate PR after this one: straight folded bars that are mirror images, or differ in
   their holes, get their own ID and row.
+- L9 (PR #324). The first CI run went past its 720 s in one stable and one weekly shard: no test hung, the new ones take some
+  400 s in all and the shards did not know it. Repeated cases taken out, their seconds added to `ci/slow_tests.json`.

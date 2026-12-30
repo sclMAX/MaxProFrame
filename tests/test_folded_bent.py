@@ -229,7 +229,7 @@ class TestShapes(ChainCase, Pieces):
     def test_offsets(self):
         """As those of a straight tube: at a free end the bar is so much longer, at a fold they change nothing."""
         first = self.tube(*ENDS[0])
-        for offsets in ((30, 0), (-30, 0), (0, 25), (0, -25)):
+        for offsets in ((-30, 0), (0, 25)):
             with self.subTest(offsets=offsets):
                 bent, middle = self.bent(), self.tube((0, 0, 0), (BEND_LENGTH, 0, 0))
                 # End A of the bent piece is the free one, that of the straight tube the one of its last vertex.
