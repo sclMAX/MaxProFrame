@@ -1459,6 +1459,10 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Profiles Group</source><translation>Grupos de perfiles</translation></message>
     <message><source>{} has no path to fold.</source><translation>{} no tiene trayectoria para plegar.</translation></message>
     <message><source>{} follows a curved path: only straight profiles can be folded.</source><translation>{} sigue una trayectoria curva: solo se pueden plegar perfiles rectos.</translation></message>
+    <message><source>{} is bent: a closed frame folds with straight tubes only.</source><translation>{} es curvo: un marco cerrado se pliega solo con tubos rectos.</translation></message>
+    <message><source>{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.</source><translation>{} tiene un corte sobre una curva: en una barra plegada, los agujeros y calados van solo en sus tramos rectos.</translation></message>
+    <message><source>{} needs at least {need:g} mm of straight between its fold and its bend: it has {length:g} mm.</source><translation>{} necesita al menos {need:g} mm rectos entre su pliegue y su curva: tiene {length:g} mm.</translation></message>
+    <message><source>The bar goes through itself with the bends of {}.</source><translation>La barra se atraviesa a sí misma con las curvas de {}.</translation></message>
     <message><source>{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded.</source><translation>{} es un perfil {}: solo se pueden plegar los perfiles Tubo Cuadrado Hueco y Tubo Rectangular Hueco.</translation></message>
     <message><source>{} is not the same tube as {}: {} instead of {}.</source><translation>{} no es el mismo tubo que {}: {} en lugar de {}.</translation></message>
     <message><source>More than two of the selected profiles meet at one point.</source><translation>Más de dos de los perfiles seleccionados se unen en un mismo punto.</translation></message>

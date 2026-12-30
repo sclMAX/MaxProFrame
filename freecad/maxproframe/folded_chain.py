@@ -4,7 +4,8 @@ The selected profiles (or any trim, cutout or drill hole made from them) are ord
 selected one. A closed frame opens at one corner: the one given, else where the first and the last selected profiles
 meet, else the start of the first selected one's path. Every other corner folds: its bend angle is how far the path
 turns, its axis is normal to both paths, and its outer wall (the one that stays whole and bends) faces away from the
-turn. The chain is refused, saying why, when its profiles are not one straight tube that folds into one bar.
+turn. The chain is refused, saying why, when its profiles are not one tube that folds into one bar. A bent piece (a
+profile over a tangent chain) folds at its straight ends, in an open chain only (``folded_bent``).
 """
 
 import math
@@ -14,9 +15,10 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe._utils import is_extrudedcutout, is_profile, is_trimmedbody, piece_stack
+from freecad.maxproframe.bent_axis import bent_path
 from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.profile import section_shift
-from freecad.maxproframe.profile_chain import meeting_points, parallel, refuse_chain, walk
+from freecad.maxproframe.profile_chain import is_bent, meeting_points, parallel, walk
 from freecad.maxproframe.profile_pattern import container_placement, newest_piece
 
 FOLDABLE_FAMILIES = ("Square Hollow", "Rectangular Hollow")
@@ -42,6 +44,18 @@ class Segment:
     width: float
     height: float
     thickness: float
+    # Whether it is a straight end run of a bent piece: its other end goes into a bend.
+    to_bend: bool = False
+
+    @property
+    def first(self):
+        """The straight run where the chain enters the piece: all of it, but for a bent one (``BentSegment``)."""
+        return self
+
+    @property
+    def last(self):
+        """The straight run where the chain leaves the piece, as ``first``."""
+        return self
 
 
 @dataclass
@@ -83,11 +97,11 @@ def base_profile(obj):
     return None
 
 
-def _path_edge(profile):
+def _path_ends(profile):
+    """The two ends of the straight path of ``profile``, global."""
     target = getattr(profile, "Target", None)
     if not target or not target[1]:
         raise ChainError(translate("MaxProFrame", "{} has no path to fold.").format(_label(profile)))
-    refuse_chain(profile, ChainError)
     sketch, subs = target
     edge = Part.getShape(sketch, subs[0], needSubElement=True).copy()
     edge.Placement = container_placement(sketch).multiply(edge.Placement)
@@ -97,7 +111,7 @@ def _path_edge(profile):
                 _label(profile)
             )
         )
-    return edge
+    return edge.Vertexes[0].Point, edge.Vertexes[-1].Point
 
 
 def _size(profile):
@@ -132,14 +146,10 @@ def _check_tubes(profiles):
         )
 
 
-def _meeting_points(edges, labels):
+def _meeting_points(ends, labels):
     """Points where path ends meet, each with the (segment, end) pairs there; raises on three at one point."""
     points = meeting_points(
-        {
-            (index, end): vertex
-            for index, edge in enumerate(edges)
-            for end, vertex in enumerate((edge.Vertexes[0].Point, edge.Vertexes[-1].Point))
-        }
+        {(index, end): vertex for index, points in enumerate(ends) for end, vertex in enumerate(points)}
     )
     meetings = [point for point in points if len(point[1]) > 1]
     if any(len(ends) > 2 for _, ends in meetings):
@@ -166,8 +176,7 @@ def _corner_between(partner, first, second):
     return None
 
 
-def _segment(profile, edge, entry):
-    points = (edge.Vertexes[0].Point, edge.Vertexes[-1].Point)
+def _segment(profile, points, entry):
     start, end = points[entry], points[1 - entry]
     rotation = container_placement(profile).multiply(profile.Placement).Rotation
     width, height, thickness = _size(profile)
@@ -194,7 +203,8 @@ def section_offset(segment):
     return center - segment.direction * center.dot(segment.direction)
 
 
-def _corner(index, first, second):
+def _corner(index, before, after):
+    first, second = before.last, after.first
     labels = (_label(first.profile), _label(second.profile))
     d1, d2 = first.direction, second.direction
     if parallel(d1, d2):
@@ -267,6 +277,8 @@ def build_chain(selection, open_corner=None):
     ``open_corner`` is an optional pair of objects of ``selection`` (or made from its profiles) whose profiles meet at
     the corner a closed frame opens at; the first selected profile must be one of them.
     """
+    from freecad.maxproframe.folded_bent import bent_segment, path_points
+
     profiles = []
     for obj in selection:
         profile = base_profile(obj)
@@ -278,11 +290,18 @@ def build_chain(selection, open_corner=None):
     if len(profiles) < 2:
         raise ChainError(translate("MaxProFrame", "Select at least two profiles that meet end to end."))
     _check_tubes(profiles)
-    edges = [_path_edge(profile) for profile in profiles]
+    paths = [bent_path(newest_piece(profile), ChainError) if is_bent(profile) else None for profile in profiles]
+    ends = [path_points(profile, path) if path else _path_ends(profile) for profile, path in zip(profiles, paths)]
     labels = [_label(profile) for profile in profiles]
-    partner = _meeting_points(edges, labels)
+    partner = _meeting_points(ends, labels)
     free_ends = [(index, end) for index in range(len(profiles)) for end in (0, 1) if (index, end) not in partner]
     closed = not free_ends
+    if closed and any(paths):
+        raise ChainError(
+            translate("MaxProFrame", "{} is bent: a closed frame folds with straight tubes only.").format(
+                next(label for label, path in zip(labels, paths) if path)
+            )
+        )
 
     if not closed:
         if open_corner is not None:
@@ -322,6 +341,13 @@ def build_chain(selection, open_corner=None):
     order = walk(partner, 0, start_end, len(profiles))
     if len(order) != len(profiles):
         raise ChainError(translate("MaxProFrame", "The selected profiles do not form one chain."))
-    segments = [_segment(profiles[index], edges[index], entry) for index, entry in order]
+    segments = [
+        (
+            bent_segment(profiles[index], paths[index], ends[index], entry)
+            if paths[index]
+            else _segment(profiles[index], ends[index], entry)
+        )
+        for index, entry in order
+    ]
     corners = [_corner(index, segments[index], segments[index + 1]) for index in range(len(segments) - 1)]
     return Chain(segments, corners, closed, App.Vector(open_point) if open_point is not None else None)

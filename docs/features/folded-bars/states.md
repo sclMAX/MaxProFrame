@@ -4,6 +4,7 @@ owner: sclMAX
 sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/folded_bar_ends.py
+  - freecad/maxproframe/folded_bent.py
   - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/folded_corner.py
   - freecad/maxproframe/unfolded_geometry.py
@@ -46,7 +47,7 @@ stateDiagram-v2
 | — | Folded / In error | Panel preview or OK | The panel only calls it when `_check` finds no problem. A script may call it with any pieces: a `ChainError` then leaves the bar without corners, in error (see [flows](flows.md#checks-of-the-make_-functions)) | `folded_bar.py:make_folded_bar` |
 | Folded | Document marked | A `PIECE_LINKS` change, an `OWN_LINKS` (`Segments`, `BaseTubes`) set by hand, removal, restore, undo or redo, a visibility change | The document holds a Folded Bar (`concerns`) | `observers.py:PieceFollower`, `folded_bar.py:NewPieceObserver` |
 | Document marked | Folded / In error | Next recompute of the document | With the GUI, and on FreeCAD 26.3, `follow` runs before it. On FreeCAD 1.1.4 without the GUI it runs once the recompute has computed its first object: see [following without the GUI](#following-without-the-gui). If it fails the document stays marked | `PieceFollower.slotBeforeRecomputeDocument`, `slotRecomputedObject`, `follow_new_pieces` |
-| Folded | In error | `execute` raises `ChainError` (`bar_chain`; also when the path of a tube is now an arc or a chain) or `UnfoldError` (`bar_settings`, `unfold`, "does not fold into one solid", `_sound`) | — | `FoldedBar.execute` |
+| Folded | In error | `execute` raises `ChainError` (`bar_chain`; also when a tube of a closed frame is now bent) or `UnfoldError` (`bar_settings`, `unfold`, "does not fold into one solid", `_sound`) | — | `FoldedBar.execute` |
 | any | removed | Delete | `unsetupObject` (not on undo) removes corners and Interlocks no other bar links; `onDelete` shows the tips | `FoldedBar.unsetupObject`, `ViewProviderFoldedBar.onDelete` |
 
 `execute` also writes `Segments` and `BaseTubes` when the tips changed, and recomputes a touched tip first

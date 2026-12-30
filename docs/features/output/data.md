@@ -135,6 +135,11 @@ material and size must be the same, and:
 - **Bent piece with cutouts or drill holes**: also what these take off, solid by solid, on the axes of its bends: volume
   within `CUT_VOLUME_TOLERANCE = 1e-3` (relative), place within `CUT_DISTANCE = 0.05` mm, and how it sits
   (`cut_moments`, `same_cuts`).
+- **Folded Bar with bent pieces**: each face of one is on a face of the other once moved and turned, within the same
+  tolerances as those cuts, and the developed lengths agree within `BEND_TOLERANCE` (`BentBar`, `same_bends`). Its mirror
+  image is another piece, unless it is the same bar turned over. The BOM and the cut list give each its own row too. A
+  Folded Bar of straight tubes is compared as a straight piece.
+  A bar whose arc is drawn as several edges is another piece than one with the same arc in one edge.
 
 A piece in error, and a bent piece whose cuts cannot be measured to compare it with another, are each a group of their
 own, named in the Report view (`warn_if_in_error`, `warn_not_measured`). A Notch of a bent profile is still compared as
@@ -233,13 +238,14 @@ Every non-empty cell below the header is written as quoted text (`"'" + text`) s
   `Name`).
 - Length, angles, bends: from the first piece of the ID, only for a profile, trim or cutout, or a link to one
   (`is_cut_piece`): `decimal_text(Length)`, `localized(cut_ends(...))` and `localized(bends_text(...))`. Anything else,
-  a Folded Bar too, gets only its name.
+  a Folded Bar too, gets only its name; a Folded Bar with bent pieces, also its bends.
 
 ### Bends column
 
 `create_bom.py:bends_text`: `R<radius> <angle>°` per bend, joined by ` / `, from end A to end B
 (`R100.0 90.0° / R150.0 45.0°`). The radius is on the neutral axis, in mm or in the unit of the user. An arc drawn as several edges is one bend
 (`populate_ids.py:_merged_bends`). A straight piece leaves it blank, and a list without bent pieces has no such column.
+A Folded Bar shows the bends of its bent pieces from the start of the bar, not its folds.
 The straights between the bends and their planes are not shown, so two rows can read the same and be different pieces.
 
 ### Number formatting

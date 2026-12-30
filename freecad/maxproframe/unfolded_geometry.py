@@ -59,6 +59,8 @@ FIX_TOLERANCE = 1e-3
 # The largest outer radius is rounded down to it, so the range in the message is accepted whole (mm).
 RADIUS_STEP = 0.1
 X_AXIS = App.Vector(1, 0, 0)
+# The straight a bent piece needs at a fold is rounded up to it, so the length in the message is accepted (mm).
+STRAIGHT_STEP = 0.1
 # DIN 6935: from this r / t on the neutral axis is at the middle of the wall (K = 0.5).
 DIN_6935_RATIO = 5.0
 # The joints of a folded corner: the inner wall cut at theta / 2 (a bevel), or stepped with tube cross-sections.
@@ -232,12 +234,16 @@ class UnfoldedCorner:
 
 @dataclass
 class UnfoldedBar:
-    """The straight bar; ``placements`` move each segment of the chain from where it was drawn onto the bar."""
+    """The straight bar; ``placements`` move each segment of the chain from where it was drawn onto the bar.
+
+    That of a chain with bent pieces has its corners and placements in ``folds``: the UnfoldedBar of each of its
+    straight sub-chains, in order (``folded_bent.unfold_bent``)."""
 
     shape: Part.Shape
     length: float
     corners: list
     placements: list = field(default_factory=list)
+    folds: list = field(default_factory=list)
 
 
 def _label(obj):
@@ -765,9 +771,10 @@ class _Bend:
         if x_a - g / 2 > b_flank + SIZE_TOLERANCE or lowest < max(self.hinge_height, self._apex()) - SIZE_TOLERANCE:
             raise _step_misfit(self.names)
 
-    def _cut_faces(self):
-        """The faces of the (u, v) plane the corner cuts through the side walls and the inner wall, but the relief."""
-        cuts = [self.notch(self._flank_top if self.banded else self.depth + self.thickness)]
+    def _cut_faces(self, past):
+        """The faces of the (u, v) plane the corner cuts through the side walls and the inner wall, but the relief;
+        ``past``: how far the V goes past the inner wall."""
+        cuts = [self.notch(self._flank_top if self.banded else self.depth + past)]
         if self.key:
             cuts[0] = cuts[0].cut(self.tab())
             cuts.append(self.socket())
@@ -775,10 +782,11 @@ class _Bend:
             cuts.extend(self._step_regions(self.step_flip))
         return cuts
 
-    def reach(self):
+    def reach(self, past=None):
         """(u_min, u_max): how far the corner cuts along the bar, back into the segment before and on into the one
-        after, from the start of its bend zone (the relief spans the bend zone)."""
-        shapes = self._cut_faces()
+        after, from the start of its bend zone (the relief spans the bend zone). The V counts up to ``past`` mm from the
+        inner wall: by default the wall thickness, as it is cut; 0 for what it takes off the tube."""
+        shapes = self._cut_faces(self.thickness if past is None else past)
         if self.fingers is not None:
             shapes += self._step_regions(False) + self._step_regions(True) + self._tips()
         boxes = [shape.BoundBox for shape in shapes]
@@ -790,7 +798,7 @@ class _Bend:
         With fingers each level removes its stepped band (``_step_regions`` of its flip) from g/2 below its boundaries
         to g/2 above them (the outermost ones on past the tube): next levels overlap by g, which opens every finger
         side pair by g, g/2 on each finger; then the tips (``_tips``)."""
-        solids = [_prism(face, reach) for face in self._cut_faces()]
+        solids = [_prism(face, reach) for face in self._cut_faces(self.thickness)]
         if self.fingers is not None:
             g, levels = self.band_clearance, self.finger_levels()
             for index, (low, high, flip) in enumerate(levels):
@@ -1097,6 +1105,7 @@ def _bends(chain, corners):
     for bend in bends:
         if bend.key:
             bend.check_key()
+    _check_runs(chain, bends)
     return bends
 
 
@@ -1132,7 +1141,12 @@ def _open_step(chain, open_corner):
 
 def check_settings(chain, corners, open_corner=None):
     """Raise what ``unfold`` would raise for ``corners`` and ``open_corner`` (as ``unfold`` takes them), without
-    building any shape."""
+    building any shape but, in a chain with bent pieces, what is on their bends."""
+    from freecad.maxproframe import folded_bent
+
+    if folded_bent.is_bent_chain(chain):
+        folded_bent.check_bent(chain, corners)
+        return
     bends = _bends(chain, corners)
     _check_open_lengths(chain, bends, _open_step(chain, open_corner))
 
@@ -1169,11 +1183,36 @@ def _check_lengths(chain, bends):
         path_start = placement.multVec(segment.start).x
         start = corners[index - 1][0] + bends[index - 1].allowance if index else path_start
         end = corners[index][0] if index < len(corners) else path_start + segment.length
-        if end <= start + SIZE_TOLERANCE:
+        # That of a run that goes into a bend is said by _check_runs.
+        if end <= start + SIZE_TOLERANCE and not segment.to_bend:
             raise UnfoldError(
                 translate("MaxProFrame", "{} is too short for the radius of its corners.").format(
                     _label(segment.profile)
                 )
+            )
+
+
+def _check_runs(chain, bends):
+    """The straight end run of a bent piece at an end of ``chain`` holds what its corner cuts back into it
+    (``_Bend.reach``): on the unfolded bar, its bend starts no nearer than that (folded-bent.md S4)."""
+    first, last = chain.segments[0], chain.segments[-1]
+    if not (first.to_bend or last.to_bend):
+        return
+    placements, corners = _straight_placements(chain, bends)
+    rooms = []
+    if first.to_bend:
+        rooms.append((first, corners[0][0] + bends[0].reach(0)[0] - placements[0].multVec(first.start).x))
+    if last.to_bend:
+        rooms.append((last, placements[-1].multVec(last.end).x - corners[-1][0] - bends[-1].reach(0)[1]))
+    for run, room in rooms:
+        if room < -SIZE_TOLERANCE or run.length <= SIZE_TOLERANCE:
+            need = math.ceil((run.length - room) / STRAIGHT_STEP - SIZE_TOLERANCE) * STRAIGHT_STEP
+            length = math.floor(run.length * 100 + SIZE_TOLERANCE) / 100
+            raise UnfoldError(
+                translate(
+                    "MaxProFrame",
+                    "{} needs at least {need:g} mm of straight between its fold and its bend: it has {length:g} mm.",
+                ).format(_label(run.profile), need=round(max(need, STRAIGHT_STEP), 6), length=length)
             )
 
 
@@ -1312,7 +1351,12 @@ def unfold(chain, corners, open_corner=None):
     Raises UnfoldError when the radius, the K-factor, the step, the fingers or the key of a corner do not suit the tube,
     or when a tube is too short for the bends at its ends or, at a stepped open corner, for that joint and its folded
     corner.
+    A chain with bent pieces, always open, is unfolded by ``folded_bent.unfold_bent``.
     """
+    from freecad.maxproframe import folded_bent
+
+    if folded_bent.is_bent_chain(chain):
+        return folded_bent.unfold_bent(chain, corners)
     bends = _bends(chain, corners)
     step = _open_step(chain, open_corner)
     _check_open_lengths(chain, bends, step)

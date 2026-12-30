@@ -50,7 +50,8 @@ Code: `_utils.py:length_along_normal`, `profile.py:Profile._bent_shape`. The rul
 [profiles data](../features/profiles/data.md#length).
 
 A Folded Bar is not a bent piece: its tubes are cut and folded at a corner, its bends do use a K-factor
-([folded bars](../features/folded-bars/data.md)), and its length is `DevelopedLength`.
+([folded bars](../features/folded-bars/data.md)), and its length is `DevelopedLength`. A tube of it that is bent
+counts there with its bends measured as this ADR says.
 
 ## Alternatives considered
 
