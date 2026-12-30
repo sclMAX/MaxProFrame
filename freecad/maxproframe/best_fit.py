@@ -16,6 +16,15 @@ class CutPart:
         return self.__str__()
 
 
+class PieceTooLong(ValueError):
+    """``part`` and its kerf do not fit in a bar of ``stock_length`` mm."""
+
+    def __init__(self, part, stock_length):
+        super().__init__(f"Can't fit {part.name} ({part.length}) in {stock_length}")
+        self.part = part
+        self.stock_length = stock_length
+
+
 class Stock:
     def __init__(self, length):
         self.length = length
@@ -39,7 +48,7 @@ class Stock:
         if part.cut_size <= self.left:
             self._parts.append(part)
         else:
-            raise ValueError(f"Can't fit {part.name} ({part.length}) in {self.length}")
+            raise PieceTooLong(part, self.length)
 
     @property
     def parts(self):

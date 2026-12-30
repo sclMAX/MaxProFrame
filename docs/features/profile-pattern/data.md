@@ -6,7 +6,7 @@ sources:
   - freecad/maxproframe/create_profile_pattern_tool.py
   - freecad/maxproframe/create_link.py
   - freecad/maxproframe/_utils.py
-verified: 8c47f7fd
+verified: b6263bd7
 status: current
 ---
 

@@ -19,7 +19,7 @@ sources:
   - freecad/maxproframe/init_gui.py
   - freecad/maxproframe/resources/ui/populate_ids.ui
   - freecad/maxproframe/resources/ui/create_bom.ui
-verified: c87fbb4f
+verified: b6263bd7
 status: current
 ---
 
@@ -111,13 +111,13 @@ flowchart TB
 | ViewPicker | Waits for one click on a TechDraw view (Esc or a selection outside TechDraw cancels); shared by the balloon and piece table commands. | `create_edit_balloons_tool.py:ViewPicker`, `pick_view`, `cancel_view_pick` |
 | apply_in_transaction | Runs a change as one undo step; on an exception aborts it and reports the error. | `create_edit_balloons_tool.py:apply_in_transaction` |
 | Piece table | Builds the rows (ID order) and writes them with `write_list` into a `Spreadsheet::Sheet` shown by a `TechDraw::DrawViewSpreadsheet` that remembers its views. | `piece_table.py`; `create_piece_table_tool.py:create_piece_table`, `find_table`, `add_table` |
-| CreateBOMTaskPanel | Loads `create_bom.ui`, restores and saves the options, takes the target sheets from the selection and calls `make_bom_from_objects`. Transaction "Make BOM". | `create_bom_tool.py:CreateBOMTaskPanel` |
+| CreateBOMTaskPanel | Loads `create_bom.ui`, restores and saves the options, takes the target sheets from the selection and calls `make_bom_from_objects`. Names in the panel a piece longer than the stock. Transaction "Make BOM". | `create_bom_tool.py:CreateBOMTaskPanel` |
 | create_bom | Reads each piece into a row (`traverse_assembly`), groups rows, has the pieces packed, writes both sheets and their legend, formats numbers, in the units of the user when the panel asks for them (`user_units`). Runs without the GUI. | `create_bom.py:make_bom_from_objects`, `make_bom`, `make_cut_list` |
 | user_units | The unit, size and decimals the lists and the library manager show for the unit schema of FreeCAD; what is stored stays in mm and kg. | `user_units.py:ListUnits`, `SCHEMA_UNITS`, `user_list_units` |
 | write_list | Replaces the list a sheet has, or leaves the sheet alone and writes a new one when something of the user could be lost. | `create_bom.py:write_list`, `why_not_replaced` |
 | best_fit | Best-fit-decreasing packing of pieces (length + kerf) into stock bars. | `best_fit.py:CutPart`, `Stock`, `best_fit_decreasing` |
 | cut_ends | Cut angle text and Ends symbol read from the finished solid, for a bent piece from its straight bar. Documented in [cuts](../cuts/data.md#cut-angles). | `cut_ends.py:cut_ends` |
-| LinkCommand | Creates one Attached Link per root object of the selection (`makeLink`, which runs without the GUI) and opens the attachment editor. Transaction "Create Links". | `create_link.py:LinkCommand` |
+| LinkCommand | Creates one Attached Link per root object of the selection (`makeLink`, which runs without the GUI) and, for a single one, opens the attachment editor. Disabled while a panel is open. Transaction "Create Links". | `create_link.py:LinkCommand` |
 | ExportTechDrawCommand | Asks for a folder and exports every `TechDraw::DrawPage` with `TechDrawGui.exportPageAsPdf`. | `utilities.py:ExportTechDrawCommand` |
 
 > Inferred: `best_fit.py` is listed among the profile files elsewhere, but `create_bom.py` is its only importer,
@@ -167,8 +167,6 @@ All commands except Export walk the selection or the view sources with the same 
 
 - Should Export TechDraw stop when the user cancels the folder dialog? See [flows](flows.md#export-techdraw).
   TBD (owner: sclMAX)
-- Should the Cut List catch a piece longer than the stock length instead of raising? See
-  [flows](flows.md#bom-and-cut-list). TBD (owner: sclMAX)
 
 ## See also
 

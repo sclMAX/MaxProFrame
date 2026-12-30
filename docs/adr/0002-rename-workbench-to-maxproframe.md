@@ -8,7 +8,7 @@ sources:
   - pyproject.toml
   - odd/tasks/rename-to-maxproframe.md
   - CHANGELOG.md
-verified: 95c3a0d0
+verified: b6263bd7
 status: current
 ---
 

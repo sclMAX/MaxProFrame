@@ -4,6 +4,8 @@
 
   - **AI agents know that Extend / Cut goes up to a bent piece.** The description of the tools still said that it refused one, so an agent could rule out a cut that works since 1.19.0. It now says to give a flat face of one of its straight runs.
   - **Folded Bar takes bent tubes.** An open bar can now have tubes bent over arcs, folded at their straight ends, with the bends in any plane. Unfold Bar lays the bends out too, and the length, the BOM, the cut list and the Piece Table include them, with the radius and angle of each. Bars bent differently, or left and right hand, get their own ID and row. Fingers also work next to a bend. **A Folded Bar that was in error because one of its tubes was bent now folds when it is recomputed.** Refused for now, with a message that names the tube: a hole or cutout on a bend, a closed frame with a bent tube, and too little straight between a fold and a bend. See [Tubes with bends in the bar](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#tubes-with-bends-in-the-bar).
+  - **Create BOM says which piece is longer than the stock.** With a cut list and a piece that did not fit in the bar, OK wrote only the BOM, showed a Python error in the Report view, and each new OK added another BOM sheet. The panel now names the piece and its length, writes nothing and stays open, so you can change the Stock Length and press OK again.
+  - **Attached Link works with several pieces selected.** It made the links and ended in an error. It now makes one link per piece, and Undo removes them together; the attachment editor opens only when you link one piece. The command is also disabled while a panel is open: using it then left an extra link and an error.
 
 * v1.21.0 (2026-12-29)
 

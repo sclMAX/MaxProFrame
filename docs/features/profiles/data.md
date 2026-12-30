@@ -10,7 +10,7 @@ sources:
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/c_profile.py
   - freecad/maxproframe/create_link.py
-verified: c87fbb4f
+verified: b6263bd7
 status: current
 ---
 
@@ -141,7 +141,7 @@ Only bent profiles, and the pieces made to be welded into a bent path, have thes
 
 ### Length
 
-`Length` is what the shop measures to cut the piece ([ADR 0006](../../adr/0006-piece-length-is-the-tape-length.md)). `_utils.py:length_along_normal` gives it, except for a bent piece with bevels:
+`Length` is what the shop measures to cut the piece ([ADR 0006](../../adr/0006-piece-length-is-the-tape-length.md); [ADR 0009](../../adr/0009-bent-piece-length-is-its-developed-length.md) for bent pieces). `_utils.py:length_along_normal` gives it, except for a bent piece with bevels:
 
 | Profile | `Length` |
 |---|---|

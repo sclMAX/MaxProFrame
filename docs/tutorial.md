@@ -3,7 +3,7 @@ title: MaxProFrame tutorial
 owner: sclMAX
 sources:
   - freecad/maxproframe/*.py
-verified: 95c3a0d0
+verified: b6263bd7
 status: current
 ---
 
@@ -877,7 +877,7 @@ This is the reference object, that you can send to manufacturer, make nice 2D Te
 Add an object to yout design:
 - Select the object in the Tree View
 - Click on the "Attached Link" command in the MaxProFrame Part Primitives toolbar.
-- It will open the AttachementEditor Task (the same as FreeCAD internal attachement)
+- It will open the AttachementEditor Task (the same as FreeCAD internal attachement). With several objects selected you get one Link for each, without the editor: attach each one later, with its Attachment property.
 - You can then attach your Linked Part to what you want, via Vertexes and Edges of your base sketch.
 - Validate the Task
 - Then you got a Link to your part that is physically linked to your design.
@@ -976,7 +976,7 @@ The BOM contains the Profiles, with their Cut angles, Quantity, Length, Material
 It also can contains all the Links, ie the LaserCut Parts for instance.
 
 If selected, you can also create a CutList, **sorted to optimize your work** at the saw.
-- Add Kerf and Stock Length.
+- Add Kerf and Stock Length. If a piece, plus the kerf, is longer than the stock, the panel names it and makes no list: change the Stock Length and press OK again.
 - Identical pieces of one stock bar (same ID, length, angles, ends and bends) take one row, with their Quantity, also when one is turned end for end. Pieces of different bars are never added together, and pieces without ID keep one row each.
 - Stock bars of one material cut alike (the same rows, in any order) take one block: its title ends with the number of bars (`×2 bars`) and the Stock column lists their indexes (`0, 2`). Cut the block that many times. The Stock statistics still count every bar.
 

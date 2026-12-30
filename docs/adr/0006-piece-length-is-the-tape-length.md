@@ -10,13 +10,14 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/piece_table.py
   - odd/tasks/piece-table.md
-verified: c87fbb4f
+verified: b6263bd7
 status: current
 ---
 
 # 0006. The length of a piece is its tape length
 
-- **Status:** accepted (confirmed by sclMAX, 2026-12-11)
+- **Status:** accepted (confirmed by sclMAX, 2026-12-11); straight pieces only since
+  [0009](0009-bent-piece-length-is-its-developed-length.md), which covers bent pieces and names the Folded Bar
 - **Date:** 2026-11-10 (commits `815b883` and `fc170fd`)
 - **Deciders:** the user, in `odd/tasks/piece-table.md` L8-L10 and L15
 - **Affects:** [profiles](../features/profiles/README.md), [cuts](../features/cuts/README.md),

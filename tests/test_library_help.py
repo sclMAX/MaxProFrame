@@ -39,6 +39,14 @@ ENGLISH_HEADINGS = {
 }
 
 
+def setUpModule():
+    """Let FreeCAD finish its startup: it loads its style sheet in the first turns of the event loop (the second one on
+    1.1.4), which changes the width of a help window already open and moves the topic away from the top."""
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    for _ in range(10):
+        app.processEvents()
+
+
 def guide_headings(path):
     with open(path, encoding="utf-8") as guide:
         return [match.group(1) for match in re.finditer(r"^#{1,2} (.+?)\s*$", guide.read(), re.MULTILINE)]

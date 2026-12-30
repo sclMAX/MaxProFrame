@@ -184,7 +184,7 @@ to the preferences. The in-memory face memory of `TrimPlacementObserver` belongs
   - [profiles](../profiles/README.md), [parametric line](../parametric-line/README.md),
     [libraries](../libraries/README.md) and [output](../output/README.md): `qt_lifetime` (`create_profiles_tool.py`,
     `edit_profile_tool.py`, `parametric_line_panel.py`, `library_manager_dialog.py`, `populate_ids_tool.py`,
-    `create_bom_tool.py`, `create_link.py`), and the [message helpers](#message-helpers) in profiles and libraries.
+    `create_bom_tool.py`, `create_link.py`), and the [message helpers](#message-helpers) in profiles, libraries and output.
 - Errors these components print are listed in the [error catalog](../../operations/errors.md). This feature adds
   "MaxProFrame: observer not removed: …" to the Report view log (`observers.py:_quietly`), and two messages of
   [view restore](states.md#view-of-an-object-opened-in-the-gui). Terms are defined in
