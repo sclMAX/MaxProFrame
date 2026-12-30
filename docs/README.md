@@ -54,6 +54,7 @@ All ADRs were recovered from the ODD task logs (`odd/tasks/`) and the code. The 
 | [0007](adr/0007-recompute-gate-for-task-panels.md) | accepted | Task panels do no geometry while their own recompute runs. |
 | [0008](adr/0008-release-branch-built-by-a-local-tool.md) | accepted | The `release` branch holds only the add-on and is built by a local tool. |
 | [0009](adr/0009-bent-piece-length-is-its-developed-length.md) | accepted | A bent piece's length is that of the straight bar it is cut from: its developed length on the axis through the centroid. |
+| [0014](adr/0014-the-k-factor-of-a-bent-piece-comes-from-the-shop.md) | accepted | The stretch of a bend is a K-factor the user measures, 0.5 by default; never worked out or suggested. |
 | [0010](adr/0010-section-files-open-only-as-a-repacked-copy.md) | accepted | FreeCAD never opens a library section file, only a checked copy of it. |
 | [0011](adr/0011-lengths-are-stored-in-mm.md) | accepted | Lengths are stored and calculated in mm; only what the user reads or types is in their unit. |
 | [0012](adr/0012-factories-leave-transaction-and-recompute-to-the-caller.md) | accepted | Functions that create objects use no GUI, open no transaction and leave the recompute to the caller. |

@@ -87,7 +87,7 @@ Writers named below:
 | SizeName | PropertyString | Catalog size (or custom profile code) | catalog size keys | — | init, set |
 | ProfileHeight | PropertyFloat | Section height; the diameter for Round Bar and Pipe | > 0 | mm | init, set; exec for Custom Profile (section bounding box) |
 | ProfileWidth | PropertyFloat | Section width; ignored for Round Bar and Pipe (height is used) | > 0 | mm | init, set; exec for Custom Profile |
-| ProfileLength | PropertyFloat | Manual length; with a path, `execute` overwrites it with edge length + `OffsetA` + `OffsetB`. On a bent profile it is the developed length: every straight and every bend on the neutral axis, offsets included, bevels not | ≥ 0 | mm | init, set, exec |
+| ProfileLength | PropertyFloat | Manual length; with a path, `execute` overwrites it with edge length + `OffsetA` + `OffsetB`. On a bent profile it is the developed length: every straight and every bend on the neutral axis with what `BendKFactor` adds, offsets included, bevels not | ≥ 0 | mm | init, set, exec |
 | Thickness | PropertyFloat | "Thickness of all the profile or the web" | > 0 for C (`validate_c_dimensions`) | mm | init, set |
 | ThicknessFlange | PropertyFloat | "Thickness of the flanges" | — | mm | init, set |
 | RadiusLarge | PropertyFloat | "Large radius" | angles with fillet: > 0, `R + r ≤ min(W, H) − Thickness` ([angle fillet validation](../../angle-fillet-validation.md)) | mm | init, set |
@@ -127,10 +127,11 @@ Writers named below:
 
 ### Group "Bend"
 
-Only bent profiles, and the pieces made to be welded into a bent path, have these. All are read-only in the editor. `execute` adds and removes the first five, so a profile that becomes straight loses them (`profile.py:BEND_PROPERTIES`, `_set_bend`, `_set_roll`).
+Only bent profiles, and the pieces made to be welded into a bent path, have these, except `BendKFactor`, which every profile has. All but that one are read-only in the editor. `execute` adds and removes the first five, so a profile that becomes straight loses them (`profile.py:BEND_PROPERTIES`, `_set_bend`, `_set_roll`).
 
 | Profile.field | Type | Meaning | On which profile | Units | Written by |
 |---|---|---|---|---|---|
+| BendKFactor | PropertyFloat, editable | Correction of the length to cut: each bend counts angle x (K - 0.5) x H more, H the depth of the section in its plane (`profile_chain.py:Run.cut_gain`). 0.5: the axis through the centroid | every profile; of use on a bent one, and kept while it is straight | — | init; both profile panels; user |
 | BendRadius | PropertyLength | Radius of the bend, on the neutral axis | on one arc | length (mm) | exec |
 | BendAngle | PropertyAngle | Angle of the bend, `OffsetA` and `OffsetB` included | on one arc | degrees | exec |
 | BendRadii | PropertyFloatList | Radius of each bend from end A to end B, on the neutral axis. Consecutive arcs with the same radius (0.05 mm), axis (0.05 degrees) and sense are one bend (`profile_chain.py:Run.goes_on`) | over several edges | mm | exec |
@@ -147,7 +148,7 @@ Only bent profiles, and the pieces made to be welded into a bent path, have thes
 |---|---|
 | Straight, with a straight side outside | Longest straight side along the path direction (`_utils.py:longest_side`) |
 | Straight, with a round or curved outside | Tip to tip along the path direction. That is `Pipe`, `Round Bar` and a custom section whose outline has no straight side: a circle, an ellipse, or splines without a straight stretch (`_utils.py:_is_round`, `_tip_to_tip`) |
-| On one arc | Developed length, `BendRadius` × `BendAngle` in radians |
+| On one arc | Developed length, `BendRadius` × `BendAngle` in radians, with what `BendKFactor` adds |
 | Over several edges, square ends | Developed length, `ProfileLength` |
 | Over several edges, with a bevel | Longest side of the straight bar with its bevels, before it is bent; tip to tip for a section without corners (`Profile._bent_shape`, `taped`). `ProfileLength` stays the developed length |
 | Without a path | `ProfileLength`, see [finding 12](states.md#findings) |

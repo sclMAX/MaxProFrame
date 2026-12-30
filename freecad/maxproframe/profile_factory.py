@@ -124,6 +124,7 @@ def build_profile(
     unit_price: float = 0.0,
     custom_profile=None,
     parent=None,
+    bend_k_factor: float = ffu.NOMINAL_K,
 ):
     """Add one Profile to ``doc``, attached to ``edge`` (such as "Edge3") of ``source``, from validated values.
 
@@ -135,8 +136,8 @@ def build_profile(
     is (x, y) with 0 = left/bottom, 1 = center, 2 = right/top. ``rotation`` is in degrees, offsets and ``length``
     (the length of a profile without a source edge) in mm. ``pre_extend`` extends both ends by the larger of width
     and height, but not those of a closed piece, which meet at its joint. ``parent`` None puts the profile beside its
-    source; a given group receives it, or the nearest group holding that one when it rejects profiles (a Body). The
-    object is removed again when building fails.
+    source; a given group receives it, or the nearest group holding that one when it rejects profiles (a Body).
+    ``bend_k_factor``: as in make_profile. The object is removed again when building fails.
     No transaction, no recompute.
     """
     obj = None
@@ -174,6 +175,7 @@ def build_profile(
             "init_offset_a": init_offset,
             "init_offset_b": init_offset,
             "catalog_family": catalog_family,
+            "init_bend_k_factor": bend_k_factor,
         }
         if custom_profile is not None:
             kwargs["custom_profile"] = custom_profile
@@ -418,6 +420,7 @@ def make_profile(
     doc=None,
     warnings: list | None = None,
     one_piece: bool = True,
+    bend_k_factor: float = ffu.NOMINAL_K,
 ) -> list:
     """Create the Profiles along the referenced edges and return them in input order. Units: mm and degrees.
 
@@ -447,6 +450,11 @@ def make_profile(
     ``mirror_v`` flip it. ``make_fillet`` None follows the catalog family (False with ``dims``). ``pre_extend``
     extends both ends by the larger of width and height; the ends of a closed piece meet and are not extended.
 
+    ``bend_k_factor`` is that of the bends of a bent piece, for its length to cut only, never its solid: each one is
+    angle (radians) x (K - 0.5) x H longer than the axis through the centroid of the section, H its depth in the plane
+    of the bend. 0.5 is that axis; a test bend tells the K of a tube and radius, which may be under 0. On a straight
+    profile it changes nothing.
+
     ``parent`` None puts each profile beside its source, in the source's group or the nearest one accepting it, as
     the Create Profile panel does; a given Part or group receives the profiles. A group rejecting profiles (a Body)
     hands them to the nearest group holding it, and a note goes to ``warnings`` when a list is given.
@@ -455,7 +463,8 @@ def make_profile(
 
     Every input is checked before anything is created: ValueError naming the valid options (or the closest ones)
     for an unknown family, size, material, object, edge or alignment (a name or the int 0, 1 or 2), or naming the
-    argument for a rotation or offset that is not a number, and nothing is added. No transaction, no recompute.
+    argument for a rotation, offset or K-factor that is not a number, and nothing is added. No transaction, no
+    recompute.
     """
     if dims is None:
         material, family_data, size_data = _catalog_section(LibraryManager().get_all_profiles(), family, size, material)
@@ -478,6 +487,10 @@ def make_profile(
     anchor += (_anchor_index(alignment[1], ANCHOR_Y, "vertical alignment"),)
     rotation = _number(rotation, "rotation", "degrees")
     offset_x, offset_y = _number(offset_x, "offset_x", "mm"), _number(offset_y, "offset_y", "mm")
+    try:
+        bend_k_factor = float(bend_k_factor)
+    except (TypeError, ValueError):
+        raise ValueError(f"bend_k_factor must be a number, not {bend_k_factor!r}") from None
     if parent is not None and not is_container(parent):
         raise ValueError(f"parent {getattr(parent, 'Name', parent)!r} is not a Part or group.")
     references = _edge_references(edges, doc if doc is not None else App.ActiveDocument)
@@ -506,6 +519,7 @@ def make_profile(
                 mirror_v=mirror_v,
                 pre_extend=pre_extend,
                 parent=parent,
+                bend_k_factor=bend_k_factor,
             )
             created.append(obj)
             obj.Label = label

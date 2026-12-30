@@ -3101,6 +3101,42 @@ All files and sketches on disk will be kept intact.</source>
         <translation>K-фактор</translation>
     </message>
     <message>
+        <source>{}: with a K-factor of {} nothing is left of the bend at {} to cut: make it larger than {}</source>
+        <translation>{}: с K-фактором {} от изгиба в {} ничего не остаётся для резки: задайте больше {}</translation>
+    </message>
+    <message>
+        <source>It only changes the length to cut. 0.5 is the center of the section; a test bend gives the value of your tube.</source>
+        <translation>Меняет только длину для резки. 0,5 — центр сечения; значение для вашей трубы даёт пробный изгиб.</translation>
+    </message>
+    <message>
+        <source>Calculator</source>
+        <translation>Калькулятор</translation>
+    </message>
+    <message>
+        <source>Work out the K-factor from a test piece with square ends</source>
+        <translation>Вычислить K-фактор по пробной детали с прямыми торцами</translation>
+    </message>
+    <message>
+        <source>Length cut</source>
+        <translation>Отрезанная длина</translation>
+    </message>
+    <message>
+        <source>Outer face, by tape</source>
+        <translation>Внешняя сторона, рулеткой</translation>
+    </message>
+    <message>
+        <source>Total angle</source>
+        <translation>Общий угол</translation>
+    </message>
+    <message>
+        <source>Use</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>It is good for that tube and that radius.</source>
+        <translation>Подходит для этой трубы и этого радиуса.</translation>
+    </message>
+    <message>
         <source>Folded Miters</source>
         <translation>Гнутые соединения под углом</translation>
     </message>

@@ -12,6 +12,8 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe._utils import (
+    NOMINAL_K,
+    bend_k_factor,
     check_subelement,
     get_profile_from_trimmedbody,
     is_extrudedcutout,
@@ -105,6 +107,8 @@ def describe(
       ("boundary", "gap"), one per trimming boundary. A treatment whose end cannot be read, or a boundary the trim
       does not cut against (a Notch or an Extend / Cut uses its first one only), goes in "unresolved_treatments"
       with a "reason";
+    - "bend_k_factor": the K-factor of a bent piece, only when it is not 0.5: it is in "length", and
+      changes nothing else here;
     - "cutouts": {"by", "type", "face", "sketch", "cut_type"} and "holes": {"by", "face", "vertex", "diameter",
       "count", "cut_type"}, from the profile up to this piece.
 
@@ -261,6 +265,8 @@ def _piece(obj, bent):
         return data
     if is_bent(profile):
         data.update(reason=BENT_REASON, bound_box=_bound_box(obj, exact=True))
+        if bend_k_factor(profile) != NOMINAL_K:
+            data["bend_k_factor"] = _number(bend_k_factor(profile))
         _treatments(obj, True, data)
         return data
     to_global = _container_placement(profile).multiply(profile.Placement)
