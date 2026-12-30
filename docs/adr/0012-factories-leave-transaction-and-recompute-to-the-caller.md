@@ -8,7 +8,7 @@ sources:
   - freecad/maxproframe/describe.py
   - docs/scripting.md
   - odd/tasks/headless-factories.md
-verified: cf3546cf
+verified: b6263bd7
 status: current
 ---
 

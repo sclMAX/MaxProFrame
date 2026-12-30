@@ -7,7 +7,7 @@ sources:
   - freecad/maxproframe/trimmed_profile.py
   - freecad/maxproframe/create_bom.py
   - odd/tasks/curved-profiles.md
-verified: cf3546cf
+verified: b6263bd7
 status: current
 ---
 

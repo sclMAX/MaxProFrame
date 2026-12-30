@@ -10,7 +10,7 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/create_bom_tool.py
   - freecad/maxproframe/_utils.py
-verified: c87fbb4f
+verified: b6263bd7
 status: current
 ---
 

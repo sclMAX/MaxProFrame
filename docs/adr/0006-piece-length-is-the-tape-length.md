@@ -10,7 +10,7 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/piece_table.py
   - odd/tasks/piece-table.md
-verified: c87fbb4f
+verified: b6263bd7
 status: current
 ---
 

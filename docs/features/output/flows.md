@@ -15,7 +15,7 @@ sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/resources/ui/create_bom.ui
-verified: c87fbb4f
+verified: b6263bd7
 status: current
 ---
 
@@ -294,7 +294,7 @@ panel at a time. The command is disabled while a panel is open.
 
 ## Messages
 
-No Output command uses `error_messages.py`. Populate IDs shows its refusals in its own panel label
+Only Create BOM uses `error_messages.py` (`tell`, for a piece longer than the stock). Populate IDs shows its refusals in its own panel label
 (`PopulateIDsTaskPanel._show_message`), not in the Report view, and OK stays enabled. The balloon and table commands
 have no panel: their results go to the status bar for 10 s, their failures there and to the Report view. Warnings about
 pieces and sheets go only to the Report view, while the command goes on.
