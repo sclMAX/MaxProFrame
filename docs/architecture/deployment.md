@@ -11,7 +11,7 @@ sources:
   - package.xml
   - pyproject.toml
   - freecad/maxproframe/version.py
-verified: c87fbb4f
+verified: 3bef63fb
 status: current
 ---
 
@@ -31,7 +31,7 @@ flowchart TB
         main["main branch<br/>code, tests, ci, tools, docs"]
         ci["GitHub Actions<br/>ci.yml, nightly.yml, weekly-bump.yml"]
         release["release branch<br/>package.xml, freecad/, README,<br/>CHANGELOG, LICENSE*"]
-        tags["version tags, e.g. v1.20.0"]
+        tags["version tags, e.g. v1.21.0"]
     end
     tool["tools/build_release_branch.py<br/>(local, no push)"]
     am["FreeCAD Addon Manager"]
@@ -66,15 +66,15 @@ Tests, `ci/`, `tools/`, `docs/`, `design/` and `odd/` stay on `main`
 
 | Manifest | Field | Value | Read by |
 |---|---|---|---|
-| `package.xml` | `<name>`, `<version>`, `<date>` | `MaxProFrame`, `1.20.0`, `2026-12-29` | Addon Manager; `build_release_branch.py:package_version` |
+| `package.xml` | `<name>`, `<version>`, `<date>` | `MaxProFrame`, `1.21.0`, `2026-12-29` | Addon Manager; `build_release_branch.py:package_version` |
 | `package.xml` | `<freecadmin>`, `<pythonmin>` | `1.1.4`, `3.11` | Addon Manager |
 | `package.xml` | `<depend type="internal">` | Sketcher, Part, PartDesign, TechDraw | Addon Manager |
 | `package.xml` | `<content><workbench><classname>` | `MaxProFrame` (the class in `init_gui.py`) | FreeCAD |
 | `package.xml` | `<url type="readme">`, `<url type="documentation">` | The raw `README.md` of `release`; `docs/tutorial.md` on `main` | Addon Manager |
 | `package.xml` | `<license>` | `LGPL-3.0-only` for `LICENSE-Code` and `LICENSE-Assets` | Addon Manager |
-| `pyproject.toml` | `version`, `requires-python` | `1.20.0`, `>=3.11` | `tests/test_version_property.py`, `ci/tests/test_package_metadata.py` |
+| `pyproject.toml` | `version`, `requires-python` | `1.21.0`, `>=3.11` | `tests/test_version_property.py`, `ci/tests/test_package_metadata.py` |
 | `pyproject.toml` | `[tool.setuptools.packages.find]`, `package-data` | `freecad.maxproframe`; `resources/**/*`, `agent/*.md` | setuptools |
-| `freecad/maxproframe/version.py` | `__version__` | `1.20.0` | The `MaxProFrameVersion` property of new profiles, trims, cutouts, drill holes, links, patterns, interlocks, folded bars and folded corners (`tests/test_version_property.py` checks the first three and links) |
+| `freecad/maxproframe/version.py` | `__version__` | `1.21.0` | The `MaxProFrameVersion` property of new profiles, trims, cutouts, drill holes, links, patterns, interlocks, folded bars and folded corners (`tests/test_version_property.py` checks the first three and links) |
 
 The add-on has no third-party runtime dependency (`pyproject.toml` `dependencies = []`); `safe_xml.py` uses
 `defusedxml` only when it happens to be installed.

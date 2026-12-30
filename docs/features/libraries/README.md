@@ -21,7 +21,7 @@ sources:
   - freecad/maxproframe/help_viewer.py
   - freecad/maxproframe/resources/help/library-manager*.md
   - freecad/maxproframe/resources/profiles/*.json
-verified: c87fbb4f
+verified: 3bef63fb
 status: current
 ---
 
@@ -37,7 +37,7 @@ tool (`create_profiles_tool.py`, `LibraryManager().get_all_profiles()`) and by t
 
 Main use cases:
 
-- Browse the bundled read-only catalogs (`[System]`) and the user's own ones (`[Folder]`, legacy `[User]`).
+- Browse the bundled read-only catalogs (`[System]`: metal in metric and in US sizes, aluminium extrusion, wood) and the user's own ones (`[Folder]`, legacy `[User]`).
 - Create an empty folder library, or duplicate any library into a new folder (optionally recalculating weights for a new material).
 - Edit families and sizes; Save writes the catalog.
 - Exchange a folder library as a ZIP (export, import) or register an existing library folder.
