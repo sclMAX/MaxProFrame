@@ -69,3 +69,5 @@ too. Stage 3: closed frames. One PR per stage.
   their holes, get their own ID and row.
 - L9 (PR #324). The first CI run went past its 720 s in one stable and one weekly shard: no test hung, the new ones take some
   400 s in all and the shards did not know it. Repeated cases taken out, their seconds added to `ci/slow_tests.json`.
+- L10 (T4). PR #324 merged as 00474865; its CI had one crash of Qt in the End Miter panel test, of the known family, and passed
+  when run again. T4: every Folded Bar is compared by `BarShape`; the branch of bars without a solid is gone.
