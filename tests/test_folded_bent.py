@@ -27,6 +27,7 @@ from freecad.maxproframe.folded_bar import bar_chain, make_folded_bar, make_unfo
 from freecad.maxproframe.folded_chain import ChainError, build_chain, cut_at_fold_message, cuts_at_folds
 from freecad.maxproframe.folded_geometry import fold_bar
 from freecad.maxproframe.profile_pattern import global_shape, placed
+from freecad.maxproframe.unfolded_bent import unfold_piece
 from freecad.maxproframe.unfolded_geometry import CornerSettings, UnfoldError, check_settings, sound_solid, unfold
 
 X, Y, Z = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)
@@ -43,7 +44,8 @@ OUT_OF_PLANE = ((0, 0, 250), (0, 0, 0)), ((400, 300, 0), (400, 300, 250))
 LONG = (*BEND, arc(500, 300, 100, 90, 180), line(500, 400, 700, 400))
 LONG_LENGTH = 300 + 200 * HALF_PI + 200 + 200
 SHORT = "{} needs at least {:g} mm of straight between its fold and its bend: it has {:g} mm."
-CUT_BEND = "{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only."
+OFF_BEND = "{} is on a side of {} that does not follow its bend there: it has no place on its straight bar."
+CUT_TO_FOLD = "{} has a cut on a bend that reaches its fold: move it, or leave more straight between them."
 OPEN_STEPPED = "{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter."
 CUT_AT_FOLD = "{} cuts {} at its folded corner with {}: delete it or make that corner the open one."
 THROUGH = "The bar goes through itself with the bends of {}."
@@ -53,6 +55,14 @@ LOW, HIGH = App.Vector(400, -300, 0), App.Vector(-400, 300, 0)
 LEFT = (line(400, -300, -300, -300), arc(-300, -200, 100, 180, 270), line(-400, -200, -400, 300))
 RIGHT = (line(400, -300, 400, -100), arc(0, -100, 400, 0, 90), line(0, 300, -400, 300))
 TWO_LENGTH = 700 + 100 * HALF_PI + 500 + 200 + 400 * HALF_PI + 400
+
+
+def fold_gain(angle, corners):
+    """What a corner folded ``angle`` degrees adds to the length of the paths of a tube 40 mm deep, 3 mm thick."""
+    turn = math.radians(angle)
+    return (40 - 2 * corners.outer_radius) * math.tan(turn / 2) + turn * (
+        corners.outer_radius - 3 + corners.k_factor * 3
+    )
 
 
 def straight_ends(length, out=False):
@@ -111,6 +121,19 @@ class Pieces:
         )
         cutout = make_extruded_cutout(sketch, (piece, [face]))
         cutout.CutType, cutout.ExtrusionLength = "One wall", 10.0
+        self.doc.recompute()
+        self.assertEqual("Valid", cutout.getStatusString())
+        return cutout
+
+    def cutout_beside(self, piece):
+        """A cutout in the outer side of the straight of ``piece``, BEND, past the start of its bend, where that side
+        turns away."""
+        sketch = self.sketch(
+            [line(305, -5, 315, -5), line(315, -5, 315, 5), line(315, 5, 305, 5), line(305, 5, 305, -5)]
+        )
+        sketch.Placement = App.Placement(App.Vector(0, -20, 0), App.Rotation(X, 90))
+        cutout = make_extruded_cutout(sketch, (piece, [Frames.wall(self, piece, (250, -20, 0), -Y)]))
+        cutout.CutType, cutout.ExtrusionLength = "Distance", 10.0
         self.doc.recompute()
         self.assertEqual("Valid", cutout.getStatusString())
         return cutout
@@ -320,6 +343,79 @@ class TestCuts(ChainCase, Pieces):
             self.assert_same_solid(shape, before)
 
 
+class TestCutsOnBends(ChainCase, Pieces):
+    """S11. The bars start 250 mm and a fold before the bent piece."""
+
+    CORNERS = CornerSettings(outer_radius=6, k_factor=0.4)
+    START = 250 + fold_gain(90, CORNERS)
+
+    def hole(self, piece, along=50 * HALF_PI, diameter=10):
+        """A hole through ``piece``, BEND, ``along`` mm from the start of its bend."""
+        hole = self.drill(piece, (300 + 100 * 0.5**0.5, 100 - 100 * 0.5**0.5, 0), (300, 0, 0), along)
+        hole.CutType, hole.Diameter = "Through All", diameter
+        self.doc.recompute()
+        self.assertEqual("Valid", hole.getStatusString())
+        return hole
+
+    def assert_cut(self, pieces, plain, places):
+        """The bar of ``pieces``, of which ``plain`` are the ones without holes: folded, it lacks what they lack;
+        unfolded, it has round holes at ``places`` from its start. Gives it unfolded."""
+        folded, flat, _ = self.shapes(pieces, self.CORNERS)
+        whole, whole_flat, _ = self.shapes(plain, self.CORNERS)
+        holes = [global_shape(base).cut(global_shape(piece)) for base, piece in zip(plain, pieces)]
+        self.assert_same_solid(folded, whole.cut([hole for hole in holes if hole.Solids]))
+        self.assertAlmostEqual(whole.Volume - folded.Volume, whole_flat.Volume - flat.Volume, places=2)
+        self.assert_holes(places, flat)
+        return flat
+
+    def assert_holes(self, places, flat):
+        found = []
+        for face in flat.Faces:
+            rims = [edge for edge in face.Edges if isinstance(edge.Curve, Part.Circle) and edge.isClosed()]
+            if isinstance(face.Surface, Part.Cylinder) and len(rims) == 2:
+                found.append(round(face.Surface.Center.x, 3))
+        self.assertEqual(sorted(round(place, 3) for place in places), sorted(found))
+
+    def test_a_hole_in_the_middle_of_a_bend(self):
+        """And one on the straight run before it."""
+        first, bent = self.tube(*ENDS[0]), self.bent()
+        hole = self.hole(self.drill(bent, (150, 0, 0), (0, 0, 0), 100))
+        places = [self.START + place for place in (100, 300 + 50 * HALF_PI, 300 + 50 * HALF_PI)]
+        self.assert_holes(places, unfold(build_chain([first, hole]), self.CORNERS).shape)
+
+    def test_with_a_k_factor(self):
+        """At the same part of the bend, as long as its K-factor makes it. The second hole goes on into the straight,
+        which ends the bar, and is cut once."""
+        first, bent = self.tube(*ENDS[0]), self.bent()
+        hole = self.hole(self.hole(bent, 30 * HALF_PI), 95 * HALF_PI, 24)
+        bent.BendKFactor = 0.3
+        self.doc.recompute()
+        length = (100 + (0.3 - 0.5) * 40) * HALF_PI
+        places = [self.START + 300 + length * part for part in (0.3, 0.95)] * 2
+        self.assert_cut([first, hole], [first, bent], places)
+
+    def test_as_in_the_straight_bar_of_the_piece_alone(self):
+        """From its other end, a cutout that starts on the straight and enters the bend, with a hole on the bend."""
+        last, bent = self.tube(*ENDS[1]), self.bent()
+        cutout = self.cutout(self.hole(bent), (250, 0, 20), 295, 3)
+        # The straight bar of a piece starts at its end A, here that of the leg along Y.
+        alone = unfold_piece(cutout).shape
+        alone.translate(X * self.START)
+        flat = self.assert_cut([last, cutout], [last, bent], [self.START + 200 + 50 * HALF_PI] * 2)
+        away = Part.makeBox(BEND_LENGTH, 100, 100, App.Vector(self.START + 50, -50, -50))
+        self.assert_same_flat(flat.common(away), alone.common(away))
+
+    def test_a_cut_that_reaches_the_fold(self):
+        """A 40 mm tube folded 90 degrees takes 20 mm of the straight; the cutout, 15 mm from the bend."""
+        for size in (34, 36):
+            first, bent = self.tube((300 - size, 250, 0), (300 - size, 0, 0)), self.bent(bend_of(size))
+            cutout = self.cutout(bent, (300 - size / 2, 0, 20), 295, 0)
+            if size == 34:
+                TestRefused.assert_refused(self, CUT_TO_FOLD.format(bent.Label), [first, cutout], self.CORNERS)
+            else:
+                check_settings(build_chain([first, cutout]), self.CORNERS)
+
+
 class TestRefused(ChainCase, Pieces):
     def assert_refused(self, message, pieces, corners=MITER):
         """The check of the panel and the unfold say ``message``."""
@@ -334,20 +430,11 @@ class TestRefused(ChainCase, Pieces):
             build_chain(pieces)
         self.assertEqual(message, str(caught.exception))
 
-    def test_a_cut_on_a_bend(self):
-        first, last = (self.tube(*end) for end in ENDS)
-        middle = (300 + 100 * 0.5**0.5, 100 - 100 * 0.5**0.5)
-        # On the bend, and on the straight run with 5 mm of it on the bend.
-        for point, center in (((*middle, 20), middle), ((250, 0, 20), (295, 0))):
-            with self.subTest(center=center):
-                bent = self.bent()
-                self.cutout(bent, point, *center)
-                self.assert_refused(CUT_BEND.format(bent.Label), [first, bent, last])
-        # Up to the bend it is on the straight run.
-        bent, straight = self.bent(), self.tube((0, 0, 0), (BEND_LENGTH, 0, 0))
-        self.cutout(bent, (250, 0, 20), 290, 0)
-        self.cutout(straight, (250, 0, 20), 290, 0)
-        self.assert_as_straight([first, bent], [first, straight])
+    def test_a_cut_without_a_place_on_the_straight_bar(self):
+        """As Unfold Bar says of the piece alone."""
+        first, bent = self.tube(*ENDS[0]), self.bent()
+        cutout = self.cutout_beside(bent)
+        self.assert_refused(OFF_BEND.format(cutout.Label, bent.Label), [first, bent])
 
     def test_too_little_straight(self):
         """A 40 mm tube folded 90 degrees takes 20 mm of the straight, what its miter cuts back on the inside."""
@@ -406,14 +493,6 @@ class TestRefused(ChainCase, Pieces):
         self.assertEqual(THROUGH.format(bent.Label), str(caught.exception))
 
 
-def fold_gain(angle, corners):
-    """What a corner folded ``angle`` degrees adds to the length of the paths of a tube 40 mm deep, 3 mm thick."""
-    turn = math.radians(angle)
-    return (40 - 2 * corners.outer_radius) * math.tan(turn / 2) + turn * (
-        corners.outer_radius - 3 + corners.k_factor * 3
-    )
-
-
 class Frames(Pieces):
     """Closed frames with bent pieces."""
 
@@ -456,6 +535,8 @@ class Frames(Pieces):
 
 
 class TestClosedFrames(ChainCase, Frames):
+    CORNERS, assert_holes = TestCutsOnBends.CORNERS, TestCutsOnBends.assert_holes
+
     def test_two_pieces_that_meet_at_both_corners(self):
         left, right = self.two()
         self.assertEqual((40, 80), (left.ProfileWidth, left.ProfileHeight))
@@ -476,6 +557,21 @@ class TestClosedFrames(ChainCase, Frames):
         high = self.butt_high(*low)
         self.assertCountEqual(self.expected(high, left, right), self.cut_messages(build_chain([left, right])))
         self.assertCountEqual(self.expected(low, left, right), self.cut_messages(build_chain([right, left])))
+
+    def test_holes_on_the_bends_of_both_pieces(self):
+        """From either corner; the bends have their middle at 45 degrees."""
+        left, right = self.two()
+        turn, gain = 0.5**0.5, fold_gain(90, self.CORNERS)
+        pieces = (
+            self.drill(left, (-300 - 100 * turn, -200 - 100 * turn, 0), (-300, -320, 0), 50 * HALF_PI),
+            self.drill(right, (400 * turn, -100 + 400 * turn, 0), (420, -100, 0), 200 * HALF_PI),
+        )
+        ahead = 700 + 50 * HALF_PI, 200 + 200 * HALF_PI
+        whole = 1200 + 100 * HALF_PI, 600 + 400 * HALF_PI
+        places = ahead[0], whole[0] + gain + whole[1] - ahead[1]
+        TestCutsOnBends.assert_cut(self, pieces, (left, right), places)
+        places = whole[1] - ahead[1], whole[1] + gain + ahead[0]
+        TestCutsOnBends.assert_cut(self, pieces[::-1], (right, left), places)
 
     def test_four_pieces_open_where_chosen(self):
         """Its ends are as drawn: they go into each other at the open corner, as those of straight tubes."""
@@ -558,16 +654,19 @@ class TestFoldedBar(ChainCase, Pieces):
         self.assert_same_solid(global_shape(bar), placed(folded, part.Placement))
 
     def test_a_hole_made_later_and_one_on_the_bend(self):
-        """The bar takes a hole made later on the straight run; one on the bend leaves it in error, saying why."""
+        """The bar takes both; one with no place on the straight bar leaves it in error, saying why."""
         _, pieces = self.pieces()
         bar = make_folded_bar(pieces, MITER)
         volume = bar.Shape.Volume
         hole = self.drill(pieces[1], (150, 0, 0), (0, 0, 0), 100)
         self.assertEqual("Valid", bar.getStatusString())
         self.assertAlmostEqual(volume - pieces[1].Shape.cut(hole.Shape).Volume, bar.Shape.Volume, delta=0.05)
-        self.cutout(hole, (250, 0, 20), 295, 0)
+        cutout = self.cutout(hole, (250, 0, 20), 295, 0)
+        self.assertEqual("Valid", bar.getStatusString())
+        self.assertAlmostEqual(volume - pieces[1].Shape.cut(cutout.Shape).Volume, bar.Shape.Volume, delta=0.05)
+        cutout = self.cutout_beside(cutout)
         self.assertFalse(bar.isValid())
-        self.assertIn(CUT_BEND.format(pieces[1].Label), bar.getStatusString())
+        self.assertIn(OFF_BEND.format(cutout.Label, pieces[1].Label), bar.getStatusString())
 
     def test_a_straight_member_becomes_bent(self):
         first, last = (self.tube(*end) for end in ENDS)
@@ -667,21 +766,21 @@ class TestPanel(FoldedPanelFixture, Frames):
         self.assertEqual((False, problem), (panel.can_accept(), self.messages(panel)))
         self.close_dialog()
         first, bent = self.tube(*ENDS[0]), self.bent()
-        self.cutout(bent, (250, 0, 20), 295, 0)
+        cutout = self.cutout_beside(bent)
         panel = self.run_command(first, bent)
-        self.assertEqual([CUT_BEND.format(bent.Label)], panel.problems())
+        self.assertEqual([OFF_BEND.format(cutout.Label, bent.Label)], panel.problems())
         self.assertFalse(panel.can_accept())
 
     def test_the_messages_in_spanish(self):
         use_language(self, "Spanish", "es_ES")
         first, bent = self.tube(*ENDS[0]), self.bent()
-        self.cutout(bent, (250, 0, 20), 295, 0)
+        cutout = self.cutout_beside(bent)
         expected = (
-            f"{bent.Label} tiene un corte sobre una curva: en una barra plegada, los agujeros y calados van solo en "
-            "sus tramos rectos."
+            f"{cutout.Label} está en un lado de {bent.Label} que ahí no sigue la curva: no tiene lugar en su barra "
+            "recta."
         )
         self.assertEqual([expected], self.run_command(first, bent).problems())
-        for text in (SHORT, OPEN_STEPPED, THROUGH):
+        for text in (SHORT, OPEN_STEPPED, THROUGH, CUT_TO_FOLD):
             source = text.replace("{:g}", "{need:g}", 1).replace("{:g}", "{length:g}", 1)
             self.assertNotEqual(source, translate("MaxProFrame", source))
 

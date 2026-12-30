@@ -1194,7 +1194,8 @@ def _check_lengths(chain, bends):
 
 def _check_runs(chain, bends):
     """The straight end run of a bent piece at an end of ``chain`` holds what its corner cuts back into it
-    (``_Bend.reach``): on the unfolded bar, its bend starts no nearer than that (folded-bent.md S4)."""
+    (``_Bend.reach``): on the unfolded bar, its bend starts no nearer than that (folded-bent.md S4), nor goes a cut on
+    a bend as far (S11)."""
     first, last = chain.segments[0], chain.segments[-1]
     if not (first.to_bend or last.to_bend):
         return
@@ -1213,6 +1214,13 @@ def _check_runs(chain, bends):
                     "MaxProFrame",
                     "{} needs at least {need:g} mm of straight between its fold and its bend: it has {length:g} mm.",
                 ).format(_label(run.profile), need=round(max(need, STRAIGHT_STEP), 6), length=length)
+            )
+        if run.profile.cut_from_bend > room + SIZE_TOLERANCE:
+            raise UnfoldError(
+                translate(
+                    "MaxProFrame",
+                    "{} has a cut on a bend that reaches its fold: move it, or leave more straight between them.",
+                ).format(_label(run.profile))
             )
 
 

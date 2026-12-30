@@ -3,8 +3,10 @@
 The straight end runs of a bent piece fold as straight tubes do: a chain with bent pieces is split at their bends into
 straight sub-chains, which hold every corner and go through ``unfold`` and ``fold_bar``, and the legs of the bent
 pieces between them. Folded, those legs stay where they are; unfolded, a straight one moves rigidly onto the axis of
-the bar and a bend is its section along its length on the neutral axis, with the K-factor of its piece. A closed frame
-is the same: its ends at the open corner are free ends, never with a Stepped joint. See odd/tasks/folded-bent.md.
+the bar and a bend is its section along its length on the neutral axis, with the K-factor of its piece. A hole or
+cutout that touches a bend is cut whole at the end: where the piece has it and, unfolded, as ``unfolded_bent`` lays it
+out. A closed frame is the same: its ends at the open corner are free ends, never with a Stepped joint. See
+odd/tasks/folded-bent.md.
 """
 
 from dataclasses import dataclass, replace
@@ -13,6 +15,7 @@ from functools import cached_property
 import FreeCAD as App
 import Part
 
+from freecad.maxproframe._utils import is_extrudedcutout, piece_stack
 from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.folded_chain import Chain, Segment
 from freecad.maxproframe.folded_geometry import fold_bar
@@ -74,6 +77,15 @@ class RunPiece:
         plain = self._segment.plain(self._end)
         return self._segment.cut(plain) if self._cut else plain
 
+    @property
+    def cut_from_bend(self):
+        """mm of the run, from its bend, that the cuts on the bends of the piece take on the straight bar."""
+        segment, length = self._segment, self._segment.legs[self._end].length
+        if (self._end == 0) != segment.turned:  # The run at end A of the piece.
+            return max((length - _box(solid).ZMin for solid in segment.laid), default=0)
+        start = sum(leg.length for leg in segment.legs) - length
+        return max((_box(solid).ZMax - start for solid in segment.laid), default=0)
+
 
 @dataclass
 class BentSegment(Segment):
@@ -98,27 +110,40 @@ class BentSegment(Segment):
         return self._end_run(-1)
 
     @cached_property
-    def removed(self):
-        """What the holes, cutouts and trims of the piece take off its profile, global; None without them. UnfoldError
-        when it is on a bend."""
+    def _removed(self):
+        """(what the trims, and the holes and cutouts that touch no bend, take off the profile, None without them;
+        [(hole or cutout that touches a bend, what it takes off)]), global."""
         if self.tip is self.profile:
-            return None
-        removed = global_shape(self.profile).cut(global_shape(self.tip))
-        if not removed.Solids:
-            return None
-        for index, leg in enumerate(self.legs):
-            if leg.bent and removed.common(self.plain(index)).Volume > VOLUME_TOLERANCE:
-                raise UnfoldError(
-                    translate(
-                        "MaxProFrame",
-                        "{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.",
-                    ).format(self.profile.Label)
-                )
-        return removed
+            return None, []
+        removed, on_bends = global_shape(self.profile).cut(global_shape(self.tip)), []
+        bends = Part.Compound([self.plain(index) for index, leg in enumerate(self.legs) if leg.bent])
+        if removed.common(bends).Volume > VOLUME_TOLERANCE:
+            for cut in filter(is_extrudedcutout, piece_stack(self.tip)):
+                taken = global_shape(cut.baseObject[0]).cut(global_shape(cut))
+                if taken.common(bends).Volume > VOLUME_TOLERANCE:
+                    on_bends.append((cut, taken))
+            removed = _without(removed, [taken for _, taken in on_bends])
+        return removed if removed.Solids else None, on_bends
+
+    @property
+    def on_bends(self):
+        """What the holes and cutouts that touch a bend take off the piece, global."""
+        return [taken for _, taken in self._removed[1]]
+
+    @cached_property
+    def laid(self):
+        """The solids that cut the holes and cutouts that touch a bend in the straight bar of the piece, from its end A
+        at the origin along Z. UnfoldError when one has no place there."""
+        from freecad.maxproframe.unfolded_bent import laid_tools
+
+        cuts = [cut for cut, _ in self._removed[1]]
+        legs = [self.plain(index) for index in range(len(self.legs))] if cuts else []
+        return [solid for cut in cuts for solid in laid_tools(self, legs, cut, App.Placement())]
 
     def cut(self, plain):
-        """The shape ``plain`` of a leg with the holes, cutouts and trims of the piece."""
-        return plain if self.removed is None else plain.cut(self.removed)
+        """The shape ``plain`` of a straight run with its trims, holes and cutouts, but those that touch a bend."""
+        removed = self._removed[0]
+        return plain if removed is None else plain.cut(removed)
 
     def plain(self, index):
         """The leg ``index`` as its section makes it, global."""
@@ -126,7 +151,7 @@ class BentSegment(Segment):
         return placed(runs[0].fuse(runs[1:]) if len(runs) > 1 else runs[0], container_placement(self.profile))
 
     def leg_shape(self, index):
-        """What of the piece is in the leg ``index``, global."""
+        """What of the piece is in the leg ``index``, global, without the holes and cutouts that touch a bend."""
         leg = self.legs[index]
         if leg.bent:
             return self.plain(index)
@@ -140,7 +165,9 @@ class BentSegment(Segment):
             point = back.multVec(vertex.Point)
             return any(self.path.holds(stretch, point) for stretch in leg.stretches)
 
-        solids = global_shape(self.tip).generalFuse([joint])[0].Solids
+        tip = global_shape(self.tip)
+        tip = refine(tip.fuse(self.on_bends)) if self.on_bends else tip
+        solids = tip.generalFuse([joint])[0].Solids
         solids = [solid for solid in solids if all(map(holds, solid.Vertexes))]
         return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
 
@@ -268,6 +295,14 @@ def _refine_flat(shape):
     return unify.shape()
 
 
+def _without(shape, solids):
+    """``shape`` less ``solids``, one solid when it is."""
+    if not solids:
+        return shape
+    shape = shape.cut(solids)
+    return shape.Solids[0] if len(shape.Solids) == 1 else shape
+
+
 def _joined(chain, shapes, merge):
     """The solid of ``shapes``, which meet end to end, its faces merged by ``merge``. UnfoldError when some of them go
     through each other."""
@@ -301,9 +336,6 @@ def check_bent(chain, corners, open_corner=None):
     for part in _parts(chain):
         if isinstance(part, Chain):
             check_settings(part, [next(corners) for _ in part.corners])
-    for segment in chain.segments:
-        if isinstance(segment, BentSegment):
-            _ = segment.removed  # Refuses a cut on a bend.
 
 
 def unfold_bent(chain, corners, open_corner=None):
@@ -315,7 +347,7 @@ def unfold_bent(chain, corners, open_corner=None):
     rotation = App.Rotation(first.direction, first.x_axis, first.y_axis, "XYZ").inverted()
     # Where a drawn point goes on the bar: rigid until the next bend or corner.
     begin = lay = App.Placement(rotation.multVec(first.start) * -1, rotation)
-    shapes, folds = [], []
+    shapes, folds, laid = [], [], {}
     for part in _parts(chain):
         if isinstance(part, Chain):
             flat = unfold(part, [next(corners) for _ in part.corners])
@@ -330,11 +362,16 @@ def unfold_bent(chain, corners, open_corner=None):
             shapes.append(placed(segment.leg_shape(index), lay))
             continue
         enter = lay.multiply(leg.frames[0])
+        # The piece is straight on the bar: every bend of it gives the same place for its end A, and so for its cuts.
+        # That end is ahead when the chain enters the piece by the other one.
+        legs, way = (segment.legs[index:], X_AXIS) if segment.turned else (segment.legs[:index], X_AXIS * -1)
+        start = App.Placement(enter.Base + way * sum(it.length for it in legs), enter.Rotation)
+        laid[segment.profile.Name] = [placed(solid, start) for solid in segment.laid]
         along = X_AXIS * leg.length
         shapes.append(placed(segment.path.section, enter).extrude(along))
         lay = App.Placement(enter.Base + along, enter.Rotation).multiply(leg.frames[1].inverse())
     x_min, x_max = _box(shapes[0]).XMin, _box(shapes[-1]).XMax
-    bar = _joined(chain, shapes, _refine_flat)
+    bar = _without(_joined(chain, shapes, _refine_flat), sum(laid.values(), []))
     shift = App.Vector(-x_min, 0, 0)
     bar.translate(shift)
     return UnfoldedBar(bar, x_max - x_min, [], [App.Placement(shift, App.Rotation()).multiply(begin)], folds)
@@ -350,4 +387,5 @@ def fold_bent(chain, unfolded):
         else:
             segment, index = part
             shapes.append(segment.leg_shape(index))
-    return _joined(chain, shapes, refine)
+    on_bends = [taken for it in chain.segments if isinstance(it, BentSegment) for taken in it.on_bends]
+    return _without(_joined(chain, shapes, refine), on_bends)
