@@ -1,6 +1,8 @@
 ## Changelog
 
-* Unreleased
+* v1.21.0 (2026-12-29)
+
+  This version brings the profiles sold in the USA, in inch sizes. Nothing changes in the projects you already have.
 
   - **Profiles in inch sizes: the library Metal US.** Square, rectangular and round tube, steel pipe, angles, S beams and C channels with the sizes sold in the USA (`2x2x1/8`, `2x2x11ga`, `1-1/2 STD`, `C4x5.4`), 667 in all. Choose it in Library of Create Profiles, with any units. See [Profiles of the USA](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#profiles-of-the-usa).
 

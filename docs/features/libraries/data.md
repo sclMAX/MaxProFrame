@@ -14,7 +14,7 @@ sources:
   - freecad/maxproframe/ff_tools.py
   - freecad/maxproframe/profile.py
   - freecad/maxproframe/resources/profiles/*.json
-verified: c87fbb4f
+verified: 3bef63fb
 status: current
 ---
 

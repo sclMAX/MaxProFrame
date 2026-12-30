@@ -10,7 +10,7 @@ sources:
   - ci/bump_weekly.py
   - .github/workflows/**
   - tools/build_release_branch.py
-verified: c87fbb4f
+verified: 3bef63fb
 status: current
 ---
 
@@ -930,7 +930,8 @@ without saving removes the new assets. Code:
 
 ### Stock library
 
-A read-only catalog bundled in `resources/profiles/`, shown as `[System]`. Code:
+A read-only catalog bundled in `resources/profiles/`, shown as `[System]`: Metal, Metal US (the sizes sold in the
+USA), Wood and Aluminium Extrusion. Code:
 `freecad/maxproframe/library_manager.py:get_default_stock_profiles_dir`. See [libraries](features/libraries/README.md).
 
 ## Output

@@ -12,7 +12,7 @@ sources:
   - .github/workflows/**
   - ci/targets.json
   - freecad/maxproframe/view_restore.py
-verified: c87fbb4f
+verified: 3bef63fb
 status: current
 ---
 
