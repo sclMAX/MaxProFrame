@@ -61,7 +61,7 @@ too. Stage 3: closed frames. One PR per stage.
 
 - T5 | S9, S10 | closed frames with bent tubes; branch `feat/closed-bent-frames` | worker | done
 
-- T6 | S11 | holes and cutouts on a bend; branch `feat/folded-bend-holes` | worker | pending
+- T6 | S11 | holes and cutouts on a bend; branch `feat/folded-bend-holes` | worker | done
 
 ## Log
 
@@ -103,3 +103,6 @@ too. Stage 3: closed frames. One PR per stage.
   its target cannot be edited (as on main).
 - L13 (2026-12-30). User, on who lays out the holes of a bend: "La otra sesión", for the single piece, reused here. It is in main
   with PR #326. Stage 3 merged with PR #327 (a393a301).
+- L14 (T6). On top of `feat/bend-k-factor`, which goes to main first: `laid_tools` of `unfolded_bent.py` serves both. 311 tests on
+  stable and 26.3. A cut on a bend that reaches a fold is refused. Limit: it is measured on the straight bar; the folded
+  drawing of a cut that ends within a few mm of a fold may be slightly off, the bar to cut is right.

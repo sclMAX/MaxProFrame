@@ -2939,8 +2939,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>{} не разворачивается в одно корректное тело: проверьте вырезы.</translation>
     </message>
     <message>
-        <source>{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.</source>
-        <translation>У {} есть вырез на изгибе: в гнутой заготовке отверстия и вырезы делаются только на её прямых участках.</translation>
+        <source>{} has a cut on a bend that reaches its fold: move it, or leave more straight between them.</source>
+        <translation>У {} есть вырез на изгибе, который доходит до гнутого угла: переместите его или оставьте между ними больше прямого участка.</translation>
     </message>
     <message>
         <source>{} needs at least {need:g} mm of straight between its fold and its bend: it has {length:g} mm.</source>

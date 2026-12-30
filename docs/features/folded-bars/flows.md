@@ -238,6 +238,9 @@ it makes anything, so a refusal leaves nothing. The command tells it in the stat
 3. Refused: a cut that takes something off apart along the piece (`_in_one_place`), one on a side that does not follow the
    bend (`_stretch_under`), cuts not made one on another, and a cut whose shape is not what its values say.
 
+The holes and cutouts that touch a bend of a bent piece of a Folded Bar are laid out the same way (`laid_tools`), from
+`folded_bent.unfold_bent`.
+
 The bar links the profile in `FoldedBar` and its newest piece in `BentPiece`; `NewPieceObserver` keeps the second one up to
 date. On recompute a refusal leaves the bar in error with the reason.
 
@@ -290,7 +293,8 @@ The factories need no GUI and open no transaction. How to call them is in
 | Path | "{} has no path to fold." / "{} follows a curved path: only straight profiles can be folded." (a path that is neither straight nor bent) | `_path_ends` | same |
 | Bent piece in error | "{} is in error." | `bent_axis.bent_path` | same |
 | Stepped open corner with a bent piece | "{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter." | `folded_bent._refuse_stepped` | same |
-| Cut on a bend | "{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only." | `BentSegment.removed` | same |
+| Cut on a bend | "{} is on a side of {} that does not follow its bend there: it has no place on its straight bar." / "{} cuts {} in places that are apart along it: they have no one place on its straight bar. Use a cut for each." / "{} is not up to date: recompute it, and check its sketch and values." | `unfolded_bent.laid_tools` | same |
+| Cut on a bend, up to a fold | "{} has a cut on a bend that reaches its fold: move it, or leave more straight between them." | `_check_runs` | same |
 | Straight next to a bend | "{} needs at least {need} mm of straight between its fold and its bend: it has {length} mm." | `_check_runs` | same |
 | Bends across the bar | "The bar goes through itself with the bends of {}." | `folded_bent._joined` | recompute error of the preview, bar in error |
 | Topology | "More than two of the selected profiles meet at one point." / "The selected profiles do not form one chain: {} meets none of the others." / "The selected profiles do not form one chain." | `_meeting_points`, `build_chain` | same |

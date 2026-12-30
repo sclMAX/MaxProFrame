@@ -609,9 +609,10 @@ A tube bent over an arc, or over lines and arcs, can be part of a bar, open or c
 2. Run **Create Profiles** on its edges: each run of tangent lines and arcs is one bent tube (see [Bent pieces](#bent-pieces)).
 3. Click **Folded Bar** and the tubes in order, as below. The bent tube folds at its straight ends, and its bends stay where you drew them.
 
-**Unfold Bar** gives one straight solid with the bends laid out: cut it, bend it at the factory, then fold it. For now the bar is refused, and the panel says which tube is the cause, when:
+**Unfold Bar** gives one straight solid with the bends laid out: cut it, bend it at the factory, then fold it. Holes and cutouts can be on the bends too: the folded bar has them where you drew them, and the straight one as in [The straight bar to cut](#the-straight-bar-to-cut), with the shape you drew and the center in its place. The bar is refused, and the panel says which tube or cut is the cause, when:
 
-- a hole or cutout is on a bend: "Profile001 has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.". On the straight runs they work;
+- a hole or cutout on a bend has no one place on the straight bar, for the same reasons and with the same messages as there;
+- a cut on a bend goes as far as the fold: "Profile001 has a cut on a bend that reaches its fold: move it, or leave more straight between them.";
 - the open corner of a closed frame has a **Stepped** joint: "Profile001 is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter.". The folded corners can be Stepped;
 - the straight is too short: "Profile001 needs at least 20 mm of straight between its fold and its bend: it has 15 mm.".
 

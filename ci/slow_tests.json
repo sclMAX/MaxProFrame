@@ -36,17 +36,20 @@
     "test_folded_bent.TestRefused.test_what_the_message_asks_for_is_enough": 11.9,
     "test_folded_bent_lists.TestBendsOfABar.test_every_list_shows_the_bends_in_chain_order": 11.7,
     "test_folded_bent_lists.TestFingers.test_fingers_next_to_a_bend": 11.4,
+    "test_folded_bent.TestFoldedBar.test_a_hole_made_later_and_one_on_the_bend": 10.7,
     "test_folded_bent.TestShapes.test_s_shape": 10.6,
     "test_folded_bent.TestFoldedBar.test_a_straight_member_becomes_bent": 9.8,
     "test_drill_hole_renamed_face.TestStraight.test_every_corner_can_be_picked_after_the_names_changed": 9.6,
     "test_bent_cut_list.TestCutPieces.test_the_place_of_a_small_hole_counts_however_long_the_bar": 9.2,
     "test_curved_profile.TestWeldedPieces.test_the_ends_match_in_every_sketch": 9.1,
     "test_folded_bar_panel.DarkThemeTest.test_a_mixed_field_shows_mixed_values_and_not_the_value_under_it": 9,
+    "test_folded_bent.TestCutsOnBends.test_with_a_k_factor": 9.0,
     "test_bent_cut_list_t4f_verify.TestSmallHoles.test_a_hole_on_a_corner_is_the_same_wherever_the_piece_is": 8.9,
     "test_bent_cutouts.TestFollows.test_a_bend_turned_the_other_way": 8.7,
     "test_interlock.InterlockObjectTest.test_changing_a_finger_setting_recomputes_the_bar": 8.7,
     "test_bent_cutouts.TestFollows.test_over_a_miter_that_changes": 8.6,
-    "test_folded_bent.TestRefused.test_a_cut_on_a_bend": 8.4,
+    "test_folded_bent.TestCutsOnBends.test_as_in_the_straight_bar_of_the_piece_alone": 8.6,
+    "test_folded_bent.TestClosedFrames.test_holes_on_the_bends_of_both_pieces": 8.5,
     "test_bent_cutouts.TestFollows.test_the_offsets_of_the_ends": 8.3,
     "test_rewritten_lists.TestKeptWithANewSheet.test_rows_or_columns_were_inserted_or_removed": 8.2,
     "test_folded_bent.TestClosedFrames.test_two_pieces_that_meet_at_both_corners": 8.2,
@@ -97,9 +100,6 @@
     "test_folded_bar_panel.RemoveTest.test_an_open_bar_loses_the_end_tube_of_its_first_or_last_corner": 4.9,
     "test_bent_cutouts.TestFollows.test_on_a_closed_path_that_grows": 4.7,
     "test_bent_straight_asks.TestTheSideIsAskedAgain.test_a_piece_trimmed_straight_and_bent_later": 4.7,
-    "test_folded_bar.SteppedCornerObjectTest.test_a_stepped_open_corner_steps_both_ends_of_the_bar": 4.7,
-    "test_folded_bar_panel.ExpressionTest.test_ok_keeps_an_expression_in_the_one_undo_step": 4.6,
-    "test_miter_finger_interlock.MiterFingersLifeTest.test_touching_a_tube_or_an_end_miter_recomputes_both_pieces_the_same": 4.6,
-    "test_bent_holes_panel.TestCircles.test_nine_on_each_straight_and_on_the_bend": 4.5
+    "test_folded_bar.SteppedCornerObjectTest.test_a_stepped_open_corner_steps_both_ends_of_the_bar": 4.7
   }
 }

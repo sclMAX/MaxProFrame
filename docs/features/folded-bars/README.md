@@ -44,7 +44,8 @@ Main use cases:
   click on another Folded Bar closes the panel and edits that bar with the listed tubes (`_extend`, `_extend_other`).
 - **Unfold.** Command `MaxProFrame_UnfoldBar` ("Unfold Bar"), active with exactly one Folded Bar or bent piece selected,
   makes its Unfolded Bar labelled `<bar>_Unfolded` (`UnfoldBarCommand`, `folded_bar.py:make_unfolded_bar`). A bent piece
-  in no Folded Bar is laid out by `unfolded_bent.py`, its cuts on a bend too ([flow](flows.md#unfold-a-bent-piece)).
+  in no Folded Bar is laid out by `unfolded_bent.py`, its cuts on a bend too ([flow](flows.md#unfold-a-bent-piece)), and
+  so are those of the bent pieces of a bar.
 - **Cut the tubes of a bar.** Drill Hole, Cutout, End Miter, Extend Cut, Notch and Interlock work on a tube of the
   bar through a click on it. The bar then folds the new piece (`folded_bar.segment_at`, `follow_new_pieces`).
 - **Do it from a script.** `make_folded_bar`, `make_unfolded_bar` and `make_folded_corner` work without the GUI. How to
@@ -52,11 +53,12 @@ Main use cases:
   [flows](flows.md#checks-of-the-make_-functions).
 
 A bar, open or closed, takes [bent pieces](../profiles/README.md#bent-pieces) too, anywhere in it, folded at their
-straight ends (`folded_bent.py`). The bends may be in the plane of the folds or in another one. Refused for now: a hole
-or cutout on a bend, a Stepped open corner in a closed frame with a bent piece, and too little straight between a fold
-and a bend. Two pieces that meet at both corners have the same pair of profiles at both: the order of the two says which
-corner opens (`build_chain`), and `cuts_at_folds` tells the corner a trim cuts by the vertexes it makes. A bar whose
-tube is bent later folds it too.
+straight ends (`folded_bent.py`). The bends may be in the plane of the folds or in another one. A hole or cutout that
+touches a bend is cut whole at the end: where the piece has it and, unfolded, with `unfolded_bent.laid_tools`. Refused: one
+with no one place on the straight bar or that reaches a fold, a Stepped open corner in a closed frame with a bent piece, and
+too little straight between a fold and a bend. Two pieces that meet at both corners have the same pair of profiles at both:
+the order of the two says which corner opens (`build_chain`), and `cuts_at_folds` tells the corner a trim cuts by the
+vertexes it makes. A bar whose tube is bent later folds it too.
 
 Both commands are in the "MaxProFrame Folded Miters" toolbar and the "Folded Miters" menu
 (`init_gui.py:toolbox_folded`). The design notes behind the code are in `odd/tasks/folded-miter.md`,
@@ -135,7 +137,7 @@ flowchart TB
 | build_chain | Validates the selection (family, size, material, meeting ends, foldable corners) and returns segments and corners; raises `ChainError` | `folded_chain.py:build_chain` |
 | unfold / check_settings | Checks every corner (radius, K-factor, step, fingers, key, tube lengths) and builds the straight solid; raises `UnfoldError` | `unfolded_geometry.py:unfold`, `check_settings` |
 | folded_bent | Bent pieces in a bar: `BentSegment` with its straight end runs, `check_bent`, `unfold_bent`, `fold_bent` | `folded_bent.py` |
-| unfold_piece / lay_out | The straight bar of a bent piece in no Folded Bar; `lay_out` places a cut of a bend on it, rigidly | `unfolded_bent.py` |
+| unfold_piece / laid_tools / lay_out | The straight bar of a bent piece in no Folded Bar; `laid_tools` gives the solids of a cut on the straight bar, there and in a Folded Bar, and `lay_out` places each one, rigidly | `unfolded_bent.py` |
 | fold_bar | Bends the unfolded solid back into the frame | `folded_geometry.py:fold_bar` |
 | segment_at / release_piece / follow_new_pieces | Let the cut tools act on the tube under a click and keep the bar linked to the right piece | `folded_bar.py` |
 | free_end_tubes / is_whole_bar | A whole bar picked in End Miter or Extend Cut stands for the tubes at its free ends | `folded_bar_ends.py` |

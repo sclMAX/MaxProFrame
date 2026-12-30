@@ -1,4 +1,5 @@
-"""The straight bar of a bent piece that is in no Folded Bar (odd/tasks/bend-k-factor.md, S5 and S6).
+"""The straight bar of a bent piece that is in no Folded Bar (odd/tasks/bend-k-factor.md, S5 and S6), and the cuts on
+the bends of those that are in one (``laid_tools``; folded-bent.md, S11).
 
 The piece with its bevels and trims, without holes, is laid out as the bent pieces of a folded bar are
 (``folded_bent.unfold_bent``). Then each hole and cutout is cut in the straight bar with the tool it cuts the piece
@@ -106,7 +107,7 @@ def _out_of_date(piece):
     )
 
 
-def _laid_tools(segment, legs, cut, start):
+def laid_tools(segment, legs, cut, start):
     """The solids of ``cut``, a hole or cutout of the piece of ``segment``, on the straight bar. ``legs``: the solids of
     its legs; ``start``: the frame of the profile at end A, on the bar. UnfoldError when it has no one place there."""
     path, back, laid = segment.path, container_placement(segment.profile), []
@@ -173,7 +174,7 @@ def unfold_piece(piece):
     if whole and cuts:
         start = flat.placements[0].multiply(container).multiply(path.stretches[0].frame)
         legs = [segment.plain(index) for index in range(len(segment.legs))]
-        solids = [solid for cut in cuts for solid in _laid_tools(segment, legs, cut, start)]
+        solids = [solid for cut in cuts for solid in laid_tools(segment, legs, cut, start)]
         bar = bar.cut(Part.Compound(solids)) if solids else bar
     bar = sound_solid(bar.Solids[0]) if whole and len(bar.Solids) == 1 else None
     if bar is None:
