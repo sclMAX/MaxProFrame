@@ -1,7 +1,6 @@
 # Bent pieces: Unfold Bar, K-factor and its calculator
-A bent piece gives its straight bar, and its cut length takes a correction each shop measures on its own bender. Branch
-feat/bend-k-factor.
-Status: planned. Starts when feat/folded-bent (folded bars with bent members) is in main: it changes the same measure.
+A bent piece gives its straight bar, and its cut length takes a correction each shop measures on its own bender. One
+branch and PR for each step; T0 in feat/unfold-bent-piece, from main 00474865 (PR #324, folded bars with bent members).
 
 ## Specs
 - S1 K-factor (L2): "podriamos usar un factor K para la curva (despues de todo es similar a un pliegue)" -> a bent profile
@@ -19,12 +18,16 @@ Status: planned. Starts when feat/folded-bent (folded bars with bent members) is
   asked: it cancels out. The value is good for that tube and that radius, and the tutorial says so.
 - S5 Unfold Bar (L8): "Unfolderbar deberia serbir tambien para las barras curvadas?" -> the command also takes a bent piece
   that is in no Folded Bar, and makes the straight bar to cut: its holes, cutouts and end cuts in their place, to export or
-  to draw. Accepted proposal (L8): a hole or cutout on a bend is refused with a message, as in a Folded Bar (PR #324); the
+  to draw. Accepted proposal (L8): the
   lists do not count the straight bar again; with a K-factor the bends, and what comes after them, go by it, and the
   tutorial says to set it before sending the bar to a laser.
+- S6 Holes and cutouts on a bend (L9): on the straight bar they have the shape they are drawn with, not one made up for the
+  bending: "Un agujero redondo se corta redondo, con el centro en su lugar." The center goes by its distance along the bend
+  on the axis of the length, and keeps its place across the section. The layout is a function on a leg or stretch, not tied
+  to the command: folded bars with bent members reuse it later (they refuse such a hole today, and go on doing so in T0).
 
 ## Tasks
-- T0 [S5] Unfold Bar of a bent piece, with the nominal lengths. First: it is of use by itself [ ]
+- T0 [S5, S6] Unfold Bar of a bent piece, with the nominal lengths. First: it is of use by itself [ ]
 - T1 [S1, S2, S3, S5] property, length, straight bar, lists, IDs, describe and scripting; ADR that amends 0009 ("no K-factor") [ ]
 - T2 [S1, S3] field in Create / Edit Profile, translations, tutorial with the test bend [ ]
 - T3 [S4] calculator in the panel [ ]
@@ -37,6 +40,8 @@ Status: planned. Starts when feat/folded-bent (folded bars with bent members) is
 - K empty: every length, ID and list as before.
 - Unfold Bar, the U of L1 with its three holes in the middle of the straights: 882.74 long with the holes at 100, 441.37 and
   782.74 mm; with K = 0.3634, 874.16 long and at 100, 437.08 and 774.16.
+- Unfold Bar, a round hole of 10 through the flat sides in the middle of the first bend of that U, on the axis: at 270.69 mm,
+  round, of 10.
 
 ## Open
 - Section that is not symmetric (angle, C): from which side the depth is measured, and what K gives the centroid.
@@ -65,3 +70,5 @@ Status: planned. Starts when feat/folded-bent (folded bars with bent members) is
 - L8 (user): "Unfolderbar deberia serbir tambien para las barras curvadas?", and "si" to the proposal in S5 and the order: PR
   #324, fix/mirrored-folded-bars, T0, T1 and T2, T3. Read in PR #324, not tried: unfold_bent lays the bends out along a
   chain; the command takes only a Folded Bar (UnfoldBarCommand.IsActive).
+- L9 (user, asked how the holes on a bend come out on the straight bar): "Con la forma dibujada, bien ubicados". The user also
+  wants them done here for the single piece, and reused by the folded bars afterwards (told by the session of folded bars).
