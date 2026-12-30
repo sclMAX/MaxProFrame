@@ -12,9 +12,11 @@ Status: planned. Starts when feat/folded-bent (folded bars with bent members) is
   never the drawn solid. One K for each piece. K may be under 0: a large radius with much stretch gives it. Pieces with
   another K are cut to another length: they share neither ID nor row. The place of the holes on the straight bar is left
   for later.
-- S4 Calculator (L4): "ademas podriamos tener una calculadora de K" -> in the panel, next to the field: from one test bend
-  of 90 degrees, the length cut and the two outside sizes give K. With R on the center line, H the depth, Ro = R + H/2 and
-  Ri = R - H/2: arc = cut - (A - Ro) - (B - Ro); K = (arc / (pi/2) - Ri) / H.
+- S4 Calculator (L4, L6): "ademas podriamos tener una calculadora de K", from what is easy to measure in the shop: "medir
+  con una cinta el exterior del caño sobre la cara curvada". In the panel, next to the field, from a test piece with square
+  ends: the length cut, the length of the outer face by tape from tip to tip, and the sum of the angles of its bends (90
+  degrees by default). The depth H comes from the profile. K = 1 - (outer - cut) / (angle in radians x H). The radius is not
+  asked: it cancels out. The value is good for that tube and that radius, and the tutorial says so.
 
 ## Tasks
 - T1 [S1, S2, S3] property, length, lists, IDs, describe and scripting; ADR that amends 0009 ("no K-factor") [ ]
@@ -24,7 +26,8 @@ Status: planned. Starts when feat/folded-bent (folded bars with bent members) is
 ## Checks to write first
 - Example of the forum (L1), tube 20 deep (read off the drawing, asked): straights 200, 200, 200, two bends of 90 degrees,
   outer radius 100: 882.74 mm without K, 874.16 mm with K = 0.3634.
-- Calculator: cut 537.08, outside 300 and 300, R 90, H 20 -> K = 0.3634; cut 541.37 -> K = 0.5.
+- Calculator, H 20: cut 537.08, outer 557.08, 90 degrees -> K = 0.3634; the U of L1, cut 874.16, outer 914.16, 180 degrees
+  -> the same; cut 541.37, outer 557.08, 90 degrees -> K = 0.5.
 - K empty: every length, ID and list as before.
 
 ## Open
@@ -43,3 +46,6 @@ Status: planned. Starts when feat/folded-bent (folded bars with bent members) is
   que opinas?"
 - L4 (user, to the proposal in S2 and S3): "SI, ademas podriamos tener una calculadora de K que opinas?"
 - L5 (measure): 1 mm of error in the test changes K by 0.032 with a tube of 20 and 0.016 with one of 40.
+- L6 (user): "Para calcular el k me parece mas facil (en el taller) medir con una cinta el exterior del caño sobre la cara
+  curvada, que opinas?" Replaces the first idea, two outside sizes with a square, which needed the radius and 90 degrees.
+  The 20 mm of L1 are this same difference, outer less cut. Several bends in the test piece share the error of the tape.
