@@ -622,7 +622,7 @@ In a closed frame of two tubes, join the open corner with **End Miter** or **Ext
 
 Every corner where two of the selected tubes meet folds, except one: a closed frame (the rectangle) has to stay open at one corner, where the bar starts and ends. So a rectangle of four tubes has three folded corners and one open corner. An open chain (an L, a U) folds at every corner and has its two free ends.
 
-The first tube you select is where the bar starts. In a closed frame the bar opens, at first, where the first and the last selected tubes meet; **Remove** on another corner opens the frame there instead (see below). A frame of only two tubes, at least one of them bent, has the same two at both corners: the one you select first says which corner opens, and **Remove** changes it. In an open chain, the first selected tube must be at one end of the chain.
+The first tube you select is where the bar starts. In a closed frame the bar opens, at first, where the first and the last selected tubes meet; **Remove** on another corner opens the frame there instead (see below). A frame of only two tubes, at least one of them bent, has the same two at both corners: click them near the corner to fold, and the other one stays open (**Remove** swaps them). Selected in the tree, without a click, the first one says which corner opens. In an open chain, the first selected tube must be at one end of the chain.
 
 ### Create the Folded Bar
 

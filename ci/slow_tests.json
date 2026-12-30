@@ -33,6 +33,7 @@
     "test_bent_cut_list.TestCutPieces.test_ids_tell_the_two_hands_of_a_cut_out_piece_apart": 13.2,
     "test_interlock_panel.InterlockSettingsTest.test_the_fields_update_the_interlock_and_recompute_the_bar": 12.7,
     "test_folded_bent.TestCuts.test_bevels_of_the_piece": 12.7,
+    "test_folded_bent.TestPanel.test_the_corner_nearest_the_clicks_folds": 12.5,
     "test_folded_bent.TestRefused.test_what_the_message_asks_for_is_enough": 11.9,
     "test_folded_bent_lists.TestBendsOfABar.test_every_list_shows_the_bends_in_chain_order": 11.7,
     "test_folded_bent_lists.TestFingers.test_fingers_next_to_a_bend": 11.4,
@@ -99,7 +100,6 @@
     "test_folded_geometry.SteppedOpenCornerFoldTest.test_second_step_makes_the_groove_at_the_outer_edge_smaller": 5.1,
     "test_interlock_panel.InterlockEditTest.test_a_double_click_edits_the_interlock_and_cancel_puts_its_values_back": 5.1,
     "test_miter_finger_interlock.FoldedBarBesideMiterFingersTest.test_a_bar_folds_its_fingers_and_leaves_a_miter_interlock_out": 5.1,
-    "test_folded_bent.TestFrameTrims.test_extend_cuts_after_folding": 5.1,
-    "test_tape_length.TestTapeLength.test_an_extended_round_piece_notched_over_a_thicker_one": 5
+    "test_folded_bent.TestFrameTrims.test_extend_cuts_after_folding": 5.1
   }
 }

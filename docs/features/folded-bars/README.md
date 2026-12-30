@@ -57,7 +57,8 @@ straight ends (`folded_bent.py`). The bends may be in the plane of the folds or 
 touches a bend is cut whole at the end: where the piece has it and, unfolded, with `unfolded_bent.laid_tools`. Refused: one
 with no one place on the straight bar or that reaches a fold, a Stepped open corner in a closed frame with a bent piece, and
 too little straight between a fold and a bend. Two pieces that meet at both corners have the same pair of profiles at both:
-the order of the two says which corner opens (`build_chain`), and `cuts_at_folds` tells the corner a trim cuts by the
+the order of the two says which corner opens (`build_chain`), the panel puts them in the order that folds the corner
+nearest the click (`_fold_clicked_corner`), and `cuts_at_folds` tells the corner a trim cuts by the
 vertexes it makes. An End Miter may cut at both (without `MiterEnd`): it is welcome, and the bar leaves out what it takes
 off at the fold (`Segment.cut_at_fold`). A bar whose tube is bent later folds it too.
 
