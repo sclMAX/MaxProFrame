@@ -97,3 +97,4 @@ branch and PR for each step; T0 in feat/unfold-bent-piece, from main 00474865 (P
   the angle "Most likely, yes (we typically bend at 90 degrees)"; "Holes (and other cutouts) are created using a laser
   cutting machine prior to the bending process."; and "one of the available settings could be a fully manual mode". They
   test after the holidays. Answered in post 22.
+- L13 (T1 to T3): tried by the user in FreeCAD with the U: "Medidas OK :)".
