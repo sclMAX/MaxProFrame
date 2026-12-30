@@ -97,4 +97,4 @@ Branch `fix/extend-cut-through-target`, own PR. Started 2026-12-27. Order: Specs
 - L15 (S10) The axis, from the far end to the face found, is compared on each cutout or drill hole under the target with the
   piece it was made on: less material on the way means it went in by the opening. RED 6 failures on 1.1.4; 345 tests of the
   affected modules pass on 1.1.4 and 26.3. The state and the
-  measures of the larger version are in feat/extend-cut-ignores-openings, L16 to L18 there.
+  measures of the larger version are in the closed PR #299 (its branch is deleted), L16 to L18 there.
