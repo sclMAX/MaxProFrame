@@ -30,6 +30,7 @@ from freecad.maxproframe import (
 )
 from freecad.maxproframe._utils import recompute_frame_objects
 from freecad.maxproframe.describe import describe
+from freecad.maxproframe.unfolded_geometry import CornerSettings, check_settings
 
 X, Y, Z = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)
 RADIUS = 300
@@ -161,9 +162,10 @@ class TestNothingIsMade(BentToolCase):
         self.assert_refused(lambda: create_extruded_cutout_tool.make_cutout_sketch(self.bent, curved), reason)
 
     def test_a_folded_bar_says_why_in_its_own_words(self):
-        reason = f"{self.bent.Label} follows a curved path: only straight profiles can be folded."
-        bar = self.bar(300, 0, 0, 0)
-        self.assert_refused(lambda: folded_chain.build_chain([self.bent, bar]), reason)
+        """An arc alone has no straight run to fold at (test_folded_bent.py)."""
+        reason = f"{self.bent.Label} needs at least 20 mm of straight between its fold and its bend: it has 0 mm."
+        chain = folded_chain.build_chain([self.bent, self.bar(300, 0, 0, 0)])
+        self.assert_refused(lambda: check_settings(chain, CornerSettings(outer_radius=6)), reason)
 
     def test_before_its_first_recompute_and_without_its_path(self):
         (new,) = profile_factory.make_profile([(self.sketch((self.curve,)), [])], **TUBE)

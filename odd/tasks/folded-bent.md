@@ -33,8 +33,8 @@ too. Stage 3: closed frames. One PR per stage.
 
 ## Tasks
 
-- T1 | S1-S6, S8 | chain, folded and unfolded solids, checks, Folded Bar object and panel | worker | pending
-- T2 | S7, S8 | BOM, cut list, Piece Table, IDs, docs, CHANGELOG, translations | worker | pending
+- T1 | S1-S6, S8 | chain, folded and unfolded solids, checks, Folded Bar object and panel | worker | done (commit with this line)
+- T2 | S7, S8 | BOM, cut list, Piece Table, IDs, docs, CHANGELOG, translations; Fingers next to a bend | worker | pending
 - T3 | S1-S8 | saved documents against main, independent verification, native review | verifier | pending
 
 ## Log
@@ -46,3 +46,10 @@ too. Stage 3: closed frames. One PR per stage.
   40x3 square and 60x40x3, Miter, Stepped and tangent hinge, folds in and out of the plane of the bend, 45 to 120
   degrees) give one sound solid folded and unfolded, its volume that of its parts, on stable, 26.3 and weekly. On a 40 tube
   at 90 degrees 20 mm of straight work and 19 give a wrong solid without an error.
+- L3 (T1). `folded_bent.py`; 24 tests, and the existing suites of folded bars and chains, green on stable and 26.3. OffsetA
+  and OffsetB of a bent piece work as on a straight tube: they move a free end only. A bevel of the profile counts at a
+  free end and not at a fold. S4 asks for what the corner takes off the tube, 20 mm on a 40 tube at 90 degrees. A bar that
+  goes through itself is found when it is folded, so the panel says it after the preview. `create_interlock_tool.py` reads
+  the direction of the whole segment at a corner: with a bent piece it must read that of its end run (T2).
+- L4. PR #321 (another session) also changes create_bom.py, the catalogs, CHANGELOG and docs: merge main once it is in; .qm
+  conflicts are solved by building them again from the .ts.

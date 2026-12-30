@@ -259,7 +259,7 @@ def _axes_meet(first, second):
 def corner_box(chain, row, radius):
     """The box around the corner ``row`` of ``chain`` folded with the outer ``radius`` (0 for the open corner): the
     whole bend, and past it a stretch of each tube as long as the tube is deep (S13). Global coordinates."""
-    first, second = chain.segments[row.before], chain.segments[row.after]
+    first, second = chain.segments[row.before].last, chain.segments[row.after].first
     size = max(first.width, first.height)
     turn = min(math.degrees(first.direction.getAngle(second.direction)), 170.0)
     half = (radius + size / 2) * math.tan(math.radians(turn) / 2) + size + OVERLAY_MARGIN

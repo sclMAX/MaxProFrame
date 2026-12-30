@@ -101,6 +101,10 @@ def fold_bar(chain, unfolded):
 
     Returns one solid; a boolean that yields more than one gives the shape as it is.
     """
+    if unfolded.folds:
+        from freecad.maxproframe.folded_bent import fold_bent
+
+        return fold_bent(chain, unfolded)
     first = chain.segments[0]
     thickness = first.thickness
     reach = first.width + first.height
