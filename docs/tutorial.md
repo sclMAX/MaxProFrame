@@ -220,7 +220,7 @@ Offsets are optional: with **Extend** (on by default) a profile that stops short
 
 ![alt text](images/52-select-touching-profiles.png)
 
-3. The panel tells how many joints will be created. Every corner formed by the selected profiles is mitered: two profiles meeting at both ends get both corners, and a whole frame can be selected at once. A point where three or more selected profiles meet is skipped and listed in the panel; it is not mitered. The 3D view marks each joint with a small dot and each skipped point with a red dot.
+3. The panel tells how many joints will be created. Every corner formed by the selected profiles is mitered, and a whole frame can be selected at once. Two profiles that meet at both ends, as two bent pieces or a U and the tube that closes it, are mitered only at the corner nearest your clicks (of the two clicks, the one nearest a corner decides). To change the corner, click the two profiles again near the other one. To miter both, use the command once per corner, each with its own Extend and Gap, or select the two profiles in the tree. A point where three or more selected profiles meet is skipped and listed in the panel; it is not mitered. The 3D view marks each joint with a small dot and each skipped point with a red dot.
 
    Profiles are met where their bodies really end: a profile shortened by [Extend / Cut](#via-extend--cut-command) (or another trim) is mitered at its new end, for example a side cut back to a crossbar and the crossbar form a corner. Selecting a profile together with a trim built on it lists it once, as the trim.
 
@@ -318,7 +318,7 @@ This example makes a U with two rounded corners and closes it with a straight tu
 
 5. Draw a 700 mm line between the two ends of the U in another sketch, and make a straight profile of the same size on it.
 
-6. Click on **Create Miter Ends**, click the bent piece and the straight one, and press **OK**. Both corners are mitered.
+6. Click on **Create Miter Ends**, select the bent piece and the straight one in the tree (Ctrl+click), and press **OK**. Both corners are mitered. With clicks in the 3D view, only the corner nearest them is.
 
 ![The U closed by a straight tube, with a miter at both corners](images/bent-piece-mitered.png)
 
@@ -609,7 +609,7 @@ A tube bent over an arc, or over lines and arcs, can be part of a bar, open or c
 2. Run **Create Profiles** on its edges: each run of tangent lines and arcs is one bent tube (see [Bent pieces](#bent-pieces)).
 3. Click **Folded Bar** and the tubes in order, as below. The bent tube folds at its straight ends, and its bends stay where you drew them.
 
-In a closed frame of two tubes, join the open corner with **End Miter** or **Extend / Cut**, before or after folding, on the bar or on its tubes. An End Miter cuts the two tubes at both corners: the bar takes it, with its gap, at the open corner and leaves it out at the fold, so it also serves when you open the frame at the other corner.
+In a closed frame of two tubes, join the open corner with **End Miter** or **Extend / Cut**, before or after folding, on the bar or on its tubes. For **End Miter**, click the two tubes near the open corner: only that corner is mitered. A miter that cuts both corners (made with the tubes selected in the tree, or saved before) serves too: the bar takes it at the open corner and leaves it out at the fold.
 
 **Unfold Bar** gives one straight solid with the bends laid out: cut it, bend it at the factory, then fold it. Holes and cutouts can be on the bends too: the folded bar has them where you drew them, and the straight one as in [The straight bar to cut](#the-straight-bar-to-cut), with the shape you drew and the center in its place. The bar is refused, and the panel says which tube or cut is the cause, when:
 
@@ -833,7 +833,7 @@ A Folded Bar hides its tubes and shows one solid, but the other tools work on it
 - The whole bar, selected in the tree (no point on it) before the command or while the panel is open, stands in **Create Miter Ends**, **Extend / Cut** and **Notch** for the tubes at its two free ends, the ones a miter or a cut is made on: both are added as profiles. A closed frame has no free end: nothing is added, and the panel says "FoldedBar is closed: click its tubes to add them.". The target of **Extend / Cut** and **Notch** is a face of one tube, so the whole bar is refused there with "Click a face of the folded bar.".
 - The tools that need a face or a point (**Cutout / Hole**, **Drill Hole**, the target face of **Extend / Cut**) need a click on a straight wall of the bar. A click on a bend adds nothing, and the panel says "Click a straight part of the folded bar.". The tools that take a whole tube (**Create Miter Ends**, the profiles to cut of **Extend / Cut** and **Notch**) take the tube nearest the click there.
 - **Profile Pattern** repeats the whole bar, never one of its tubes: its copies are Links to the bar, and the BOM counts each copy as one more folded bar, with the bar's ID. Use **Count and pitch**: **Between faces** moves the piece by the offsets of its profile, which a bar has not, and the panel says so.
-- A tube cannot be cut at a folded corner, where the bar bends and keeps both tubes: **Extend / Cut** and **Notch** refuse it and name both tubes, for example "Profile001 cannot be cut at its folded corner with Profile002.". Cut the free ends of the bar, or the open corner of a closed frame.
+- A tube cannot be cut at a folded corner, where the bar bends and keeps both tubes: **Create Miter Ends**, **Extend / Cut** and **Notch** refuse it and name both tubes, for example "Profile001 cannot be cut at its folded corner with Profile002.". Cut the free ends of the bar, or the open corner of a closed frame.
 - The bar updates itself: the miter, trim, cutout or hole shows folded into the bar at once, in the preview too, without a recompute, and the tube stays hidden. **Cancel**, or a preview dropped while the panel is open, leaves the bar as it was. The cut is carried to the Unfolded Bar too.
 - The bar keeps the tubes it is made from: deleting a miter, trim, cutout or hole made on one of its tubes, or undoing it, also after a recompute of the document, folds that tube again without the cut; the tube stays in the bar. Deleting a tube itself takes it out of the bar. Bars saved by older versions do it too once the document is opened, with the same shape.
 

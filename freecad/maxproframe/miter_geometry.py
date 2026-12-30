@@ -190,10 +190,11 @@ def path_end(edge, at_start):
     return edge.valueAt(param), (tangent if at_start else -tangent)
 
 
-def meeting_ends(edge, other):
-    """(member at start, other at start) for the closest pair of path ends."""
+def meeting_ends(edge, other, only=None):
+    """(member at start, other at start) for the closest pair of path ends; ``only``: that end of the member, at start or
+    not."""
     pairs = []
-    for at_start in (True, False):
+    for at_start in (True, False) if only is None else (only,):
         for other_at_start in (True, False):
             a, b = path_end(edge, at_start)[0], path_end(other, other_at_start)[0]
             pairs.append(((a - b).Length, at_start, other_at_start))

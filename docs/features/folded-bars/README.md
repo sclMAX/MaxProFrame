@@ -58,8 +58,8 @@ touches a bend is cut whole at the end: where the piece has it and, unfolded, wi
 with no one place on the straight bar or that reaches a fold, a Stepped open corner in a closed frame with a bent piece, and
 too little straight between a fold and a bend. Two pieces that meet at both corners have the same pair of profiles at both:
 the order of the two says which corner opens (`build_chain`), and `cuts_at_folds` tells the corner a trim cuts by the
-vertexes it makes. An End Miter cuts at both: it is welcome, and the bar leaves out what it takes off at the fold
-(`Segment.cut_at_fold`). A bar whose tube is bent later folds it too.
+vertexes it makes. An End Miter may cut at both (without `MiterEnd`): it is welcome, and the bar leaves out what it takes
+off at the fold (`Segment.cut_at_fold`). A bar whose tube is bent later folds it too.
 
 Both commands are in the "MaxProFrame Folded Miters" toolbar and the "Folded Miters" menu
 (`init_gui.py:toolbox_folded`). The design notes behind the code are in `odd/tasks/folded-miter.md`,
@@ -175,7 +175,8 @@ flowchart TB
   - [Cuts](../cuts/README.md) and [cutouts and holes](../cutouts-and-holes/README.md):
     `create_drill_hole_tool.py`, `create_extruded_cutout_tool.py`, `create_end_miter_tool.py` and
     `create_extend_cut_tool.py` call `segment_at` and `release_piece`. The Extend Cut panel, and the Notch panel made
-    from it, refuse a cut at a folded corner (`create_extend_cut_tool.py:fold_problem`).
+    from it, refuse a cut at a folded corner (`create_extend_cut_tool.py:fold_problem`), and so does the End Miter one
+    (`create_end_miter_tool.py:_fold_problem`).
   - [Joints](../joints/README.md): `create_interlock_tool.py` uses `segment_at`, `bar_chain` and `folding_bar`.
 
 Errors surface as panel messages (OK disabled) or as a bar in error after its recompute; the catalog is in
@@ -183,8 +184,8 @@ Errors surface as panel messages (OK disabled) or as a bar in error after its re
 
 ## Open questions
 
-- Should the bar refuse, on recompute, an End Miter made later at a folded corner, or any cut a script makes there?
-  Today only the Folded Bar, Extend Cut and Notch panels check it (see [states findings](states.md#findings)).
+- Should the bar refuse, on recompute, a cut a script makes at a folded corner?
+  Today only the Folded Bar, End Miter, Extend Cut and Notch panels check it (see [states findings](states.md#findings)).
   TBD (owner: sclMAX)
 - Should `make_folded_bar` refuse a tube that another bar already folds, as the panel does? See
   [flows](flows.md#checks-of-the-make_-functions). TBD (owner: sclMAX)

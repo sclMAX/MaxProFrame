@@ -23,7 +23,7 @@ wraps the piece it cuts and recomputes when that piece or its target changes. Th
 `TrimmedProfileType` picks the joint (`trimmed_profile.py:JOINTS`):
 
 - **End Miter** (`MaxProFrame_EndMiter`, shortcut `M, M`): click two or more profiles, and the tool miters every
-  corner they form. Each profile is cut, and optionally extended, up to the plane that bisects the corner
+  corner they form; of two profiles that meet at both ends, the corner nearest the clicks. Each profile is cut, and optionally extended, up to the plane that bisects the corner
   (`create_end_miter_tool.py:CreateEndMiterCommand`, `miter_geometry.py:miter_plane`).
 - **Extend / Cut** (`MaxProFrame_ExtendCut`, shortcut `M, E`): the profile end nearest a target (a planar face or a whole
   profile) is extended or cut so it ends on the target plane, with an optional gap

@@ -256,7 +256,7 @@ flat = make_profile([("Sketch", [])], "Flat Sections", dims={"width": 50, "heigh
 ### Cuts: End Miter, Notch, Extend / Cut
 
 ```python
-create_end_miter_tool.make_end_miter_profile(trimmed_body=None, trimming_boundary=None, extend=True, gap=0.0, *, doc=None)
+create_end_miter_tool.make_end_miter_profile(trimmed_body=None, trimming_boundary=None, extend=True, gap=0.0, *, end=None, doc=None)
 create_notch_tool.make_notch_profile(body, target, gap=0.0, *, doc=None)
 create_extend_cut_tool.make_extend_cut_profile(body, target, gap=0.0, *, doc=None)
 create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
@@ -266,7 +266,9 @@ create_extend_cut_tool.make_target_joint(body, target, joint, *, doc=None)
   later cuts, holes and the BOM take it.
 - `make_end_miter_profile` miters the body against every piece in `trimming_boundary`: each an object, or
   `(object, sub)` with `""` for the whole piece, a face name, a list of them or a path. At a frame corner, give it
-  the two neighbours. Its Name is `<body>_Mt`.
+  the two neighbours. Its Name is `<body>_Mt`. A piece that meets the body at both of its ends is mitered at both;
+  `end="Start"` or `end="End"` cuts only that end of the path of the body (for a bent piece, end A or end B). The
+  miter of the other piece has its own `end`.
 - `make_notch_profile` fits the body around the whole `target` profile, `gap` mm all around.
 - `make_extend_cut_profile` extends or cuts the body up to `target`: `(object, "Face3")` for a face, or
   `(object, ())` for the whole profile. `KeepEnd` (`"Start"`, `"End"`) then keeps that side of a target that crosses

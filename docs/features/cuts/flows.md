@@ -107,7 +107,13 @@ What the panel tells the user before any recompute (`EndMiterTaskPanel._plan`):
 
 A straight piece and a bent one, or two bent ones, may meet at two pairs of ends, as a bar that closes a U. The second
 pair makes a joint only when it is as close as the closest pair, or its ends are within half the diagonal of the smaller
-section (`miter_joints.py:_corners`). The partner is still one boundary (`_plan`).
+section (`miter_joints.py:_corners`). The partner is still one boundary (`_plan`). Of the two corners the panel miters the
+one nearest a click on either piece (`EndMiterTaskPanel._chosen`), and `MiterEnd` keeps the end each miter cuts, also once
+the pieces no longer meet there. Without a click (the tree) it miters both.
+
+A corner that a Folded Bar folds, told by its place (`_fold_problem`), is refused when one of its pieces was clicked: "{}
+cannot be cut at its folded corner with {}." Nothing is planned then, whatever else is listed, and OK is disabled. Without a
+click it is left out while there is another corner to miter. The factory does not check it.
 
 Geometry failures raised during `execute`, as `miter_geometry.py:MiterError`:
 

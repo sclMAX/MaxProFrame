@@ -63,10 +63,12 @@ def find_joints(members):
     return joints, skipped
 
 
-def meeting_pairs(member, other):
+def meeting_pairs(member, other, at_start=None):
     """[(member at start, other at start)] of the ends where ``member`` and ``other`` (as in find_joints) meet: their
-    closest ones, and, when one is bent, the second pair that makes a joint too."""
-    return [ends for ends, _ in _corners(member, other)] or [meeting_ends(member[0], other[0])]
+    closest ones, and, when one is bent, the second pair that makes a joint too. With ``at_start``, only the pair of that
+    end of ``member``, with the closest end of ``other`` when they make no joint there."""
+    found = [ends for ends, _ in _corners(member, other) if at_start in (None, ends[0])]
+    return found or [meeting_ends(member[0], other[0], at_start)]
 
 
 def _corners(member, other):
