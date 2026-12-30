@@ -29,7 +29,7 @@
     "sha256": "d5d739c84c0dc4c52aff0587be0bf5c9ca4a7506597462138ceaa6e94ff8678d",
     "timeout": 720,
     "blocking": false,
-    "shards": 5,
+    "shards": 6,
     "platform": "linux",
     "pull_request": true,
     "expected_freecad": ["27", "1", "0"],
