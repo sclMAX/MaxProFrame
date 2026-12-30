@@ -6,7 +6,6 @@ sources:
   - freecad/maxproframe/agent_tools.py
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/describe.py
-  - docs/scripting.md
   - odd/tasks/headless-factories.md
 verified: b6263bd7
 status: current
