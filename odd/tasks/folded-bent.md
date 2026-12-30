@@ -35,7 +35,16 @@ too. Stage 3: closed frames. One PR per stage.
   agujero redondo se corta redondo, con el centro en su lugar."). What that refuses for a single piece is refused here with
   the same messages. Replaces the refusal of S3. Bars without a cut on a bend stay as they are.
 
+- S12 (L15). In a closed frame of two pieces that meet at both corners, an End Miter of one against the other cuts both ends of
+  each. In its Folded Bar the miter goes at the open corner only, with its gap, and the fold stays as it is: "HAgo el plegado
+  (esquina superior izquierda), luego aplico un bisel con 1mm de gap en la esquina inferior derecha, se rompre el plegado". The
+  same with the miter made before folding, and with Extend / Cut at the open corner, from the bar and from its tubes. Never a
+  Valid bar with its fold cut.
+
 ## Design
+
+- One trim that cuts at both corners (an End Miter) is one the bar takes at the open corner and leaves out at the fold, where
+  the fold makes the joint; the panel does not ask to delete it. A trim at the fold only is refused as before.
 
 - A cut that touches a bend is cut whole at the end, with its own tool: in place in the folded bar and laid out in the
   unfolded one. The straight runs carry only the cuts that touch no bend, as now, so none is cut twice in two places.
@@ -62,6 +71,8 @@ too. Stage 3: closed frames. One PR per stage.
 - T5 | S9, S10 | closed frames with bent tubes; branch `feat/closed-bent-frames` | worker | done
 
 - T6 | S11 | holes and cutouts on a bend; branch `feat/folded-bend-holes` | worker | done
+
+- T7 | S12 | miter and Extend / Cut on closed frames of two pieces; branch `fix/frame-miter-open-corner` | worker | pending
 
 ## Log
 
@@ -106,3 +117,7 @@ too. Stage 3: closed frames. One PR per stage.
 - L14 (T6). On top of `feat/bend-k-factor`, which goes to main first: `laid_tools` of `unfolded_bent.py` serves both. 311 tests on
   stable and 26.3. A cut on a bend that reaches a fold is refused. Limit: it is measured on the straight bar; the folded
   drawing of a cut that ends within a few mm of a fold may be slightly off, the bar to cut is right.
+- L15 (2026-12-30). User, through the other session, on their frame: "HAgo el plegado (esquina superior izquierda), luego aplico un
+  bisel con 1mm de gap en la esquina inferior derecha, se rompre el plegado"; "para la release falta el marco cerrado con curva
+  plegado y bisel o extend/cut". Measured by that session: each miter takes 5395.9 mm3 at both ends; the bar and its Unfolded Bar
+  stay Valid, 2656.94 mm instead of 2618.36, without the key and the bend. The release waits for it.
