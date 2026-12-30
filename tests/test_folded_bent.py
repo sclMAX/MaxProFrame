@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 import FreeCAD as App
+import FreeCADGui as Gui
 import Part
 from miter_helpers import use_language
 from test_folded_bar_panel import FoldedPanelFixture, overlay_points
@@ -21,6 +22,7 @@ from freecad.maxproframe import profile_factory
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.create_extend_cut_tool import fold_problem, make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import make_extruded_cutout
+from freecad.maxproframe.create_folded_bar_tool import FoldedBarCommand
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.folded_bar import bar_chain, make_folded_bar, make_unfolded_bar
@@ -773,6 +775,54 @@ class TestPanel(FoldedPanelFixture, FrameTrims):
         self.assertEqual([], panel.problems())
         self.assertTrue(panel.accept(), panel.problems())
         self.assert_frame(bar, whole["high"], made, HIGH, length)
+
+    def test_the_corner_nearest_the_clicks_folds(self):
+        """In either order, clicked with the panel open or before it; in the tree, the first piece says it."""
+        left, right = self.two()
+        # On the top faces, 80 mm from each corner.
+        spots = {id(LOW): ((320, -300, 40), (400, -220, 40)), id(HIGH): ((-400, 220, 40), (-320, 300, 40))}
+
+        def click(at, *pieces):
+            for piece in pieces:
+                point = spots[id(at)][piece is right]
+                face = next(
+                    f"Face{index}"
+                    for index, face in enumerate(piece.Shape.Faces, 1)
+                    if face.distToShape(Part.Vertex(App.Vector(*point)))[0] < 1e-6
+                )
+                Gui.Selection.addSelection(self.doc.Name, piece.Name, face, *point)
+                self.events()
+
+        def folded(panel):
+            (corner,) = panel._chain.corners
+            return corner.point
+
+        for at in (LOW, HIGH):
+            for pieces in ((left, right), (right, left)):
+                for before in (False, True):
+                    with self.subTest(at=tuple(at), first=pieces[0].Label, before=before):
+                        Gui.Selection.clearSelection()
+                        if before:
+                            click(at, *pieces)
+                            FoldedBarCommand().Activated()
+                            self.events()
+                            panel = self.recorded[-1]
+                        else:
+                            panel = self.run_command()
+                            click(at, *pieces)
+                        self.assertEqual([], panel.problems())
+                        self.assertLess((folded(panel) - at).Length, 1e-3)
+                        # Remove still opens the frame there.
+                        self.pick(panel, 0)
+                        self.assertTrue(panel.remove_corners())
+                        self.assertGreater((folded(panel) - at).Length, 1)
+                        self.close_dialog()
+        found = []
+        for pieces in ((left, right), (right, left)):
+            Gui.Selection.clearSelection()
+            found.append(folded(self.run_command(*pieces)))
+            self.close_dialog()
+        self.assertGreater((found[0] - found[1]).Length, 1)
 
     def test_the_panel_opens_a_frame_of_two_pieces_at_either_corner(self):
         left, right = self.two()

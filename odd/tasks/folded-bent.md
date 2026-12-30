@@ -41,6 +41,9 @@ too. Stage 3: closed frames. One PR per stage.
   same with the miter made before folding, and with Extend / Cut at the open corner, from the bar and from its tubes. Never a
   Valid bar with its fold cut.
 
+- S13 (L17). In a closed frame of two pieces, the Folded Bar panel folds the corner nearest the click on either piece, clicked
+  with the panel open or before it. Without a click the order says it, as before.
+
 ## Design
 
 - One trim that cuts at both corners (an End Miter) is one the bar takes at the open corner and leaves out at the fold, where
@@ -73,6 +76,8 @@ too. Stage 3: closed frames. One PR per stage.
 - T6 | S11 | holes and cutouts on a bend; branch `feat/folded-bend-holes` | worker | done
 
 - T7 | S12 | miter and Extend / Cut on closed frames of two pieces; branch `fix/frame-miter-open-corner` | worker | done
+
+- T8 | S13 | branch `fix/fold-clicked-corner` | inline | done
 
 ## Log
 
@@ -126,3 +131,5 @@ too. Stage 3: closed frames. One PR per stage.
   same in all. So the length L15 gives was right and the fold was not. Also in a U closed by a straight tube. Not handled: a
   hole made after the miter inside what it takes at the fold. Frames of three or more tubes mitered at a fold after folding
   stay as on main (finding 1 of docs/features/folded-bars/states.md).
+- L17 (2026-12-30). User, trying the release: "si hago click en la esquina inferior derecha con FOlder se hace el pliegue en la
+  esquina superior izquierda".

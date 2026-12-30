@@ -41,6 +41,7 @@ from freecad.maxproframe.create_end_miter_tool import (
     _alive,
     _alive_document,
     _built_on,
+    _click_point,
     _ctrl_held,
     _failures,
     remove_overlay,
@@ -75,6 +76,8 @@ from freecad.maxproframe.folded_chain import (
     build_chain,
     cut_at_fold_message,
     cuts_at_folds,
+    meet_twice,
+    nearer_open,
     section_offset,
 )
 from freecad.maxproframe.folded_corner import SETTINGS_PROPERTIES, corner_key, corner_settings, make_folded_corner
@@ -375,7 +378,7 @@ class FoldedBarTaskPanel:
     auto_preview_param = AUTO_PREVIEW_PARAM
     auto_preview_default = True
 
-    def __init__(self, selection=(), edited=None):
+    def __init__(self, selection=(), edited=None, clicks=None):
         self.edited = edited
         self.obj = edited
         # (piece, Visibility) of what the preview hides: Cancel shows it again, undo or not.
@@ -388,6 +391,9 @@ class FoldedBarTaskPanel:
         if edited is None:
             for obj in selection:
                 self.add_member(obj)
+            # Profile name -> the global point its piece was clicked at, None without one (``_click_point``).
+            self._clicks = dict(clicks or {})
+            self._fold_clicked_corner()
         self.doc = edited.Document if edited is not None else (
             self.selection[0].Document if self.selection else App.ActiveDocument
         )  # fmt: skip
@@ -1274,6 +1280,22 @@ class FoldedBarTaskPanel:
         self._keep_visibility(obj)
         return True
 
+    def _fold_clicked_corner(self):
+        """Of two listed pieces that meet at both corners, fold the one nearest a click on either of them: which piece
+        is first says it (``build_chain``). Without a click they stay in the order they were picked."""
+        clicks = [click for click in map(self._clicks.get, map(_profile_name, self.selection)) if click is not None]
+        if len(self.selection) != 2 or not clicks:
+            return
+        try:
+            chain = build_chain(self.selection)
+        except ChainError:
+            return
+        if meet_twice(chain):
+            corners = chain.open_point, chain.corners[0].point
+            click = min(clicks, key=lambda click: min(click.distanceToPoint(corner) for corner in corners))
+            if nearer_open(chain, click):
+                self.selection.reverse()
+
     def _extend(self, source):
         """Put ``source`` at the end of the edited bar it meets (extend-folded-bar S2): first where it meets the first
         tube, last where it meets the last one; else say why not (S4). Whether it was taken."""
@@ -1418,6 +1440,8 @@ class FoldedBarTaskPanel:
             self.selection.remove(source)
             self._members_changed()
         elif self.add_member(source):
+            self._clicks[_profile_name(source)] = _click_point(point)
+            self._fold_clicked_corner()
             self._members_changed()
         elif self._notice:
             self._show_messages()
@@ -1776,7 +1800,9 @@ class FoldedBarCommand:
         return App.ActiveDocument is not None
 
     def Activated(self):
-        panel = FoldedBarTaskPanel([item.Object for item in Gui.Selection.getSelectionEx()])
+        selected = Gui.Selection.getSelectionEx()
+        clicks = {_profile_name(it.Object): _click_point(it.PickedPoints[-1]) for it in selected if it.PickedPoints}
+        panel = FoldedBarTaskPanel([it.Object for it in selected], clicks=clicks)
         show_panel(panel)
         Gui.Selection.addObserver(panel)
 
