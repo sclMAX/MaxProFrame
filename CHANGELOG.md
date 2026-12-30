@@ -1,5 +1,9 @@
 ## Changelog
 
+* Unreleased
+
+  - **AI agents know that Extend / Cut goes up to a bent piece.** The description of the tools still said that it refused one, so an agent could rule out a cut that works since 1.19.0. It now says to give a flat face of one of its straight runs.
+
 * v1.21.0 (2026-12-29)
 
   This version brings the profiles sold in the USA, in inch sizes. Nothing changes in the projects you already have.
