@@ -1,3 +1,15 @@
+---
+title: Test MaxProFrame in FreeCAD 1.1.4, 26.3 and weekly
+owner: sclMAX
+sources:
+  - tools/freecad-test.py
+  - ci/run_tests.py
+  - ci/affected_tests.py
+  - ci/targets.json
+verified: 95c3a0d0
+status: current
+---
+
 # Test MaxProFrame in FreeCAD 1.1.4, 26.3 and weekly
 
 Run the downloaded AppImages against this checkout, with separate preferences, data, cache, temporary files and logs. Gear Lever and the normal FreeCAD profile are not changed.

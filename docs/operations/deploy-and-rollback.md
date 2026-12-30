@@ -12,7 +12,7 @@ sources:
   - .github/workflows/**
   - ci/targets.json
   - freecad/maxproframe/view_restore.py
-verified: 3bef63fb
+verified: 95c3a0d0
 status: current
 ---
 
@@ -25,10 +25,10 @@ is in [deployment](../architecture/deployment.md); the exact commands of the rel
 
 ## Deploy
 
-The steps below are the ones the last releases followed: PR #314, the 1.20.0 release (commit `5cb3c2bd`), changed
+The steps below are the ones the last releases followed: PR #317, the 1.21.0 release (commit `3bef63fb`), changed
 `CHANGELOG.md`, `freecad/maxproframe/version.py`, `package.xml`, `pyproject.toml` and `tests/test_version_property.py`,
-and four texts for the user (`README.md`, `docs/commands.md` and the help of the library manager). `origin/release` holds
-`7b615a5e release: MaxProFrame 1.20.0 from c87fbb4`; the tag `v1.20.0` is on that source commit, the merge `c87fbb4f`.
+and one text for the user (`README.md`). `origin/release` holds `0d59b055 release: MaxProFrame 1.21.0 from c9b27b3`;
+the tag `v1.21.0` is on that source commit, the merge `c9b27b35`.
 1.17.5 took another path: see [Hotfix](#hotfix).
 
 1. **Bump the version** in one PR to `main`, all to the same value:

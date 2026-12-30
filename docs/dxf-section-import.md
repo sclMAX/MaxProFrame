@@ -1,3 +1,16 @@
+---
+title: Import a DXF section
+owner: sclMAX
+sources:
+  - freecad/maxproframe/dxf_section_import.py
+  - freecad/maxproframe/dxf_section_dialog.py
+  - freecad/maxproframe/library_manager_dialog.py
+  - freecad/maxproframe/custom_section_geometry.py
+  - freecad/maxproframe/file_limits.py
+verified: 95c3a0d0
+status: current
+---
+
 # Import a strict DXF section as a fixed sketch
 
 Import one closed DXF section, review its fixed native sketch, and explicitly add
@@ -27,8 +40,8 @@ leaves catalog, families, dirty state and assets unchanged. Invalid or duplicate
 codes keep the review open for correction. The source DXF is never modified.
 Closing the manager, switching libraries, or closing the preview document cancels
 its owned review document. Repeated import reuses the active review; finish an
-existing section edit before importing. Closing before **Save Changes** discards
-new staged assets. The library's material cannot be overridden per profile.
+existing section edit before importing. Closing with unsaved changes asks to Save,
+Discard or Cancel; Discard removes new staged assets. The library's material cannot be overridden per profile.
 
 ## Public API
 
@@ -72,6 +85,7 @@ versions after this correction.
 
 ## Input boundary
 
+- A regular file of at most 64 MiB; anything else is refused before parsing.
 - ASCII DXF structure only; binary DXF has an explicit unsupported error.
 - Closed LWPOLYLINE and classic 2D POLYLINE contours, including bulge arcs.
 - Exactly one connected material region, optionally with holes; no touching,
@@ -84,8 +98,9 @@ versions after this correction.
 
 The importer reuses `build_custom_section_face` for material topology validation.
 Native import runs in an owned temporary document, excluding the
-`_UnreferencedBlocks` subtree and shape-child duplicates. The proven single-argument
-`Import.readDXF(path)` targets that active temporary document. Its default ignored
+`_UnreferencedBlocks` subtree and shape-child duplicates. The checked bytes are written to a private temporary copy,
+which the proven single-argument `Import.readDXF(copy)` reads into that active
+temporary document; the copy is then removed. Its default ignored
 errors allow unsupported unused definitions; source preflight rejects unsupported
 actual entities, while native contour and segment counts reject omissions.
 
@@ -104,6 +119,9 @@ and restores the caller's active document. Tests cover exact preferences on succ
 and native exception, including originally absent routing keys.
 
 ## Core verification
+
+The results and test counts here, and those under Public API, were observed in October
+2026 while the importer was built. They are a record, not the current suite.
 
 The console runner copies prepared `.freecad-test/<version>/config/{user,system}.cfg`
 into excluded `.freecad-test/dxf-import/` profiles, using the environment layout from

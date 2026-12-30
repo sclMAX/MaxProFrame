@@ -1,6 +1,18 @@
+---
+title: Portable folder libraries
+owner: sclMAX
+sources:
+  - freecad/maxproframe/library_manager.py
+  - freecad/maxproframe/library_manager_dialog.py
+  - freecad/maxproframe/section_library.py
+  - freecad/maxproframe/section_capture.py
+verified: 18524b9c
+status: current
+---
+
 # Portable Folder Libraries
 
-Portable folder libraries allow users to store FrameForge profile catalogs and section sketches in self-contained, user-selected directories. This enables sharing libraries across workstations or synchronizing them via shared storage (e.g. Google Drive, Nextcloud, network shares) without broken file paths or machine-specific registry pollution.
+Portable folder libraries allow users to store MaxProFrame profile catalogs and section sketches in self-contained, user-selected directories. This enables sharing libraries across workstations or synchronizing them via shared storage (e.g. Google Drive, Nextcloud, network shares) without broken file paths or machine-specific registry pollution.
 
 ## Quick path
 
@@ -28,7 +40,7 @@ Portable folder libraries allow users to store FrameForge profile catalogs and s
    - Remove buttons require an actual editable selection. A selected profile hidden by search cannot be removed until visible and selected again. Removing a size (−) asks for confirmation showing its code, with No selected by default. No leaves the list and staged deletions unchanged; Yes removes the size, with asset cleanup still deferred until Save.
 
 4. **Custom Profile Section Management (Cards View, Capture, Edit, Deferred Deletion)**:
-   - When the `Custom Profile` family is selected in the Profile Library Manager, FrameForge presents a visual cards view instead of the table, displaying 2D silhouette vector thumbnails derived from stored section sketches via native face geometry. Standard families retain their standard parameter table (S1, S4).
+   - When the `Custom Profile` family is selected in the Profile Library Manager, MaxProFrame presents a visual cards view instead of the table, displaying 2D silhouette vector thumbnails derived from stored section sketches via native face geometry. Standard families retain their standard parameter table (S1, S4).
    - Cards display NO dimensions or field labels. The code is a larger bold title; an optional, secondary description occupies up to two lines; a compact weight badge with its unit (`kg/m`, or `lb/ft` in imperial units) sits at the preview's bottom right. A permanently visible pencil icon at the top left opens **Edit Properties** (tooltip and accessible name). Its target is at least 28 × 28 pixels and is disabled for stock libraries. The preview reserves space so neither overlay covers the profile. The former footer button and weight row are removed; clicking the badge or card selects the profile, while the pencil opens the modal. Empty descriptions are hidden, with consistent card heights keeping the grid aligned. Long codes and descriptions are elided; hover for their full values. Labels, the weight display, the pencil button, and the drawing area inherit the active FreeCAD/Qt style, including custom QSS themes. The drawing and pencil use the receiving control's foreground; no fixed blue or gray is imposed. Selection adds an outline without recoloring the text. Hover, focus, and disabled button appearance come from the theme. Theme-private variable names are not parsed; contrast depends on the theme's own colors. Properties remain read-only on the card.
    - In editable user/folder libraries, click the **Edit Properties** pencil on a card to edit its code, optional description, and weight in a modal. **Accept** validates and stages all three values together; **Cancel** (or closing the modal) changes nothing. Use **Save Changes** in the library manager to publish staged changes. Stock libraries disable **Edit Properties**. Choose **Edit Section** inside that modal to edit geometry; the manager no longer exposes separate Edit Section or Apply Section Edit toolbar buttons. Descriptions are saved as optional `Description` metadata per profile. Manually entered weights must be positive finite numbers, and profile codes must remain unique within the family; invalid weights or duplicate codes are rejected before publishing catalog changes, preventing disk corruption or metadata loss (S2). Non-column metadata (tags, custom IDs, asset references) is preserved intact across saves.
    - In the **MaxProFrame** library manager, add or select a **Custom Profile** family in a folder library, then click **Capture Section** to capture an explicitly selected FreeCAD sketch into an autonomous `.FCStd` asset under `sections/`. `library.json` stores it as `sections/<file>` on every operating system. Libraries saved by MaxProFrame 1.0.0 on Windows, which stored `sections\<file>`, are read as `sections/<file>`, so they open, export to ZIP and duplicate on Linux and macOS. Reading, exporting or duplicating them does not change their `library.json`; **Save Changes** writes their `asset_path` values with `/`, and duplicates are written with `/`. No other stored value changes. Capture and DXF import actions appear only in custom geometry families (including renamed ones); their icon-only buttons retain tooltips. Geometry editing is reached from the card pencil. Existing read-only and selection restrictions still determine whether each action is enabled.
@@ -42,7 +54,7 @@ Portable folder libraries allow users to store FrameForge profile catalogs and s
 5. **Instantiate Custom Profiles in Create Profiles Tool**:
    - In the standard **Create Profile** tool (`CreateProfileTaskPanel`), folder libraries appear in the material selector. Selecting `Custom Profile` family exposes the captured geometry sizes.
    - Metadata (`asset_path`, `object_name`, `asset_id`, `Area`) is safely filtered; bounding dimensions (Height, Width) and weight are displayed read-only to prevent drift; inapplicable dimensional and fillet controls are disabled.
-   - When generating profiles along selected path edges, FrameForge imports only the selected custom profile sketch into the active project document as an autonomous native SketchObject (S11). Switching sizes or families during preview automatically prunes unreferenced session-imported sketches, preventing intermediate catalog sketch accumulation in the project document.
+   - When generating profiles along selected path edges, MaxProFrame imports only the selected custom profile sketch into the active project document as an autonomous native SketchObject (S11). Switching sizes or families during preview automatically prunes unreferenced session-imported sketches, preventing intermediate catalog sketch accumulation in the project document.
    - The visible `Label` of the newly imported auxiliary sketch displays the exact selected library profile code (e.g. `CP-901`) (S12), while internal FreeCAD object identifiers (`Name`) are sanitized as standard.
    - Newly imported auxiliary section sketches start hidden by default in both the project tree (`ShowInTree=False`) and the 3D viewport (`Visibility=False`) (S13), keeping the workspace and tree clean while remaining valid, linked, and extrusion-ready. Pre-existing user sketches preserve their visibility and labels.
    - Imports preserve the caller's project transaction: cancelling removes preview profiles and imported sketches without committing pending user edits. Importer-opened read-only asset documents use no undo history and are closed after capture; already-open user documents retain their undo settings and ownership. The active document and selection are restored after import.
@@ -94,7 +106,7 @@ Portable folder libraries allow users to store FrameForge profile catalogs and s
 | Topic | Specification & Decision |
 |-------|--------------------------|
 | **Catalog Root** | Self-contained user-selected directory containing `<root>/library.json`. Future section sketches live in relative paths under the root. |
-| **Manifest Format** | Standard FrameForge catalog JSON format with `_metadata` (`name`, `material`, `density`, `is_folder: true`). Never contains machine-specific workstation paths. |
+| **Manifest Format** | Standard MaxProFrame catalog JSON format with `_metadata` (`name`, `material`, `density`, `is_folder: true`). Never contains machine-specific workstation paths. |
 | **Local Registry** | Stored in dedicated subdirectory `.registry/folders.json` inside the user profile data directory (`MAXPROFRAME_USER_PROFILES_DIR`). Never scanned by legacy flat `*.json` search. |
 | **Registration Idempotence** | Canonical path normalization ensures registering the same directory multiple times or via relative aliases produces a single registry entry. |
 | **Missing / Unmounted Paths** | Missing or disconnected storage directories are omitted gracefully from `list_libraries()` without crashing or silently dropping from the disk registry. |

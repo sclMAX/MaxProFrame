@@ -22,7 +22,7 @@ sources:
   - odd/tasks/folder-libraries-zip.md
   - odd/tasks/addons-220-review.md
   - odd/tasks/library-security.md
-verified: c87fbb4f
+verified: 95c3a0d0
 status: current
 ---
 

@@ -1,3 +1,14 @@
+---
+title: Continuous integration policy and runner guide
+owner: sclMAX
+sources:
+  - ci/**
+  - .github/workflows/**
+  - pyproject.toml
+verified: 95c3a0d0
+status: current
+---
+
 # Continuous Integration Policy and Runner Guide
 
 This document describes MaxProFrame's continuous integration (CI) architecture, reproducibility policies, change-planning logic, and local reproduction procedures.

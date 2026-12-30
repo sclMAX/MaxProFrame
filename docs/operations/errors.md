@@ -48,7 +48,7 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/best_fit.py
   - freecad/maxproframe/create_*_tool.py
-verified: c87fbb4f
+verified: 95c3a0d0
 status: current
 ---
 

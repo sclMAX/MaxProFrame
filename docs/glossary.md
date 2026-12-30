@@ -10,7 +10,7 @@ sources:
   - ci/bump_weekly.py
   - .github/workflows/**
   - tools/build_release_branch.py
-verified: 3bef63fb
+verified: 95c3a0d0
 status: current
 ---
 

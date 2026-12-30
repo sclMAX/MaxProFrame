@@ -1,3 +1,21 @@
+---
+title: Custom profiles
+owner: sclMAX
+sources:
+  - freecad/maxproframe/custom_section_geometry.py
+  - freecad/maxproframe/profile.py
+  - freecad/maxproframe/create_profiles_tool.py
+  - freecad/maxproframe/edit_profile_tool.py
+  - freecad/maxproframe/section_library.py
+  - freecad/maxproframe/section_capture.py
+  - freecad/maxproframe/library_manager_dialog.py
+  - freecad/maxproframe/sketch_section_dialog.py
+  - freecad/maxproframe/dxf_section_dialog.py
+  - freecad/maxproframe/profile_factory.py
+verified: 95c3a0d0
+status: current
+---
+
 # Custom Profiles
 
 Custom profiles extrude any valid single-connected 2D sketch or face along a path, including hollow tubes and multi-hole sections. They are created with the standard Create Profile tool from the `Custom Profile` family of a folder library.
@@ -5,14 +23,14 @@ Custom profiles extrude any valid single-connected 2D sketch or face along a pat
 ## Quick path
 
 1. **Draw section:** Create a Sketch with a closed outer boundary and any number of closed interior holes.
-2. **Add to a library:** In the Profile Library Manager, select a `Custom Profile` family of a folder library, then click **Capture Section** with the sketch selected (or use **Import DXF**) and save the library. See [Folder Libraries](folder-libraries.md).
+2. **Add to a library:** In the Profile Library Manager, select a `Custom Profile` family of a folder library, then click **Capture Section** (a selected sketch is preselected) or **Import DXF**, enter a code, click **Add as Custom**, and then **Save Changes**. See [Folder Libraries](folder-libraries.md).
 3. **Generate:** Open Create Profile, choose that library, the `Custom Profile` family and the section size, select the path edge(s) or set a length, then accept. The resulting profile extrudes the section along the path.
 4. **Edit the profile:** Double-click the generated profile in the tree to open the profile editor, including for custom sections selected from a folder library. Accept commits profile changes; Cancel restores the previous state. Editing length keeps the section source and its holes intact.
-5. **Parametric updates:** Editing the source sketch (e.g. resizing holes or contours) automatically updates the profile on recompute.
+5. **Parametric updates:** Editing the project's own copy of the section sketch (e.g. resizing holes or contours) updates the profile on recompute. The copy is the object in `obj.CustomProfile`, not shown in the tree. Editing the original sketch or the library does not change the profile.
 
 ## Supported and Rejected Topologies
 
-FrameForge uses native `Part.makeFace` with `Part::FaceMakerBullseye` to validate and construct a single connected material region.
+MaxProFrame uses native `Part.makeFace` with `Part::FaceMakerBullseye` to validate and construct a single connected material region.
 
 | Topology | Status | Behavior / Diagnostic |
 |---|---|---|
@@ -33,8 +51,8 @@ FrameForge uses native `Part.makeFace` with `Part::FaceMakerBullseye` to validat
 
 ## Parametric Recomputation and State Preservation
 
-- **Source Reference:** The profile retains a reference to the source object (`obj.CustomProfile`). It does not duplicate documents, copy geometry permanently, or disconnect from the sketch.
+- **Source Reference:** A library section is copied into the project as a hidden, independent sketch, and the profile links to it (`obj.CustomProfile`). Profiles of the same section share that copy. Later changes to the library do not update it.
 - **Parametric Edits:** Changing sketch dimensions or modifying hole positions updates the profile volume and geometry on `doc.recompute()`.
 - **Fault Tolerance:** If a sketch is modified into an invalid topology (e.g. an open contour or disconnected islands), profile execution halts with a deterministic diagnostic in `obj.getStatusString()`, leaving the previous valid shape, placement, and properties intact. Fixing the sketch restores the profile to `Valid` status.
 - **Direct Acceptance Confirmation:** In the Create Profile dialog, clicking **OK** confirms the custom profile without requiring a prior click on **Apply**. First-time custom section imports run after the native confirmation callback returns, avoiding the RC crash during dialog closure. Creation errors are reported and the profile transaction is rolled back.
-- **Scope:** Extrusion follows the standard FrameForge path normal mapping without arbitrary section-plane reorientation.
+- **Scope:** Extrusion follows the standard MaxProFrame path normal mapping without arbitrary section-plane reorientation.

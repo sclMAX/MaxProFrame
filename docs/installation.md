@@ -1,3 +1,12 @@
+---
+title: Installing MaxProFrame
+owner: sclMAX
+sources:
+  - package.xml
+verified: 95c3a0d0
+status: current
+---
+
 # Installing MaxProFrame
 
 MaxProFrame needs **FreeCAD 1.1.4 or newer**. To see yours, open **Help → About FreeCAD**.
