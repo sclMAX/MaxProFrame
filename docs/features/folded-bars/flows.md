@@ -77,7 +77,9 @@ sequenceDiagram
 
 - **Ordering.** The first piece is where the bar starts. On an open chain it must have a free end ("Select first a
   profile at one end of the chain: {} is in its middle."). A closed frame opens at the corner chosen in the panel,
-  else where the first and last pieces meet, else at the start of the first path (`build_chain`).
+  else where the first and last pieces meet, else at the start of the first path (`build_chain`). Two pieces that meet
+  at both corners open at the first end of the path of the one of the lower Name when it is first in the bar, and at
+  the other corner when the other one is: Remove swaps them.
 - **New corners** start with the values last set in the panel, else `FIRST_VALUES`. OK stores them for the next
   session (`last_values`, `remember_values`; keys in [config](../../operations/config.md)).
 - **Auto preview.** With "Update automatically" unchecked, the preview only runs on OK, which forces it
@@ -271,7 +273,7 @@ The factories need no GUI and open no transaction. How to call them is in
 | Size or material | "{} is not the same tube as {}: {} instead of {}." | `_check_tubes` | same |
 | Path | "{} has no path to fold." / "{} follows a curved path: only straight profiles can be folded." (a path that is neither straight nor bent) | `_path_ends` | same |
 | Bent piece in error | "{} is in error." | `bent_axis.bent_path` | same |
-| Bent piece in a closed frame | "{} is bent: a closed frame folds with straight tubes only." | `build_chain` | same |
+| Stepped open corner with a bent piece | "{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter." | `folded_bent._refuse_stepped` | same |
 | Cut on a bend | "{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only." | `BentSegment.removed` | same |
 | Straight next to a bend | "{} needs at least {need} mm of straight between its fold and its bend: it has {length} mm." | `_check_runs` | same |
 | Bends across the bar | "The bar goes through itself with the bends of {}." | `folded_bent._joined` | recompute error of the preview, bar in error |

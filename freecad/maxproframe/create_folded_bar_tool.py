@@ -698,19 +698,18 @@ class FoldedBarTaskPanel:
 
     # Corner values.
 
-    def _corner_object(self, key):
-        """The corner object of the bar shown for the corner ``key``, or None."""
+    def _corner_object(self, key, is_open=False):
+        """The corner object of the bar shown for the corner ``key``, or None. Two pieces that meet at both corners have
+        two of one key: the one that ``is_open`` or not."""
         bar = self.obj
         if bar is None or not _alive(bar):
             return None
-        for obj in bar.Corners:
-            if obj is not None and _alive(obj) and corner_key(obj) == key:
-                return obj
-        return None
+        found = [obj for obj in bar.Corners if obj is not None and _alive(obj) and corner_key(obj) == key]
+        return next((obj for obj in found if obj.Open == is_open), found[0] if found else None)
 
-    def _driven(self, key, fields):
+    def _driven(self, key, fields, is_open=False):
         """{CornerSettings field: value} of ``fields`` an expression drives on the object of the corner ``key``."""
-        obj = self._corner_object(key)
+        obj = self._corner_object(key, is_open)
         if obj is None:
             return {}
         return {
@@ -736,7 +735,7 @@ class FoldedBarTaskPanel:
         own = self._open_values.get(key)
         if own is not None:
             values = replace(values, **{field: getattr(own, field) for field in OPEN_FIELDS})
-        driven = self._driven(key, OPEN_FIELDS)
+        driven = self._driven(key, OPEN_FIELDS, is_open=True)
         if driven:
             values = replace(values, **driven)
             self._open_values[key] = values
@@ -815,7 +814,7 @@ class FoldedBarTaskPanel:
         """Bind the number fields to the one corner selected, once its object exists; else no expression editor. The
         open corner binds its OPEN_FIELDS only."""
         row = rows[0] if len(rows) == 1 else None
-        obj = self._corner_object(row.key) if row is not None else None
+        obj = self._corner_object(row.key, row.open) if row is not None else None
         bound = (obj.Name, obj.ID, row.open) if obj is not None else None
         if bound == self._bound:
             return
@@ -835,7 +834,7 @@ class FoldedBarTaskPanel:
         prop = PROPERTY_OF[field]
         driven = 0
         for row in rows:
-            obj = self._corner_object(row.key)
+            obj = self._corner_object(row.key, row.open)
             if obj is not None and expression_of(obj, prop) is not None:
                 # The expression drives it: the field only shows its value.
                 driven += 1
@@ -910,7 +909,8 @@ class FoldedBarTaskPanel:
             self.selection = [obj for index, obj in enumerate(order) if index not in what]
         else:
             before, after = order[what.before], order[what.after]
-            first = _profile_name(self.selection[0])
+            # Two tubes that meet at both corners swap places: the first one says which corner opens (build_chain).
+            first = _profile_name(self.selection[0]) if len(order) > 2 else None
             if first == _profile_name(before):
                 self._open_pair = [before, after]
             elif first == _profile_name(after):

@@ -2907,8 +2907,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>{} идет по криволинейной траектории: гнуть можно только прямые профили.</translation>
     </message>
     <message>
-        <source>{} is bent: a closed frame folds with straight tubes only.</source>
-        <translation>{} — гнутая деталь: замкнутую раму можно гнуть только из прямых труб.</translation>
+        <source>{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter.</source>
+        <translation>{} — гнутая деталь: открытый угол её рамы не может быть «Ступенчатое соединение», выберите в поле «Соединение» значение «Соединение под углом».</translation>
     </message>
     <message>
         <source>{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.</source>

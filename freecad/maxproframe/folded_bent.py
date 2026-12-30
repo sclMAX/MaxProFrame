@@ -3,7 +3,8 @@
 The straight end runs of a bent piece fold as straight tubes do: a chain with bent pieces is split at their bends into
 straight sub-chains, which hold every corner and go through ``unfold`` and ``fold_bar``, and the legs of the bent
 pieces between them. Folded, those legs stay where they are; unfolded, a straight one moves rigidly onto the axis of
-the bar and a bend is its section along its length on the neutral axis. See odd/tasks/folded-bent.md.
+the bar and a bend is its section along its length on the neutral axis. A closed frame is the same: its ends at the
+open corner are free ends, never with a Stepped joint. See odd/tasks/folded-bent.md.
 """
 
 from dataclasses import dataclass, replace
@@ -18,6 +19,7 @@ from freecad.maxproframe.folded_geometry import fold_bar
 from freecad.maxproframe.profile_chain import parallel
 from freecad.maxproframe.profile_pattern import container_placement, global_shape, newest_piece, placed
 from freecad.maxproframe.unfolded_geometry import (
+    STEPPED,
     VOLUME_TOLERANCE,
     X_AXIS,
     UnfoldedBar,
@@ -270,6 +272,9 @@ def _joined(chain, shapes, merge):
     through each other."""
     joined = merge(shapes[0].fuse(shapes[1:]))
     volume = sum(shape.Volume for shape in shapes)
+    if chain.closed:
+        # Its ends may overlap at the open corner, as those of straight tubes without an End Miter there.
+        volume -= shapes[0].common(shapes[-1]).Volume
     if abs(joined.Volume - volume) > SAME_VOLUME * volume:
         bent = [segment.profile.Label for segment in chain.segments if isinstance(segment, BentSegment)]
         raise UnfoldError(
@@ -278,8 +283,19 @@ def _joined(chain, shapes, merge):
     return joined.Solids[0] if len(joined.Solids) == 1 else joined
 
 
-def check_bent(chain, corners):
+def _refuse_stepped(chain, open_corner):
+    """UnfoldError when the ``open_corner`` (``unfold``) of the closed ``chain`` is Stepped."""
+    if chain.closed and open_corner is not None and str(open_corner.joint) == STEPPED:
+        raise UnfoldError(
+            translate(
+                "MaxProFrame", "{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter."
+            ).format(next(it.profile.Label for it in chain.segments if isinstance(it, BentSegment)))
+        )
+
+
+def check_bent(chain, corners, open_corner=None):
     """``check_settings`` of a ``chain`` with bent pieces."""
+    _refuse_stepped(chain, open_corner)
     corners = iter(_per_corner(chain, corners))
     for part in _parts(chain):
         if isinstance(part, Chain):
@@ -289,8 +305,9 @@ def check_bent(chain, corners):
             _ = segment.removed  # Refuses a cut on a bend.
 
 
-def unfold_bent(chain, corners):
+def unfold_bent(chain, corners, open_corner=None):
     """``unfold`` of a ``chain`` with bent pieces: the UnfoldedBar of each straight sub-chain is in its ``folds``."""
+    _refuse_stepped(chain, open_corner)
     corners = iter(_per_corner(chain, corners))
     first = chain.segments[0]
     rotation = App.Rotation(first.direction, first.x_axis, first.y_axis, "XYZ").inverted()

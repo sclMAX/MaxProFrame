@@ -51,7 +51,7 @@ too. Stage 3: closed frames. One PR per stage.
 - T4 | L8 | own ID and row for mirrored straight bars, and for those with other holes; branch `fix/mirrored-folded-bars` | inline |
   done
 
-- T5 | S9, S10 | closed frames with bent tubes; branch `feat/closed-bent-frames` | worker | pending
+- T5 | S9, S10 | closed frames with bent tubes; branch `feat/closed-bent-frames` | worker | done
 
 ## Log
 
@@ -87,3 +87,7 @@ too. Stage 3: closed frames. One PR per stage.
 - L11 (2026-12-30). User, with a picture of a frame of two bent 80x40x3 pieces, butt joints by Extend / Cut at both corners:
   "porque no funciona?". To starting stage 3 with it as the test: "/home/max/Documentos/FreeCad/Prueba_Curba.FCStd , hay otro
   agente trabajando en el repo ojo con eso". A copy is in `.freecad-test/curvas/max` of the main checkout.
+- L12 (T5). The frame of the user folds at either corner: one solid folded and one unfolded, 2618.36 mm, as by hand; the BOM and
+  the cut list show its two bends. 357 tests of folded bars, interlocks and Extend / Cut on stable and 26.3. Not handled, one
+  line each: Flip side that moves a cut to the fold; Fingers when the frame is opened at the other corner; a trim that lost
+  its target cannot be edited (as on main).

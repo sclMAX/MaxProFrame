@@ -47,7 +47,7 @@ stateDiagram-v2
 | — | Folded / In error | Panel preview or OK | The panel only calls it when `_check` finds no problem. A script may call it with any pieces: a `ChainError` then leaves the bar without corners, in error (see [flows](flows.md#checks-of-the-make_-functions)) | `folded_bar.py:make_folded_bar` |
 | Folded | Document marked | A `PIECE_LINKS` change, an `OWN_LINKS` (`Segments`, `BaseTubes`) set by hand, removal, restore, undo or redo, a visibility change | The document holds a Folded Bar (`concerns`) | `observers.py:PieceFollower`, `folded_bar.py:NewPieceObserver` |
 | Document marked | Folded / In error | Next recompute of the document | With the GUI, and on FreeCAD 26.3, `follow` runs before it. On FreeCAD 1.1.4 without the GUI it runs once the recompute has computed its first object: see [following without the GUI](#following-without-the-gui). If it fails the document stays marked | `PieceFollower.slotBeforeRecomputeDocument`, `slotRecomputedObject`, `follow_new_pieces` |
-| Folded | In error | `execute` raises `ChainError` (`bar_chain`; also when a tube of a closed frame is now bent) or `UnfoldError` (`bar_settings`, `unfold`, "does not fold into one solid", `_sound`) | — | `FoldedBar.execute` |
+| Folded | In error | `execute` raises `ChainError` (`bar_chain`) or `UnfoldError` (`bar_settings`, `unfold`, "does not fold into one solid", `_sound`) | — | `FoldedBar.execute` |
 | any | removed | Delete | `unsetupObject` (not on undo) removes corners and Interlocks no other bar links; `onDelete` shows the tips | `FoldedBar.unsetupObject`, `ViewProviderFoldedBar.onDelete` |
 
 `execute` also writes `Segments` and `BaseTubes` when the tips changed, and recomputes a touched tip first
@@ -88,7 +88,7 @@ table below lists where.
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
-| Folded | Open | Remove on a closed frame with one non-open corner selected; preview or OK | Chain closed | `FoldedBarTaskPanel._removal` → `("open", row)`, `remove_corners`, `update_corners` (`obj.Open = is_open`) |
+| Folded | Open | Remove on a closed frame with one non-open corner selected; preview or OK | Chain closed | `FoldedBarTaskPanel._removal` → `("open", row)`, `remove_corners`, `update_corners` (`obj.Open = is_open`; in a frame of two pieces the two swap in `Segments` and each corner object keeps its `Open`) |
 | Open | Folded | Same, when another corner becomes the open one | — | `update_corners` |
 | any | removed | The corner's profile pair is no longer in the chain | Kept when its key still matches (it keeps its name and expressions) | `update_corners` (`removeObject` for the leftovers) |
 | Miter | Stepped | Joint combo, property editor or expression | Value in `JOINTS`; `_bends` raises `ValueError` otherwise | `FoldedBarTaskPanel._joint_changed`, `set_corner_settings` |
@@ -98,7 +98,7 @@ The open corner's joint sets the **end mode** of a closed bar (`unfolded_geometr
 | Open corner `Joint` | Bar ends | Code |
 |---|---|---|
 | none (open chain) or `Miter` | Each end is its tube's own tip, with its End Miter if any | `_open_step` returns None |
-| `Stepped` | Both ends get the stepped joint instead of their End Miter against each other; other cuts stay | `_OpenStep`, `_segment_changes(zones=…)` |
+| `Stepped` | Both ends get the stepped joint instead of their End Miter against each other; other cuts stay. Refused with a bent piece in the frame (`folded_bent._refuse_stepped`) | `_OpenStep`, `_segment_changes(zones=…)` |
 
 ## Chain: open bar and closed frame
 

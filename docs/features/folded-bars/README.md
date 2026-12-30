@@ -49,10 +49,12 @@ Main use cases:
   call them is in [scripting](../../scripting.md#folded-bars-and-interlocks), and what they check in
   [flows](flows.md#checks-of-the-make_-functions).
 
-An open bar takes [bent pieces](../profiles/README.md#bent-pieces) too, anywhere in it, folded at their straight ends
-(`folded_bent.py`). The bends may be in the plane of the folds or in another one. Refused for now: a hole or cutout on
-a bend, a closed frame with a bent piece, and too little straight between a fold and a bend. A bar whose tube is bent
-later folds it too.
+A bar, open or closed, takes [bent pieces](../profiles/README.md#bent-pieces) too, anywhere in it, folded at their
+straight ends (`folded_bent.py`). The bends may be in the plane of the folds or in another one. Refused for now: a hole
+or cutout on a bend, a Stepped open corner in a closed frame with a bent piece, and too little straight between a fold
+and a bend. Two pieces that meet at both corners have the same pair of profiles at both: the order of the two says which
+corner opens (`build_chain`), and `cuts_at_folds` tells the corner a trim cuts by the vertexes it makes. A bar whose
+tube is bent later folds it too.
 
 Both commands are in the "MaxProFrame Folded Miters" toolbar and the "Folded Miters" menu
 (`init_gui.py:toolbox_folded`). The design notes behind the code are in `odd/tasks/folded-miter.md`,
@@ -128,7 +130,7 @@ flowchart TB
 | UnfoldedBar | Document object proxy: the straight solid of its bar at the document root | `folded_bar.py:UnfoldedBar` |
 | ViewProviderFoldedBar | Tree children (segments, corners, interlocks), double-click edit, shows the tips again on delete | `folded_bar.py:ViewProviderFoldedBar` |
 | NewPieceObserver | `PieceFollower` that relinks every bar to the newest piece of each of its tubes at the next recompute, with or without the GUI | `folded_bar.py:NewPieceObserver`, `ensure_observer` |
-| build_chain | Validates the selection (family, size, material, meeting ends, foldable corners, no bent piece in a closed frame) and returns segments and corners; raises `ChainError` | `folded_chain.py:build_chain` |
+| build_chain | Validates the selection (family, size, material, meeting ends, foldable corners) and returns segments and corners; raises `ChainError` | `folded_chain.py:build_chain` |
 | unfold / check_settings | Checks every corner (radius, K-factor, step, fingers, key, tube lengths) and builds the straight solid; raises `UnfoldError` | `unfolded_geometry.py:unfold`, `check_settings` |
 | folded_bent | Bent pieces in a bar: `BentSegment` with its straight end runs, `check_bent`, `unfold_bent`, `fold_bent` | `folded_bent.py` |
 | fold_bar | Bends the unfolded solid back into the frame | `folded_geometry.py:fold_bar` |

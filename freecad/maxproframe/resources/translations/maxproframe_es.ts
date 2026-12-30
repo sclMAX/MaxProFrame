@@ -1459,7 +1459,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Profiles Group</source><translation>Grupos de perfiles</translation></message>
     <message><source>{} has no path to fold.</source><translation>{} no tiene trayectoria para plegar.</translation></message>
     <message><source>{} follows a curved path: only straight profiles can be folded.</source><translation>{} sigue una trayectoria curva: solo se pueden plegar perfiles rectos.</translation></message>
-    <message><source>{} is bent: a closed frame folds with straight tubes only.</source><translation>{} es curvo: un marco cerrado se pliega solo con tubos rectos.</translation></message>
+    <message><source>{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter.</source><translation>{} es curvo: la esquina abierta de su marco no puede ser Escalonada, poné su Unión en Inglete.</translation></message>
     <message><source>{} has a cut on a bend: in a folded bar, holes and cutouts go on its straight runs only.</source><translation>{} tiene un corte sobre una curva: en una barra plegada, los agujeros y calados van solo en sus tramos rectos.</translation></message>
     <message><source>{} needs at least {need:g} mm of straight between its fold and its bend: it has {length:g} mm.</source><translation>{} necesita al menos {need:g} mm rectos entre su pliegue y su curva: tiene {length:g} mm.</translation></message>
     <message><source>The bar goes through itself with the bends of {}.</source><translation>La barra se atraviesa a sí misma con las curvas de {}.</translation></message>

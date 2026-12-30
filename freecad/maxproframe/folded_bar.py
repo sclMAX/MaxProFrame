@@ -422,7 +422,8 @@ def update_corners(bar, chain, corners, open_settings=None):
     frame also gets its open corner (``Open``, last in ``Corners``) with ``open_settings``, by default the settings of
     the first corner (odd/tasks/stepped-corners.md, S6: the panel gives the open corner its own joint, step and
     clearance). The corner objects of ``bar`` are kept by their two profiles (they keep their names, so the
-    expressions on them); missing ones are made, the ones of corners no longer in the chain are removed.
+    expressions on them), and by ``Open`` where the two meet at both corners; missing ones are made, the ones of corners
+    no longer in the chain are removed.
     """
     settings = _per_corner(chain, corners)
     wanted = [(_pair(chain, corner), chosen, False) for corner, chosen in zip(chain.corners, settings)]
@@ -434,10 +435,11 @@ def update_corners(bar, chain, corners, open_settings=None):
     for obj in bar.Corners:
         key = corner_key(obj)
         if key is not None:
-            existing.setdefault(key, obj)
+            existing.setdefault((key, bool(obj.Open)), obj)
     objects = []
     for (piece_a, piece_b), chosen, is_open in wanted:
-        obj = existing.pop(frozenset((piece_a.Name, piece_b.Name)), None)
+        key = frozenset((piece_a.Name, piece_b.Name))
+        obj = existing.pop((key, is_open), None) or existing.pop((key, not is_open), None)
         if obj is None:
             obj = make_folded_corner(bar, piece_a, piece_b, chosen, open_corner=is_open)
         else:
@@ -851,10 +853,11 @@ def make_folded_bar(
     the active document); ValueError when none is given or a Name is in no object, before anything is made.
     ``corners`` is one ``CornerSettings`` (lengths in mm) for every folded corner or a sequence of one per folded
     corner in chain order (ValueError otherwise, before anything is made). ``open_corner``: the pair of pieces (or
-    Names) meeting where a closed frame opens (``build_chain``). A Folded Corner object is made for each folded corner,
-    and for the open corner of a closed frame (``Open``, with ``open_settings``, by default the settings of the first
-    corner). The bar joins the folder or Part holding the first piece and is recomputed: a selection that does not fold
-    leaves it in error with the reason, and without corners. No transaction.
+    Names) meeting where a closed frame opens (``build_chain``; with two pieces that meet at both corners, by their
+    order). A Folded Corner object is made for each folded corner, and for the open corner of a closed frame (``Open``,
+    with ``open_settings``, by default the settings of the first corner). The bar joins the folder or Part holding the
+    first piece and is recomputed: a selection that does not fold leaves it in error with the reason, and without
+    corners. No transaction.
     """
     selection = [resolve_object(piece, doc) for piece in selection]
     if not selection:
