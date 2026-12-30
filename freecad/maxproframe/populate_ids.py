@@ -22,6 +22,7 @@ from freecad.maxproframe._utils import (
     piece_stack,
     resolve_object,
 )
+from freecad.maxproframe.bent_axis import bent_axis
 from freecad.maxproframe.ff_tools import ICONPATH, PROFILEIMAGES_PATH, PROFILESPATH, UIPATH, translate
 from freecad.maxproframe.folded_bar import bar_chain, bar_tubes
 from freecad.maxproframe.folded_bent import BentSegment, chain_ways
@@ -449,10 +450,10 @@ def same_outline(a, b):
 class Reading:
     """A bent piece read from one of its ends.
 
-    ``lengths`` (mm, on the neutral axis): the straight before, between and after the bends, the radii, the developed
-    length of each bend and that of the piece; ``angles`` (degrees) of the bends; ``twists``: degrees the piece turns
-    about its path from the plane of each bend to that of the next one (0: a U, 180: an S); ``section``: the outline as
-    it sits in the first bend, X to its center and Y along its axis; ``cuts``: the planes of the
+    ``lengths`` (mm, on the neutral axis): the straight before, between and after the bends, the radii, the length to
+    cut of each bend, with its K-factor, and that of the piece; ``angles`` (degrees) of the bends; ``twists``: degrees
+    the piece turns about its path from the plane of each bend to that of the next one (0: a U, 180: an S); ``section``:
+    the outline as it sits in the first bend, X to its center and Y along its axis; ``cuts``: the planes of the
     near end and those of the far one, each as the mm it goes further per mm across the section, as it sits there
     (x + iy; 0 for a square cut), and the mm it is past the first one on the neutral axis; ``axes``: to the center of
     that bend, along its axis and ahead, where it starts, in the coordinates of the container of the piece.
@@ -541,11 +542,12 @@ def bent_shape(obj):
     if reason is None:
         try:
             section, cuts = _section_of(profile), bent_cuts(obj)
+            gains = [stretch.gain for stretch in bent_axis(profile).stretches]
         except (ValueError, RuntimeError, Part.OCCError) as error:
             reason = str(error)
     if reason is not None:
         return PieceInError(reason, tuple(bends))
-    return _read_bends(profile, runs, bends, cuts, *section)
+    return _read_bends(profile, runs, gains, bends, cuts, *section)
 
 
 def _bar_shape(bar, reason):
@@ -704,12 +706,12 @@ def _section_of(profile):
     return _section_data(build_section_face(dict(parameters), _custom_shape(profile)).Faces[0])
 
 
-def _read_bends(obj, runs, bends, cuts, outline, area, middle, center):
-    """The BentShape of the bent profile ``obj`` along ``runs`` (``bent_path``), with one of ``bends`` per bend and the
-    ``cuts`` (``bent_cuts``) of its ends."""
+def _read_bends(obj, runs, gains, bends, cuts, outline, area, middle, center):
+    """The BentShape of the bent profile ``obj`` along ``runs`` (``bent_path``), with what its K-factor adds to
+    each one (``gains``), one of ``bends`` per bend and the ``cuts`` (``bent_cuts``) of its ends."""
     local, last = obj.Placement.inverse(), len(runs) - 1
-    straights, inwards, axes, carried = [0.0], [], [], App.Rotation()
-    for index, (run, again) in enumerate(zip(runs, _goes_on(runs))):
+    straights, inwards, axes, gained, carried = [0.0], [], [], [], App.Rotation()
+    for index, (run, again, gain) in enumerate(zip(runs, _goes_on(runs), gains)):
         before = obj.OffsetA if index == 0 else 0
         after = obj.OffsetB if index == last else 0
         if not run.bent:
@@ -723,6 +725,8 @@ def _read_bends(obj, runs, bends, cuts, outline, area, middle, center):
             straights.append(0.0)
             ahead = run.ahead_at(-before / bends[len(axes)][0])
             axes.append([(run.axis.cross(ahead), run.axis, ahead), None])
+            gained.append(0.0)
+        gained[-1] += gain
         carried = App.Rotation(there.axis, math.degrees(run.size)).multiply(carried)
         back = -run.ahead_at(run.size + after / bends[len(axes) - 1][0])
         axes[-1][1] = (back.cross(run.axis), -run.axis, back)
@@ -747,7 +751,7 @@ def _read_bends(obj, runs, bends, cuts, outline, area, middle, center):
             return point * turn if way > 0 else (point * turn).conjugate()  # From end B it is seen from behind.
 
         radii, angles = zip(*bends[::way])
-        developed = [radius * math.radians(angle) for radius, angle in bends[::way]]
+        developed = [radius * math.radians(angle) + gain for (radius, angle), gain in zip(bends[::way], gained[::way])]
         # Read from end B the piece turns the same way about its path.
         twists = [after - before for before, after in zip(inwards, inwards[1:])][::way]
         lengths = [*straights[::way], *radii, *developed, sum(straights) + sum(developed)]

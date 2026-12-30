@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import FreeCAD as App
 import Part
 
-from freecad.maxproframe._utils import get_profile_from_trimmedbody, piece_stack
+from freecad.maxproframe._utils import bend_k_factor, get_profile_from_trimmedbody, piece_stack
 from freecad.maxproframe.ff_tools import translate
 from freecad.maxproframe.profile_chain import JOIN_KINK, Run, is_bent, parallel, refuse_bent
 
@@ -66,6 +66,7 @@ class Stretch:
     ``frame``: that of the profile at its start, ``start`` mm from end A. ``length`` and ``start`` are measured on the
     neutral axis (the centroid of the section), which goes ``radius`` mm per unit of ``run.size`` (Run.radius_of).
     ``origin``: mm from end A to where the path of the run starts, which is not its start in a first run with OffsetA.
+    ``gain``: mm its K-factor adds to it on the straight bar (Run.cut_gain): it places nothing on the piece.
     """
 
     run: Run
@@ -74,6 +75,7 @@ class Stretch:
     length: float
     radius: float
     origin: float
+    gain: float
 
     def frame_at(self, distance):
         """The frame of the profile ``distance`` mm from end A of the piece; past its ends the run goes on."""
@@ -263,7 +265,9 @@ def bent_axis(profile):
         after = profile.OffsetB if index == len(runs) - 1 else 0
         first = run.carry_frame(frame, -before / radius)
         length = radius * run.size + before + after
-        stretches.append(Stretch(run.extended(before, after, radius), first, start, length, radius, start + before))
+        whole = run.extended(before, after, radius)
+        gain = whole.cut_gain(section.transformed(first.toMatrix()), bend_k_factor(profile))
+        stretches.append(Stretch(whole, first, start, length, radius, start + before, gain))
         frame, start = run.carry_frame(frame, run.size), start + length
     return BentAxis(stretches, section, closed)
 

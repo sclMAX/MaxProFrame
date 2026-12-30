@@ -15,6 +15,9 @@ import Part
 
 from freecad.maxproframe.ff_tools import translate
 
+# The K-factor of a bend as long as the axis through the centroid of its section: the length it is drawn with.
+NOMINAL_K = 0.5
+
 
 def getRootObject(obj):
     if obj.isDerivedFrom("PartDesign::Feature"):
@@ -86,6 +89,11 @@ def is_link(obj):
 def is_straight_edge(element):
     """A straight edge with two ends: the only path a Profile's straight extrusion follows."""
     return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Line) and len(element.Vertexes) == 2
+
+
+def bend_k_factor(profile):
+    """The K-factor of the bends of ``profile``: NOMINAL_K for one saved before it, until its document is open."""
+    return getattr(profile, "BendKFactor", NOMINAL_K)
 
 
 def is_circular_arc(element):
@@ -402,6 +410,9 @@ def length_along_normal(obj):
     if is_profile(obj):
         if hasattr(obj, "BendAngle"):
             # A bent profile is cut to its developed length, on the axis through its section's centroid.
+            # What its K-factor adds is in the length its recompute worked out.
+            if bend_k_factor(obj) != NOMINAL_K:
+                return obj.ProfileLength
             return obj.BendRadius.Value * math.radians(obj.BendAngle.Value)
         if hasattr(obj, "BendRadii"):
             # One bent piece over a chain of edges: the straights and every bend, as its recompute adds them up.

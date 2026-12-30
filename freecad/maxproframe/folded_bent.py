@@ -3,7 +3,8 @@
 The straight end runs of a bent piece fold as straight tubes do: a chain with bent pieces is split at their bends into
 straight sub-chains, which hold every corner and go through ``unfold`` and ``fold_bar``, and the legs of the bent
 pieces between them. Folded, those legs stay where they are; unfolded, a straight one moves rigidly onto the axis of
-the bar and a bend is its section along its length on the neutral axis. See odd/tasks/folded-bent.md.
+the bar and a bend is its section along its length on the neutral axis, with the K-factor of its piece. See
+odd/tasks/folded-bent.md.
 """
 
 from dataclasses import dataclass, replace
@@ -39,7 +40,8 @@ class Leg:
     """A bend of a bent piece, or a straight run of it (its edges in line are one), in the sense of the chain.
 
     ``frames``: those of the profile where the chain enters and leaves it, ``ways``: the unit directions of the chain
-    there, global; ``length``: mm on the neutral axis, OffsetA and OffsetB included; ``stretches``: those of its path.
+    there, global; ``length``: mm it takes of the straight bar, on the neutral axis and with its K-factor, OffsetA and
+    OffsetB included; ``stretches``: those of its path.
     """
 
     stretches: list
@@ -191,7 +193,7 @@ def bent_segment(profile, path, points, turned):
         last = group[-1]
         frames = [container.multiply(it) for it in (group[0].frame, last.frame_at(last.start + last.length))]
         ways = [container.Rotation.multVec(it) * order for it in (group[0].run.ahead, last.run.ahead_at(last.run.size))]
-        legs.append(Leg(group, frames[::order], ways[::order], sum(stretch.length for stretch in group)))
+        legs.append(Leg(group, frames[::order], ways[::order], sum(it.length + it.gain for it in group)))
     rotation = legs[0].frames[0].Rotation
     return BentSegment(
         profile=profile,

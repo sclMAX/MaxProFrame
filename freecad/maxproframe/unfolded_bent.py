@@ -3,7 +3,8 @@
 The piece with its bevels and trims, without holes, is laid out as the bent pieces of a folded bar are
 (``folded_bent.unfold_bent``). Then each hole and cutout is cut in the straight bar with the tool it cuts the piece
 with, moved rigidly (``lay_out``): it keeps the shape and size it is drawn with, its center as far along the neutral
-axis and in the same place of the section. What has no one place on the bar is refused.
+axis (at the same part of a bend that its K-factor makes longer or shorter) and in the same place of the section. What
+has no one place on the bar is refused.
 """
 
 from dataclasses import replace
@@ -35,9 +36,10 @@ SAME_CUT = 1e-7
 
 def lay_out(stretch, distance, start):
     """The placement that moves a cut of a bent piece onto its straight bar: rigidly, from the frame of the profile
-    ``distance`` mm along the neutral axis, in the run ``stretch`` (bent_axis.Stretch), to that as far along the bar.
-    ``start``: the frame of the profile where the run starts, on the bar."""
-    ahead = App.Placement(App.Vector(0, 0, distance - stretch.start), App.Rotation())
+    ``distance`` mm along the neutral axis, in the run ``stretch`` (bent_axis.Stretch), to that at the same part
+    of the run on the bar. ``start``: the frame of the profile where the run starts, on the bar."""
+    along = (distance - stretch.start) * (1 + stretch.gain / stretch.length)
+    ahead = App.Placement(App.Vector(0, 0, along), App.Rotation())
     return start.multiply(ahead).multiply(stretch.frame_at(distance).inverse())
 
 
@@ -131,7 +133,8 @@ def _laid_tools(segment, legs, cut, start):
                     "cut for each.",
                 ).format(cut.Label, segment.profile.Label)
             )
-        begin = start.multiply(App.Placement(App.Vector(0, 0, stretch.start), App.Rotation()))
+        before = stretch.start + sum(it.gain for it in path.stretches if it.start < stretch.start)
+        begin = start.multiply(App.Placement(App.Vector(0, 0, before), App.Rotation()))
         laid += placed(tool, lay_out(stretch, stretch.distance_of(center), begin)).Solids
     return laid
 
@@ -163,8 +166,10 @@ def unfold_piece(piece):
     segment = replace(bent_segment(profile, path, ends, False), tip=uncut)
     flat = unfold_bent(Chain([segment], [], False), [])
     bar = flat.shape
-    # A bend takes as much of the tube as its length on the neutral axis.
-    whole = abs(bar.Volume - uncut.Shape.Volume) <= VOLUME_TOLERANCE * uncut.Shape.Volume
+    # A bend takes as much of the tube as its length on the neutral axis, and what its K-factor adds.
+    volume = uncut.Shape.Volume
+    volume += sum(face.Area for face in path.section.Faces) * sum(it.gain for it in path.stretches)
+    whole = abs(bar.Volume - volume) <= VOLUME_TOLERANCE * volume
     if whole and cuts:
         start = flat.placements[0].multiply(container).multiply(path.stretches[0].frame)
         legs = [segment.plain(index) for index in range(len(segment.legs))]

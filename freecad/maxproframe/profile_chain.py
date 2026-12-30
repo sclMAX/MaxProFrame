@@ -15,6 +15,7 @@ import FreeCAD as App
 import Part
 
 from freecad.maxproframe._utils import (
+    NOMINAL_K,
     get_profile_from_trimmedbody,
     is_circular_arc,
     is_extrudedcutout,
@@ -376,6 +377,20 @@ class Run:
         axis = Part.makeLine(self.center - self.axis * reach, self.center + self.axis * reach)
         outward = section.Faces[0].CenterOfMass - self.center
         return outward.dot(self.start - self.center) > 0 and section.distToShape(axis)[0] > AXIS_CLEARANCE
+
+    def depth_of(self, section):
+        """How deep (mm) ``section``, at the start of the bend, is in its plane, from inner to outer side."""
+        outward = self.start - self.center
+        outward -= self.axis * outward.dot(self.axis)
+        frame = App.Placement(App.Vector(), App.Rotation(outward, self.axis, App.Vector(), "XYZ"))
+        return section.transformed(frame.inverse().toMatrix()).optimalBoundingBox(False).XLength
+
+    def cut_gain(self, section, k_factor):
+        """Mm the ``k_factor`` of a piece adds to what the run takes of its straight bar, its ``section`` at the start
+        of the run: angle x (K - 0.5) x depth of the section in a bend. 0 on a straight run and with NOMINAL_K."""
+        if not self.bent or k_factor == NOMINAL_K:
+            return 0.0
+        return self.size * (k_factor - NOMINAL_K) * self.depth_of(section)
 
     def extended(self, before, after, radius):
         """The run made longer by ``before`` and ``after`` mm, measured at ``radius`` (radius_of)."""

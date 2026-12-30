@@ -7,7 +7,9 @@ import Part
 from pivy import coin
 
 from freecad.maxproframe._utils import (
+    NOMINAL_K,
     add_custom_profile_link,
+    bend_k_factor,
     get_readable_cutting_angles,
     is_circular_arc,
     is_profile_path,
@@ -355,6 +357,17 @@ def _set_bend(obj, values):
         setattr(obj, name, values[name])
 
 
+def _add_bend_k_factor(obj, k_factor=NOMINAL_K):
+    """Give ``obj`` its BendKFactor. A straight profile has it too: it is kept while its path is not bent."""
+    obj.addProperty(
+        "App::PropertyFloat",
+        "BendKFactor",
+        "Bend",
+        "K-factor of the bends, for the length to cut only: each one is cut angle x (K-factor - 0.5) x depth of the "
+        "section longer than it is drawn. 0.5: as drawn",
+    ).BendKFactor = k_factor
+
+
 def bevel_turns(obj):
     """The turns ((axis, degrees), ...), one after the other, that take the square cut of end A of the profile ``obj``,
     and that of end B, to its bevels: about the point of its path there, in the frame of its section.
@@ -493,6 +506,7 @@ class Profile:
         init_lip_length=0.0,
         init_offset_x=0.0,
         init_offset_y=0.0,
+        init_bend_k_factor=NOMINAL_K,
     ):
         """
         Constructor. Add properties to FreeCAD Profile object. Profile object have 11 nominal properties associated
@@ -664,6 +678,8 @@ class Profile:
         ).OffsetY = float(init_offset_y)
         obj.setExpression(".AttachmentOffset.Base.x", "OffsetX")
         obj.setExpression(".AttachmentOffset.Base.y", "OffsetY")
+
+        _add_bend_k_factor(obj, float(init_bend_k_factor))
 
         if link_sub:
             # A profile may stay at document root while its sketch belongs to a Body.
@@ -1676,16 +1692,17 @@ class Profile:
         return solid, taped
 
     def _bent_shape(self, obj, section, runs, closed, bar, miters=None):
-        """(solid, developed length, bends, taped length) of ``section`` swept along ``runs`` (bent_path, in the frame
+        """(solid, length to cut, bends, taped length) of ``section`` swept along ``runs`` (bent_path, in the frame
         of the profile), the first one longer by OffsetA and the last one by OffsetB. The bends are (radius, angle in
         degrees), from end A to end B; consecutive arcs of one bend (Run.goes_on) are one. The taped length is that of
         the longest side of the straight bar with its bevels, None without them; ``bar`` (execute) makes that bar, or an
-        end of it, and cuts the ``miters`` too (_bar_maker). Sets nothing.
+        end of it, and cuts the ``miters`` too (_bar_maker). Both lengths have what the K-factor of ``obj`` adds to its
+        bends (Run.cut_gain); the solid and the bends are as drawn. Sets nothing.
 
         The offsets are lengths on the neutral axis: they add to the cut length as on a straight profile (L12).
         ValueError naming ``obj`` when they leave nothing of an end or a bend of more than a full turn, or make the
-        ends of a closed path overlap; when the section reaches the axis of a bend; when the path crosses itself; when a
-        bevel does not fit in the straight of its end (_beveled_ends).
+        ends of a closed path overlap; when the K-factor leaves nothing of a bend; when the section reaches the axis of
+        a bend; when the path crosses itself; when a bevel does not fit in the straight of its end (_beveled_ends).
         """
         faces = section.Faces
         area = sum(face.Area for face in faces)
@@ -1697,7 +1714,7 @@ class Profile:
         names = obj.Target[1]  # A closed path starts and ends in the middle of its first edge.
         last = len(runs) - 1
         flat, first, frame = section, section, App.Placement()
-        bends, swept, developed = [], [], 0
+        bends, swept, developed, gained = [], [], 0, 0
         for index, run in enumerate(runs):
             if not run.clears(section):
                 raise ValueError(axis_reached(obj.Label, names[index % len(names)], run, section))
@@ -1722,6 +1739,20 @@ class Profile:
             swept.append(run.extended(before, after, radius))
             if index == 0:
                 first, frame = run.carry(section, -before / radius), run.carry_frame(frame, -before / radius)
+            gain = swept[-1].cut_gain(section if index else first, bend_k_factor(obj))
+            if length + gain <= EDGE_EPSILON:
+                raise ValueError(
+                    translate(
+                        "MaxProFrame",
+                        "{}: with a K-factor of {} nothing is left of the bend at {} to cut: make it larger than {}",
+                    ).format(
+                        obj.Label,
+                        f"{obj.BendKFactor:g}",
+                        names[index % len(names)],
+                        f"{NOMINAL_K - radius / run.depth_of(section):g}",
+                    )
+                )
+            gained += gain
             section = run.carry(section, run.size)
             if run.bent:
                 angle = swept[-1].size
@@ -1748,9 +1779,10 @@ class Profile:
                 taped = whole.optimalBoundingBox(False).ZLength
             else:
                 taped = longest_side(whole, vec(0, 0, 1))
+            taped += gained
         if solid is None or abs(solid.Volume / volume - 1) > VOLUME_TOLERANCE:
             raise ValueError(f"{obj.Label}: no valid solid of its section can be made along its path")
-        return _by_order(solid), developed, [(radius, math.degrees(angle)) for radius, angle in bends], taped
+        return _by_order(solid), developed + gained, [(radius, math.degrees(angle)) for radius, angle in bends], taped
 
     def _beveled_ends(self, obj, section, ends, closed, bar, miters):
         """{end: (BentEnd, solid)} of the ``ends`` (0: A, 1: B) of a bent piece that have a bevel or one of the ``miters``
@@ -1948,6 +1980,11 @@ class Profile:
                     "Profile",
                     "Lip length for C profiles",
                 ).LipLength = 0.0
+        if "BendKFactor" not in obj.PropertiesList:
+            touched = "Touched" in obj.State
+            _add_bend_k_factor(obj)
+            if not touched:
+                obj.purgeTouched()
         # Profiles saved with their tip-to-tip length open with their longest side.
         if not hasattr(obj, "BendRadii"):  # A bent piece never had one: its shape does not tell its length.
             restore_length(obj)
