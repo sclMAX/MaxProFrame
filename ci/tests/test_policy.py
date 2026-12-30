@@ -1125,7 +1125,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
             weekly["url"],
             f"https://github.com/FreeCAD/FreeCAD/releases/download/{tag}/FreeCAD_{tag}-Linux-x86_64.AppImage",
         )
-        self.assertEqual((weekly["timeout"], weekly["blocking"], weekly["shards"]), (720, False, 5))
+        self.assertEqual((weekly["timeout"], weekly["blocking"], weekly["shards"]), (720, False, 6))
         self.assertEqual((weekly["platform"], weekly["pull_request"]), ("linux", True))
 
     def test_windows_pin_is_the_portable_1_1_4_archive(self):

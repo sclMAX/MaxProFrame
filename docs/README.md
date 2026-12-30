@@ -32,7 +32,7 @@ Each feature folder holds its components (`README.md`), its document objects and
 | [cuts](features/cuts/README.md) | End Miter, Extend / Cut and Notch, all producing Trimmed Profiles. |
 | [cutouts-and-holes](features/cutouts-and-holes/README.md) | Cutout / Hole from a sketch on a face, Drill Hole from a reference marker, with patterns. |
 | [joints](features/joints/README.md) | Interlock: fingers at folded or mitered corners, tabs and slots at T joints, joint highlight. |
-| [folded-bars](features/folded-bars/README.md) | Folded Bar and Unfold Bar: one notched tube bent at its corners, and its flat development. |
+| [folded-bars](features/folded-bars/README.md) | Folded Bar and Unfold Bar: one notched tube bent at its corners, and its flat development, also of a bent piece. |
 | [profile-pattern](features/profile-pattern/README.md) | Linear copies of a piece as `App::Link`s: count and pitch, or spread between two faces. |
 | [parametric-line](features/parametric-line/README.md) | Skeleton lines from vertices, direction and length, with drag handles. |
 | [libraries](features/libraries/README.md) | Stock, user and portable folder libraries, section capture, DXF import, ZIP exchange. |

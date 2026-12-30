@@ -175,6 +175,3 @@ stateDiagram-v2
 4. **`Corners` and `Interlocks` are writable in the property editor**, unlike `Segments`, which is read-only
    (`FoldedBar.add_properties`). Taking a corner out by hand leaves the bar in error: "The corner between … has no
    Folded Corner object." (`bar_settings`). Marking two corners `Open` by hand makes `open_corner` use the first one.
-5. **`UnfoldBarCommand.Activated`** opens transaction "Unfold Bar" and commits it without a `try`/abort. An exception
-   in `make_unfolded_bar` would leave the transaction open. Recompute errors do not raise, so this needs an error
-   outside `execute`.

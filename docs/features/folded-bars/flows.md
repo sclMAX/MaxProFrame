@@ -6,6 +6,7 @@ sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/folded_bar_ends.py
   - freecad/maxproframe/folded_bent.py
+  - freecad/maxproframe/unfolded_bent.py
   - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/folded_corner.py
   - freecad/maxproframe/folded_geometry.py
@@ -206,7 +207,7 @@ sequenceDiagram
     participant FB as folded_bar
     participant D as FreeCAD document
     participant UB as UnfoldedBar.execute
-    U->>C: Unfold Bar (exactly one Folded Bar selected)
+    U->>C: Unfold Bar (one Folded Bar selected)
     C->>D: openTransaction("Unfold Bar")
     C->>FB: make_unfolded_bar(bar)
     FB->>D: addObject UnfoldedBar, Label "<bar>_Unfolded", FoldedBar = bar, recompute
@@ -222,6 +223,21 @@ sequenceDiagram
 
 The user then exports the Unfolded Bar with File > Export (STEP, IGES, BREP), as the command tooltip says. Each call
 makes another Unfolded Bar; the command does not reuse an existing one (`make_unfolded_bar`).
+
+## Unfold a bent piece
+
+The same command takes a bent piece in no Folded Bar: `make_unfolded_bar` calls `unfolded_bent.py:unfold_piece` once before
+it makes anything, so a refusal leaves nothing. The command tells it in the status bar and the Report view
+(`apply_in_transaction`).
+
+1. The piece with its bevels and trims, without holes, is laid out by `folded_bent.unfold_bent`, as a chain of one.
+2. Each hole and cutout is cut in that bar with the solid it cuts the piece with (`_cuts`), one for each copy of a pattern.
+   `lay_out` moves it rigidly from the frame of the profile at its center to the same distance along the bar.
+3. Refused: a cut that takes something off apart along the piece (`_in_one_place`), one on a side that does not follow the
+   bend (`_stretch_under`), cuts not made one on another, and a cut whose shape is not what its values say.
+
+The bar links the profile in `FoldedBar` and its newest piece in `BentPiece`; `NewPieceObserver` keeps the second one up to
+date. On recompute a refusal leaves the bar in error with the reason.
 
 ## A cut tool on a tube of the bar
 
@@ -247,7 +263,7 @@ The factories need no GUI and open no transaction. How to call them is in
 | Function | Refused with `ValueError`, nothing made | Not refused: what stays in the document |
 |---|---|---|
 | `folded_bar.py:make_folded_bar` (recomputes) | no piece ("A Folded Bar needs tube pieces: none given."); a piece that is not found; a wrong number of corner settings, when the pieces chain (`_per_corner`) | pieces that do not chain: a bar in error without corners. Settings that do not unfold: a bar in error with its corners |
-| `folded_bar.py:make_unfolded_bar` (recomputes) | anything but a Folded Bar ("{} is not a Folded Bar.") | a bar that does not unfold: an Unfolded Bar in error |
+| `folded_bar.py:make_unfolded_bar` (recomputes) | a straight piece or another object ("{} is not a Folded Bar."); a bent piece in a Folded Bar, in error, not recomputed, or with a cut that has no place on the bar | a Folded Bar that does not unfold: an Unfolded Bar in error |
 | `folded_corner.py:make_folded_corner` (does not recompute) | an object that is not found; an unknown joint (`_utils.py:check_choice`) | the corner is made but no bar links it: the caller adds it to `Corners`, as `update_corners` does |
 
 - **Unknown joint in `make_folded_bar`.** The joint is checked by `make_folded_corner`, after the bar was added. The

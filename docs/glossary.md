@@ -697,7 +697,7 @@ the bar folds. Compare [Tip, tip size (Interlock)](#tip-tip-size-interlock). Cod
 
 ### Unfolded Bar
 
-The straight solid of a Folded Bar, from X = 0 along +X at the document origin, labelled `<bar>_Unfolded`. It is
+The straight solid of a Folded Bar, or of a [bent piece](#bent-piece) in none, from X = 0 along +X at the document origin, labelled `<bar>_Unfolded`. It is
 exported (STEP, IGES, BREP) for a tube laser and is not counted as a separate piece. Code:
 `freecad/maxproframe/folded_bar.py:UnfoldedBar`, `make_unfolded_bar`, `freecad/maxproframe/_utils.py:is_unfoldedbar`.
 See [folded bars flows](features/folded-bars/flows.md#unfold-a-bar).
