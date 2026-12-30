@@ -17,7 +17,7 @@ Branch `feat/miter-clicked-corner`, on top of `fix/frame-miter-open-corner` (PR 
 
 ## Tasks
 
-- T1 | S1-S6 | worker | pending
+- T1 | S1-S6 | worker | done
 
 ## Log
 
@@ -25,3 +25,7 @@ Branch `feat/miter-clicked-corner`, on top of `fix/frame-miter-open-corner` (PR 
   does, the user: "Lo que pasa es que al aplicar un inglete toma las 2 puntas de los 2 perfiles, el inglete deberia aplicarse
   solo a la esquina mas cerana al click de seleccion (como hacemos con el Plegar". Earlier, on the whole work: "Ojo con la
   sobreingenieria :)".
+- L2 (T1). `MiterEnd`, hidden, "Start" or "End" of the path of the piece, only on a miter at one of two corners. The click
+  nearest a corner decides. On the frame of the user, 2656.945 mm mitered before and after folding; the corner stays after an
+  edit, saving and opening. A clicked joint at a fold refuses the whole selection; without a click the folds are left out.
+  Tried by the user before this: the frame of #331 is right, "2656.94 mm", "ok".

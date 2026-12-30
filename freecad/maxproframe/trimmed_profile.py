@@ -82,6 +82,9 @@ CUT_PATH = "CutPath"
 # lack it and leave a slot where the bevel was, until the panel changes them: a hole or a cutout made on one stands on
 # its faces and vertices, which change with the slot.
 WHOLE_ENDS = "WholeEnds"
+# Hidden property of an End Miter that cuts one of the two corners where its piece and its partner meet: the end of the
+# path of its piece it cuts, "Start" or "End" as KeepEnd names them. Without it, every end a boundary meets.
+MITER_END = "MiterEnd"
 
 
 def _container_placement(obj):
@@ -607,6 +610,16 @@ def leave_ends_whole(fp, whole=True):
         fp.addProperty("App::PropertyBool", WHOLE_ENDS, "TrimmedProfile", "", 0, True, True)
     if getattr(fp, WHOLE_ENDS) != whole:
         setattr(fp, WHOLE_ENDS, whole)
+
+
+def set_miter_end(fp, end):
+    """Make the End Miter ``fp`` cut only the ``end`` (START or END) of the path of its piece; None: every end a boundary
+    meets (MITER_END)."""
+    if MITER_END not in fp.PropertiesList:
+        if end is None:
+            return
+        fp.addProperty("App::PropertyString", MITER_END, "TrimmedProfile", "", 0, True, True)
+    setattr(fp, MITER_END, end or "")
 
 
 def path_kind(fp):
@@ -1493,12 +1506,14 @@ class TrimmedProfile:
 
     def miter_planes(self, fp, member=None):
         """One miter plane per trimming boundary, from the real profile positions; after them, those of the boundaries
-        that meet the body at a second corner, when either is bent. ``member``: that of the body, if known."""
+        that meet the body at a second corner, when either is bent. With MITER_END, only those at that end. ``member``:
+        that of the body, if known."""
         member = member or self._stretch_member(fp.TrimmedBody)
+        only = {START: True, END: False}.get(getattr(fp, MITER_END, ""))
         planes, more = [], []
         for index, (target, _) in enumerate(fp.TrimmingBoundary):
             other = self._stretch_member(target)
-            corners = meeting_pairs(*((m.edge, m.section.BoundBox.DiagonalLength) for m in (member, other)))
+            corners = meeting_pairs(*((m.edge, m.section.BoundBox.DiagonalLength) for m in (member, other)), only)
             for ends in corners:
                 for piece, at_start in zip((member, other), ends):
                     if isinstance(piece, BentMember):

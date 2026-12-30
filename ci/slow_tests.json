@@ -86,6 +86,7 @@
     "test_bent_straight_asks.TestTheSideIsAskedAgain.test_ok_flip_side_and_keep_end_confirm_it": 5.7,
     "test_expression_fields.TestExpressionFieldColors.test_a_field_driven_by_an_expression_keeps_freecads_expression_color": 5.7,
     "test_interlock_panel.InterlockApplyContinueTest.test_apply_and_continue_keeps_the_interlock_in_its_own_undo_step_and_takes_the_next_corner": 5.6,
+    "test_miter_clicked_corner.TestClickedCorner.test_each_corner_has_its_own_miter": 5.5,
     "test_folded_bent.TestFrameTrims.test_an_end_miter_after_folding": 5.5,
     "test_end_miter_folded_bar.EndMiterFoldedBarTest.test_cancel_leaves_the_bar_as_before": 5.4,
     "test_bent_cut_list.TestWhatIsMeasured.test_small_holes_at_a_corner_of_the_face_never_stop_the_numbering": 5.3,
@@ -99,7 +100,6 @@
     "test_interlock_panel.InterlockEditTest.test_a_double_click_edits_the_interlock_and_cancel_puts_its_values_back": 5.1,
     "test_miter_finger_interlock.FoldedBarBesideMiterFingersTest.test_a_bar_folds_its_fingers_and_leaves_a_miter_interlock_out": 5.1,
     "test_folded_bent.TestFrameTrims.test_extend_cuts_after_folding": 5.1,
-    "test_tape_length.TestTapeLength.test_an_extended_round_piece_notched_over_a_thicker_one": 5,
-    "test_folded_bar_panel.NoFreezeTest.test_enter_in_every_corner_field_applies_and_keeps_the_panel": 4.9
+    "test_tape_length.TestTapeLength.test_an_extended_round_piece_notched_over_a_thicker_one": 5
   }
 }

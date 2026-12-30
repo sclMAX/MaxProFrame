@@ -41,6 +41,7 @@ erDiagram
         length TrimGap
         bool MiterExtend
         floatlist BentMiters "hidden"
+        string MiterEnd "hidden"
         string CutPath "hidden"
         bool WholeEnds "hidden"
     }
@@ -70,7 +71,8 @@ erDiagram
 - **BOUNDARY_ITEM** by joint:
   - End Miter: one item per partner profile, as whole objects (`EndMiterTaskPanel._plan`: "a miter boundary is the
     partner profile, not one of its faces"). `TrimmedProfile.miter_planes` builds one plane per item, and after them a
-    second one for an item that meets the body at both ends, when either is bent.
+    second one for an item that meets the body at both ends, when either is bent; with `MiterEnd`, only the one at that
+    end.
   - Extend Cut: one item, `(target, ("FaceN",))` for a planar face, or `(target, ("",))` for a whole profile
     (`make_target_joint`). Only item `[0]` is read (`TrimmedProfile._extend_cut`).
   - Notch: one item, `(target, ("",))` (`create_notch_tool.py:make_notch_profile`). Only item `[0]` is read
@@ -106,6 +108,7 @@ All properties come from `trimmed_profile.py:TrimmedProfile.__init__` unless not
 | trim.KeepEnd | Enumeration | Piece kept when the target crosses the profile, see [states](states.md#keepend) | `Auto`, `Start`, `End` (`KEEP_ENDS`). Missing on old trims means `Auto` | — | `TrimmedProfile.add_keep_end`, `ExtendCutTaskPanel._rebuild_preview` / `_retarget` / `_put_back_edit`; on a bent piece also `make_target_joint` and, on open, `trimmed_profile.py:keep_saved_end` |
 | trim.BentMiters | FloatList (hidden, read-only) | End Miter or Extend Cut of a bent piece: the planes that cut its ends, those of the trims under it included, as its last recompute worked them out | five numbers per plane: end (0: A, 1: B), whether that end is extended, slope across the section (x, y), mm past the end | mm, in the frame of that end | `trimmed_profile.py:keep_bent_miters`, read by `bent_miters` |
 | trim.WholeEnds | Bool (hidden, read-only) | Whether a beveled end that the trim extends is left whole, without a slot, see [flows](flows.md#beveled-end-that-is-extended) | `True` on new trims; missing on trims saved before it means `False` | — | `trimmed_profile.py:leave_ends_whole` (from `__init__` and the edit panels) |
+| trim.MiterEnd | String (hidden, read-only) | End Miter at one of the two corners where the piece and its partner meet: the end of the path of the piece it cuts | `Start`, `End` (end A and B of a bent piece); missing or empty means every end a partner meets | — | `trimmed_profile.py:set_miter_end` (`make_end_miter_profile`, `EndMiterTaskPanel._rebuild_preview`) |
 | trim.CutPath | String (hidden) | Extend Cut of a bent piece: the kind of path its side was last chosen on, see [states](states.md#side-asked-again) | `Bent`, `Straight`; missing on a piece never bent | — | `execute` (the first one), `trimmed_profile.py:confirm_side` |
 | trim.Family | String, read-only | Family of the profile | copied | — | `_update_structure_data` |
 | trim.CatalogFamily | String, read-only | Catalog family, else Family | copied | — | `_update_structure_data` (adds the property to old trims) |
