@@ -67,13 +67,13 @@ The [tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md)
 
 ![A chair of two bent tubes and a table with mitered corners, both with wooden slats](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/bent-chair.png)
 
-Draw lines joined by arcs and get **one tube to bend**: the cut list gives its length before bending, and the radius and angle of each bend. Or make one piece per line and arc, to weld them. [Bent pieces tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#bent-pieces).
+Draw lines joined by arcs and get **one tube to bend**: the cut list gives its length before bending, corrected for your bender with a K-factor, and the radius and angle of each bend. Or make one piece per line and arc, to weld them. [Bent pieces tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#bent-pieces).
 
 ### Fold a frame from one tube
 
 ![A rectangular frame folded from one square tube, and the straight bar with V notches it is cut from](https://raw.githubusercontent.com/sclMAX/MaxProFrame/main/docs/images/readme/folded-bar.png)
 
-**Folded Bar** turns a square or rectangular tube frame into a single notched tube, and **Unfold Bar** gives the straight solid to export as STEP for your tube laser. Corners for bevel-head or straight-cut lasers, with a real bend radius and K-factor. [Folded miters tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#folded-miters).
+**Folded Bar** turns a square or rectangular tube frame into a single notched tube, and **Unfold Bar** gives the straight solid to export as STEP for your tube laser, also for a bent tube. Corners for bevel-head or straight-cut lasers, with a real bend radius and K-factor. [Folded miters tutorial](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#folded-miters).
 
 ### Document it
 
@@ -132,7 +132,7 @@ See the [scripting guide](https://github.com/sclMAX/MaxProFrame/blob/main/docs/s
 ## Good to know
 
 - **Units**: the panels, the BOM, the cut list and the libraries use the units you chose in FreeCAD: millimeters, inches, feet, centimeters or meters. Your model does not change when you change them. Error messages are in millimeters. [More about units](https://github.com/sclMAX/MaxProFrame/blob/main/docs/tutorial.md#units).
-- **Bent pieces**: Notch, Interlock and Folded Bar do not work on them yet, and say so. Extend / Cut *up to* one ends on a flat face of a straight run, not on a bend.
+- **Bent pieces**: Notch and Interlock do not work on them yet, and say so, but for the fingers of a Folded Bar. In a closed Folded Bar with one, the open corner cannot be Stepped. Extend / Cut *up to* one ends on a flat face of a straight run, not on a bend.
 - **Updating with projects in progress**: read what changes in the [release notes](https://github.com/sclMAX/MaxProFrame/releases), and keep a copy. The lists you already made are not updated: make them again.
 - **Platforms**: each version is tested on Linux with FreeCAD 1.1.4, 26.3 and a weekly build, and on Windows with 1.1.4. macOS should work, but is not tested.
 - **Languages**: English, Spanish and Russian, as set in FreeCAD. The Russian translation is by [@c0n5t](https://github.com/c0n5t). [Add yours](https://github.com/sclMAX/MaxProFrame/blob/main/docs/library-translations.md#translation-maintenance).

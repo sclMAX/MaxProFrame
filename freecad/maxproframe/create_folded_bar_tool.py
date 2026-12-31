@@ -35,11 +35,13 @@ import Part
 from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe._utils import is_foldedbar
+from freecad.maxproframe.create_edit_balloons_tool import apply_in_transaction
 from freecad.maxproframe.create_end_miter_tool import (
     GAP_DELAY_MS,
     _alive,
     _alive_document,
     _built_on,
+    _click_point,
     _ctrl_held,
     _failures,
     remove_overlay,
@@ -74,9 +76,12 @@ from freecad.maxproframe.folded_chain import (
     build_chain,
     cut_at_fold_message,
     cuts_at_folds,
+    meet_twice,
+    nearer_open,
     section_offset,
 )
 from freecad.maxproframe.folded_corner import SETTINGS_PROPERTIES, corner_key, corner_settings, make_folded_corner
+from freecad.maxproframe.profile_chain import is_bent
 from freecad.maxproframe.profile_pattern import container_placement, newest_piece, placed
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, is_alive, keep_alive_until_destroyed
 from freecad.maxproframe.unfolded_geometry import JOINTS, MITER, STEPPED, CornerSettings, UnfoldError, check_settings
@@ -259,7 +264,7 @@ def _axes_meet(first, second):
 def corner_box(chain, row, radius):
     """The box around the corner ``row`` of ``chain`` folded with the outer ``radius`` (0 for the open corner): the
     whole bend, and past it a stretch of each tube as long as the tube is deep (S13). Global coordinates."""
-    first, second = chain.segments[row.before], chain.segments[row.after]
+    first, second = chain.segments[row.before].last, chain.segments[row.after].first
     size = max(first.width, first.height)
     turn = min(math.degrees(first.direction.getAngle(second.direction)), 170.0)
     half = (radius + size / 2) * math.tan(math.radians(turn) / 2) + size + OVERLAY_MARGIN
@@ -373,7 +378,7 @@ class FoldedBarTaskPanel:
     auto_preview_param = AUTO_PREVIEW_PARAM
     auto_preview_default = True
 
-    def __init__(self, selection=(), edited=None):
+    def __init__(self, selection=(), edited=None, clicks=None):
         self.edited = edited
         self.obj = edited
         # (piece, Visibility) of what the preview hides: Cancel shows it again, undo or not.
@@ -386,6 +391,9 @@ class FoldedBarTaskPanel:
         if edited is None:
             for obj in selection:
                 self.add_member(obj)
+            # Profile name -> the global point its piece was clicked at, None without one (``_click_point``).
+            self._clicks = dict(clicks or {})
+            self._fold_clicked_corner()
         self.doc = edited.Document if edited is not None else (
             self.selection[0].Document if self.selection else App.ActiveDocument
         )  # fmt: skip
@@ -698,19 +706,18 @@ class FoldedBarTaskPanel:
 
     # Corner values.
 
-    def _corner_object(self, key):
-        """The corner object of the bar shown for the corner ``key``, or None."""
+    def _corner_object(self, key, is_open=False):
+        """The corner object of the bar shown for the corner ``key``, or None. Two pieces that meet at both corners have
+        two of one key: the one that ``is_open`` or not."""
         bar = self.obj
         if bar is None or not _alive(bar):
             return None
-        for obj in bar.Corners:
-            if obj is not None and _alive(obj) and corner_key(obj) == key:
-                return obj
-        return None
+        found = [obj for obj in bar.Corners if obj is not None and _alive(obj) and corner_key(obj) == key]
+        return next((obj for obj in found if obj.Open == is_open), found[0] if found else None)
 
-    def _driven(self, key, fields):
+    def _driven(self, key, fields, is_open=False):
         """{CornerSettings field: value} of ``fields`` an expression drives on the object of the corner ``key``."""
-        obj = self._corner_object(key)
+        obj = self._corner_object(key, is_open)
         if obj is None:
             return {}
         return {
@@ -736,7 +743,7 @@ class FoldedBarTaskPanel:
         own = self._open_values.get(key)
         if own is not None:
             values = replace(values, **{field: getattr(own, field) for field in OPEN_FIELDS})
-        driven = self._driven(key, OPEN_FIELDS)
+        driven = self._driven(key, OPEN_FIELDS, is_open=True)
         if driven:
             values = replace(values, **driven)
             self._open_values[key] = values
@@ -815,7 +822,7 @@ class FoldedBarTaskPanel:
         """Bind the number fields to the one corner selected, once its object exists; else no expression editor. The
         open corner binds its OPEN_FIELDS only."""
         row = rows[0] if len(rows) == 1 else None
-        obj = self._corner_object(row.key) if row is not None else None
+        obj = self._corner_object(row.key, row.open) if row is not None else None
         bound = (obj.Name, obj.ID, row.open) if obj is not None else None
         if bound == self._bound:
             return
@@ -835,7 +842,7 @@ class FoldedBarTaskPanel:
         prop = PROPERTY_OF[field]
         driven = 0
         for row in rows:
-            obj = self._corner_object(row.key)
+            obj = self._corner_object(row.key, row.open)
             if obj is not None and expression_of(obj, prop) is not None:
                 # The expression drives it: the field only shows its value.
                 driven += 1
@@ -910,7 +917,8 @@ class FoldedBarTaskPanel:
             self.selection = [obj for index, obj in enumerate(order) if index not in what]
         else:
             before, after = order[what.before], order[what.after]
-            first = _profile_name(self.selection[0])
+            # Two tubes that meet at both corners swap places: the first one says which corner opens (build_chain).
+            first = _profile_name(self.selection[0]) if len(order) > 2 else None
             if first == _profile_name(before):
                 self._open_pair = [before, after]
             elif first == _profile_name(after):
@@ -1272,6 +1280,22 @@ class FoldedBarTaskPanel:
         self._keep_visibility(obj)
         return True
 
+    def _fold_clicked_corner(self):
+        """Of two listed pieces that meet at both corners, fold the one nearest a click on either of them: which piece
+        is first says it (``build_chain``). Without a click they stay in the order they were picked."""
+        clicks = [click for click in map(self._clicks.get, map(_profile_name, self.selection)) if click is not None]
+        if len(self.selection) != 2 or not clicks:
+            return
+        try:
+            chain = build_chain(self.selection)
+        except ChainError:
+            return
+        if meet_twice(chain):
+            corners = chain.open_point, chain.corners[0].point
+            click = min(clicks, key=lambda click: min(click.distanceToPoint(corner) for corner in corners))
+            if nearer_open(chain, click):
+                self.selection.reverse()
+
     def _extend(self, source):
         """Put ``source`` at the end of the edited bar it meets (extend-folded-bar S2): first where it meets the first
         tube, last where it meets the last one; else say why not (S4). Whether it was taken."""
@@ -1416,6 +1440,8 @@ class FoldedBarTaskPanel:
             self.selection.remove(source)
             self._members_changed()
         elif self.add_member(source):
+            self._clicks[_profile_name(source)] = _click_point(point)
+            self._fold_clicked_corner()
             self._members_changed()
         elif self._notice:
             self._show_messages()
@@ -1774,13 +1800,15 @@ class FoldedBarCommand:
         return App.ActiveDocument is not None
 
     def Activated(self):
-        panel = FoldedBarTaskPanel([item.Object for item in Gui.Selection.getSelectionEx()])
+        selected = Gui.Selection.getSelectionEx()
+        clicks = {_profile_name(it.Object): _click_point(it.PickedPoints[-1]) for it in selected if it.PickedPoints}
+        panel = FoldedBarTaskPanel([it.Object for it in selected], clicks=clicks)
         show_panel(panel)
         Gui.Selection.addObserver(panel)
 
 
 class UnfoldBarCommand:
-    """Unfold Bar: the straight bar of the selected Folded Bar, to export for a tube laser."""
+    """Unfold Bar: the straight bar of the selected Folded Bar or bent piece, to export for a tube laser."""
 
     def GetResources(self):
         return {
@@ -1789,8 +1817,8 @@ class UnfoldBarCommand:
             "MenuText": QT_TRANSLATE_NOOP("MaxProFrame_UnfoldBar", "Unfold Bar"),
             "ToolTip": QT_TRANSLATE_NOOP(
                 "MaxProFrame_UnfoldBar",
-                "<b>Unfold Bar</b><br><br>Select a Folded Bar: its straight bar with every cut is made from X = 0 "
-                "along X, to export with File > Export (STEP, IGES, BREP) for a tube laser.",
+                "<b>Unfold Bar</b><br><br>Select a Folded Bar or a bent piece: its straight bar with every cut is made "
+                "from X = 0 along X, to export with File > Export (STEP, IGES, BREP) for a tube laser.",
             ),
         }
 
@@ -1798,14 +1826,12 @@ class UnfoldBarCommand:
         if App.ActiveDocument is None:
             return False
         selection = Gui.Selection.getSelection()
-        return len(selection) == 1 and is_foldedbar(selection[0])
+        return len(selection) == 1 and (is_foldedbar(selection[0]) or is_bent(base_profile(selection[0])))
 
     def Activated(self):
         bar = Gui.Selection.getSelection()[0]
-        doc = bar.Document
-        doc.openTransaction("Unfold Bar")
-        make_unfolded_bar(bar)
-        doc.commitTransaction()
+        title = translate("MaxProFrame_UnfoldBar", "Unfold Bar")
+        apply_in_transaction(bar.Document, "Unfold Bar", title, lambda: make_unfolded_bar(bar))
 
 
 add_command("MaxProFrame_FoldedBar", FoldedBarCommand())

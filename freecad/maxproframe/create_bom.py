@@ -280,6 +280,8 @@ def traverse_assembly(profiles_data, links_data, obj, parent="", full_parent_pat
         p["exact_length"] = obj.DevelopedLength.Value
         p["cut_angle_1"], p["cut_angle_2"], p["ends"] = "", "", ""
         p["piece"], p["bent_shape"] = obj, bent_shape(obj)
+        # Those of its bent pieces, not its folds.
+        p["bends"] = bends_text(p["bent_shape"])
         if isinstance(p["bent_shape"], PieceInError) and not listed(obj, profiles_data):
             warn_if_in_error(obj, p["bent_shape"])
         p["cutout"] = translate("MaxProFrame", "Yes")
@@ -731,7 +733,8 @@ def make_bom_from_objects(
     named in the titles, instead of mm and kg.
 
     Returns the sheets written (BOM, cut list or None). ValueError, before anything is written, for a Name in no object,
-    an object a BOM cannot list, or one sheet given for both lists. No transaction, no recompute.
+    an object a BOM cannot list, one sheet given for both lists, or a piece that with its kerf is longer than
+    ``stock_length`` (``PieceTooLong``). No transaction, no recompute.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
     objects = [resolve_object(obj, doc) for obj in objects]
@@ -767,20 +770,22 @@ def make_bom_from_objects(
     if not include_links:
         links_data = []
 
+    # Packed before the BOM is written: a piece longer than the bars leaves no list half made.
+    sorted_stocks = {}
+    if cut_list:
+        grouped_profiles = defaultdict(list)
+        for p in profiles_data:
+            grouped_profiles[(p["family"], p["material"], p["size_name"])].append(p)
+
+        # In mm the pieces are packed by the length written in the list.
+        length = row_length if user_units and user_list_units() else lambda p: float(p["length"])
+        for k, members in grouped_profiles.items():
+            parts = [CutPart(p["label"], length(p), kerf, p) for p in members]
+            sorted_stocks[f"{k[1]}_{k[0]}_{k[2]}"] = best_fit_decreasing(stock_length, parts)
+
     bom = make_bom(bom_data, links_data, bom_name=name, spreadsheet=bom_spreadsheet, doc=doc, user_units=user_units)
     if not cut_list:
         return bom, None
-
-    grouped_profiles = defaultdict(list)
-    for p in profiles_data:
-        grouped_profiles[(p["family"], p["material"], p["size_name"])].append(p)
-
-    # In mm the pieces are packed by the length written in the list.
-    length = row_length if user_units and user_list_units() else lambda p: float(p["length"])
-    sorted_stocks = {}
-    for k, members in grouped_profiles.items():
-        parts = [CutPart(p["label"], length(p), kerf, p) for p in members]
-        sorted_stocks[f"{k[1]}_{k[0]}_{k[2]}"] = best_fit_decreasing(stock_length, parts)
 
     cuts = make_cut_list(
         sorted_stocks,

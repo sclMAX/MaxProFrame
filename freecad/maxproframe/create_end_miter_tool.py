@@ -7,6 +7,7 @@ import Part
 from PySide import QtCore, QtGui, QtWidgets
 
 from freecad.maxproframe._utils import (
+    check_choice,
     check_subelement,
     is_extrudedcutout,
     is_foldedbar,
@@ -25,20 +26,23 @@ from freecad.maxproframe.ff_tools import (
     get_param_group,
     translate,
 )
-from freecad.maxproframe.folded_bar import release_piece, segment_at
+from freecad.maxproframe.folded_bar import bar_chain, folding_bar, release_piece, segment_at
 from freecad.maxproframe.folded_bar_ends import free_end_tubes, is_whole_bar
 from freecad.maxproframe.miter_geometry import Member, real_stretch
 from freecad.maxproframe.miter_joints import find_joints
 from freecad.maxproframe.profile_chain import is_bent, miter_problem
-from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
+from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
 from freecad.maxproframe.recompute_gate import RecomputeGate
 from freecad.maxproframe.trimmed_profile import (
+    END,
+    START,
     BentMember,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
     ends_whole_once_changed,
     ensure_observer,
     leave_ends_whole,
+    set_miter_end,
 )
 from freecad.maxproframe.ui_forms import load_form
 
@@ -100,24 +104,53 @@ def _clicked_pieces(obj, sub="", point=None):
     return [_clicked_piece(obj, sub, point)], None
 
 
+def _click_point(point):
+    """The global ``point`` of a click as a vector; None without one (the tree, a script), given as None or the origin."""
+    point = App.Vector(*point) if point is not None else App.Vector()
+    return point if point.Length > 0 else None
+
+
 def _preselected():
-    """(pieces, notes) of the selection before the command: on a Folded Bar, the tube nearest each selected point
-    of it, or the tubes at its free ends when the whole bar is selected (``_clicked_pieces``)."""
-    pieces, notes = [], []
+    """(pieces, notes, clicks) of the selection before the command: on a Folded Bar, the tube nearest each selected
+    point of it, or the tubes at its free ends when the whole bar is selected (``_clicked_pieces``). ``clicks``: piece
+    Name -> where it was clicked (``_click_point``)."""
+    pieces, notes, clicks = [], [], {}
     for selection in Gui.Selection.getSelectionEx():
         obj = selection.Object
+        points = list(selection.PickedPoints)
         if not is_foldedbar(obj):
             pieces.append(obj)
+            clicks[obj.Name] = _click_point(points[-1] if points else None)
             continue
-        points = list(selection.PickedPoints)
         picks = [
             (sub, points[index] if index < len(points) else None) for index, sub in enumerate(selection.SubElementNames)
         ]
         for sub, point in picks or [("", None)]:
             found, note = _clicked_pieces(obj, sub, point)
             pieces.extend(found)
+            clicks.update((piece.Name, _click_point(point)) for piece in found if piece is not None)
             notes.extend([note] if note else [])
-    return pieces, notes
+    return pieces, notes, clicks
+
+
+def _fold_problem(piece, point):
+    """Why ``piece`` takes no miter at its end nearest the global ``point``: a Folded Bar folds that end. None when none
+    does."""
+    bar, profile = folding_bar(piece), _base_profile(piece)
+    if bar is None:
+        return None
+    try:
+        segments = bar_chain(bar).segments
+    except Exception:
+        return None  # It does not fold now, and says why.
+    index = [segment.profile for segment in segments].index(profile)
+    segment = segments[index]
+    other = index + (1 if point.distanceToPoint(segment.end) < point.distanceToPoint(segment.start) else -1)
+    if not 0 <= other < len(segments):
+        return None
+    return translate("MaxProFrame", "{} cannot be cut at its folded corner with {}.").format(
+        profile.Label, segments[other].profile.Label
+    )
 
 
 def _built_on(obj):
@@ -229,6 +262,7 @@ def make_end_miter_profile(
     extend: bool = True,
     gap: float = 0.0,
     *,
+    end: "str | None" = None,
     doc: "App.Document | None" = None,
 ) -> "App.DocumentObject":
     """End Miter of ``trimmed_body`` against every boundary, placed in the body's own container.
@@ -239,10 +273,13 @@ def make_end_miter_profile(
     or its Name, or (object or its Name, sub-element: "" for the whole object, "Face3", a list of them, or a path
     such as "Box.Face3" into a Part or link). ``extend``: the miter extends the body up to the joint. ``gap`` (mm):
     the clearance left at the joint. A bent piece is mitered at its straight ends, at each one a boundary meets.
+    ``end``: "Start" or "End" of the path of the body, to miter it only there, when a boundary meets both.
     ValueError, before anything is made, for a Name in no object, a body that is no profile, a piece bent over a single
-    arc, a loop against itself or a sub-element that is not one (the message names the valid ones). No transaction, no
-    recompute.
+    arc, a loop against itself, an unknown ``end`` or a sub-element that is not one (the message names the valid ones).
+    No transaction, no recompute.
     """
+    if end is not None:
+        check_choice(end, [START, END], "end")
     if trimmed_body is not None:
         # Imported here, not at the top: create_extend_cut_tool imports this module at its top, so importing it there
         # would be circular.
@@ -275,6 +312,7 @@ def make_end_miter_profile(
     trimmed_profile.TrimmingBoundary = trimming_boundary
     trimmed_profile.MiterExtend = extend
     trimmed_profile.MiterGap = gap
+    set_miter_end(trimmed_profile, end)
 
     trimmed_profile.TrimmedProfileType = "End Miter"
     return trimmed_profile
@@ -285,7 +323,8 @@ def _ctrl_held():
 
 
 class EndMiterTaskPanel:
-    """Collects whole profiles from canvas clicks and miters every corner they form.
+    """Collects whole profiles from canvas clicks and miters every corner they form; of two profiles that meet at both
+    of their ends, only the corner nearest the clicks (``_chosen``).
 
     With ``edited`` (an existing End Miter) the panel only changes Extend and Gap of that
     miter and of the partner miters that cut back against it.
@@ -298,7 +337,7 @@ class EndMiterTaskPanel:
     (odd/tasks/panel-recompute-deadlock.md).
     """
 
-    def __init__(self, members=(), edited=None, notes=()):
+    def __init__(self, members=(), edited=None, notes=(), clicks=None):
         ui_file = os.path.join(UIPATH, "create_end_miter.ui")
         self.form = keep_alive_until_destroyed(load_form(ui_file))
         show_user_unit(self.form, ("sb_gap",))
@@ -309,6 +348,9 @@ class EndMiterTaskPanel:
         self.form.remove_button.clicked.connect(self.remove_selected)
 
         self.members = []
+        # Member name -> the global point it was last clicked at, None without one (``_click_point``).
+        self._clicks = dict(clicks or {})
+        self._ok_button = None
         self.edited = edited
         self._closed = False
         self._syncing = False
@@ -422,6 +464,34 @@ class EndMiterTaskPanel:
         joints, skipped = find_joints(measured) if len(measured) > 1 else ([], [])
         return usable, joints, skipped, errors
 
+    def _chosen(self, usable, joints):
+        """(joints to miter, {member index: the end it is cut at}, refusals) of the ``joints`` of ``usable``.
+
+        Of two profiles that meet at two corners, only the one a click on either of them is nearest to, and the end
+        there. A corner that a Folded Bar folds is refused when one of its two profiles was clicked; without a click
+        it is left out, and refused only when there is no other corner.
+        """
+        pairs, chosen, ends, refused, left_out = {}, [], {}, [], []
+        for joint in joints:
+            point = _global_point(usable[joint.first], joint.point)
+            pairs.setdefault((joint.first, joint.second), []).append((joint, point))
+        for pair, met in pairs.items():
+            clicks = [click for click in (self._clicks.get(usable[index].Name) for index in pair) if click is not None]
+            kept = met
+            if clicks:
+                kept = [min(met, key=lambda corner: min(corner[1].distanceToPoint(click) for click in clicks))]
+            for joint, point in kept:
+                problem = _fold_problem(usable[joint.first], point) or _fold_problem(usable[joint.second], point)
+                if problem is not None:
+                    (refused if clicks else left_out).append(problem)
+                    continue
+                chosen.append(joint)
+                if len(met) > 1:
+                    for index, at_start in joint.ends:
+                        # Both corners: every end, as without the property.
+                        ends[index] = None if index in ends else START if at_start else END
+        return chosen, ends, refused or ([] if chosen else left_out)
+
     def refresh(self):
         self._plan()
         self._draw_markers()
@@ -441,6 +511,9 @@ class EndMiterTaskPanel:
             return
 
         usable, joints, skipped, errors = self.analysis()
+        joints, ends, refused = self._chosen(usable, joints)
+        if refused:
+            joints = []
         partners = {}
         for joint in joints:
             # A piece met at both ends of a bent one is one boundary.
@@ -449,13 +522,15 @@ class EndMiterTaskPanel:
                 if usable[other] not in found:
                     found.append(usable[other])
         # Whole objects: a miter boundary is the partner profile, not one of its faces.
-        self._planned = [(usable[index], partners[index]) for index in sorted(partners)]
+        self._planned = [(usable[index], partners[index], ends.get(index)) for index in sorted(partners)]
         self._markers = [(_global_point(usable[joint.first], joint.point), JOINT) for joint in joints] + [
             (_global_point(usable[point.members[0]], point.point), SKIPPED) for point in skipped
         ]
 
         lines = []
-        if len(self.members) < 2:
+        if refused:
+            lines.extend(refused)
+        elif len(self.members) < 2:
             lines.append(translate("MaxProFrame", "Select two or more profiles to miter."))
         elif len(joints) == 1:
             lines.append(translate("MaxProFrame", "1 joint will be created."))
@@ -476,7 +551,7 @@ class EndMiterTaskPanel:
                 "The section of {} has splines: its miters may come out with a wrong length. "
                 "Draw the section with lines and arcs.",
             ).format(obj.Label)
-            for obj, _partners in self._planned
+            for obj, _partners, _end in self._planned
             if _has_splines(obj)
         )
         lines.extend(errors)
@@ -485,12 +560,20 @@ class EndMiterTaskPanel:
 
     def _show_messages(self):
         self.form.message_label.setText("\n".join(self._lines + self._notes + ([self._error] if self._error else [])))
+        self._enable_ok()
+
+    def _enable_ok(self):
+        """OK is disabled while there is no corner to miter."""
+        if self._ok_button is not None:
+            self._ok_button.setEnabled(self.edited is not None or bool(self._planned))
 
     def _wanted(self):
         """What the preview must show for the current members, Extend and Gap; () for nothing."""
         if not self._planned:
             return ()
-        joints = tuple((member.Name, tuple(obj.Name for obj in partners)) for member, partners in self._planned)
+        joints = tuple(
+            (member.Name, tuple(obj.Name for obj in partners), end) for member, partners, end in self._planned
+        )
         return joints, self.form.cb_extend.isChecked(), round(self.form.sb_gap.value(), 6)
 
     def _on_auto_update_toggled(self, checked):
@@ -539,7 +622,7 @@ class EndMiterTaskPanel:
         shown = self._wanted()
         extend = self.form.cb_extend.isChecked()
         gap = self.form.sb_gap.value()
-        wanted = {member.Name: (member, partners) for member, partners in self._planned}
+        wanted = {member.Name: (member, partners, end) for member, partners, end in self._planned}
         if not self._transaction_open:
             # The miters live in the document of the profiles they cut.
             if self._planned:
@@ -552,17 +635,19 @@ class EndMiterTaskPanel:
         try:
             for name in [name for name in self._previews if name not in wanted]:
                 self._drop_preview(name)
-            for name, (member, partners) in wanted.items():
+            for name, (member, partners, end) in wanted.items():
                 preview = self._previews.get(name)
                 if preview is None or not _alive(preview.obj):
                     view = getattr(member, "ViewObject", None)
                     visible = view.Visibility if view is not None else None
                     obj = make_end_miter_profile(member, partners, extend, gap)
+                    set_miter_end(obj, end)
                     self._previews[name] = _Preview(obj, member, visible)
                     continue
                 preview.obj.TrimmingBoundary = partners
                 preview.obj.MiterExtend = extend
                 preview.obj.MiterGap = gap
+                set_miter_end(preview.obj, end)
             # A miter that fails to recompute does not raise: its status tells.
             self.doc.recompute()
             self._error = _failures(preview.obj for preview in self._previews.values())
@@ -698,13 +783,16 @@ class EndMiterTaskPanel:
         if not pieces and note is None:
             return
         self._notes = [note] if note else []
+        click = _click_point(point)
         changed = False
         for source in pieces:
             if _ctrl_held() and source in self.members:
                 # Ctrl+click toggles: a listed profile leaves the list.
                 self.members.remove(source)
                 changed = True
-            elif self.add_member(source):
+            elif self.add_member(source) or (click is not None and source in self.members):
+                # Clicked again, a listed profile takes the new point.
+                self._clicks[source.Name] = click
                 changed = True
         if changed:
             self._plan()
@@ -738,6 +826,21 @@ class EndMiterTaskPanel:
 
     def open(self):
         self._highlight_members()
+
+    def modifyStandardButtons(self, box):
+        """Keep the OK button (``_enable_ok``)."""
+        # The task view deletes the row when the dialog closes: no wrapper may outlive it.
+        invalidate_wrapper_on_destroy(box)
+        button = box.button(QtGui.QDialogButtonBox.Ok)
+        if button is None:
+            return
+        invalidate_wrapper_on_destroy(button)
+        button.destroyed.connect(self._ok_button_gone)
+        self._ok_button = button
+        self._enable_ok()
+
+    def _ok_button_gone(self, *args):
+        self._ok_button = None
 
     def closed(self):
         # FreeCAD can close the dialog without OK or Cancel (document closed, another dialog shown).
@@ -859,8 +962,8 @@ class CreateEndMiterCommand:
         return App.ActiveDocument is not None
 
     def Activated(self):
-        pieces, notes = _preselected()
-        panel = EndMiterTaskPanel(pieces, notes=notes)
+        pieces, notes, clicks = _preselected()
+        panel = EndMiterTaskPanel(pieces, notes=notes, clicks=clicks)
         Gui.Control.showDialog(panel)
         Gui.Selection.addObserver(panel)
 

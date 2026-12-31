@@ -15,6 +15,9 @@ import Part
 
 from freecad.maxproframe.ff_tools import translate
 
+# The K-factor of a bend as long as the axis through the centroid of its section: the length it is drawn with.
+NOMINAL_K = 0.5
+
 
 def getRootObject(obj):
     if obj.isDerivedFrom("PartDesign::Feature"):
@@ -88,6 +91,11 @@ def is_straight_edge(element):
     return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Line) and len(element.Vertexes) == 2
 
 
+def bend_k_factor(profile):
+    """The K-factor of the bends of ``profile``: NOMINAL_K for one saved before it, until its document is open."""
+    return getattr(profile, "BendKFactor", NOMINAL_K)
+
+
 def is_circular_arc(element):
     """An arc of a circle with two ends (not a whole circle): the path of a bent Profile."""
     return isinstance(element, Part.Edge) and isinstance(element.Curve, Part.Circle) and len(element.Vertexes) == 2
@@ -104,7 +112,7 @@ def is_foldedbar(obj):
 
 
 def is_unfoldedbar(obj):
-    """An Unfolded Bar: the straight bar of a Folded Bar, the same piece."""
+    """An Unfolded Bar: the straight bar of a Folded Bar or of a bent piece, the same piece."""
     return obj.TypeId == "Part::FeaturePython" and hasattr(obj, "FoldedBar")
 
 
@@ -164,7 +172,7 @@ def get_profiles_and_links_from_object(profiles, links, obj):
                 get_profiles_and_links_from_object(profiles, links, child)
 
     elif is_unfoldedbar(obj) or folded_into_bar(obj):
-        # The straight bar and the pieces folded into a bar are that bar.
+        # The straight bar is the piece it is made from, and the pieces folded into a bar are that bar.
         pass
 
     elif is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj) or is_pattern_link(obj) or is_foldedbar(obj):
@@ -402,6 +410,9 @@ def length_along_normal(obj):
     if is_profile(obj):
         if hasattr(obj, "BendAngle"):
             # A bent profile is cut to its developed length, on the axis through its section's centroid.
+            # What its K-factor adds is in the length its recompute worked out.
+            if bend_k_factor(obj) != NOMINAL_K:
+                return obj.ProfileLength
             return obj.BendRadius.Value * math.radians(obj.BendAngle.Value)
         if hasattr(obj, "BendRadii"):
             # One bent piece over a chain of edges: the straights and every bend, as its recompute adds them up.

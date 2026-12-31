@@ -2675,6 +2675,10 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Ширина пропила</translation>
     </message>
     <message>
+        <source>{} ({}) plus the kerf is longer than the stock ({}): no list was made.</source>
+        <translation>{} ({}) с учётом ширины пропила длиннее заготовки ({}): списки не созданы.</translation>
+    </message>
+    <message>
         <source>Count and pitch</source>
         <translation>Количество и шаг</translation>
     </message>
@@ -2903,6 +2907,50 @@ All files and sketches on disk will be kept intact.</source>
         <translation>{} идет по криволинейной траектории: гнуть можно только прямые профили.</translation>
     </message>
     <message>
+        <source>{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter.</source>
+        <translation>{} — гнутая деталь: открытый угол её рамы не может быть «Ступенчатое соединение», выберите в поле «Соединение» значение «Соединение под углом».</translation>
+    </message>
+    <message>
+        <source>{} is folded into {}: unfold that bar.</source>
+        <translation>{} входит в {}: разверните эту заготовку.</translation>
+    </message>
+    <message>
+        <source>{} is not bent any more.</source>
+        <translation>{} больше не является изогнутой деталью.</translation>
+    </message>
+    <message>
+        <source>{} is not up to date: recompute it, and check its sketch and values.</source>
+        <translation>{} не обновлён: пересчитайте его и проверьте эскиз и значения.</translation>
+    </message>
+    <message>
+        <source>{} is on a side of {} that does not follow its bend there: it has no place on its straight bar.</source>
+        <translation>{} находится на стороне {}, которая там не следует изгибу: на прямой заготовке для него нет места.</translation>
+    </message>
+    <message>
+        <source>{} cuts {} in places that are apart along it: they have no one place on its straight bar. Use a cut for each.</source>
+        <translation>{} режет {} в местах, удалённых друг от друга вдоль детали: на прямой заготовке у них нет одного места. Сделайте отдельный вырез для каждого.</translation>
+    </message>
+    <message>
+        <source>{} has cuts that are not made one on another: its straight bar would lack some of them.</source>
+        <translation>У {} есть вырезы, сделанные не один на другом: на прямой заготовке не хватало бы некоторых из них.</translation>
+    </message>
+    <message>
+        <source>{} does not unfold into one valid solid: check its cuts.</source>
+        <translation>{} не разворачивается в одно корректное тело: проверьте вырезы.</translation>
+    </message>
+    <message>
+        <source>{} has a cut on a bend that reaches its fold: move it, or leave more straight between them.</source>
+        <translation>У {} есть вырез на изгибе, который доходит до гнутого угла: переместите его или оставьте между ними больше прямого участка.</translation>
+    </message>
+    <message>
+        <source>{} needs at least {need:g} mm of straight between its fold and its bend: it has {length:g} mm.</source>
+        <translation>{}: между гнутым углом и изгибом нужно не менее {need:g} мм прямого участка, а есть {length:g} мм.</translation>
+    </message>
+    <message>
+        <source>The bar goes through itself with the bends of {}.</source>
+        <translation>Заготовка проходит сквозь саму себя из-за изгибов {}.</translation>
+    </message>
+    <message>
         <source>{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded.</source>
         <translation>{} — профиль типа {}: гнуть можно только трубы «Квадратный полый профиль» и «Прямоугольный полый профиль».</translation>
     </message>
@@ -3051,6 +3099,42 @@ All files and sketches on disk will be kept intact.</source>
     <message>
         <source>K-factor</source>
         <translation>K-фактор</translation>
+    </message>
+    <message>
+        <source>{}: with a K-factor of {} nothing is left of the bend at {} to cut: make it larger than {}</source>
+        <translation>{}: с K-фактором {} от изгиба в {} ничего не остаётся для резки: задайте больше {}</translation>
+    </message>
+    <message>
+        <source>It only changes the length to cut. 0.5 is the center of the section; a test bend gives the value of your tube.</source>
+        <translation>Меняет только длину для резки. 0,5 — центр сечения; значение для вашей трубы даёт пробный изгиб.</translation>
+    </message>
+    <message>
+        <source>Calculator</source>
+        <translation>Калькулятор</translation>
+    </message>
+    <message>
+        <source>Work out the K-factor from a test piece with square ends</source>
+        <translation>Вычислить K-фактор по пробной детали с прямыми торцами</translation>
+    </message>
+    <message>
+        <source>Length cut</source>
+        <translation>Отрезанная длина</translation>
+    </message>
+    <message>
+        <source>Outer face, by tape</source>
+        <translation>Внешняя сторона, рулеткой</translation>
+    </message>
+    <message>
+        <source>Total angle</source>
+        <translation>Общий угол</translation>
+    </message>
+    <message>
+        <source>Use</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>It is good for that tube and that radius.</source>
+        <translation>Подходит для этой трубы и этого радиуса.</translation>
     </message>
     <message>
         <source>Folded Miters</source>
@@ -3805,8 +3889,8 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Развернуть заготовку</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Unfold Bar&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a Folded Bar: its straight bar with every cut is made from X = 0 along X, to export with File &gt; Export (STEP, IGES, BREP) for a tube laser.</source>
-        <translation>&lt;b&gt;Развернуть заготовку&lt;/b&gt;&lt;br&gt;&lt;br&gt;Выберите гнутую заготовку: создается ее прямая заготовка со всеми резами, от X = 0 вдоль оси X, для экспорта через «Файл &gt; Экспорт» (STEP, IGES, BREP) на лазер для резки труб.</translation>
+        <source>&lt;b&gt;Unfold Bar&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a Folded Bar or a bent piece: its straight bar with every cut is made from X = 0 along X, to export with File &gt; Export (STEP, IGES, BREP) for a tube laser.</source>
+        <translation>&lt;b&gt;Развернуть заготовку&lt;/b&gt;&lt;br&gt;&lt;br&gt;Выберите гнутую заготовку или изогнутую деталь: создается ее прямая заготовка со всеми резами, от X = 0 вдоль оси X, для экспорта через «Файл &gt; Экспорт» (STEP, IGES, BREP) на лазер для резки труб.</translation>
     </message>
 </context>
 <context>
@@ -3871,8 +3955,12 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Длина развёрнутой заготовки: длина для резки</translation>
     </message>
     <message>
-        <source>The folded bar this is the straight bar of</source>
-        <translation>Гнутая заготовка, прямой заготовкой которой является этот объект</translation>
+        <source>The folded bar or bent profile this is the straight bar of</source>
+        <translation>Гнутая заготовка или изогнутый профиль, прямой заготовкой которых является этот объект</translation>
+    </message>
+    <message>
+        <source>Newest trim, cutout or drill hole of the bent piece</source>
+        <translation>Последняя обрезка, вырез или отверстие изогнутой детали</translation>
     </message>
     <message>
         <source>How the inner wall is cut: Miter, at half the bend angle (a bevel cut); Stepped, an interlock of straight cuts only</source>

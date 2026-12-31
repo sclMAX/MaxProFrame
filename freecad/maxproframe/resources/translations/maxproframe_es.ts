@@ -1411,6 +1411,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Generate Cut List</source><translation>Generar lista de cortes</translation></message>
     <message><source>Stock Material Length</source><translation>Longitud de la barra</translation></message>
     <message><source>Kerf</source><translation>Ancho de corte (kerf)</translation></message>
+    <message><source>{} ({}) plus the kerf is longer than the stock ({}): no list was made.</source><translation>{} ({}) más el ancho de corte supera la longitud de la barra ({}): no se hizo ninguna lista.</translation></message>
     <message><source>Count and pitch</source><translation>Cantidad y paso</translation></message>
     <message><source>Between faces</source><translation>Entre caras</translation></message>
     <message><source>Edge sense</source><translation>Sentido de la arista</translation></message>
@@ -1458,6 +1459,17 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Profiles Group</source><translation>Grupos de perfiles</translation></message>
     <message><source>{} has no path to fold.</source><translation>{} no tiene trayectoria para plegar.</translation></message>
     <message><source>{} follows a curved path: only straight profiles can be folded.</source><translation>{} sigue una trayectoria curva: solo se pueden plegar perfiles rectos.</translation></message>
+    <message><source>{} is bent: the open corner of its frame cannot be Stepped, set its Joint to Miter.</source><translation>{} es curvo: la esquina abierta de su marco no puede ser Escalonada, poné su Unión en Inglete.</translation></message>
+    <message><source>{} is folded into {}: unfold that bar.</source><translation>{} está plegado en {}: desplegá esa barra.</translation></message>
+    <message><source>{} is not bent any more.</source><translation>{} ya no es una pieza curvada.</translation></message>
+    <message><source>{} is not up to date: recompute it, and check its sketch and values.</source><translation>{} no está actualizado: recalculalo y revisá su croquis y sus valores.</translation></message>
+    <message><source>{} is on a side of {} that does not follow its bend there: it has no place on its straight bar.</source><translation>{} está en un lado de {} que ahí no sigue la curva: no tiene lugar en su barra recta.</translation></message>
+    <message><source>{} cuts {} in places that are apart along it: they have no one place on its straight bar. Use a cut for each.</source><translation>{} corta {} en lugares separados a lo largo de la pieza: no tienen un único lugar en su barra recta. Usá un corte para cada uno.</translation></message>
+    <message><source>{} has cuts that are not made one on another: its straight bar would lack some of them.</source><translation>{} tiene cortes que no están hechos uno sobre otro: a su barra recta le faltaría alguno.</translation></message>
+    <message><source>{} does not unfold into one valid solid: check its cuts.</source><translation>{} no se despliega en un solo sólido válido: revisá sus cortes.</translation></message>
+    <message><source>{} has a cut on a bend that reaches its fold: move it, or leave more straight between them.</source><translation>{} tiene un corte sobre una curva que llega a su pliegue: movelo, o dejá más tramo recto entre los dos.</translation></message>
+    <message><source>{} needs at least {need:g} mm of straight between its fold and its bend: it has {length:g} mm.</source><translation>{} necesita al menos {need:g} mm rectos entre su pliegue y su curva: tiene {length:g} mm.</translation></message>
+    <message><source>The bar goes through itself with the bends of {}.</source><translation>La barra se atraviesa a sí misma con las curvas de {}.</translation></message>
     <message><source>{} is a {} profile: only Square Hollow and Rectangular Hollow tubes can be folded.</source><translation>{} es un perfil {}: solo se pueden plegar los perfiles Tubo Cuadrado Hueco y Tubo Rectangular Hueco.</translation></message>
     <message><source>{} is not the same tube as {}: {} instead of {}.</source><translation>{} no es el mismo tubo que {}: {} en lugar de {}.</translation></message>
     <message><source>More than two of the selected profiles meet at one point.</source><translation>Más de dos de los perfiles seleccionados se unen en un mismo punto.</translation></message>
@@ -1497,6 +1509,15 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Key diameter</source><translation>Diámetro de la llave</translation></message>
     <message><source>Default</source><translation>Predeterminado</translation></message>
     <message><source>K-factor</source><translation>Factor K</translation></message>
+    <message><source>{}: with a K-factor of {} nothing is left of the bend at {} to cut: make it larger than {}</source><translation>{}: con un factor K de {} no queda nada para cortar de la curva en {}: poné uno mayor que {}</translation></message>
+    <message><source>It only changes the length to cut. 0.5 is the center of the section; a test bend gives the value of your tube.</source><translation>Solo cambia el largo a cortar. 0,5 es el centro de la sección; el valor de tu tubo lo da una curva de prueba.</translation></message>
+    <message><source>Calculator</source><translation>Calculadora</translation></message>
+    <message><source>Work out the K-factor from a test piece with square ends</source><translation>Calcula el factor K con una pieza de prueba de puntas rectas</translation></message>
+    <message><source>Length cut</source><translation>Largo cortado</translation></message>
+    <message><source>Outer face, by tape</source><translation>Cara exterior, con cinta</translation></message>
+    <message><source>Total angle</source><translation>Ángulo total</translation></message>
+    <message><source>Use</source><translation>Usar</translation></message>
+    <message><source>It is good for that tube and that radius.</source><translation>Vale para ese tubo y ese radio.</translation></message>
     <message><source>Folded Miters</source><translation>Ingletes plegados</translation></message>
     <message><source>Tube</source><translation>Tubo</translation></message>
     <message><source>Material and wall thickness of the tubes, from their profile</source><translation>Material y espesor de pared de los tubos, tomados de su perfil</translation></message>
@@ -1731,7 +1752,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
 <context>
     <name>MaxProFrame_UnfoldBar</name>
     <message><source>Unfold Bar</source><translation>Desplegar barra</translation></message>
-    <message><source>&lt;b&gt;Unfold Bar&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a Folded Bar: its straight bar with every cut is made from X = 0 along X, to export with File &gt; Export (STEP, IGES, BREP) for a tube laser.</source><translation>&lt;b&gt;Desplegar barra&lt;/b&gt;&lt;br&gt;&lt;br&gt;Seleccioná una barra plegada: se crea su barra recta con todos los cortes, desde X = 0 a lo largo de X, para exportarla con Archivo &gt; Exportar (STEP, IGES, BREP) a un láser de tubos.</translation></message>
+    <message><source>&lt;b&gt;Unfold Bar&lt;/b&gt;&lt;br&gt;&lt;br&gt;Select a Folded Bar or a bent piece: its straight bar with every cut is made from X = 0 along X, to export with File &gt; Export (STEP, IGES, BREP) for a tube laser.</source><translation>&lt;b&gt;Desplegar barra&lt;/b&gt;&lt;br&gt;&lt;br&gt;Seleccioná una barra plegada o una pieza curvada: se crea su barra recta con todos los cortes, desde X = 0 a lo largo de X, para exportarla con Archivo &gt; Exportar (STEP, IGES, BREP) a un láser de tubos.</translation></message>
 </context>
 <context>
     <name>MaxProFrame_Interlock</name>
@@ -1752,7 +1773,8 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Tube each segment of the bar is made from, in its order</source><translation>Tubo del que está hecho cada tramo de la barra, en su orden</translation></message>
     <message><source>Folded Corner objects of the bar in chain order from its start, then the open corner of a closed frame</source><translation>Objetos Esquina plegada de la barra en el orden de la cadena desde su inicio, y después la esquina abierta de un marco cerrado</translation></message>
     <message><source>Length of the unfolded bar: the length to cut</source><translation>Longitud de la barra desplegada: la longitud a cortar</translation></message>
-    <message><source>The folded bar this is the straight bar of</source><translation>La barra plegada de la que esta es la barra recta</translation></message>
+    <message><source>The folded bar or bent profile this is the straight bar of</source><translation>La barra plegada o el perfil curvado del que esta es la barra recta</translation></message>
+    <message><source>Newest trim, cutout or drill hole of the bent piece</source><translation>Último recorte, calado o agujero de la pieza curvada</translation></message>
     <message><source>How the inner wall is cut: Miter, at half the bend angle (a bevel cut); Stepped, an interlock of straight cuts only</source><translation>Cómo se corta la pared interior: Inglete, a la mitad del ángulo de plegado (un corte biselado); Escalonada, un encastre solo de cortes rectos</translation></message>
     <message><source>Depth of the step of a Stepped joint across the bent wall; 0: automatic, the larger of the wall thickness and the outer corner radius of the tube</source><translation>Profundidad del escalón de una unión escalonada, perpendicular a la pared doblada; 0: automático, el mayor entre el espesor de pared y el radio exterior de las aristas del tubo</translation></message>
     <message><source>Swap the tubes of a Stepped joint: the other one covers the step</source><translation>Intercambia los tubos de una unión escalonada: el otro cubre el escalón</translation></message>

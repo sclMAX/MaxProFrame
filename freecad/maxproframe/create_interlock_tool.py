@@ -221,9 +221,15 @@ def _segment_index(chain, profile):
     return None
 
 
+def _run_at(chain, corner, index):
+    """The straight run of the segment ``index`` at ``corner``: all of it, or the end run of a bent piece."""
+    segment = chain.segments[index]
+    return segment.last if index == corner.before else segment.first
+
+
 def _inner_normal(chain, corner, index):
     """Outward normal of the inner wall of the segment ``index`` at ``corner``: towards the inside of the corner."""
-    d1, d2 = chain.segments[corner.before].direction, chain.segments[corner.after].direction
+    d1, d2 = (_run_at(chain, corner, at).direction for at in (corner.before, corner.after))
     if index == corner.before:
         normal = d2 - d1 * d1.dot(d2)
     else:
@@ -237,8 +243,8 @@ def _on_inner_wall(chain, corner, index, face):
     normal = _inner_normal(chain, corner, index)
     if face.normal.dot(normal) < 1 - NORMAL_TOLERANCE:
         return False
-    segment = chain.segments[index]
-    center = segment.start + section_offset(segment)
+    run = _run_at(chain, corner, index)
+    center = run.start + section_offset(run)
     return abs((face.point - center).dot(normal) - corner.depth / 2) <= PICK_TOLERANCE
 
 
@@ -261,13 +267,13 @@ def corner_faces(obj):
     planar = [face for face in global_shape(bar).Faces if isinstance(face.Surface, Part.Plane)]
     found = []
     for piece, index in zip(pieces, indexes):
-        segment = chain.segments[index]
+        run = _run_at(chain, corner, index)
         walls = []
         for face in planar:
             center = face.CenterOfMass
             # Within its tube: a coplanar face of another tube is not its wall.
-            along = (center - segment.start).dot(segment.direction)
-            if not -PICK_TOLERANCE <= along <= segment.length + PICK_TOLERANCE:
+            along = (center - run.start).dot(run.direction)
+            if not -PICK_TOLERANCE <= along <= run.length + PICK_TOLERANCE:
                 continue
             if _on_inner_wall(chain, corner, index, PickedFace(bar, piece, face_normal(face), center)):
                 walls.append(face)

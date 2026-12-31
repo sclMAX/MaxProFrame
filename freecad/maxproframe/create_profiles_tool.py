@@ -1,5 +1,6 @@
 import glob
 import json
+import math
 import os
 import re
 import weakref
@@ -11,14 +12,22 @@ from types import SimpleNamespace
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from PySide import QtCore, QtGui, QtWidgets
 
-from freecad.maxproframe._utils import is_circular_arc, is_profile_path
+from freecad.maxproframe._utils import NOMINAL_K, is_circular_arc, is_profile_path
 from freecad.maxproframe.alignment_widget import AlignmentWidget
 from freecad.maxproframe.custom_profile_cards import custom_section_cache_key, render_custom_section_thumbnail
 from freecad.maxproframe.custom_section_geometry import build_custom_section_face
 from freecad.maxproframe.error_messages import color_errors, show_failures, tell
-from freecad.maxproframe.expression_fields import length_field, length_text, show_user_unit, shows_mm
+from freecad.maxproframe.expression_fields import (
+    angle_field,
+    length_field,
+    length_text,
+    number_field,
+    show_user_unit,
+    shows_mm,
+)
 from freecad.maxproframe.ff_tools import (
     ICONPATH,
     PROFILEIMAGES_PATH,
@@ -320,6 +329,8 @@ class BaseProfileTaskPanel(ABC):
         show_user_unit(self.form[0], ("sb_length",))
         for form in self.form + [self._legacy_form]:
             invalidate_wrapper_on_destroy(form)
+        # The task view deletes only the form it shows.
+        self.form[0].destroyed.connect(self._legacy_form.deleteLater)
 
         # Replace before FormProxy discovers children, so no stale label survives.
         raw_image = getattr(self.form[0], "label_image", None)
@@ -549,6 +560,7 @@ class BaseProfileTaskPanel(ABC):
             self.form_proxy.members[spin.objectName()] = first
         if placement is not None and hasattr(placement, "addRow"):
             placement.addRow(self.widget_offset)
+            placement.insertRow(0, self._bend_k_row(parent_placement))
 
         # Leave legacy checkboxes in second, hidden without cross-form reparenting
         sec_mh = _safe_unwrap_widget(getattr(second, "cb_mirror_h", None))
@@ -742,6 +754,130 @@ class BaseProfileTaskPanel(ABC):
                         if text:
                             getattr(widget, setter)(translate("MaxProFrame", text))
 
+    def _bend_k_row(self, parent):
+        """The K-factor, with its calculator under it; it only shows for a bent piece."""
+        self.widget_bend_k = QtWidgets.QWidget(parent)
+        self.widget_bend_k.setObjectName("widget_bend_k")
+        column = QtWidgets.QVBoxLayout(self.widget_bend_k)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(6)
+        row = QtWidgets.QHBoxLayout()
+        row.setSpacing(6)
+        column.addLayout(row)
+        self.label_bend_k = QtWidgets.QLabel(translate("MaxProFrame", "K-factor"), self.widget_bend_k)
+        self.label_bend_k.setObjectName("label_bend_k")
+        row.addWidget(self.label_bend_k)
+        spin = number_field(-1000.0, 1000.0, NOMINAL_K, decimals=4)
+        spin.setParent(self.widget_bend_k)
+        spin.setObjectName("sb_bend_k_factor")
+        spin.setSingleStep(0.01)
+        spin.setKeyboardTracking(False)
+        spin.setAccessibleName(self.label_bend_k.text())
+        spin.setToolTip(
+            translate(
+                "MaxProFrame",
+                "It only changes the length to cut. 0.5 is the center of the section; a test bend gives the value of "
+                "your tube.",
+            )
+        )
+        spin.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        row.addWidget(spin, 1)
+        setattr(self.form[0], spin.objectName(), spin)
+        self.form_proxy.members[spin.objectName()] = self.form[0]
+        self.btn_bend_k_calculator = QtWidgets.QToolButton(self.widget_bend_k)
+        self.btn_bend_k_calculator.setObjectName("btn_bend_k_calculator")
+        self.btn_bend_k_calculator.setText(translate("MaxProFrame", "Calculator"))
+        self.btn_bend_k_calculator.setToolTip(
+            translate("MaxProFrame", "Work out the K-factor from a test piece with square ends")
+        )
+        self.btn_bend_k_calculator.setCheckable(True)
+        self.btn_bend_k_calculator.toggled.connect(self._show_bend_k_calculator)
+        row.addWidget(self.btn_bend_k_calculator)
+
+        self.bend_k_calculator = QtWidgets.QWidget(self.widget_bend_k)
+        self.bend_k_calculator.setObjectName("bend_k_calculator")
+        rows = QtWidgets.QFormLayout(self.bend_k_calculator)
+        rows.setContentsMargins(12, 0, 0, 0)
+        self.sb_test_cut = length_field(0.0, 100000.0, 0.0)
+        self.sb_test_outer = length_field(0.0, 100000.0, 0.0)
+        self.sb_test_angle = angle_field(0.0, 100000.0, 90.0)
+        for name, text in (
+            ("sb_test_cut", translate("MaxProFrame", "Length cut")),
+            ("sb_test_outer", translate("MaxProFrame", "Outer face, by tape")),
+            ("sb_test_angle", translate("MaxProFrame", "Total angle")),
+        ):
+            field = getattr(self, name)
+            field.setParent(self.bend_k_calculator)
+            field.setObjectName(name)
+            field.setAccessibleName(text)
+            field.valueChanged.connect(self._refresh_calculated_k)
+            rows.addRow(text, field)
+        result = QtWidgets.QHBoxLayout()
+        self.label_calculated_k = QtWidgets.QLabel(self.bend_k_calculator)
+        self.label_calculated_k.setObjectName("label_calculated_k")
+        result.addWidget(self.label_calculated_k, 1)
+        self.btn_use_k = QtWidgets.QPushButton(translate("MaxProFrame", "Use"), self.bend_k_calculator)
+        self.btn_use_k.setObjectName("btn_use_k")
+        self.btn_use_k.clicked.connect(self._use_calculated_k)
+        result.addWidget(self.btn_use_k)
+        rows.addRow(self.label_bend_k.text(), result)
+        note = QtWidgets.QLabel(
+            translate("MaxProFrame", "It is good for that tube and that radius."), self.bend_k_calculator
+        )
+        note.setWordWrap(True)
+        rows.addRow(note)
+        self.bend_k_calculator.hide()
+        column.addWidget(self.bend_k_calculator)
+        self.widget_bend_k.hide()
+        return self.widget_bend_k
+
+    def _bent_profile(self):
+        """The bent profile the K-factor field shows, or None."""
+        return None
+
+    def _calculated_k(self):
+        """The K-factor the test piece of the calculator gives in the section of the panel; None without one."""
+        profile = self._bent_profile()
+        if profile is None or profile.Shape.isNull():
+            return None
+        placement, failed = profile.Placement, not profile.isValid()
+        try:
+            if failed:
+                profile.positionBySupport()  # A recompute that fails leaves it as it was turned before.
+            section, runs, _closed = profile.Proxy.bent_parts(profile)
+            bend = next(run for run in runs if run.bent)
+            angle = math.radians(self.sb_test_angle.value())
+            return bend.measured_k(section, self.sb_test_cut.value(), self.sb_test_outer.value(), angle)
+        except (ValueError, RuntimeError, Part.OCCError):
+            return None  # The panel already shows the error of the piece.
+        finally:
+            if failed:
+                profile.Placement = placement
+
+    def _show_bend_k_calculator(self, shown):
+        self.bend_k_calculator.setVisible(shown)
+        self._refresh_calculated_k()
+
+    def _refresh_calculated_k(self, *_args):
+        if not self.btn_bend_k_calculator.isChecked():
+            return
+        k_factor = self._calculated_k()
+        self.label_calculated_k.setText("" if k_factor is None else QtCore.QLocale().toString(k_factor, "f", 4))
+        # An expression drives the field on its own.
+        self.btn_use_k.setEnabled(k_factor is not None and not self.form_proxy.sb_bend_k_factor.isReadOnly())
+
+    def _use_calculated_k(self):
+        k_factor = self._calculated_k()
+        if k_factor is None:  # Its piece is gone meanwhile: undone outside the panel.
+            self._refresh_calculated_k()
+            return
+        field = self.form_proxy.sb_bend_k_factor
+        blocked = field.blockSignals(True)
+        field.setValue(k_factor)
+        field.blockSignals(blocked)
+        # Once, also when the field shows it already: it may stand for several pieces with mixed values.
+        self._input_slot("bend_k_factor")()
+
     def load_data(self):
         self.library_manager = LibraryManager()
         self.profiles = self.library_manager.get_all_profiles()
@@ -867,6 +1003,7 @@ class BaseProfileTaskPanel(ABC):
             self.form_proxy.combo_rotation.currentTextChanged.connect(self._input_slot("rotation"))
             self.form_proxy.sb_offset_x.valueChanged.connect(self._input_slot("offset_x"))
             self.form_proxy.sb_offset_y.valueChanged.connect(self._input_slot("offset_y"))
+            self.form_proxy.sb_bend_k_factor.valueChanged.connect(self._input_slot("bend_k_factor"))
             for ax in range(3):
                 for ay in range(3):
                     self._connect_anchor_radio(getattr(self.form_proxy, f"rb_anchor_{ax}_{ay}"))
@@ -1086,6 +1223,7 @@ class BaseProfileTaskPanel(ABC):
             self._refresh_alignment()
             self.proceed()
             self._show_failures()
+            self._refresh_calculated_k()
 
     def _update_family_controls(self, canonical_family):
         is_c = canonical_family == "C"
@@ -1609,7 +1747,7 @@ _SECTION_CONTROLS = (
 )
 
 # Placement spin boxes and the per-edge property each one edits.
-_PLACEMENT_SPINS = {"sb_offset_x": "offset_x", "sb_offset_y": "offset_y"}
+_PLACEMENT_SPINS = {"sb_offset_x": "offset_x", "sb_offset_y": "offset_y", "sb_bend_k_factor": "bend_k_factor"}
 
 
 def _followable(obj, edge):
@@ -1660,6 +1798,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         self._selection_disabled = {}
         self._mixed_presenters = {}
         self._presented_selection = None
+        # The key of the piece the K-factor field shows; None while it is hidden.
+        self._bend_k_key = None
         self._mixed_spin_edits = set()
         self._part_moves = {}
         self._placed_in_part = False
@@ -1706,6 +1846,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             "combo_rotation",
             "sb_offset_x",
             "sb_offset_y",
+            "sb_bend_k_factor",
             "sb_width",
             "sb_height",
             "sb_main_thickness",
@@ -1850,6 +1991,17 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             self._updating_controls = previous
         self._refresh_alignment()
 
+    def _is_bent(self, key):
+        """Whether the piece of the panel key ``key`` is bent: the K-factor is only for those."""
+        path, edge = key
+        if isinstance(edge, Piece):
+            return True
+        return path is not None and self._attached(path) and is_circular_arc(path.getSubObject(edge))
+
+    def _bent_profile(self):
+        preview = self._objects.get(self._bend_k_key)
+        return preview if preview is not None and self._attached(preview) else None
+
     def _refresh_selection_presentation(self):
         if not hasattr(self, "edge_list_widget") or self._preview_closed:
             return
@@ -1860,6 +2012,9 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         ]
         current = self.edge_list_widget.get_selected_edge()
         reference = current if current in keys else (keys[0] if keys else None)
+        bent = [key for key in keys if self._is_bent(key)]
+        self._bend_k_key = reference if reference in bent else (bent[0] if bent else None)
+        self.widget_bend_k.setVisible(bool(bent))
         disabled = bool(self._edge_properties) and not keys
         names = (
             "combo_material",
@@ -1900,6 +2055,9 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 self._mixed_spin_edits.clear()
             if reference is not None and signature != self._presented_selection:
                 self._load_edge_properties_to_controls(reference)
+                if bent:
+                    k_factor = self._edge_properties[self._bend_k_key].get("bend_k_factor", NOMINAL_K)
+                    self.form_proxy.sb_bend_k_factor.setValue(k_factor)
             self._presented_selection = signature
             mixed_text = translate("MaxProFrame", "Mixed values")
             for name in (
@@ -1933,9 +2091,10 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             self._mixed_presenters["combo_rotation"].set_mixed(len(set(rotations)) > 1)
             offset_mixed = False
             for name, intent in _PLACEMENT_SPINS.items():
-                values = [self._edge_properties[key].get(intent, 0.0) for key in keys]
+                is_k = intent == "bend_k_factor"
+                values = [self._edge_properties[key].get(intent, 0.0) for key in (bent if is_k else keys)]
                 self._mixed_presenters[name].set_mixed(len(set(values)) > 1)
-                offset_mixed = offset_mixed or len(set(values)) > 1
+                offset_mixed = offset_mixed or (not is_k and len(set(values)) > 1)
             # The preview cannot place one edge marker for differing offsets.
             self.alignment_widget.set_offset(None if offset_mixed else self.get_offset())
             for name, caption in (("mirror_h", "Mirror H"), ("mirror_v", "Mirror V"), ("pre_extend", "Extend")):
@@ -2048,6 +2207,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
         if self._preview_closed or not hasattr(self, "edge_list_widget"):
             return
         self._show_failures()
+        self._refresh_calculated_k()
         for key in self.edge_list_widget.get_selected_edges():
             preview = self._objects.get(key)
             if preview is None:
@@ -2087,6 +2247,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 extends = props["pre_extend"] and not (isinstance(key[1], Piece) and key[1].closed)
                 profile.OffsetA = offset if extends else 0.0
                 profile.OffsetB = offset if extends else 0.0
+                profile.BendKFactor = props.get("bend_k_factor", NOMINAL_K)
                 self._sync_profile_label(profile, key[0])
             profile.Document.recompute()
 
@@ -2226,10 +2387,13 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             "pre_extend": self.form_proxy.cb_pre_extend.isChecked(),
             "offset_x": self.form_proxy.sb_offset_x.value(),
             "offset_y": self.form_proxy.sb_offset_y.value(),
+            "bend_k_factor": self.form_proxy.sb_bend_k_factor.value(),
         }
         section = self._snapshot_section()
         for key in keys:
             if key not in self._edge_properties:
+                continue
+            if intent == "bend_k_factor" and not self._is_bent(key):
                 continue
             if intent in placement:
                 self._edge_properties[key][intent] = placement[intent]
@@ -2880,6 +3044,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             mirror_h=props.get("mirror_h", form.cb_mirror_h.isChecked()),
             mirror_v=props.get("mirror_v", form.cb_mirror_v.isChecked()),
             pre_extend=props.get("pre_extend", form.cb_pre_extend.isChecked()),
+            bend_k_factor=props.get("bend_k_factor", NOMINAL_K),
             combined_bevel=form.cb_combined_bevel.isChecked(),
             length=form.sb_length.value(),
             unit_price=form.sb_unitprice.value(),
@@ -3151,6 +3316,9 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                         "offset_y": self.form_proxy.sb_offset_y.value(),
                     }
                 )
+                if not sources:
+                    # Never that of another piece: it would cut this one wrong without a word.
+                    self._edge_properties[key]["bend_k_factor"] = NOMINAL_K
 
         valid_keys = {k for k, _ in edges_list}
         for k in list(self._edge_properties.keys()):
