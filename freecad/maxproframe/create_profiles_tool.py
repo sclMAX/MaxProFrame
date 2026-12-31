@@ -2235,7 +2235,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             view.Transparency = 35
 
     @_guard_reconciliation
-    def update_profile(self, profile):
+    def update_profile(self, profile, recompute=True):
+        """Give the preview ``profile`` the values of the panel; without ``recompute`` the caller recomputes."""
         self._restore_preview_highlight()
         key = next((key for key, obj in self._objects.items() if obj == profile), None)
         with self._section_for_edge(key):
@@ -2249,7 +2250,8 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                 profile.OffsetB = offset if extends else 0.0
                 profile.BendKFactor = props.get("bend_k_factor", NOMINAL_K)
                 self._sync_profile_label(profile, key[0])
-            profile.Document.recompute()
+            if recompute:
+                profile.Document.recompute()
 
     def _on_edge_selected(self, edge_key):
         self._active_edge_key = edge_key
@@ -2390,6 +2392,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             "bend_k_factor": self.form_proxy.sb_bend_k_factor.value(),
         }
         section = self._snapshot_section()
+        documents = []
         for key in keys:
             if key not in self._edge_properties:
                 continue
@@ -2404,7 +2407,11 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             else:
                 continue
             if key in self._objects:
-                self.update_profile(self._objects[key])
+                self.update_profile(self._objects[key], recompute=False)
+                if self._objects[key].Document not in documents:
+                    documents.append(self._objects[key].Document)
+        for document in documents:
+            document.recompute()
         # Presentation reads snapshots and can reset mixed controls; apply the
         # user's intent before reconciling or repainting the selected rows.
         self._update_placement_guidance()
@@ -2807,9 +2814,10 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
                     with self._section_for_edge(key):
                         edge_name, _ = self._profile_names(sketch_sel.Object)
                         k = self.create_or_update_profile(*key, edge_name)
-                    if container:
+                    if container and self._objects[k] not in container.Group:
                         # Existing previews must follow paths moved into the session Part.
                         container.addObject(self._objects[k])
+                        self._objects[k].touch()
                     seen_profiles.append(k)
 
         elif self.form_proxy.sb_length.value() > 0:
@@ -2818,7 +2826,12 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
 
         for k in list(self._objects.keys()):
             if k in seen_profiles:
-                self._objects[k].recompute()
+                preview = self._objects[k]
+                if "Touched" in preview.State or not preview.isValid():
+                    preview.recompute()
+                    if preview.isValid():
+                        # Recomputed on its own it stays touched, and each later recompute would make it again.
+                        preview.purgeTouched()
 
             else:
                 removed_any = self._remove_preview(k) or removed_any
@@ -2965,6 +2978,7 @@ class CreateProfileTaskPanel(BaseProfileTaskPanel):
             if holder is not None:
                 holder.removeObject(preview)
             self._place_beside_source(preview, source)
+            preview.touch()
         container = getattr(self, "_profile_container", None)
         target_doc = self._profile_target_document()
         # Only the Part this session created is removed; reused Parts are never deleted.

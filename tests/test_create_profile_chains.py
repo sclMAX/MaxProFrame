@@ -14,6 +14,7 @@ from PySide import QtCore, QtWidgets
 from freecad.maxproframe.create_profiles_tool import CreateProfileTaskPanel
 from freecad.maxproframe.edit_profile_tool import EditProfileTaskPanel
 from freecad.maxproframe.ff_tools import TRANSLATIONSPATH, get_param_group
+from freecad.maxproframe.profile import Profile
 
 Z = App.Vector(0, 0, 1)
 
@@ -156,6 +157,71 @@ class TestProfileChains(unittest.TestCase):
         self.assertEqual(len(profile.Shape.Solids), 1)
         self.assertNotIn("Invalid", profile.State)
         self.assertNotIn("Error", profile.State)
+
+    def count_recomputes(self):
+        """The name of each profile recomputed from now on, in order. Call it before the profiles are made: FreeCAD
+        keeps the ``execute`` it finds then."""
+        recomputed, execute = [], Profile.execute
+
+        def counted(proxy, obj, *args, **kwargs):
+            recomputed.append(obj.Name)
+            return execute(proxy, obj, *args, **kwargs)
+
+        patcher = patch.object(Profile, "execute", counted)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return recomputed
+
+    def parallel_lines(self, count):
+        return self.sketch(*(line(0, 100 * i, 300, 100 * i) for i in range(count)))
+
+    def test_a_pick_recomputes_only_the_new_preview(self):
+        recomputed = self.count_recomputes()
+        sketch = self.parallel_lines(4)
+        self.panel(sketch, "Edge1")
+        for edge in ("Edge2", "Edge3", "Edge4"):
+            recomputed.clear()
+            self.pick(sketch, edge)
+            self.assertEqual(recomputed, [self.profiles()[-1].Name])
+        self.assertEqual(len(self.profiles()), 4)
+        for profile in self.profiles():
+            self.assert_valid(profile)
+            self.assertAlmostEqual(profile.Shape.BoundBox.XLength, 300, places=4)
+
+    def test_a_value_recomputes_each_selected_piece_once(self):
+        recomputed = self.count_recomputes()
+        sketch = self.parallel_lines(4)
+        panel = self.panel(sketch, "Edge1", "Edge2", "Edge3", "Edge4")
+        rows = panel.edge_list_widget.list_widget
+        rows.selectAll()
+        recomputed.clear()
+        panel.form_proxy.sb_offset_x.setValue(15)
+        self.assertEqual(sorted(recomputed), sorted(profile.Name for profile in self.profiles()))
+        for profile in self.profiles():
+            self.assert_valid(profile)
+            self.assertAlmostEqual(App.Units.Quantity(profile.OffsetX).Value, 15)
+        rows.clearSelection()
+        rows.setCurrentRow(1)
+        recomputed.clear()
+        panel.form_proxy.sb_offset_x.setValue(20)
+        self.assertEqual(recomputed, [self.profiles()[1].Name])
+
+    def test_ok_leaves_the_pieces_up_to_date_without_making_them_again(self):
+        recomputed = self.count_recomputes()
+        sketch = self.parallel_lines(3)
+        panel = self.panel(sketch, "Edge1", "Edge2", "Edge3")
+        recomputed.clear()
+        self.assertTrue(panel.accept())
+        self.assertEqual(recomputed, [])
+        self.assertEqual([profile.State for profile in self.profiles()], [["Up-to-date"]] * 3)
+
+    def test_previews_follow_a_path_changed_with_the_panel_open(self):
+        sketch = self.parallel_lines(2)
+        self.panel(sketch, "Edge1", "Edge2")
+        sketch.Placement.Base = App.Vector(0, 0, 70)
+        self.doc.recompute()
+        for profile in self.profiles():
+            self.assertAlmostEqual(profile.Shape.BoundBox.Center.z, 70, places=4)
 
     def test_mode_control_shows_only_for_a_chain_with_an_arc(self):
         straight = self.sketch(line(0, -500, 100, -500), line(100, -500, 200, -500), name="Straight")

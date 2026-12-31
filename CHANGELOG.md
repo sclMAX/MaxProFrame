@@ -1,5 +1,9 @@
 ## Changelog
 
+* Unreleased
+
+  - **Create Profile is much faster with many edges.** Each edge you picked made every preview again, and so did each value you changed, so picking 40 edges one by one added up to more than half a minute of waiting. Now only the new or changed pieces are made: the same 40 edges take a few seconds.
+
 * v1.22.0 (2026-12-30)
 
   This version folds bars and frames that have bent tubes, gives the straight bar to cut of any bent piece, and corrects its length for the stretch of your bender. **Two things can change in projects you already have**: folded bars that are left and right hand, or have their holes in other places, get their own ID, so run Populate IDs and make their lists again; and a Folded Bar that was in error because one of its tubes was bent now folds.
