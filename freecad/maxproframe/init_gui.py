@@ -109,5 +109,15 @@ class MaxProFrame(Gui.Workbench):
         self.appendMenu([menu, QT_TRANSLATE_NOOP("Workbench", "Output")], self.toolbox_output)
         self.appendMenu([menu, QT_TRANSLATE_NOOP("Workbench", "Utilities")], self.toolbox_utilities)
 
+    def Activated(self):
+        from freecad.maxproframe.proxy_restore import project_repair
+
+        project_repair.install()
+
+    def Deactivated(self):
+        from freecad.maxproframe.proxy_restore import project_repair
+
+        project_repair.remove()
+
 
 Gui.addWorkbench(MaxProFrame())

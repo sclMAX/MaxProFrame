@@ -3648,6 +3648,9 @@ All files and sketches on disk will be kept intact.</source>
         <source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source>
         <translation>Начинать вырез там, где заканчиваются скруглённые рёбра трубы: они сгибаются вместе со стенкой, поэтому каждый рез выреза проходит только по плоским граням</translation>
     </message>
+    <message><source>{}: this project was saved while MaxProFrame was not loaded.</source><translation>{}: этот проект был сохранён, когда MaxProFrame не был загружен.</translation></message>
+    <message><source>Pieces repaired: {}. Recompute the project, check it and save it to keep the repair.</source><translation>Восстановлено деталей: {}. Пересчитайте проект, проверьте его и сохраните, чтобы не потерять исправление.</translation></message>
+    <message><source>Not repaired, make them again: {}</source><translation>Не восстановлены, создайте их заново: {}</translation></message>
 </context>
 <context>
     <name>MaxProFrame_ParametricLine</name>

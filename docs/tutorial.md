@@ -996,6 +996,15 @@ The table is a spreadsheet (Spreadsheet workbench) shown on the page of the firs
 
 If you change the design, run the Command again on the same Views: their table is refreshed, where you put it, instead of adding another. One Undo (Ctrl+Z) removes a new table, or brings back the previous contents of a refreshed one. What you added beside or below the table in its spreadsheet stays. If you changed the table itself, its sheet stays as it is and the page shows a new one, by the same rule as a BOM made again (see [BOM Tool](#bom-tool)).
 
+## A project saved without MaxProFrame
+
+If FreeCAD opens without MaxProFrame, for example after an update that failed, do not save your projects: close them,
+install MaxProFrame again and open them.
+
+If you saved one, its pieces keep their shape but no longer follow your changes. Open it with the MaxProFrame workbench
+active, or activate the workbench: it repairs the pieces and tells you how many. Recompute the project, check it and save it
+to keep the repair: what you changed while MaxProFrame was missing is only followed then. FreeCAD may show pieces you had hidden. A piece named as not repaired is left as it was: make it again.
+
 ## BOM Tool
 
 Another fancy tool is the BOM tool.
