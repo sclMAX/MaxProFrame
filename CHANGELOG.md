@@ -1,5 +1,13 @@
 ## Changelog
 
+* v1.23.0 (2026-12-31)
+
+  This version repairs the projects that were saved while MaxProFrame was not loaded, and makes Create Profile and Notch faster. Nothing changes in the projects you already have, but for the damaged ones it repairs.
+
+  - **Projects saved while MaxProFrame was not loaded are repaired.** When an update of the addon failed, FreeCAD opened your projects without it, and saving one left its pieces dead: they kept their shape but no longer followed your changes. Now MaxProFrame repairs them when you open the project with the workbench active, or activate it, and tells you how many it repaired: recompute the project, check it and save it to keep the repair. A piece it does not recognize for sure is left as it is and named. Pieces you had hidden may show again.
+  - **Create Profile is much faster with many edges.** Each edge you picked made every preview again, and so did each value you changed, so picking 40 edges one by one added up to more than half a minute of waiting. Now only the new or changed pieces are made: the same 40 edges take a few seconds.
+  - **Notch is several times faster.** Each notch took from half a second to about two seconds on a tube every time it was recomputed. A notch you make from now on takes a fraction of that and gives the same piece. The notches you already have stay as they were, for the holes and cutouts made on them not to move.
+
 * v1.22.0 (2026-12-30)
 
   This version folds bars and frames that have bent tubes, gives the straight bar to cut of any bent piece, and corrects its length for the stretch of your bender. **Two things can change in projects you already have**: folded bars that are left and right hand, or have their holes in other places, get their own ID, so run Populate IDs and make their lists again; and a Folded Bar that was in error because one of its tubes was bent now folds.

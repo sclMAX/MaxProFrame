@@ -135,7 +135,11 @@ def _restore(obj):
         return
     # Read before anything changes: an error leaves the object as FreeCAD restored it.
     shown = saved_visibility(obj) and not replaced(obj)
-    provider(view)
+    # Its object is known before FreeCAD attaches it, which it never does in an open document (proxy_restore): setting
+    # it updates the view, and claimChildren below reads it.
+    view_provider = provider.__new__(provider)
+    view_provider.ViewObject, view_provider.Object = view, obj
+    view_provider.__init__(view)
     _show_groups(obj)
     view.Visibility = shown
     from freecad.maxproframe.profile import PROFILE_COLOR, ViewProviderProfile
