@@ -372,9 +372,9 @@ class TestProjectRepair(ProxyRestoreCase):
         super().setUp()
         self.told, self.watching = [], []
         self.addCleanup(self.remove_all)
-        patcher = patch.object(ProjectRepair, "_tell", staticmethod(self.told.append))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.tell = patch.object(ProjectRepair, "_tell", staticmethod(self.told.append))
+        self.tell.start()
+        self.addCleanup(self.tell.stop)
 
     def installed(self):
         repair = ProjectRepair()
@@ -682,6 +682,29 @@ class TestProjectRepair(ProxyRestoreCase):
                 self.assertIn(None, [obj.Proxy for obj in with_proxy(doc)])
                 self.events()
                 self.assertNotIn(None, [obj.Proxy for obj in with_proxy(doc)])
+
+    def test_the_workbench_repairs_while_it_is_active_and_tells_it(self):
+        self.addCleanup(Gui.activateWorkbench, Gui.activeWorkbench().name())
+        _, path = self.saved(chain)
+        self.tell.stop()
+
+        def boxes():
+            found = Gui.getMainWindow().findChildren(QtWidgets.QMessageBox, "MaxProFrameProjectRepaired")
+            return [box for box in found if box.isVisible()]
+
+        for workbench, repaired in (("PartWorkbench", False), ("MaxProFrame", True), ("PartWorkbench", False)):
+            with self.subTest(workbench):
+                Gui.activateWorkbench(workbench)
+                doc = App.openDocument(path)
+                self.events()
+                shown = boxes()
+                self.assertEqual(None not in [obj.Proxy for obj in with_proxy(doc)], repaired)
+                self.assertEqual(len(shown), int(repaired))
+                if repaired:
+                    self.assertIn(f"Pieces repaired: {len(with_proxy(doc))}.", shown[0].text())
+                    shown[0].close()
+                App.closeDocument(doc.Name)
+                self.events()
 
     def test_an_intact_project_is_neither_changed_nor_told(self):
         path, _ = self.saved(chain)

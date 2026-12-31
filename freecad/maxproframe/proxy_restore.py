@@ -112,7 +112,7 @@ def restore_proxies(doc):
             proxy.onDocumentRestored(obj)
         except Exception as error:
             # As when FreeCAD opens a document: the next recompute reports what is wrong with the object.
-            App.Console.PrintLog(f"MaxProFrame: {obj.Label} was not brought up to date: {error}\n")
+            App.Console.PrintWarning(f"MaxProFrame: {obj.Label} was not brought up to date: {error}\n")
     for obj in untouched:
         if "Touched" in obj.State:
             obj.purgeTouched()
@@ -163,10 +163,10 @@ def _restore_views(repaired, bare, looks):
                 if not view.DisplayMode and view.listDisplayModes():
                     # Nor lists the display modes attach adds, all a pattern has: without one it counts as hidden.
                     view.DisplayMode = view.listDisplayModes()
+            if obj.Name in looks:
+                view.ShapeAppearance = looks[obj.Name]
         except Exception as error:
             App.Console.PrintError(f"MaxProFrame: the view of {obj.Label} was not restored: {error}\n")
-        if obj.Name in looks:
-            view.ShapeAppearance = looks[obj.Name]
 
 
 class ProjectRepair:
@@ -252,6 +252,7 @@ class ProjectRepair:
 
         box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Warning, "MaxProFrame", text, parent=Gui.getMainWindow())
         box.setObjectName("MaxProFrameProjectRepaired")
+        box.setTextFormat(QtCore.Qt.PlainText)  # Labels may hold markup.
         box.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         box.open()
 
