@@ -186,7 +186,8 @@ MaxProFrame leaves no observer when it is not used.
 
 1. It looks at the documents open when the workbench is activated, and at each one created or activated later, from the
    event loop. While the document is still opening, or a transaction or a task panel is open, it waits (`_busy`): Cancel
-   and Undo would take the repair back.
+   and Undo would take the repair back. When one does (FreeCAD 26.3 hides a command open in a document that is not the
+   active one), it repairs again.
 2. `restore_proxies` tells the kind of each object without a proxy by its type and properties (`KINDS`), and gives it
    that proxy without running its constructor. What does not match one kind only is left as it is.
 3. `onDocumentRestored` runs, as on opening an intact document.

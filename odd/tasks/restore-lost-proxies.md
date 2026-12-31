@@ -37,7 +37,7 @@ while MaxProFrame does not load keeps its shapes and properties, but its pieces 
 - T1 | S2-S5, S8 | spike and repair function with its tests, without the GUI | worker | done (commit with this line)
 - T2 | S6, S7, S9 | when it runs, view providers, message, translations | inline | done (commit with this line)
 - T4 | S3, S5-S7, S9 | defects of the first verification (L6) | worker | done (commit with this line)
-- T3 | S1-S10 | docs, CHANGELOG, independent verification with damaged documents of every kind | verifier |
+- T3 | S1-S10 | docs, CHANGELOG, independent verification with damaged documents of every kind | verifier | done (commit with this line)
 
 ## Log
 
@@ -68,3 +68,8 @@ while MaxProFrame does not load keeps its shapes and properties, but its pieces 
   intact projects crash too (5 of 8 runs, repaired 2 of 8) and none does (0 of 20) when the macro leaves the widgets
   alone. Limits: objects merged into an open project are repaired at the next activation; on 1.1.4 a transaction
   committed without changes stays active and the repair waits for the next one.
+- L8 (2026-12-31) Second verification of b32ba1f9: the eight fixed; real damage, 75 projects and 1309 pieces on 26.3 and
+  1.1.4, no difference; 110 healthy projects unchanged. One left, 26.3: a command open in a document that is no longer the
+  active one is not seen, and its Cancel takes the repair back. The repair is made again after any Cancel or Undo that
+  loses proxies. Known, not fixed: in one large frame whose sketch was moved while damaged, an Extend / Cut ends in error
+  (`?Face9`), told; a profile whose cut was deleted while damaged shows again. The weekly was not tried by hand (CI runs it).

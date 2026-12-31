@@ -664,6 +664,25 @@ class TestProjectRepair(ProxyRestoreCase):
                     self.events()
                 self.assertEqual(errors, [])
 
+    def test_a_repair_taken_back_is_made_again(self):
+        # FreeCAD 26.3 tells nothing of a command left open in a document once another one is active.
+        for name in ("abortTransaction", "undo"):
+            with self.subTest(name):
+                self.remove_all()
+                doc = App.openDocument(self.saved(chain)[1])
+                doc.UndoMode = 1
+                doc.openTransaction("Transform")
+                with patch.object(ProjectRepair, "_busy", staticmethod(lambda doc: False)):
+                    self.installed()
+                    self.events()
+                self.assertNotIn(None, [obj.Proxy for obj in with_proxy(doc)])
+                if name == "undo":
+                    doc.commitTransaction()
+                getattr(doc, name)()
+                self.assertIn(None, [obj.Proxy for obj in with_proxy(doc)])
+                self.events()
+                self.assertNotIn(None, [obj.Proxy for obj in with_proxy(doc)])
+
     def test_an_intact_project_is_neither_changed_nor_told(self):
         path, _ = self.saved(chain)
         self.installed()

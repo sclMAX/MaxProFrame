@@ -198,6 +198,12 @@ class ProjectRepair:
         # FreeCAD activates a document it opens once its objects are there.
         self._later(doc.Name)
 
+    def slotAbortTransaction(self, doc):
+        # It takes the repair back when its command was open unseen: FreeCAD 26.3 hides it while another document is active.
+        self._later(doc.Name)
+
+    slotUndoDocument = slotAbortTransaction
+
     def _later(self, name, delay=0):
         """Look at the document ``name`` once FreeCAD is done with what it is doing, opening it above all."""
         from PySide import QtCore
