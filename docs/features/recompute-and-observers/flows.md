@@ -184,13 +184,15 @@ and links of its pieces, but every `Proxy` is null and nothing recomputes them. 
 active: `init_gui.py` installs a `proxy_restore.py:ProjectRepair` in `Activated` and removes it in `Deactivated`, so
 MaxProFrame leaves no observer when it is not used.
 
-1. It looks at the documents open when the workbench is activated, and at each one FreeCAD activates later, opening it
-   included, from the event loop and never while it is still opening.
+1. It looks at the documents open when the workbench is activated, and at each one created or activated later, from the
+   event loop. While the document is still opening, or a transaction or a task panel is open, it waits (`_busy`): Cancel
+   and Undo would take the repair back.
 2. `restore_proxies` tells the kind of each object without a proxy by its type and properties (`KINDS`), and gives it
    that proxy without running its constructor. What does not match one kind only is left as it is.
-3. `onDocumentRestored` runs, as on opening an intact document, and nothing ends more touched than it was.
-4. The view provider is attached, which FreeCAD does not do in an open document, and the color of the file stays.
-5. A message says how many pieces were repaired and names those that were not. The file is written only when the user
+3. `onDocumentRestored` runs, as on opening an intact document.
+4. The view provider is attached, which FreeCAD does not do in an open document, and the colors of the file stay.
+5. Every piece repaired is left to be recomputed: its path or target may have changed while nothing followed it.
+6. A message says how many pieces were repaired and names those that were not. The file is written only when the user
    saves it.
 
 Not repaired: the Parametric Lines of versions 1.0.0 to 1.9.0, saved as FrameForge saves its own. FreeCAD without the

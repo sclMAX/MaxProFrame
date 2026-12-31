@@ -18,12 +18,15 @@ while MaxProFrame does not load keeps its shapes and properties, but its pieces 
   `FingerPiece.role`, others found). When it cannot be, the object is left untouched and named.
 - **S5** Repaired, the piece is as one never damaged: same shape, placement, properties, links, label and visibility right
   after the repair, and it follows an edit of its path, body or target as the undamaged document does.
+  A path, target or value edited while damaged was not followed and nothing in the file tells it: every repaired piece is
+  left to be recomputed, and the message asks for it.
 - **S6** In the GUI it has its icon, its children in the tree and its edit panel again, in the session where it is
   repaired or, if FreeCAD cannot attach a view provider to an open document, once saved and opened again; the message
   says so.
 - **S7** It runs on the documents already open when the workbench is activated, and on those opened while it is active.
   No observer is added at import or start-up, nor left when another workbench is active (FreeCAD/Addons#220, M2:
   `odd/tasks/addons-220-review.md`, S2).
+  It waits while a command or a transaction is open: its Cancel or Undo would take the repair back.
 - **S8** An intact document is not changed, touched, recomputed nor marked modified.
 - **S9** The user is told once per document, in their language: how many pieces were repaired, which ones were not, and to
   save the project to keep the repair. The file on disk is not written by the repair.
@@ -33,6 +36,7 @@ while MaxProFrame does not load keeps its shapes and properties, but its pieces 
 
 - T1 | S2-S5, S8 | spike and repair function with its tests, without the GUI | worker | done (commit with this line)
 - T2 | S6, S7, S9 | when it runs, view providers, message, translations | inline | done (commit with this line)
+- T4 | S3, S5-S7, S9 | defects of the first verification (L6) | worker | done (commit with this line)
 - T3 | S1-S10 | docs, CHANGELOG, independent verification with damaged documents of every kind | verifier |
 
 ## Log
@@ -51,3 +55,16 @@ while MaxProFrame does not load keeps its shapes and properties, but its pieces 
 - L5 (2026-12-31) T2. `ProjectRepair` is installed by `Activated` and removed by `Deactivated`: a damaged project open in
   another workbench is repaired when MaxProFrame is activated. End to end with real damage (FreeCAD without the addon,
   save, addon back) on 26.3 and 1.1.4: repaired and told once, follows its path, and opens intact once saved.
+- L6 (2026-12-31) First verification: kinds and state right in all, healthy projects unchanged. Defects: (1) an error in
+  `attach` of one piece stops the rest and the message; (2) repaired inside an open transaction, its Cancel or Undo takes
+  the repair back; (3) colours by face lost, only `ShapeColor` was kept; (4) pieces of a path edited while damaged keep the
+  old length, untouched; (5) counted as repaired without their view provider: a trim without its body, interlock pieces
+  and corners whose Interlock or bar is gone or was not damaged; (6) patterns not drawn until opened again; (7) a document
+  opened as the external link of another is missed; (8) a FrameForge project with a Parametric Line is told to remake it.
+  Also: 300 names make a message taller than the screen; names told again at each activation; repaired once with another
+  workbench active; edit panels crashed 26.3 in 3 of 5 runs on repaired projects and 0 of 4 on intact ones, cause unknown.
+- L7 (2026-12-31) T4. The eight fixed, each with a test. The repair waits on a 500 ms timer while a command is open: FreeCAD
+  tells no observer that a panel, or a transaction without changes, ended. The crash of the panels is not of the repair:
+  intact projects crash too (5 of 8 runs, repaired 2 of 8) and none does (0 of 20) when the macro leaves the widgets
+  alone. Limits: objects merged into an open project are repaired at the next activation; on 1.1.4 a transaction
+  committed without changes stays active and the repair waits for the next one.

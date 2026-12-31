@@ -10,7 +10,7 @@ import importlib
 import FreeCAD as App
 
 from freecad.maxproframe.interlock import FINGERS_A_ROLE, FINGERS_B_ROLE, SLOTS_ROLE, TABS_ROLE
-from freecad.maxproframe.view_restore import PACKAGE
+from freecad.maxproframe.view_restore import PACKAGE, restore_view
 
 VERSION = "MaxProFrameVersion"
 CUTOUT = {"baseObject", "Sketch", "CutType"}
@@ -83,6 +83,14 @@ def _new_proxy(obj):
     return proxy
 
 
+def _lost(doc):
+    """The objects of ``doc`` that look like MaxProFrame's and whose ``Proxy`` was lost."""
+    lost = [obj for obj in doc.Objects if "Proxy" in obj.PropertiesList and obj.Proxy is None]
+    ours = any(VERSION in obj.PropertiesList for obj in lost)
+    # The lines of FrameForge look like those of MaxProFrame: alone, one that cannot be told is taken for FrameForge's.
+    return [obj for obj in lost if VERSION in obj.PropertiesList or (_is_line(obj) and (ours or _kind(obj)))]
+
+
 def restore_proxies(doc):
     """Give each MaxProFrame object of the open document ``doc`` whose ``Proxy`` was lost its own back.
 
@@ -91,8 +99,7 @@ def restore_proxies(doc):
     opening it, and no object ends more touched than it was. With the GUI, that attaches view providers too
     (``view_restore``).
     """
-    lost = [obj for obj in doc.Objects if "Proxy" in obj.PropertiesList and obj.Proxy is None]
-    ours = [(obj, _new_proxy(obj)) for obj in lost if VERSION in obj.PropertiesList or _is_line(obj)]
+    ours = [(obj, _new_proxy(obj)) for obj in _lost(doc)]
     repaired = [(obj, proxy) for obj, proxy in ours if proxy is not None]
     untouched = [obj for obj in doc.Objects if "Touched" not in obj.State] if repaired else []
     # All of them first: a piece reads the proxies of the pieces it is made from.
@@ -115,16 +122,51 @@ def restore_proxies(doc):
 translate = App.Qt.translate
 
 
-def _message(label, repaired, left):
+# Milliseconds until a document that could not be repaired yet is tried again.
+RETRY = 500
+# The names the message box shows at most: the Report view has them all.
+MAX_NAMES = 10
+
+
+def _message(label, repaired, left, limit=None):
+    """What the user is told of the document ``label``, with ``limit`` names at most when given."""
     lines = [translate("MaxProFrame", "{}: this project was saved while MaxProFrame was not loaded.").format(label)]
     if repaired:
         lines.append(
-            translate("MaxProFrame", "Pieces repaired: {}. Save the project to keep the repair.").format(len(repaired))
+            translate(
+                "MaxProFrame", "Pieces repaired: {}. Recompute the project, check it and save it to keep the repair."
+            ).format(len(repaired))
         )
     if left:
-        names = ", ".join(obj.Label for obj in left)
+        names = ", ".join(obj.Label for obj in left[:limit])
+        if len(left[:limit]) < len(left):
+            names += " …"
         lines.append(translate("MaxProFrame", "Not repaired, make them again: {}").format(names))
     return "\n".join(lines)
+
+
+def _has_view_provider(obj):
+    # FreeCAD gives a number to the views it opens without one.
+    return not isinstance(getattr(obj.ViewObject, "Proxy", None), (int, type(None)))
+
+
+def _restore_views(repaired, bare, looks):
+    """Give each of ``repaired`` its view provider, attached if it was in ``bare``, and its look of ``looks``."""
+    # Those that no onDocumentRestored gave theirs: a corner without its bar, a trim without its body.
+    restore_view(*repaired)
+    for obj in repaired:
+        view = obj.ViewObject
+        try:
+            if obj in bare and hasattr(view.Proxy, "attach"):
+                # FreeCAD does not attach a view provider given to an open document: no children nor panels without it.
+                view.Proxy.attach(view)
+                if not view.DisplayMode and view.listDisplayModes():
+                    # Nor lists the display modes attach adds, all a pattern has: without one it counts as hidden.
+                    view.DisplayMode = view.listDisplayModes()
+        except Exception as error:
+            App.Console.PrintError(f"MaxProFrame: the view of {obj.Label} was not restored: {error}\n")
+        if obj.Name in looks:
+            view.ShapeAppearance = looks[obj.Name]
 
 
 class ProjectRepair:
@@ -132,54 +174,81 @@ class ProjectRepair:
     installs it while it is active: MaxProFrame leaves no observer when it is not used (FreeCAD/Addons#220)."""
 
     def __init__(self):
-        self._told = set()  # Names of the documents whose pieces not repaired were told.
+        self._installed = False
+        self._waiting = set()  # Names of the documents a timer will look at.
+        self._told = {}  # Name -> document whose pieces not repaired were told.
 
     def install(self):
-        App.addDocumentObserver(self)
+        if not self._installed:
+            App.addDocumentObserver(self)
+            self._installed = True
         for name in App.listDocuments():
             self._later(name)
 
     def remove(self):
-        App.removeDocumentObserver(self)
+        if self._installed:
+            App.removeDocumentObserver(self)
+            self._installed = False
+
+    def slotCreatedDocument(self, doc):
+        # One opened for the links of another is never activated.
+        self._later(doc.Name)
 
     def slotActivateDocument(self, doc):
         # FreeCAD activates a document it opens once its objects are there.
         self._later(doc.Name)
 
-    def slotDeletedDocument(self, doc):
-        self._told.discard(doc.Name)
-
-    def _later(self, name):
-        """Repair the document ``name`` once FreeCAD is done with what it is doing, opening it above all."""
+    def _later(self, name, delay=0):
+        """Look at the document ``name`` once FreeCAD is done with what it is doing, opening it above all."""
         from PySide import QtCore
 
-        QtCore.QTimer.singleShot(0, lambda: self.repair(name))
+        if name not in self._waiting:
+            self._waiting.add(name)
+            QtCore.QTimer.singleShot(delay, lambda: self._look(name))
+
+    def _look(self, name):
+        self._waiting.discard(name)
+        if self._installed:
+            self.repair(name)
+
+    @staticmethod
+    def _busy(doc):
+        """Whether ``doc`` is still opening, or a command is open whose Cancel or Undo would take the repair back."""
+        import FreeCADGui as Gui
+
+        return doc.Restoring or doc.HasPendingTransaction or App.getActiveTransaction() or Gui.Control.activeDialog()
 
     def repair(self, name):
         doc = App.listDocuments().get(name)
-        if doc is None or doc.Restoring:
-            # Still opening, its colors not read yet: FreeCAD handles events meanwhile. It is activated again at the end.
+        if doc is None or not (doc.Restoring or _lost(doc)):
             return
-        colors = {obj.Name: obj.ViewObject.ShapeColor for obj in doc.Objects if hasattr(obj.ViewObject, "ShapeColor")}
+        if self._busy(doc):
+            # Tried again on a timer: FreeCAD tells no observer that a panel, or a transaction without changes, ended.
+            self._later(name, RETRY)
+            return
+        views = {obj.Name: obj.ViewObject for obj in doc.Objects}
+        looks = {name: view.ShapeAppearance for name, view in views.items() if hasattr(view, "ShapeAppearance")}
+        bare = [obj for obj in doc.Objects if not _has_view_provider(obj)]
         repaired, left = restore_proxies(doc)
+        _restore_views(repaired, bare, looks)
         for obj in repaired:
-            view = obj.ViewObject
-            # FreeCAD does not attach a view provider given to an open document: no children nor panels without it.
-            if hasattr(view.Proxy, "attach"):
-                view.Proxy.attach(view)
-            if obj.Name in colors:
-                view.ShapeColor = colors[obj.Name]
-        if repaired or (left and name not in self._told):
-            self._told.add(name)
-            self._tell(_message(doc.Label, repaired, left))
+            # What it is made from may have changed while it was dead: nothing in the file tells.
+            obj.touch()
+        if repaired or (left and self._told.get(name) is not doc):
+            self._told[name] = doc
+            App.Console.PrintWarning(f"{_message(doc.Label, repaired, left)}\n")
+            self._tell(_message(doc.Label, repaired, left, MAX_NAMES))
 
     @staticmethod
     def _tell(text):
         import FreeCADGui as Gui
         from PySide import QtCore, QtWidgets
 
-        App.Console.PrintWarning(f"{text}\n")
         box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Warning, "MaxProFrame", text, parent=Gui.getMainWindow())
         box.setObjectName("MaxProFrameProjectRepaired")
         box.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         box.open()
+
+
+# The one the workbench installs and removes: it remembers what it told while another workbench is active.
+project_repair = ProjectRepair()

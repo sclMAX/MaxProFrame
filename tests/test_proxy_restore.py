@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -19,6 +20,7 @@ from PySide import QtCore, QtWidgets
 from test_headless_gui_restore import FRAME, KINDS_SOURCE
 from test_profile_chain import BEND, TUBE, line
 
+from freecad.maxproframe import proxy_restore, view_restore
 from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
 from freecad.maxproframe.create_extend_cut_tool import make_extend_cut_profile
 from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, make_extruded_cutout
@@ -27,12 +29,14 @@ from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.folded_bar import make_unfolded_bar
 from freecad.maxproframe.profile import Profile
 from freecad.maxproframe.profile_factory import make_profile
-from freecad.maxproframe.proxy_restore import ProjectRepair, restore_proxies
+from freecad.maxproframe.proxy_restore import VERSION, ProjectRepair, restore_proxies
 from freecad.maxproframe.view_restore import PACKAGE, VIEW_PROVIDERS
 
 HELPERS, KINDS = {}, {}
 exec(compile(FRAME, "FRAME", "exec"), HELPERS)
 exec(compile(KINDS_SOURCE, "KINDS", "exec"), KINDS)
+# Seconds in which what was busy is surely tried again.
+RETRY = 1.2
 SEPARATE = {"Type": "Profile", "bevels_combined": False}
 COMBINED = {"Type": "Profile", "bevels_combined": True}
 # What the versions that made each kind first did not save yet (tags v1.5.0 to v1.18.0).
@@ -337,6 +341,10 @@ class TestLeftAlone(ProxyRestoreCase):
         )
         self.assert_same(before, state(doc))
         self.assertEqual({None}, {obj.Proxy for obj in doc.Objects})
+        # Nothing else of MaxProFrame lost in the document: they are FrameForge's.
+        for obj in left[:-1]:
+            doc.removeObject(obj.Name)
+        self.assertEqual(([], []), restore_proxies(doc))
 
     def test_a_piece_whose_base_is_gone_does_not_keep_the_others_from_their_proxies(self):
         def build(doc):
@@ -378,8 +386,12 @@ class TestProjectRepair(ProxyRestoreCase):
         while self.watching:
             self.watching.pop().remove()
 
-    def events(self):
+    def events(self, seconds=0.0):
+        """Run the event loop, for ``seconds`` at least: what is busy is tried again a moment later."""
+        end = time.monotonic() + seconds
         for _ in range(5):
+            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
+        while time.monotonic() < end:
             QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
 
     def saved(self, build):
@@ -406,7 +418,10 @@ class TestProjectRepair(ProxyRestoreCase):
                 pieces = with_proxy(doc)
                 self.assertNotIn(None, [obj.Proxy for obj in pieces])
                 self.assertEqual(len(self.told), 1)
-                self.assertIn(f"Pieces repaired: {len(pieces)}.", self.told[0])
+                self.assertIn(
+                    f"Pieces repaired: {len(pieces)}. Recompute the project, check it and save it to keep the repair.",
+                    self.told[0],
+                )
                 self.assertTrue(Gui.getDocument(doc.Name).Modified)
                 # Activated again, there is nothing to tell.
                 App.setActiveDocument(doc.Name)
@@ -415,14 +430,173 @@ class TestProjectRepair(ProxyRestoreCase):
                 self.remove_all()
                 self.close_all()
 
-    def test_a_document_still_opening_is_left_alone(self):
+    def test_a_document_still_opening_is_repaired_once_open(self):
         doc = App.newDocument("Opening")
         chain(doc)
         lose_proxies(doc)
-        opening = Mock(Restoring=True, Objects=doc.Objects)
+        opening = Mock(wraps=doc, Restoring=True, Objects=doc.Objects)
         with patch.object(App, "listDocuments", return_value={"Opening": opening}):
-            ProjectRepair().repair("Opening")
-        self.assertEqual({None}, {obj.Proxy for obj in with_proxy(doc)})
+            self.installed()
+            self.events()
+            self.assertEqual({None}, {obj.Proxy for obj in with_proxy(doc)})
+        self.events(RETRY)
+        self.assertNotIn(None, [obj.Proxy for obj in with_proxy(doc)])
+
+    def test_it_waits_for_the_command_that_is_open(self):
+        class Panel:
+            def __init__(self):
+                self.form = QtWidgets.QWidget()
+
+        def transaction(change, end):
+            def start(doc):
+                doc.UndoMode = 1
+                App.setActiveTransaction("Extrude")
+                if change:
+                    doc.addObject("App::FeaturePython", "Other").Label = "Other"
+                return lambda: App.closeActiveTransaction(end == "abort")
+
+            return start
+
+        def panel(doc):
+            Gui.Control.showDialog(Panel())
+            return Gui.Control.closeDialog
+
+        path = self.saved(chain)[1]
+        for name, start in {
+            "cancelled": transaction(True, "abort"),
+            "accepted": transaction(True, "commit"),
+            "nothing changed": transaction(False, "commit"),
+            "panel": panel,
+        }.items():
+            with self.subTest(name):
+                self.told.clear()
+                doc = App.openDocument(path)
+                self.events()
+                finish = start(doc)
+                self.installed()
+                self.events(RETRY)
+                waited = {obj.Proxy for obj in with_proxy(doc) if obj.Name != "Other"}, list(self.told)
+                finish()
+                self.events(RETRY)
+                self.assertEqual(({None}, []), waited)
+                pieces = [obj for obj in with_proxy(doc) if obj.Name != "Other"]
+                self.assertNotIn(None, [obj.Proxy for obj in pieces])
+                self.assertEqual(1, len(self.told))
+                # Nothing of the repair is in the undo stack: Undo takes back only what the user did.
+                self.assertEqual(int(name == "accepted"), doc.UndoCount)
+                doc.undo()
+                self.assertNotIn(None, [obj.Proxy for obj in pieces])
+                self.remove_all()
+                self.close_all()
+
+    def repaired(self, build):
+        """The document ``build`` makes, damaged, opened and repaired."""
+        path = self.saved(build)[1]
+        self.installed()
+        doc = App.openDocument(path)
+        self.events()
+        return doc
+
+    def test_a_piece_whose_path_lost_its_edge_does_not_stop_the_repair_of_the_rest(self):
+        def build(doc):
+            chain(doc)
+            next(obj for obj in doc.Objects if obj.TypeId == "Sketcher::SketchObject").delGeometry(0)
+            doc.recompute()
+
+        doc = self.repaired(build)
+        self.assertEqual(len(self.told), 1)
+        for obj in with_proxy(doc):
+            self.assertIs(obj, getattr(obj.ViewObject.Proxy, "Object", None), obj.Name)
+
+    def test_pieces_without_what_they_are_made_of_have_their_view(self):
+        """A trim without its body, a corner without its bar and a tab without its Interlock."""
+
+        def without(build, prop):
+            def built(doc):
+                build(doc)
+                gone = next(obj for obj in doc.Objects if prop in obj.PropertiesList)
+                gone.Proxy = None  # Its proxy would take the others with it.
+                doc.removeObject(gone.Name)
+
+            return built
+
+        for build, prop in ((chain, "TrimmedBody"), (KINDS["folded"], "Segments"), (KINDS["tabs"], "Kind")):
+            with self.subTest(prop):
+                self.remove_all()
+                doc = self.repaired(without(build, prop))
+                self.assertGreater(len(with_proxy(doc)), 2)
+                for obj in with_proxy(doc):
+                    self.assertTrue(type(obj.ViewObject.Proxy).__name__.startswith("ViewProvider"), obj.Name)
+                    self.assertIs(obj, getattr(obj.ViewObject.Proxy, "Object", None), obj.Name)
+
+    def test_the_pieces_of_an_interlock_that_was_not_damaged_have_their_view(self):
+        intact = self.saved(KINDS["fingers"])[0]
+        doc = App.openDocument(intact)
+        self.events()
+        views = {obj.Name: obj.ViewObject.Proxy for obj in with_proxy(doc)}
+        lost = [obj for obj in with_proxy(doc) if "InterlockRole" in obj.PropertiesList]
+        for obj in lost:
+            obj.Proxy = obj.ViewObject.Proxy = None
+        self.installed()
+        self.events()
+        self.assertIn("Pieces repaired: 2.", self.told[0])
+        for obj in with_proxy(doc):
+            if obj in lost:
+                self.assertEqual("ViewProviderFingerPiece", type(obj.ViewObject.Proxy).__name__)
+                self.assertIs(obj, obj.ViewObject.Proxy.Object)
+            else:
+                self.assertIs(views[obj.Name], obj.ViewObject.Proxy)
+
+    def test_the_colors_of_each_face_stay(self):
+        def build(doc):
+            chain(doc)
+            self.events()
+            for obj in with_proxy(doc):
+                materials = [obj.ViewObject.ShapeAppearance[0] for _ in obj.Shape.Faces]
+                for index, material in enumerate(materials):
+                    material.DiffuseColor = (float(index == 0), 1.0, 0.0)
+                obj.ViewObject.ShapeAppearance = materials
+
+        doc = self.repaired(build)
+        for obj in with_proxy(doc):
+            colors = [tuple(material.DiffuseColor[:3]) for material in obj.ViewObject.ShapeAppearance]
+            self.assertEqual([(1.0, 1.0, 0.0), *[(0.0, 1.0, 0.0)] * (len(obj.Shape.Faces) - 1)], colors, obj.Name)
+
+    def test_a_pattern_is_drawn_once_repaired(self):
+        doc = self.repaired(KINDS["pattern"])
+        pattern = next(obj for obj in with_proxy(doc) if "Copies" in obj.PropertiesList)
+        self.assertEqual(3, len(pattern.Copies))
+        for obj in (pattern, *pattern.Copies):
+            self.assertTrue(obj.ViewObject.isVisible(), obj.Name)
+
+    def test_a_path_changed_while_damaged_is_followed_at_the_next_recompute(self):
+        doc = App.openDocument(self.saved(KINDS["custom"])[1])
+        piece = with_proxy(doc)[0]
+        sketch = piece.Target[0]
+        (getattr(sketch, "moveGeometry", None) or sketch.movePoint)(0, 2, App.Vector(500, 0, 0))
+        doc.recompute()
+        self.installed()
+        self.events()
+        # Not recomputed by the repair: the message asks for it.
+        self.assertIn("Touched", piece.State)
+        self.assertAlmostEqual(300.0, piece.Length.Value, 6)
+        doc.recompute()
+        self.assertAlmostEqual(500.0, piece.Length.Value, 6)
+
+    def test_a_project_opened_as_the_external_link_of_another_is_repaired(self):
+        path = self.saved(chain)[1]
+        source = App.openDocument(path)
+        assembly = App.newDocument("Assembly")
+        assembly.saveAs(os.path.join(self.folder, "assembly.FCStd"))
+        assembly.addObject("App::Link", "Link").LinkedObject = source.Objects[-1]
+        assembly.save()
+        self.close_all()
+        self.installed()
+        App.openDocument(os.path.join(self.folder, "assembly.FCStd"))
+        self.events(RETRY)
+        source = next(doc for doc in App.listDocuments().values() if doc.FileName == path)
+        self.assertNotIn(None, [obj.Proxy for obj in with_proxy(source)])
+        self.assertEqual(1, len(self.told))
 
     def test_nothing_is_repaired_once_the_workbench_is_left(self):
         _, path = self.saved(chain)
@@ -432,6 +606,22 @@ class TestProjectRepair(ProxyRestoreCase):
         self.events()
         self.assertEqual({None}, {obj.Proxy for obj in with_proxy(doc)})
         self.assertEqual(self.told, [])
+        # Left before its timer fires.
+        self.installed()
+        self.remove_all()
+        self.events()
+        self.assertEqual({None}, {obj.Proxy for obj in with_proxy(doc)})
+
+    def test_activated_twice_it_watches_once(self):
+        repair = self.installed()
+        with patch.object(repair, "_later") as later:
+            repair.install()
+            later.reset_mock()
+            App.newDocument("Watched")
+            once = later.call_count
+            repair.remove()
+            App.newDocument("NotWatched")
+            self.assertEqual(once, later.call_count)
 
     def test_the_views_are_those_of_the_intact_project(self):
         for name, build in BUILDERS.items():
@@ -454,6 +644,26 @@ class TestProjectRepair(ProxyRestoreCase):
                         obj.Name,
                     )
 
+    def test_the_views_come_back_without_an_error(self):
+        errors, restore = [], view_restore._restore
+
+        def restored(obj):
+            try:
+                restore(obj)
+            except Exception as error:
+                errors.append(f"{obj.Name}: {error}")
+
+        for name, build in BUILDERS.items():
+            with self.subTest(name):
+                self.remove_all()
+                _, path = self.saved(build)
+                self.installed()
+                errors.clear()
+                with patch.object(view_restore, "_restore", restored):
+                    App.openDocument(path)
+                    self.events()
+                self.assertEqual(errors, [])
+
     def test_an_intact_project_is_neither_changed_nor_told(self):
         path, _ = self.saved(chain)
         self.installed()
@@ -470,13 +680,35 @@ class TestProjectRepair(ProxyRestoreCase):
             piece.removeProperty("BevelACutX")
 
         _, path = self.saved(build)
-        self.installed()
+        repair = self.installed()
         doc = App.openDocument(path)
         self.events()
         App.setActiveDocument(doc.Name)
         self.events()
+        repair.remove()
+        repair.install()
+        self.events()
         self.assertEqual(len(self.told), 1)
         self.assertIn("Not repaired, make them again: Odd piece", self.told[0])
+        # Closed with another workbench active and opened again, it is another document.
+        repair.remove()
+        self.close_all()
+        repair.install()
+        App.openDocument(path)
+        self.events()
+        self.assertEqual(len(self.told), 2)
+
+    def test_the_box_names_ten_pieces_and_the_report_view_all(self):
+        doc = App.newDocument("Many")
+        for index in range(11):
+            doc.addObject("Part::FeaturePython", f"Odd{index:02}").addProperty("App::PropertyString", VERSION)
+        with patch.object(proxy_restore, "App", Mock(wraps=App)) as spied:
+            self.installed()
+            self.events()
+            report = "".join(call.args[0] for call in spied.Console.PrintWarning.call_args_list)
+        names = [f"Odd{index:02}" for index in range(11)]
+        self.assertTrue(self.told[0].endswith(f"make them again: {', '.join(names[:10])} …"), self.told[0])
+        self.assertIn(f"make them again: {', '.join(names)}\n", report)
 
 
 if __name__ == "__main__":

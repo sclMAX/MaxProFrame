@@ -1002,8 +1002,8 @@ If FreeCAD opens without MaxProFrame, for example after an update that failed, d
 install MaxProFrame again and open them.
 
 If you saved one, its pieces keep their shape but no longer follow your changes. Open it with the MaxProFrame workbench
-active, or activate the workbench: it repairs the pieces and tells you how many. Check the project and save it to keep the
-repair. FreeCAD may show pieces you had hidden. A piece named as not repaired is left as it was: make it again.
+active, or activate the workbench: it repairs the pieces and tells you how many. Recompute the project, check it and save it
+to keep the repair: what you changed while MaxProFrame was missing is only followed then. FreeCAD may show pieces you had hidden. A piece named as not repaired is left as it was: make it again.
 
 ## BOM Tool
 

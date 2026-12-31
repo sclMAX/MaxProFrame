@@ -1655,7 +1655,7 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
     <message><source>Hinge at tangent</source><translation>Bisagra en la tangente</translation></message>
     <message><source>Start the notch where the rounded edges of the tube end: they bend with the wall, so every notch cut crosses flat faces only</source><translation>Iniciar la muesca donde terminan los bordes redondeados del tubo: se pliegan con la pared, así cada corte de la muesca atraviesa solo caras planas</translation></message>
     <message><source>{}: this project was saved while MaxProFrame was not loaded.</source><translation>{}: este proyecto se guardó mientras MaxProFrame no estaba cargado.</translation></message>
-    <message><source>Pieces repaired: {}. Save the project to keep the repair.</source><translation>Piezas reparadas: {}. Guarde el proyecto para conservar la reparación.</translation></message>
+    <message><source>Pieces repaired: {}. Recompute the project, check it and save it to keep the repair.</source><translation>Piezas reparadas: {}. Recalcule el proyecto, revíselo y guárdelo para conservar la reparación.</translation></message>
     <message><source>Not repaired, make them again: {}</source><translation>Sin reparar, vuelva a crearlas: {}</translation></message>
 </context>
 <context>

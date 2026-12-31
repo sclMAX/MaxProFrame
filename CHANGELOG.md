@@ -2,7 +2,7 @@
 
 * Unreleased
 
-  - **Projects saved while MaxProFrame was not loaded are repaired.** When an update of the addon failed, FreeCAD opened your projects without it, and saving one left its pieces dead: they kept their shape but no longer followed your changes. Now MaxProFrame repairs them when you open the project with the workbench active, or activate it, and tells you how many it repaired: save the project to keep the repair. A piece it does not recognize for sure is left as it is and named. Pieces you had hidden may show again.
+  - **Projects saved while MaxProFrame was not loaded are repaired.** When an update of the addon failed, FreeCAD opened your projects without it, and saving one left its pieces dead: they kept their shape but no longer followed your changes. Now MaxProFrame repairs them when you open the project with the workbench active, or activate it, and tells you how many it repaired: recompute the project, check it and save it to keep the repair. A piece it does not recognize for sure is left as it is and named. Pieces you had hidden may show again.
   - **Create Profile is much faster with many edges.** Each edge you picked made every preview again, and so did each value you changed, so picking 40 edges one by one added up to more than half a minute of waiting. Now only the new or changed pieces are made: the same 40 edges take a few seconds.
   - **Notch is several times faster.** Each notch took from half a second to about two seconds on a tube every time it was recomputed. A notch you make from now on takes a fraction of that and gives the same piece. The notches you already have stay as they were, for the holes and cutouts made on them not to move.
 
