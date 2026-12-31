@@ -1,7 +1,8 @@
-"""Projects saved while MaxProFrame does not load get their pieces back (odd/tasks/restore-lost-proxies.md, T1).
+"""Projects saved while MaxProFrame does not load get their pieces back (odd/tasks/restore-lost-proxies.md).
 
 FreeCAD opens such a project with every ``Proxy`` null and saves it so: the properties, shapes and links stay, but
-nothing recomputes the pieces. ``restore_proxies`` gives each one the proxy its factory gives it.
+nothing recomputes the pieces. ``restore_proxies`` gives each one the proxy its factory gives it. ``ProjectRepair``
+does it in the GUI to the documents open while the workbench is active, and tells the user.
 """
 
 import importlib
@@ -109,3 +110,76 @@ def restore_proxies(doc):
         if "Touched" in obj.State:
             obj.purgeTouched()
     return [obj for obj, _ in repaired], [obj for obj, proxy in ours if proxy is None]
+
+
+translate = App.Qt.translate
+
+
+def _message(label, repaired, left):
+    lines = [translate("MaxProFrame", "{}: this project was saved while MaxProFrame was not loaded.").format(label)]
+    if repaired:
+        lines.append(
+            translate("MaxProFrame", "Pieces repaired: {}. Save the project to keep the repair.").format(len(repaired))
+        )
+    if left:
+        names = ", ".join(obj.Label for obj in left)
+        lines.append(translate("MaxProFrame", "Not repaired, make them again: {}").format(names))
+    return "\n".join(lines)
+
+
+class ProjectRepair:
+    """Repairs the documents open while it is installed: those open already and each one opened later. The workbench
+    installs it while it is active: MaxProFrame leaves no observer when it is not used (FreeCAD/Addons#220)."""
+
+    def __init__(self):
+        self._told = set()  # Names of the documents whose pieces not repaired were told.
+
+    def install(self):
+        App.addDocumentObserver(self)
+        for name in App.listDocuments():
+            self._later(name)
+
+    def remove(self):
+        App.removeDocumentObserver(self)
+
+    def slotActivateDocument(self, doc):
+        # FreeCAD activates a document it opens once its objects are there.
+        self._later(doc.Name)
+
+    def slotDeletedDocument(self, doc):
+        self._told.discard(doc.Name)
+
+    def _later(self, name):
+        """Repair the document ``name`` once FreeCAD is done with what it is doing, opening it above all."""
+        from PySide import QtCore
+
+        QtCore.QTimer.singleShot(0, lambda: self.repair(name))
+
+    def repair(self, name):
+        doc = App.listDocuments().get(name)
+        if doc is None or doc.Restoring:
+            # Still opening, its colors not read yet: FreeCAD handles events meanwhile. It is activated again at the end.
+            return
+        colors = {obj.Name: obj.ViewObject.ShapeColor for obj in doc.Objects if hasattr(obj.ViewObject, "ShapeColor")}
+        repaired, left = restore_proxies(doc)
+        for obj in repaired:
+            view = obj.ViewObject
+            # FreeCAD does not attach a view provider given to an open document: no children nor panels without it.
+            if hasattr(view.Proxy, "attach"):
+                view.Proxy.attach(view)
+            if obj.Name in colors:
+                view.ShapeColor = colors[obj.Name]
+        if repaired or (left and name not in self._told):
+            self._told.add(name)
+            self._tell(_message(doc.Label, repaired, left))
+
+    @staticmethod
+    def _tell(text):
+        import FreeCADGui as Gui
+        from PySide import QtCore, QtWidgets
+
+        App.Console.PrintWarning(f"{text}\n")
+        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Warning, "MaxProFrame", text, parent=Gui.getMainWindow())
+        box.setObjectName("MaxProFrameProjectRepaired")
+        box.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        box.open()

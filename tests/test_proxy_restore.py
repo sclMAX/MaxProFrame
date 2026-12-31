@@ -1,5 +1,4 @@
-"""Projects saved while MaxProFrame does not load get their pieces back (odd/tasks/restore-lost-proxies.md, T1: S2-S5,
-S8).
+"""Projects saved while MaxProFrame does not load get their pieces back (odd/tasks/restore-lost-proxies.md: S2-S9).
 
 Each document of ``BUILDERS`` is saved twice: as it is, and as FreeCAD saves it again without MaxProFrame, every
 ``Proxy`` null and all the rest kept. Both are opened, the second one repaired: everything their objects hold is the
@@ -11,9 +10,12 @@ import re
 import shutil
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 import FreeCAD as App
+import FreeCADGui as Gui
 import Part
+from PySide import QtCore, QtWidgets
 from test_headless_gui_restore import FRAME, KINDS_SOURCE
 from test_profile_chain import BEND, TUBE, line
 
@@ -25,7 +27,7 @@ from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.folded_bar import make_unfolded_bar
 from freecad.maxproframe.profile import Profile
 from freecad.maxproframe.profile_factory import make_profile
-from freecad.maxproframe.proxy_restore import restore_proxies
+from freecad.maxproframe.proxy_restore import ProjectRepair, restore_proxies
 from freecad.maxproframe.view_restore import PACKAGE, VIEW_PROVIDERS
 
 HELPERS, KINDS = {}, {}
@@ -203,9 +205,9 @@ class ProxyRestoreCase(unittest.TestCase):
         doc = App.newDocument("Built")
         build(doc)
         paths = [os.path.join(self.folder, name) for name in ("intact.FCStd", "damaged.FCStd")]
-        doc.saveCopy(paths[0])
+        doc.saveAs(paths[0])  # FreeCAD 1.1.4 saves no view data in a copy.
         lose_proxies(doc)
-        doc.saveCopy(paths[1])
+        doc.saveAs(paths[1])
         App.closeDocument(doc.Name)
         return [App.openDocument(path) for path in paths]
 
@@ -353,6 +355,128 @@ class TestLeftAlone(ProxyRestoreCase):
             # The view of the trim that lost its body is not restored: its proxy fails before, as on opening it.
             del properties["Visibility"]
         self.assert_same(expected, found)
+
+
+class TestProjectRepair(ProxyRestoreCase):
+    """In the GUI: when it runs, the views and what the user is told (S6-S9)."""
+
+    def setUp(self):
+        super().setUp()
+        self.told, self.watching = [], []
+        self.addCleanup(self.remove_all)
+        patcher = patch.object(ProjectRepair, "_tell", staticmethod(self.told.append))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def installed(self):
+        repair = ProjectRepair()
+        repair.install()
+        self.watching.append(repair)
+        return repair
+
+    def remove_all(self):
+        while self.watching:
+            self.watching.pop().remove()
+
+    def events(self):
+        for _ in range(5):
+            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
+
+    def saved(self, build):
+        """Paths of the document ``build`` makes, as saved and as saved without MaxProFrame."""
+        intact, damaged = self.reopened(build)
+        paths = [intact.FileName, damaged.FileName]
+        self.close_all()
+        return paths
+
+    def test_a_project_open_already_and_one_opened_later_are_repaired(self):
+        _, path = self.saved(chain)
+        for name in ("open already", "opened later"):
+            with self.subTest(name):
+                self.told.clear()
+                if name == "open already":
+                    doc = App.openDocument(path)
+                    self.events()
+                    self.assertEqual({None}, {obj.Proxy for obj in with_proxy(doc)})
+                    self.installed()
+                else:
+                    self.installed()
+                    doc = App.openDocument(path)
+                self.events()
+                pieces = with_proxy(doc)
+                self.assertNotIn(None, [obj.Proxy for obj in pieces])
+                self.assertEqual(len(self.told), 1)
+                self.assertIn(f"Pieces repaired: {len(pieces)}.", self.told[0])
+                self.assertTrue(Gui.getDocument(doc.Name).Modified)
+                # Activated again, there is nothing to tell.
+                App.setActiveDocument(doc.Name)
+                self.events()
+                self.assertEqual(len(self.told), 1)
+                self.remove_all()
+                self.close_all()
+
+    def test_a_document_still_opening_is_left_alone(self):
+        doc = App.newDocument("Opening")
+        chain(doc)
+        lose_proxies(doc)
+        opening = Mock(Restoring=True, Objects=doc.Objects)
+        with patch.object(App, "listDocuments", return_value={"Opening": opening}):
+            ProjectRepair().repair("Opening")
+        self.assertEqual({None}, {obj.Proxy for obj in with_proxy(doc)})
+
+    def test_nothing_is_repaired_once_the_workbench_is_left(self):
+        _, path = self.saved(chain)
+        self.installed()
+        self.remove_all()
+        doc = App.openDocument(path)
+        self.events()
+        self.assertEqual({None}, {obj.Proxy for obj in with_proxy(doc)})
+        self.assertEqual(self.told, [])
+
+    def test_the_views_are_those_of_the_intact_project(self):
+        for name, build in BUILDERS.items():
+            with self.subTest(name):
+                self.remove_all()
+                paths = self.saved(build)
+                self.installed()
+                intact, damaged = [App.openDocument(path) for path in paths]
+                colors = {obj.Name: getattr(obj.ViewObject, "ShapeColor", None) for obj in with_proxy(damaged)}
+                self.events()
+                for obj in with_proxy(intact):
+                    view, found = obj.ViewObject, damaged.getObject(obj.Name).ViewObject
+                    self.assertIs(type(view.Proxy), type(found.Proxy), obj.Name)
+                    self.assertEqual(view.Visibility, found.Visibility, obj.Name)
+                    # That of the file: the user may have changed it.
+                    self.assertEqual(colors[obj.Name], getattr(found, "ShapeColor", None), obj.Name)
+                    self.assertEqual(
+                        [child.Name for child in view.claimChildren()],
+                        [child.Name for child in found.claimChildren()],
+                        obj.Name,
+                    )
+
+    def test_an_intact_project_is_neither_changed_nor_told(self):
+        path, _ = self.saved(chain)
+        self.installed()
+        doc = App.openDocument(path)
+        self.events()
+        self.assertEqual(self.told, [])
+        self.assertFalse(Gui.getDocument(doc.Name).Modified)
+
+    def test_pieces_that_cannot_be_repaired_are_named_once(self):
+        def build(doc):
+            chain(doc)
+            piece = next(obj for obj in doc.Objects if hasattr(obj, "BevelACutX"))
+            piece.Label = "Odd piece"
+            piece.removeProperty("BevelACutX")
+
+        _, path = self.saved(build)
+        self.installed()
+        doc = App.openDocument(path)
+        self.events()
+        App.setActiveDocument(doc.Name)
+        self.events()
+        self.assertEqual(len(self.told), 1)
+        self.assertIn("Not repaired, make them again: Odd piece", self.told[0])
 
 
 if __name__ == "__main__":

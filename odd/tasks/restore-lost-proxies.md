@@ -32,7 +32,7 @@ while MaxProFrame does not load keeps its shapes and properties, but its pieces 
 ## Tasks
 
 - T1 | S2-S5, S8 | spike and repair function with its tests, without the GUI | worker | done (commit with this line)
-- T2 | S6, S7, S9 | when it runs, view providers, message, translations | worker |
+- T2 | S6, S7, S9 | when it runs, view providers, message, translations | inline | done (commit with this line)
 - T3 | S1-S10 | docs, CHANGELOG, independent verification with damaged documents of every kind | verifier |
 
 ## Log
@@ -48,3 +48,6 @@ while MaxProFrame does not load keeps its shapes and properties, but its pieces 
 - L4 (2026-12-31) A view provider set after opening gets its icon but FreeCAD does not call `attach`: no children, and
   the drill hole and pattern panels do not open. Calling `obj.ViewObject.Proxy.attach(obj.ViewObject)` gives both back in
   the same session (1.1.4 and 26.3). `restore_view` paints a repaired profile grey: keep its colour.
+- L5 (2026-12-31) T2. `ProjectRepair` is installed by `Activated` and removed by `Deactivated`: a damaged project open in
+  another workbench is repaired when MaxProFrame is activated. End to end with real damage (FreeCAD without the addon,
+  save, addon back) on 26.3 and 1.1.4: repaired and told once, follows its path, and opens intact once saved.
