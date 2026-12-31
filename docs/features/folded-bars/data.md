@@ -12,7 +12,7 @@ sources:
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/_utils.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -40,7 +40,9 @@ erDiagram
     INTERLOCK }o--|| PROFILE : "PieceA, PieceB"
     PIECE }o--|| PROFILE : "piece_stack (trims, cutouts, holes)"
     PROFILE }o--|| PATH_EDGE : "Target (a line, an arc or a tangent chain)"
-    UNFOLDED_BAR }o--|| FOLDED_BAR : "FoldedBar (global link)"
+    UNFOLDED_BAR }o--o| FOLDED_BAR : "FoldedBar (global link)"
+    UNFOLDED_BAR }o--o| PROFILE : "FoldedBar, of a bent piece"
+    UNFOLDED_BAR }o--o| PIECE : "BentPiece (hidden), of a bent piece"
     FOLDED_BAR {
         linklist Segments
         linklist BaseTubes
@@ -87,7 +89,7 @@ the tube size across the bent wall (`folded_chain.Corner.depth`), *θ* the bend 
 | BaseTubes | LinkList, hidden | Tube (bottom of the piece stack) of each segment, same order. Lets a segment fall back to its tube when its piece is removed (`bar_tips`) | Same order as `Segments` | — | `set_segments`; `onDocumentRestored` fills it for old bars; `_restore_edited` |
 | Corners | LinkList | Folded Corner objects in chain order, then the open corner of a closed frame | One per folded corner, plus one `Open` when closed | — | `update_corners` (makes, reorders, removes); `_restore_edited` |
 | Interlocks | LinkList | Interlock objects on the corners | Each on a folded corner; at most one per corner (`corner_interlocks`) | — | `interlock.py:make_interlock` (appends) |
-| DevelopedLength | Length, read-only | Length of the unfolded bar, its bends on their neutral axis: the length to cut | > 0 | mm | `FoldedBar.execute` (`unfold(...).length`) |
+| DevelopedLength | Length, read-only | Length of the unfolded bar: the length to cut. Its bent pieces count on their neutral axis, with what their `BendKFactor` adds | > 0 | mm | `FoldedBar.execute` (`unfold(...).length`) |
 | Family, CatalogFamily, SizeName, Material | String, read-only | Copied from the first segment's profile for the BOM | `CatalogFamily` falls back to `Family` | — | `FoldedBar._copy_profile` |
 | ApproxWeight | Float, read-only | `LinearWeight × DevelopedLength / 1000` | ≥ 0 | kg ("Approximate weight in Kilogram") | `_copy_profile` |
 | Price | Float, read-only | `UnitPrice × DevelopedLength / 1000` | ≥ 0 | currency TBD (owner: sclMAX), as for [profiles](../profiles/data.md) | `_copy_profile` |
@@ -146,7 +148,7 @@ remembered last values are listed in [config](../../operations/config.md) (`LAST
 | Structure | Holds | Code |
 |---|---|---|
 | `Chain` | `segments`, `corners`, `closed`, `open_point` | `folded_chain.py:Chain` |
-| `Segment` | profile, tip, start, end, direction, length, section axes, width, height, thickness | `folded_chain.py:Segment` |
+| `Segment` | profile, tip, start, end, direction, length, section axes, width, height, thickness; `to_bend` (a straight end run of a bent piece); `frame` (its chain, when its two pieces meet at both corners) and `cut_at_fold` (what the trims against the other piece take off at the fold of that frame) | `folded_chain.py:Segment` |
 | `BentSegment` | the segment of a bent piece: also its path, its `legs` (bends and straight runs, in chain order) and its straight end runs `first` and `last` | `folded_bent.py:BentSegment` |
 | `Corner` | indexes `before` / `after`, point, `bend_angle` (degrees), axis, `outer_normal`, `depth` | `folded_chain.py:Corner` |
 | `CornerSettings` | the corner settings above plus `interlock` (finger or tab settings) | `unfolded_geometry.py:CornerSettings` |
@@ -166,6 +168,9 @@ remembered last values are listed in [config](../../operations/config.md) (`LAST
 | `PICK_TOLERANCE` | 1e-2 mm | A clicked point this close lies on a tube face | `folded_bar.py` |
 | `FIX_TOLERANCE` | 1e-3 mm | Largest tolerance the solid fix may use | `unfolded_geometry.py:sound_solid` |
 | `RADIUS_STEP`, `STEP_DEPTH_STEP` | 0.1 mm | Rounding of the largest radius and step depth in messages | `unfolded_geometry.py` |
+| `STRAIGHT_STEP` | 0.1 mm | The straight a bent piece needs at a fold is rounded up to it in the message | `unfolded_geometry.py:_check_runs` |
+| `SAME_VOLUME` | 1e-5, relative | Volume of the joined parts of a bar with bent pieces against the sum of theirs | `folded_bent.py:_joined` |
+| `SAME_CUT` | 1e-7, relative to the piece | What a cut takes off against what its tools take off | `unfolded_bent.py:laid_tools` |
 
 ## Retention
 

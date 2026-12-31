@@ -18,7 +18,7 @@ sources:
   - tools/*.py
   - .github/workflows/**
   - tests/test_agent_tools.py
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 

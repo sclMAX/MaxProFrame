@@ -13,7 +13,7 @@ sources:
   - ci/targets.json
   - pyproject.toml
   - package.xml
-verified: 3bef63fb
+verified: 5027b899
 status: current
 ---
 
@@ -73,7 +73,7 @@ Then start FreeCAD and pick **MaxProFrame** in the workbench selector. Restart F
 | Suite | Command | Runs in |
 |---|---|---|
 | Host CI policy tests | `python3 -m unittest discover -s ci/tests -p 'test_*.py' -v` | Host Python (`ci.yml` step "Run host CI policy regression tests") |
-| Native suite, as CI | `python3 ci/run_tests.py --freecad-bin /path/to/squashfs-root/AppRun --reports /tmp/reports --timeout 720 --target stable --shard 1/6` | FreeCAD offscreen, isolated profile |
+| Native suite, as CI | `python3 ci/run_tests.py --freecad-bin /path/to/squashfs-root/AppRun --reports /tmp/reports --timeout 840 --target stable --shard 1/6` | FreeCAD offscreen, isolated profile |
 | Native tests your change reaches | `python3 ci/run_tests.py --freecad-bin … --reports … --affected [BASE]` | same |
 | Chosen native tests | `python3 ci/run_tests.py --freecad-bin … --reports … --test test_module[.Class[.method]]` (repeat `--test` for more) | same |
 | Launcher tests | `python3 -m unittest discover -s ci/tests -p 'test_freecad_test_launcher.py' -v` | Host Python |

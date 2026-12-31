@@ -13,7 +13,7 @@ sources:
   - freecad/maxproframe/create_drill_hole_tool.py
   - freecad/maxproframe/create_folded_bar_tool.py
   - freecad/maxproframe/create_interlock_tool.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -133,7 +133,7 @@ stateDiagram-v2
 
 | From | To | Trigger | Guard | Code |
 |---|---|---|---|---|
-| Unmarked | Marked | A Folded Bar or pattern made or opened | — | `FoldedBar.__init__`, `onDocumentRestored`; `ProfilePattern.__init__`, `onDocumentRestored` (`ensure_observer().wait`) |
+| Unmarked | Marked | A Folded Bar or pattern made or opened; the Unfolded Bar of a bent piece opened | — | `FoldedBar.__init__`, `onDocumentRestored`; `UnfoldedBar.onDocumentRestored`; `ProfilePattern.__init__`, `onDocumentRestored` (`ensure_observer().wait`) |
 | Unmarked | Marked | A `PIECE_LINKS` property (`TrimmedBody`, `baseObject`) changes; an object is deleted | document not `Restoring` | `PieceFollower.slotChangedObject`, `slotDeletedObject`, `_wait_unless_restoring` |
 | Unmarked | Marked | An object is restored into the document (open, paste, duplicate) | document `Restoring` | `PieceFollower.slotCreatedObject` |
 | Unmarked | Marked | `Visibility` of a piece made on another changes; an `OWN_LINKS` property of a follower is set | not `Recomputing`, not `Restoring`, not inside `follow` (`_following`) | `PieceFollower.slotChangedObject` |

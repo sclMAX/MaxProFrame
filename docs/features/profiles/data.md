@@ -10,7 +10,7 @@ sources:
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/c_profile.py
   - freecad/maxproframe/create_link.py
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 
@@ -131,7 +131,7 @@ Only bent profiles, and the pieces made to be welded into a bent path, have thes
 
 | Profile.field | Type | Meaning | On which profile | Units | Written by |
 |---|---|---|---|---|---|
-| BendKFactor | PropertyFloat, editable | Correction of the length to cut: each bend counts angle x (K - 0.5) x H more, H the depth of the section in its plane (`profile_chain.py:Run.cut_gain`). 0.5: the axis through the centroid | every profile; of use on a bent one, and kept while it is straight | — | init; both profile panels; user |
+| BendKFactor | PropertyFloat, editable | Correction of the length to cut: each bend counts angle x (K - 0.5) x H more, H the depth of the section in its plane (`profile_chain.py:Run.cut_gain`). 0.5: the axis through the centroid | every profile; of use on a bent one, and kept while it is straight | — | init (`make_profile(bend_k_factor=)`, 0.5 by default); both profile panels; user; the restore migration (0.5) |
 | BendRadius | PropertyLength | Radius of the bend, on the neutral axis | on one arc | length (mm) | exec |
 | BendAngle | PropertyAngle | Angle of the bend, `OffsetA` and `OffsetB` included | on one arc | degrees | exec |
 | BendRadii | PropertyFloatList | Radius of each bend from end A to end B, on the neutral axis. Consecutive arcs with the same radius (0.05 mm), axis (0.05 degrees) and sense are one bend (`profile_chain.py:Run.goes_on`) | over several edges | mm | exec |

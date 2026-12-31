@@ -7,7 +7,7 @@ sources:
   - freecad/maxproframe/piece_table.py
   - freecad/maxproframe/library_manager_dialog.py
   - odd/tasks/user-units.md
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 

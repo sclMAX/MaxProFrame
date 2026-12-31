@@ -20,7 +20,7 @@ sources:
   - freecad/maxproframe/user_units.py
   - freecad/maxproframe/ui_forms.py
   - freecad/maxproframe/resources/ui/create_profiles*.ui
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -30,10 +30,10 @@ A profile is a structural bar (steel, aluminium or a custom section) made along 
 
 Main use cases:
 
-- **Create profiles from edges.** Command `MaxProFrame_CreateProfiles` ("Create Profile", shortcut `M, P`) opens a task panel. Each picked edge, or each bent piece, gets a live preview profile; OK commits them, Cancel discards them (`create_profiles_tool.py:CreateProfilesCommand`, `CreateProfileTaskPanel`).
+- **Create profiles from edges.** Command `MaxProFrame_CreateProfiles` ("Create Profile", shortcut `M, P`) opens a task panel. Each picked edge, or each bent piece, gets a live preview profile; OK commits them, Cancel discards them (`create_profiles_tool.py:CreateProfilesCommand`, `CreateProfileTaskPanel`). A bent piece also has a K-factor, with a calculator.
 - **Create a free-standing profile.** No edge selected, and a positive length entered: one profile with no `Target` (`CreateProfileTaskPanel.proceed`, `elif self.form_proxy.sb_length.value() > 0`).
 - **Create profiles from a script or an agent.** `profile_factory.py:make_profile` makes the same profiles without the GUI, and `find_profiles` lists the catalog. The API is in [scripting](../../scripting.md#profiles-and-catalog-profile_factory).
-- **Edit a profile.** Double-click or *Edit* opens `EditProfileTaskPanel` on that profile, with live updates and its own transaction (`profile.py:ViewProviderProfile.setEdit`, `edit_profile_tool.py:EditProfileTaskPanel`).
+- **Edit a profile.** Double-click or *Edit* opens `EditProfileTaskPanel` on that profile, with live updates and its own transaction, the K-factor of a bent one included (`profile.py:ViewProviderProfile.setEdit`, `edit_profile_tool.py:EditProfileTaskPanel`).
 - **Group profiles in a Part.** "Create a Part" places the paths and their profiles in one `App::Part` per session, or reuses the Part that already holds the path (`CreateProfileTaskPanel._part_for_source`).
 
 The user guide for the panel is [docs/commands.md](../../commands.md), and the tutorial has a [bent pieces](../../tutorial.md#bent-pieces) chapter. Custom sections are covered in [docs/custom-profiles.md](../../custom-profiles.md), and the angle fillet rules in [docs/angle-fillet-validation.md](../../angle-fillet-validation.md). This folder describes how the feature is built. Terms such as *anchor*, *pre-extend* and *catalog family* are defined in the [glossary](../../glossary.md).
@@ -104,7 +104,7 @@ flowchart TB
 | Component | Responsibility | Code |
 |---|---|---|
 | CreateProfilesCommand | Registers `MaxProFrame_CreateProfiles`; active when a document is open; adds the panel as selection observer and shows it | `create_profiles_tool.py:CreateProfilesCommand` |
-| BaseProfileTaskPanel | Shared form (`create_profiles1.ui`, plus `create_profiles2.ui` kept hidden for its controls), catalog combos, section image, alignment preview, `update_profile` (writes the form into a profile through `Profile.set_properties`) | `create_profiles_tool.py:BaseProfileTaskPanel` |
+| BaseProfileTaskPanel | Shared form (`create_profiles1.ui`, plus `create_profiles2.ui` kept hidden for its controls), catalog combos, section image, alignment preview, the K-factor field with its calculator (`_bend_k_row`, `_calculated_k`, from `profile_chain.py:Run.measured_k`), `update_profile` (writes the form into a profile through `Profile.set_properties`) | `create_profiles_tool.py:BaseProfileTaskPanel` |
 | CreateProfileTaskPanel | Path selection, choice between one bent piece and one piece per edge, placement and section state per row, previews, container placement, OK/Cancel, transaction "Add Profile" | `create_profiles_tool.py:CreateProfileTaskPanel` |
 | EditProfileTaskPanel | Loads one profile into the form, binds fields to its properties as expressions, transaction "Edit Profile", label rewrite on family/size change | `edit_profile_tool.py:EditProfileTaskPanel` |
 | Profile | Holds the properties (see [data](data.md)), builds the section per family and extrudes it, or sweeps it along its bends, in `execute`, migrates old documents in `onDocumentRestored` | `profile.py:Profile` |
@@ -143,7 +143,7 @@ flowchart TB
 
 Errors raised by `Profile.execute` (`ValueError`) surface as FreeCAD's invalid-object status. An open Create or Edit panel shows them too, one line per profile (`error_messages.py:show_failures`). The catalog is in [errors](../../operations/errors.md).
 
-> Inferred: `best_fit.py` (cut-stock packing, `best_fit_decreasing`) was listed as profile code. It is imported only by `create_bom_tool.py`, so it belongs to [Output](../output/README.md), not to this feature.
+> Inferred: `best_fit.py` (cut-stock packing, `best_fit_decreasing`) was listed as profile code. It is imported only by `create_bom.py` (`best_fit_decreasing`) and `create_bom_tool.py` (`PieceTooLong`), so it belongs to [Output](../output/README.md), not to this feature.
 
 ## Open questions
 

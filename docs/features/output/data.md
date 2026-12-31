@@ -14,7 +14,8 @@ sources:
   - freecad/maxproframe/cut_ends.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/user_units.py
-verified: b6263bd7
+  - freecad/maxproframe/folded_bent.py
+verified: 5027b899
 status: current
 ---
 
@@ -128,7 +129,8 @@ material and size must be the same, and:
   measures, so the left-hand and the right-hand one share an ID.
 - **Piece without a solid**: the same length, `CuttingAngleA/B` and cutout flag.
 - **Bent piece** ([profiles](../profiles/README.md)): the two are bent alike read from end A or turned end for end
-  (`same_bends`, `bend_matches`). Straights, radii, developed lengths, angles, the turn between the planes of
+  (`same_bends`, `bend_matches`). Straights, radii, developed lengths (with the K-factor), angles, the turn between the
+  planes of
   consecutive bends, the cuts of the ends and the section as it sits in the bends must each agree within
   `BEND_TOLERANCE = 0.05` (mm or degrees). A mirror image is another piece, unless it is the same piece turned over, as
   a tube bent in one plane.
@@ -263,8 +265,9 @@ The straights between the bends and their planes are not shown, so two rows can 
   are in [profiles data](../profiles/data.md) and the tutorial ("About Length"). The lists read that
   property and measure no length themselves:
   - A round tube or bar, and a custom section with no straight side outside, is the tip-to-tip extent (`_is_round`).
-  - A bent piece is the straight bar it is cut from: its developed length on the neutral axis, up to the longest side
-    of that bar when its ends are cut at an angle.
+  - A bent piece is the straight bar it is cut from: its developed length on the neutral axis, with what its
+    [K-factor](../../glossary.md#k-factor-bent-piece) adds, up to the longest side of that bar when its ends are cut at
+    an angle.
   - A Folded Bar uses `DevelopedLength`.
 - **Cut angle text** comes from `cut_ends.py:_angle_text`: `<angle:.1f> <<face size>>` per tilted face, joined by
   ` + `; `0.0` for a square end; one angle without face on Round Bar and Pipe. The cuts of a bent piece
@@ -276,7 +279,7 @@ The straights between the bends and their planes are not shown, so two rows can 
 
 - `Price/U` in the BOM is the piece's `Price` property, written with `str()`: no rounding, no currency, no total.
   For profiles it is `UnitPrice × L / 1000` (`profile.py:Profile.execute`), `L` the developed length of a
-  bent one; trims and cutouts copy the profile's
+  bent one, with what its K-factor adds; trims and cutouts copy the profile's
   value ([cuts data](../cuts/data.md#money-rules)); a Folded Bar uses `UnitPrice × length / 1000` for its piece length
   (`folded_bar.py:_copy_profile`).
 - A link's price is a `Price` property the user adds to the linked object (tutorial, "Add Other elements"), else

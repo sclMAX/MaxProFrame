@@ -19,7 +19,7 @@ sources:
   - freecad/maxproframe/init_gui.py
   - freecad/maxproframe/resources/ui/populate_ids.ui
   - freecad/maxproframe/resources/ui/create_bom.ui
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 
@@ -120,8 +120,8 @@ flowchart TB
 | LinkCommand | Creates one Attached Link per root object of the selection (`makeLink`, which runs without the GUI) and, for a single one, opens the attachment editor. Disabled while a panel is open. Transaction "Create Links". | `create_link.py:LinkCommand` |
 | ExportTechDrawCommand | Asks for a folder and exports every `TechDraw::DrawPage` with `TechDrawGui.exportPageAsPdf`. | `utilities.py:ExportTechDrawCommand` |
 
-> Inferred: `best_fit.py` is listed among the profile files elsewhere, but `create_bom.py` is its only importer,
-> so it belongs here (see the note in [profiles](../profiles/README.md)).
+> Inferred: `best_fit.py` is listed among the profile files elsewhere, but only `create_bom.py` and
+> `create_bom_tool.py` (`PieceTooLong`) import it, so it belongs here (see the note in [profiles](../profiles/README.md)).
 
 ## Which objects count as pieces
 

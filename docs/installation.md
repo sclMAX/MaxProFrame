@@ -3,7 +3,7 @@ title: Installing MaxProFrame
 owner: sclMAX
 sources:
   - package.xml
-verified: 95c3a0d0
+verified: 5027b899
 status: current
 ---
 

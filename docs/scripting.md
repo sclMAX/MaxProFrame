@@ -20,6 +20,8 @@ sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/folded_corner.py
   - freecad/maxproframe/folded_chain.py
+  - freecad/maxproframe/folded_bent.py
+  - freecad/maxproframe/unfolded_bent.py
   - freecad/maxproframe/unfolded_geometry.py
   - freecad/maxproframe/interlock.py
   - freecad/maxproframe/tab_interlock.py
@@ -34,7 +36,7 @@ sources:
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/agent_tools.py
   - freecad/maxproframe/agent/skill.md
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 
@@ -141,7 +143,8 @@ doc.recompute()
 ```
 
 Recompute before the next factory reads the new objects' shapes (their faces, edges, vertices or length). After a
-recompute, Folded Bars and Profile Patterns have followed the new trims, cutouts and holes made on their pieces, also
+recompute, Folded Bars, Profile Patterns and the Unfolded Bar of a bent piece have followed the new trims, cutouts and
+holes made on their pieces, also
 under `freecadcmd` on FreeCAD 1.1.4 ([recompute and observers](features/recompute-and-observers/README.md)).
 
 ### Warnings
@@ -179,7 +182,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   `(object, ["Edge1", ...])`; an empty list stands for every edge of a sketch, wire, `Part::Line` or parametric
   line. Every edge must be straight or an open circular arc, which gives a bent profile (`Length` is its developed
   length on the axis through the section's centroid, `BendRadius` and `BendAngle` its bend; `bend_k_factor` corrects the
-  length to cut of its bends for the stretch of the metal, and 0.5 is that axis); another curve (a whole
+  length to cut of its bends for the stretch of the metal, and 0.5 is that axis; a value that is not a number raises
+  `ValueError`); another curve (a whole
   circle, an ellipse, a spline) raises `ValueError` naming it, also when it comes from an empty list. Without `dims`, `family` and `size` are catalog names and `material` picks the library (by default the first
   one holding them). With `dims`, the catalog is not read: `family` is a section family and `dims` holds the
   dimensions it needs. `alignment` is `(x, y)` with `"Left"`/`"Center"`/`"Right"` and `"Bottom"`/`"Center"`/`"Top"`
@@ -205,7 +209,8 @@ make_profile(edges, family, size=None, *, material=None, dims=None, alignment=("
   is a profile on its own until it is joined again, and the Report view says so; retargeted to another path, for good. An expression of your own on `AttachmentOffset` is kept, with a warning when it
   leaves the section off that plane.
 - The recompute of a bent profile fails, naming it and the cause, and leaves its shape, length and weight as they were,
-  when the section reaches the axis of a bend, the path crosses or overlaps itself, the path is broken or gone or a
+  when the section reaches the axis of a bend, `BendKFactor` leaves nothing of a bend to cut, the path crosses or
+  overlaps itself, the path is broken or gone or a
   closed one is opened, `MapPathParameter` is changed, or `AttachmentOffset` moves the piece along its path; also when a
   bevel is set at an end that finishes in a bend, at one whose straight run (`OffsetA`/`OffsetB` included) is shorter
   than the cut, or on a closed path. Other bevels are cut as on a straight profile along that run. Legs that
@@ -453,7 +458,8 @@ create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None
   stays. A sheet where something of the user could be lost (a changed list, content or merged cells where the new list
   goes, cells but no record of a MaxProFrame list) is left as it is and its list goes to a new sheet, with a warning in
   the Report view. It returns both sheets as written: use them, they may not be the ones you passed. One sheet given for
-  both lists is refused with `ValueError` before anything is written.
+  both lists is refused with `ValueError` before anything is written, and so is, with `cut_list=True`, a piece that with
+  its kerf is longer than `stock_length` (`best_fit.PieceTooLong`, a `ValueError`).
 - The lists are in mm and kg whatever unit the user chose in FreeCAD. With `user_units=True`, as Create BOM does, they
   are in the unit of the user, named in the titles: `Length (in)`, `ApproxWeight (lb)`. `stock_length` and `kerf` are
   always in mm.
@@ -464,7 +470,9 @@ create_bom.make_cut_list(sorted_stocks, cutlist_name="CutList", spreadsheet=None
   bent pieces the sheets do not have it. Bent pieces share a row, and an ID with `group_ids_for_identical`, only when
   `populate_ids.same_bends` holds for their `populate_ids.bent_shape`; a piece moved, rotated or turned end for end
   is the same piece, its mirror image is not unless it is the piece turned over. With cutouts or drill holes, an ID
-  needs the same finished solid too, not mirrored either. A piece in error is listed, and named once with its error in a
+  needs the same finished solid too, not mirrored either. Folded Bars share a row or an ID only when their faces and
+  their developed length are the same, never mirrored; one with bent pieces fills **Bends** with theirs. A piece in
+  error is listed, and named once with its error in a
   console warning; so is a piece that was not recomputed, as `make_profile` leaves it: call `doc.recompute()` before the
   lists and the IDs. A link whose object or file is gone is named too, and listed with `include_links=True`.
 
@@ -525,6 +533,7 @@ A piece (a Profile, or a trim, cutout or hole made from one) adds:
 |---|---|
 | `family`, `section_family`, `size`, `material`, `width`, `height` | The section; `family` is the catalog family as `make_profile` takes it. |
 | `length` | The cut length the cut list gives. |
+| `bend_k_factor` | The K-factor of a bent piece, only when it is not 0.5. It is in `length` already. |
 | `profile`, `base`, `derived` | References: the profile under the piece, the piece it is made from (None for a Profile), the pieces made from it. |
 | `axes` | Global unit vectors of the section: `x` across the width, `y` across the height, `z` along the axis from end A to end B. |
 | `start`, `end` | The points of the path line level with ends A and B. |

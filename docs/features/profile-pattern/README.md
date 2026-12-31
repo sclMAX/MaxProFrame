@@ -11,7 +11,7 @@ sources:
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/error_messages.py
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 
@@ -137,8 +137,11 @@ flowchart TB
     give copies the piece's ID. Copies are detected by `_utils.py:is_pattern_link`.
   - [Folded bars](../folded-bars/README.md) and [Joints](../joints/README.md) reuse helpers of this module:
     `newest_piece`, `container_placement`, `placed`, `global_shape`, `global_element`, `is_planar_face`
-    (`folded_bar.py`, `create_folded_bar_tool.py`, `folded_chain.py`, `folded_bar_ends.py`, `miter_finger_interlock.py`, `tab_interlock.py`,
-    `create_interlock_tool.py`, `interlock_highlight.py`, `unfolded_geometry.py`, `folded_geometry.py`).
+    (`folded_bar.py`, `create_folded_bar_tool.py`, `folded_chain.py`, `folded_bar_ends.py`, `folded_bent.py`,
+    `unfolded_bent.py`, `miter_finger_interlock.py`, `tab_interlock.py`,
+    `create_interlock_tool.py`, `interlock_highlight.py`, `unfolded_geometry.py`, `folded_geometry.py`), as do
+    [Cuts](../cuts/README.md) (`create_extend_cut_tool.py`) and
+    [Output](../output/README.md) (`populate_ids.py`).
 
 > Inferred: those geometry helpers (`placed`, `container_placement`, `global_shape`) are general utilities that
 > live in `profile_pattern.py` for historical reasons; other features import them from here.

@@ -6,7 +6,7 @@ sources:
   - ci/run_tests.py
   - ci/affected_tests.py
   - ci/targets.json
-verified: 95c3a0d0
+verified: 5027b899
 status: current
 ---
 
@@ -127,9 +127,9 @@ An automated startup smoke check establishes loading and workbench activation on
 Run the full suite on each version, as CI does, from extracted AppImages (see [CI](ci.md)):
 
 ```bash
-python3 ci/run_tests.py --freecad-bin /path/to/1.1.4/squashfs-root/AppRun --reports /tmp/reports-stable --timeout 720 --shard 1/6
+python3 ci/run_tests.py --freecad-bin /path/to/1.1.4/squashfs-root/AppRun --reports /tmp/reports-stable --timeout 840 --shard 1/6
 python3 ci/run_tests.py --freecad-bin /path/to/26.3/squashfs-root/AppRun --reports /tmp/reports-26.3 --timeout 900 --target 26.3 --shard 1/5
-python3 ci/run_tests.py --freecad-bin /path/to/weekly/squashfs-root/AppRun --reports /tmp/reports-weekly --timeout 720 --target weekly --shard 1/5
+python3 ci/run_tests.py --freecad-bin /path/to/weekly/squashfs-root/AppRun --reports /tmp/reports-weekly --timeout 900 --target weekly --shard 1/6
 ```
 
 Each command runs the first shard: repeat it with the others (`2/6`, `3/6`...) and another reports directory. The whole suite in one process does not fit those timeouts.

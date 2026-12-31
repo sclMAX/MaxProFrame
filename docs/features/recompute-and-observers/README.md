@@ -25,7 +25,7 @@ sources:
   - freecad/maxproframe/create_profile_pattern_tool.py
   - freecad/maxproframe/create_profiles_tool.py
   - freecad/maxproframe/library_manager_dialog.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -108,7 +108,7 @@ flowchart TB
 | Observer registry | `ensure(name, factory, selection=False)` installs one observer per name and replaces it when the factory differs (after `importlib.reload`). `remove_all` removes everything. The registry survives a reload of `observers.py` itself. | `observers.py:ensure`, `remove_all`, `_INSTALLED`, `_TEARDOWN` |
 | Teardown | Added after every other observer. When the last open document closes, it removes them: with the GUI from the event loop, without it at once (but not itself). | `observers.py:Teardown`, `_teardown_last`, `_remove_all_without_documents` |
 | PieceFollower | Marks a document when something may change which piece is the newest. It runs `follow(doc)` once in that document's next recompute, and only when the document `concerns` the follower: before the recompute starts (`slotBeforeRecomputeDocument`, with the GUI and on FreeCAD 26.3). On FreeCAD 1.1.4 under `freecadcmd` that slot never fires, so it follows at the first `slotRecomputedObject` of the document recompute instead, then recomputes once, at `slotRecomputedDocument`, the followers that recompute left touched and the objects using them. A per-recompute mark (`_followed`) keeps it to once per recompute and clears itself when a recompute ends without `slotRecomputedDocument`. | `observers.py:PieceFollower`, `PIECE_LINKS`, `is_piece_on_another`, `_recompute_touched_followers` |
-| NewPieceObserver | Has every Folded Bar fold the newest piece of each of its tubes. Key `folded_bar.NewPieceObserver`. | `folded_bar.py:NewPieceObserver`, `ensure_observer` |
+| NewPieceObserver | Has every Folded Bar fold the newest piece of each of its tubes, and the Unfolded Bar of a bent piece unfold its newest one (`BentPiece`). Key `folded_bar.NewPieceObserver`. | `folded_bar.py:NewPieceObserver`, `follow_piece`, `ensure_observer` |
 | NewestPieceObserver | Has every pattern follow the newest piece and show it after Undo / Redo. Key `profile_pattern.NewestPieceObserver`. | `profile_pattern.py:NewestPieceObserver`, `ensure_observer` |
 | TrimPlacementObserver | Touches the trims that a moved Part concerns, reads the in-memory face memory again after Undo / Redo (but for a cut to a bent target whose link that step did not set: `_link_untouched`), and drops what is kept by object name: the sections of a profile whose shape changes (`miter_geometry.py:SECTIONS`), and everything of a deleted object or closed document. Key `trimmed_profile.TrimPlacementObserver`. | `trimmed_profile.py:TrimPlacementObserver`, `remember_target_faces`, `ensure_observer` |
 | TreeSelection | Selection and document observer that draws the overlay of the Interlock selected on its own. Key `interlock_highlight.TreeSelection`, installed with `selection=True`. | `interlock_highlight.py:TreeSelection`, `ensure_tree_selection` |
@@ -122,7 +122,7 @@ Who installs the shared observers:
 | Observer | Installed by | Code |
 |---|---|---|
 | TrimPlacementObserver | `TrimmedProfile.__init__`, `onDocumentRestored`; the End Miter panel before it measures its members, when no trim may exist yet to install it | `trimmed_profile.py:ensure_observer`, `create_end_miter_tool.py:EndMiterTaskPanel.analysis` |
-| NewPieceObserver | `FoldedBar.__init__`, `onDocumentRestored`, which also mark the document | `folded_bar.py:ensure_observer().wait(obj.Document)` |
+| NewPieceObserver | `FoldedBar.__init__`, `onDocumentRestored`, which also mark the document; for the bar of a bent piece, `make_unfolded_bar`, and `UnfoldedBar.onDocumentRestored`, which also marks it | `folded_bar.py:ensure_observer().wait(obj.Document)` |
 | NewestPieceObserver | `ProfilePattern.__init__`, `onDocumentRestored`, which also mark the document | `profile_pattern.py:ensure_observer().wait(obj.Document)` |
 | TreeSelection | `ViewProviderInterlock.attach`, `interlock_highlight.panel_opened` | `interlock.py:ViewProviderInterlock.attach`, `interlock_highlight.py:panel_opened` |
 

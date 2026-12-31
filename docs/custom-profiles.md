@@ -12,7 +12,7 @@ sources:
   - freecad/maxproframe/sketch_section_dialog.py
   - freecad/maxproframe/dxf_section_dialog.py
   - freecad/maxproframe/profile_factory.py
-verified: 95c3a0d0
+verified: 5027b899
 status: current
 ---
 

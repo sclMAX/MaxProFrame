@@ -18,7 +18,7 @@ sources:
   - freecad/maxproframe/agent_tools.py
   - tests/test_headless_import.py
   - freecad/maxproframe/create_*_tool.py
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 

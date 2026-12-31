@@ -14,7 +14,7 @@ sources:
   - freecad/maxproframe/create_extend_cut_tool.py
   - freecad/maxproframe/create_end_miter_tool.py
   - freecad/maxproframe/create_drill_hole_tool.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -121,13 +121,13 @@ sequenceDiagram
     else FreeCAD 1.1.4 under freecadcmd
         D->>O: slotRecomputedObject(first object computed)
     end
-    alt document holds a Folded Bar
+    alt document holds a Folded Bar, or the Unfolded Bar of a bent piece
         O->>D: follow_new_pieces(doc)
         alt follow raises
             O->>O: wait(doc) again
             O-->>D: exception shown in the Report view
         end
-    else no Folded Bar left
+    else none of them left
         O->>O: mark dropped, nothing done
     end
     D-->>C: recompute continues with the relinked bar
