@@ -13,7 +13,7 @@ sources:
   - freecad/maxproframe/custom_section_geometry.py
   - freecad/maxproframe/c_profile.py
   - freecad/maxproframe/_utils.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -78,7 +78,7 @@ Notes, grounded in `create_profiles_tool.py:CreateProfileTaskPanel`:
 - **What counts as a path.** A whole sketch, 2D object, `ParametricLine` or wire-only shape counts with all its edges. A face picked on a sketch counts as its whole outline. Parts, Bodies, groups, solids and the session's own previews picked whole give no edges (`_selection_edges`, `_path_selections`, `_ignored_selections`). Only straight edges and open circular arcs are kept (`_followable`). Clicking a preview activates its row instead of creating a profile on it (`_canvas_pick`).
 - **One bent piece or one piece per edge.** The **Curved path** choice shows only while the selection holds a tangent chain with an arc (`_piece_mode_row`, `_profile_keys`). **One bent piece** is the default, and OK saves the choice (`Default One Piece`). A bent piece is one row, one preview and one set of values. A click on any of its edges acts on the whole piece (`_key_of`). The rules that group the edges are in [bent pieces](README.md#bent-pieces).
 - **Regrouping.** Picking or removing an edge, or changing the choice, can group the edges in other pieces. A new piece takes the values of the row being edited when that row held one of its edges, else those of the first row that did (`_list_pieces`).
-- **Per-row values.** Each edge or bent piece keeps its own placement (`_edge_properties`: rotation, anchor, mirrors, pre-extend, offsets) and section (`_edge_sections`). A new edge copies the active row's values or the form (`_list_pieces`). An edit changes only the selected rows and only the edited property (`on_input_changed`).
+- **Per-row values.** Each edge or bent piece keeps its own placement (`_edge_properties`: rotation, anchor, mirrors, pre-extend, offsets, and `bend_k_factor`) and section (`_edge_sections`). A new edge copies the active row's values or the form (`_list_pieces`), but not the K-factor: a piece with none of its edges in an earlier row starts at 0.5. An edit changes only the selected rows and only the edited property (`on_input_changed`); one of the K-factor, only those that are bent (`_is_bent`).
 - **Container.** With "Create a Part", each path (or its Body) and its profiles move into `_part_for_source`. Switching back to "In place" returns the moved members and deletes the session Part once empty (`_place_previews_in_place`).
 - **Naming.** The internal `Name` is built from prefix, sketch and family and never holds the size. The `Label` adds the size and follows later size changes (`_profile_names`, `_sync_profile_label`).
 - **Saved defaults.** On OK, the material, family, size, naming flags, fillet, mirrors, pre-extend, container, anchor, rotation and combined bevel are written to the preference group (`accept`). So is the **Curved path** choice. The keys are listed in [config](../../operations/config.md).
@@ -184,7 +184,7 @@ Notes, grounded in `edit_profile_tool.py:EditProfileTaskPanel`:
 - **Catalog unavailable.** When the catalog lacks the saved material, family or size, the combos receive the saved text and the panel still opens (`initialize_ui`).
 - **Size change.** A catalog size change clears the expressions on the section fields before refilling them. Fields still driven by an expression show the property value, not the catalog value (`on_size_changed`, `_show_expression_values`).
 - **Label rewrite.** The family (spaces written as `_`) and the size are swapped in the `Label` only when they appear there as whole `_`-separated parts; the last match is replaced (`_replace_part_in_label`).
-- **Bent pieces.** The panel edits the section and the placement of a bent piece like those of a straight one. It has no control for its path or for the **Curved path** choice.
+- **Bent pieces.** The panel edits the section and the placement of a bent piece like those of a straight one. It has no control for its path or for the **Curved path** choice. The **K-factor** field shows for them, with its calculator, and takes an expression (`BOUND_FIELDS`). `BendKFactor` is written only when the field was changed and no expression drives it (`update_profile`). After each recompute **Length** shows `ProfileLength` (`proceed`).
 - **Custom profiles.** `ViewProviderCustomProfile.edit` is a no-op, but `setEdit` is inherited, so double-click still opens the panel.
 
 ## Recompute of one profile
@@ -230,7 +230,7 @@ A straight profile reads its length from the `Target` edge (`profile.py:target_e
 How a bent profile is made (`Profile._bent_shape`):
 
 1. `profile_chain.py:chain_runs` turns the edges into runs, each one straight or bent, from end A to end B. `_joined` spreads the rounding of the drawing over them, so the runs meet exactly.
-2. Each run is checked against the section and the offsets, and `profile_chain.py:overlap` looks for a path that goes through itself. The hollow of a tube counts as material there.
+2. Each run is checked against the section and the offsets, and `profile_chain.py:overlap` looks for a path that goes through itself. The hollow of a tube counts as material there. What the K-factor adds to each bend (`Run.cut_gain`) goes only into the two lengths returned; one that leaves nothing of a bend to cut is refused.
 3. A beveled end is cut as a straight bar along its last straight run (`bent_axis.py:bent_ends`, `Profile._beveled_ends`).
 4. The side faces of all the runs and the two ends are sewn into one solid (`_swept_solid`). They are not fused, because a fusion of faces that only touch may never end. A closed piece has no end faces.
 5. The volume must match that of the straight bar, and faces and edges are named by their order only, so their names stay the same across recomputes (`_by_order`).

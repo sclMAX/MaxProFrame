@@ -10,7 +10,7 @@ sources:
   - freecad/maxproframe/cut_ends.py
   - freecad/maxproframe/describe.py
   - freecad/maxproframe/_utils.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -151,7 +151,7 @@ not count.
 
 `Price` is copied unchanged from the profile. `profile.py:Profile.execute` computes it as
 `UnitPrice * L / 1000`, with `L` the path length plus `OffsetA + OffsetB` (of a bent profile, its
-developed length). The trim does no rounding and no
+developed length with its K-factor). The trim does no rounding and no
 currency conversion. Currency: TBD (owner: sclMAX).
 
 ## Retention

@@ -6,7 +6,7 @@ sources:
   - ci/*.py
   - ci/targets.json
   - odd/tasks/ci-policy.md
-verified: 8c47f7fd
+verified: 5027b899
 status: current
 ---
 

@@ -15,7 +15,7 @@ sources:
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/resources/ui/create_bom.ui
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 
@@ -67,7 +67,8 @@ sequenceDiagram
 - Strategy: `fill_gaps` for both "Fill" schemes, `continue` (max + 1), or `start_at` the first number or letter
   (`IdGenerator`). Taken values are skipped in all three.
 - With *Group IDs*, [identical pieces](data.md#identical-pieces) share one ID (`group_identical_profiles`); the left-hand
-  and the right-hand version of a bent piece get two. Links share one per (linked label, price); a link that lost what
+  and the right-hand version of a bent piece or of a Folded Bar get two. Links share one per (linked label, price); a
+  link that lost what
   it shows gets its own.
 - A bent piece whose holes or cutouts cannot be measured does not stop the run: it gets an ID of its own and a warning
   (`warn_not_measured`). They are measured only when another piece is bent alike.

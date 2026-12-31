@@ -10,7 +10,7 @@ sources:
   - freecad/maxproframe/profile_factory.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/view_restore.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -73,6 +73,7 @@ An error of a bent piece leaves its shape, placement, `ProfileLength`, `Length`,
 | Two edges in a row no longer meet tangent, within the limits that joined them | `profile_chain.py:chain_runs`, `_senses` |
 | A closed path is open now (`ClosedPath`, or a joint in the middle of the first edge) | `profile.py:bent_path`, `profile_chain.py:chain_runs` |
 | The section is not at end A: `MapPathParameter` was changed, or `AttachmentOffset` moves the piece along its path | `profile.py:_check_attached` |
+| The K-factor leaves nothing of a bend to cut: "{}: with a K-factor of {} nothing is left of the bend at {} to cut: make it larger than {}" | `Profile._bent_shape`, `profile_chain.py:Run.cut_gain` |
 | The section reaches the axis of a bend: the radius is too small for it | `profile_chain.py:Run.clears`, `error_messages.py:axis_reached` |
 | `OffsetA` or `OffsetB` takes off a whole end run, makes a bend of more than 360 degrees, or makes the ends of a closed path overlap | `Profile._bent_shape` |
 | The path crosses or overlaps itself. Runs that only touch are valid, and so are the two ends of a loop at their one sharp corner | `profile_chain.py:overlap`, `Profile._tip_overlap` |
@@ -127,6 +128,7 @@ A piece made with **One piece per edge** has a second, smaller state in `BendEdg
 | Step | What it does | Code |
 |---|---|---|
 | C lip | Adds `LipLength = 0.0` to a C profile saved without it | `Profile.onDocumentRestored`; also `run_compatibility_migrations` at the start of every `execute` and `set_properties` |
+| K-factor | Adds `BendKFactor` = 0.5 to a profile saved without it, keeping the touched state | `Profile.onDocumentRestored`, `profile.py:_add_bend_k_factor` |
 | Tape length | Sets `Length` to the longest side along the path without a recompute, keeping the touched state. A piece bent over several edges keeps its saved `Length`: its shape does not tell it | `Profile.onDocumentRestored`, `_utils.py:restore_length` |
 | Global section link | Replaces an old local `CustomProfile` link with an `App::PropertyLinkGlobal` and keeps the linked sketch. On failure it prints a console warning; opening never fails | `_utils.py:restore_custom_profile_link` |
 | View | Gives a profile saved without the GUI its view provider, colour and visibility. One that has its view provider is left as it is | `view_restore.py:restore_view` |

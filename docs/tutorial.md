@@ -3,7 +3,7 @@ title: MaxProFrame tutorial
 owner: sclMAX
 sources:
   - freecad/maxproframe/*.py
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 
@@ -232,7 +232,7 @@ Offsets are optional: with **Extend** (on by default) a profile that stops short
    - **Extend profiles up to the miter** (on by default): lengthens a profile that does not reach the miter plane. The extension is limited to ten times the section diagonal, to avoid runaway extensions with nearly parallel profiles.
    - **Gap**: distance left between the two cut faces of each joint, for example 0.5 mm. Each profile is cut back half of it.
 
-**OK** always creates the miters for the current profiles and values, even when the preview is out of date. **Cancel** removes the preview and leaves the document as it was.
+**OK** always creates the miters for the current profiles and values, even when the preview is out of date; it is disabled while there is no corner to miter. **Cancel** removes the preview and leaves the document as it was.
 
 **And voila !** Each profile gets one "TrimmedProfile" holding all its corners, placed next to the profile, in the same folder or Part. A single Undo removes them all.
 
@@ -863,7 +863,7 @@ The number fields of the panels that edit one object take FreeCAD expressions, a
 - **Profile Pattern**: **Copies** (or **Pieces**) and **Pitch**. When creating, the **Fx** icon appears once the preview exists.
 - **Folded Bar**: **Outer radius**, **Clearance**, **Key diameter**, **K-factor** and **Step depth**, with one corner selected in the list; the expression goes on that corner's Folded Corner object. When creating, the **Fx** icon appears once the preview exists. With several corners selected the fields are plain.
 - **Extend / Cut** and **Notch**: **Gap**, while editing (double-click the trim). When creating, one trim is made for each profile, so the Gap is a plain field there.
-- **Edit Profile**: the section sizes, **Length**, the weight, the price and the offsets. Choosing another material, family or size fills the section sizes from the catalog again and removes their expressions; the expressions of the other fields stay. The rotation is a list and takes no expression in the panel.
+- **Edit Profile**: the section sizes, **Length**, the weight, the price, the offsets and, for a bent piece, the **K-factor**. Choosing another material, family or size fills the section sizes from the catalog again and removes their expressions; the expressions of the other fields stay. The rotation is a list and takes no expression in the panel.
 
 **OK** keeps the expressions with the other values in one Undo step; **Cancel** removes the expressions set in the panel, even with Undo turned off. An expression set before, from the property editor, is shown and kept unless you change or clear it in the panel. The panels that make several objects at once (**Create Profile**, **End Miter**, and **Extend / Cut** and **Notch** while creating) and the **BOM** and **Populate IDs** options have plain fields: set an expression on the created objects from the property editor.
 
@@ -1022,7 +1022,7 @@ About Length (the Length property of a piece, in the BOM, the CutList, its stock
 
 About Bends (bent pieces, in the BOM, the CutList and the Piece Table):
 - A list with a bent piece has one more column at its end, **Bends** (Spanish *Curvas*): the radius on the neutral axis, in the unit of the list, and the angle, in degrees, of each bend, in order from end A of the piece. A list without bent pieces does not have the column. When you update an existing list it is replaced with its bends, or a new sheet is made, by the rule below for every list.
-- A bent piece is cut straight at its Length, the developed length on the same axis, and bent afterwards: it takes that length of the stock bar. Its bevels, miters and Extend / Cuts are cut on that straight bar: its Length is then the longest side of the bar, and CutAngle1, CutAngle2 and Ends are those of the bar, as About Length and About CutAngle say. Its weight and price are those of the developed length. An end takes a bevel, a miter or an Extend / Cut when it finishes in a straight run at least as long as the cut (`OffsetA`/`OffsetB` count in it): on a bend, or on a shorter straight, the profile is in error and asks for a longer one. The two ends of a closed piece meet at its joint and take none.
+- A bent piece is cut straight at its Length, the developed length on the same axis with its [K-factor](#the-k-factor-of-your-bender), and bent afterwards: it takes that length of the stock bar. Its bevels, miters and Extend / Cuts are cut on that straight bar: its Length is then the longest side of the bar, and CutAngle1, CutAngle2 and Ends are those of the bar, as About Length and About CutAngle say. Its weight and price are those of the developed length. An end takes a bevel, a miter or an Extend / Cut when it finishes in a straight run at least as long as the cut (`OffsetA`/`OffsetB` count in it): on a bend, or on a shorter straight, the profile is in error and asks for a longer one. The two ends of a closed piece meet at its joint and take none.
 
 | Piece | Length | CutAngle1 | CutAngle2 | Bends |
 |-------|--------|-----------|-----------|-------|

@@ -10,9 +10,10 @@ sources:
   - freecad/maxproframe/miter_joints.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/profile_chain.py
+  - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/recompute_gate.py
   - freecad/maxproframe/_utils.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -97,6 +98,7 @@ sequenceDiagram
 What the panel tells the user before any recompute (`EndMiterTaskPanel._plan`):
 
 - With fewer than two members: "Select two or more profiles to miter."
+- While there is no corner to miter, OK is disabled, except when a miter is edited (`_enable_ok`).
 - Corners where three or more profiles meet are skipped and drawn as red markers (`miter_joints.py:find_joints`,
   `SKIPPED`): "Skipped (x, y, z): three or more profiles meet here and are not mitered (names)."
 - A member whose path cannot be measured is listed as "Label: error" (`analysis`), and a bent one that End Miter does not
@@ -212,7 +214,7 @@ The panel refuses a target or profile before anything is built, with these messa
 | target or profile is bent and [not taken](README.md#bent-pieces) | "{} is a bent piece: this tool does not follow its bends yet." | `_set_target`, `_bent_body_problem` |
 | picked object is no profile, as a profile to cut or a whole target | "{} is not a profile" | `_add_profile`, `piece_problem` |
 | target and profile are one chain, or a Folded Bar folds it | "{} cannot trim itself" | `_related`, `_folds` |
-| profile and target meet at a folded corner | "{} cannot be cut at its folded corner with {}." | `fold_problem` |
+| profile and target meet at a folded corner, but for a cut at the open corner of a closed frame of two tubes | "{} cannot be cut at its folded corner with {}." | `fold_problem`, `_cuts_open_end` |
 | profile already has this joint against this target (when either is bent: twice) | "{} is already cut against this target" | `_already_cut`, `_end_taken` |
 | target face runs along the profile axis (straight pieces; a bent one is judged at recompute) | "{} runs parallel to the target: it cannot reach it" | `parallel_problem` |
 | no target yet at OK | "Select the target face or profile." | `texts()["missing_target"]` |
@@ -314,6 +316,7 @@ no transaction and do not recompute. They raise `ValueError` before anything is 
 | a bent body, target or boundary is [one the joint takes](README.md#bent-pieces) | `profile_chain.py:miter_problem`, `bent_problem`, `trimmed_profile.py:target_problem` |
 | a sub-element exists; for a target it is a face | `_utils.py:check_subelement` |
 | the joint is `Notch`, `End Miter` or `Extend Cut` (`make_target_joint`) | `_utils.py:check_choice` |
+| `end`, when given, is `Start` or `End` (`make_end_miter_profile`) | `_utils.py:check_choice` |
 
 The panel checks on the pair (one chain, folded corner, already cut, parallel, flat face) are not made here. A curved or
 parallel target face fails at the recompute.

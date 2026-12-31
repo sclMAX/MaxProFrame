@@ -11,7 +11,7 @@ sources:
   - freecad/maxproframe/bent_axis.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/view_restore.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -175,6 +175,9 @@ holes, and also for the Interlock pieces of [joints](../joints/README.md) (`tab_
   `profile_chain.py:is_bent` (bent pieces).
 - Used by: [joints](../joints/README.md) (Interlock pieces subclass `ExtrudedCutout`, `create_interlock_tool.py`
   reuses `_button_id`, `_click_point`, and `tab_interlock.py` reuses `_on_plane`, `_element`, `_show_unless_built_on`),
+  [folded bars](../folded-bars/README.md) (`unfolded_bent.py` lays the holes and cutouts of a bent piece on its straight
+  bar with
+  `cut_tools`, `_bent_cut`, `cut_face` and `DrillHole.bent_centers`),
   [profile pattern](../profile-pattern/README.md) (`profile_pattern.py:newest_piece` uses `drill_hole._builds_on`),
   [output](../output/README.md) (BOM column "Drill/Cutout" from `Cutout`, piece table, ID grouping in
   `populate_ids.py`), `describe.py:describe` (the `holes` and `cutouts` of a piece, with their run and distance on a bent

@@ -3,7 +3,7 @@ title: Angle fillet validation
 owner: sclMAX
 sources:
   - freecad/maxproframe/profile.py
-verified: 95c3a0d0
+verified: 5027b899
 status: current
 ---
 

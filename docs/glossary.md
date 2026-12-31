@@ -10,7 +10,7 @@ sources:
   - ci/bump_weekly.py
   - .github/workflows/**
   - tools/build_release_branch.py
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 
@@ -19,7 +19,8 @@ status: current
 This is the one place where MaxProFrame's terms are defined. Other documents link here instead of repeating a
 definition. Each entry gives the meaning in plain English, the code that defines it, and a link to the document that
 covers it in depth. Code paths are relative to the repository root. Terms that mean different things in different
-areas (*Clearance*, *Developed length*, *Tip*, *Flip*, *Piece*) have one entry per meaning, and each entry names its
+areas (*Clearance*, *Developed length*, *K-factor*, *Tip*, *Flip*, *Piece*) have one entry per meaning, and each entry
+names its
 area.
 
 ## Frame and profiles
@@ -74,7 +75,9 @@ by every profile of that size. Code: `freecad/maxproframe/profile.py:Profile`,
 ### Developed length (bent piece)
 
 The length of a [bent piece](#bent-piece) laid out straight: its straights and bends on the
-[neutral axis](#neutral-axis-bent-piece), `OffsetA` and `OffsetB` included. `ProfileLength` holds it. `Length` is the
+[neutral axis](#neutral-axis-bent-piece), `OffsetA` and `OffsetB` included, and what its
+[K-factor](#k-factor-bent-piece)
+adds to each bend. `ProfileLength` holds it. `Length` is the
 same, unless the ends are cut at an angle (see [Tape length](#tape-length)). Compare
 [Developed length (Folded Bar)](#developed-length-folded-bar). Code:
 `freecad/maxproframe/profile.py:Profile._bent_shape`, `freecad/maxproframe/_utils.py:length_along_normal`. See
@@ -109,11 +112,22 @@ The workbench MaxProFrame was forked from. The name survives in some symbols, fo
 `MaxProFrame_RecomputeFrameForgeObjects`. Documents made with FrameForge open, but their profiles do not recompute
 in MaxProFrame ([installation](installation.md#coming-from-frameforge)).
 
+### K-factor (bent piece)
+
+`BendKFactor` of a profile: the correction of its length to cut for the stretch of the metal in the bending machine.
+Each
+bend is cut angle × (K − 0.5) × depth of the section longer than it is drawn. 0.5 (`NOMINAL_K`), the value of every new
+piece, adds nothing. The solid does not change. Compare [K-factor](#k-factor), that of a folded corner. Code:
+`freecad/maxproframe/profile_chain.py:Run.cut_gain`, `freecad/maxproframe/_utils.py:NOMINAL_K`, `bend_k_factor`. See
+[ADR 0014](adr/0014-the-k-factor-of-a-bent-piece-comes-from-the-shop.md) and
+[profiles data](features/profiles/data.md#group-bend).
+
 ### Neutral axis (bent piece)
 
 The line through the centroid of the section, along the path. Lengths, bend radii, the offsets of the ends, and the
-distances of holes and patterns along a bend are measured on it. The K-factor of the piece (`BendKFactor`, 0.5 on this line) corrects only
-the length to cut. Compare [K-factor](#k-factor), which places the neutral axis inside the wall of a folded corner. Code:
+distances of holes and patterns along a bend are measured on it. The [K-factor](#k-factor-bent-piece) of the piece
+corrects only the length to cut. Compare [K-factor](#k-factor), which places the neutral axis inside the wall of a
+folded corner. Code:
 `freecad/maxproframe/profile.py:Profile._bent_shape`, `freecad/maxproframe/bent_axis.py:Stretch`. See
 [profiles](features/profiles/README.md#bent-pieces).
 
@@ -231,7 +245,8 @@ bar it is bent from. Code: `freecad/maxproframe/cut_ends.py:cut_ends`,
 ### End Miter
 
 A trim type that cuts two profiles meeting at a corner on the plane that bisects the corner. Each profile can be
-extended up to that plane (`MiterExtend`). Created as `<Name>_Mt`. Code:
+extended up to that plane (`MiterExtend`). Of two pieces that meet at both ends, the panel cuts only the corner nearest
+the click ([MiterEnd](#miterend)). Created as `<Name>_Mt`. Code:
 `freecad/maxproframe/trimmed_profile.py:TrimmedProfile._end_miter`,
 `freecad/maxproframe/miter_geometry.py:miter_plane`,
 `freecad/maxproframe/create_end_miter_tool.py:make_end_miter_profile`. See [cuts](features/cuts/README.md).
@@ -275,6 +290,14 @@ position they remembered, and a cutout over an Extend / Cut from the plane of it
 `MiterGap`: the distance left between the two cut faces of an End Miter. Fingers at an End Miter corner need the
 same gap on both miters, and they bridge it. Code: `freecad/maxproframe/trimmed_profile.py:TrimmedProfile`,
 `freecad/maxproframe/miter_finger_interlock.py`. See [cuts data](features/cuts/data.md).
+
+### MiterEnd
+
+A hidden property of an End Miter that cuts one of the two corners where its piece and its partner meet: the end of the
+path of its piece it cuts, `Start` or `End`. Missing or empty, it cuts every end a partner meets. Code:
+`freecad/maxproframe/trimmed_profile.py:MITER_END`, `set_miter_end`,
+`freecad/maxproframe/create_end_miter_tool.py:EndMiterTaskPanel._chosen`. See
+[cuts data](features/cuts/data.md#data-dictionary).
 
 ### Notch
 
@@ -596,9 +619,11 @@ arcs. It also opens the step faces. Code: `freecad/maxproframe/unfolded_geometry
 ### Cut at a fold
 
 An End Miter, Extend / Cut or Notch between the two tubes of one folded corner. It would remove what the fold keeps.
-Only the Folded Bar, Extend / Cut and Notch panels refuse it: End Miter, the script functions and the recompute of the
-bar do not check it. Code: `freecad/maxproframe/folded_chain.py:cuts_at_folds`,
-`freecad/maxproframe/create_extend_cut_tool.py:fold_problem`. See
+The Folded Bar, End Miter, Extend / Cut and Notch panels refuse it; the script functions and the recompute of the
+bar do not check it. Two tubes that meet at both corners of a closed frame may be cut at the open one. Code:
+`freecad/maxproframe/folded_chain.py:cuts_at_folds`, `meet_twice`, `_cuts_open_end`,
+`freecad/maxproframe/create_extend_cut_tool.py:fold_problem`,
+`freecad/maxproframe/create_end_miter_tool.py:_fold_problem`. See
 [folded bars states](features/folded-bars/states.md#findings).
 
 ### Developed length (Folded Bar)
@@ -618,7 +643,7 @@ clicking another Folded Bar edits that bar instead. Code:
 ### Folded Bar
 
 One tube that is laser-notched and bent at each corner. It replaces a chain of square or rectangular hollow profiles
-that meet end to end; an open bar may have bent ones. For the BOM, cut list and IDs it is one piece. Code:
+that meet end to end, straight or [bent](#bent-piece). For the BOM, cut list and IDs it is one piece. Code:
 `freecad/maxproframe/folded_bar.py:FoldedBar`, `freecad/maxproframe/folded_chain.py:FOLDABLE_FAMILIES`. See
 [folded bars](features/folded-bars/README.md).
 
@@ -645,7 +670,8 @@ See [folded bars](features/folded-bars/README.md).
 ### K-factor
 
 `KFactor`: where the neutral axis sits in the wall (0 < K ≤ 1). 0 means automatic, by DIN 6935:
-K = 0.325 + 0.25·log10(r/t), and 0.5 from r/t = 5 up. Code: `freecad/maxproframe/unfolded_geometry.py:automatic_k_factor`.
+K = 0.325 + 0.25·log10(r/t), and 0.5 from r/t = 5 up. Compare [K-factor (bent piece)](#k-factor-bent-piece). Code:
+`freecad/maxproframe/unfolded_geometry.py:automatic_k_factor`.
 See [folded bars data](features/folded-bars/data.md).
 
 ### Key
@@ -731,7 +757,8 @@ is the centre-to-centre distance. Code: `freecad/maxproframe/profile_pattern.py:
 ### Newest piece
 
 The last piece built on a piece: the end of the chain of trims, cutouts and drill holes made from it. Where the chain
-branches, the shown end is taken. Patterns and Folded Bars link it. Code:
+branches, the shown end is taken. Patterns, Folded Bars and the [Unfolded Bar](#unfolded-bar) of a bent piece link it.
+Code:
 `freecad/maxproframe/profile_pattern.py:newest_piece`, `freecad/maxproframe/drill_hole.py:_builds_on`. See
 [pattern flows](features/profile-pattern/flows.md).
 
@@ -977,9 +1004,9 @@ The spreadsheet of pieces packed into [stock bars](#stock-bar-stock-length-best-
 
 Pieces that get the same ID when that option is set: the same material, family and size, and finished solids with
 the same measures (faces, volume, area, moments) wherever they are placed. Bent pieces are compared by their bends and
-by what their holes and cutouts take off, and Folded Bars with bent pieces by where their faces are, so a left-hand and
-a right-hand one differ. Only pieces without a solid are
-compared by length (a Folded Bar by developed length). A [piece in error](#piece-in-error) equals no other. Code:
+by what their holes and cutouts take off, and Folded Bars by where their faces are and their developed length, so a
+left-hand and a right-hand one differ. Only pieces without a solid are compared by length. A
+[piece in error](#piece-in-error) equals no other. Code:
 `freecad/maxproframe/populate_ids.py:group_identical_profiles`, `shape_measures`, `same_bends`, `same_cuts`. See
 [output data](features/output/data.md#identical-pieces).
 
@@ -1083,7 +1110,8 @@ the queued work. Code: `freecad/maxproframe/recompute_gate.py:RecomputeGate.defe
 ### Document mark
 
 A [PieceFollower](#piecefollower)'s note that a document must be followed at its next recompute. It is set when a
-Folded Bar or a pattern is made or opened, piece links change, an object is removed or restored, Undo or Redo runs,
+Folded Bar or a pattern is made or opened, the Unfolded Bar of a bent piece is opened, piece links change, an object is
+removed or restored, Undo or Redo runs,
 or a piece is shown or hidden. A follow that fails leaves the mark. Code:
 `freecad/maxproframe/observers.py:PieceFollower.wait`, `slotBeforeRecomputeDocument`, `slotRecomputedObject`. See
 [recompute

@@ -7,7 +7,7 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/describe.py
   - odd/tasks/headless-factories.md
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 

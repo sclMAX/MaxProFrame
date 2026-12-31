@@ -11,7 +11,7 @@ sources:
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/profile_factory.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 

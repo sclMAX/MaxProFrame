@@ -8,7 +8,7 @@ sources:
   - ci/**
   - tools/**
   - .github/workflows/**
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 
@@ -41,7 +41,7 @@ Each feature folder holds its components (`README.md`), its document objects and
 
 ## Decisions
 
-All ADRs were recovered from the ODD task logs (`odd/tasks/`) and the code. The owner (sclMAX) confirmed 0001 to 0008 as accepted on 2026-12-11; 0009 records what they decided on 2026-12-26, and they confirmed 0010 to 0013 on 2026-12-30.
+All ADRs were recovered from the ODD task logs (`odd/tasks/`) and the code. The owner (sclMAX) confirmed 0001 to 0008 as accepted on 2026-12-11; 0009 records what they decided on 2026-12-26 and 0014 on 2026-12-30, and they confirmed 0010 to 0013 on 2026-12-30.
 
 | ADR | Status | Decision |
 |---|---|---|

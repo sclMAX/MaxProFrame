@@ -15,7 +15,7 @@ sources:
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/_utils.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 
@@ -80,7 +80,8 @@ sequenceDiagram
   profile at one end of the chain: {} is in its middle."). A closed frame opens at the corner chosen in the panel,
   else where the first and last pieces meet, else at the start of the first path (`build_chain`). Two pieces that meet
   at both corners open at the first end of the path of the one of the lower Name when it is first in the bar, and at
-  the other corner when the other one is: Remove swaps them.
+  the other corner when the other one is: Remove swaps them. A click on either of them in the panel puts them in the order
+  that folds the corner nearest it (`_fold_clicked_corner`).
 - **New corners** start with the values last set in the panel, else `FIRST_VALUES`. OK stores them for the next
   session (`last_values`, `remember_values`; keys in [config](../../operations/config.md)).
 - **Auto preview.** With "Update automatically" unchecked, the preview only runs on OK, which forces it
@@ -234,7 +235,8 @@ it makes anything, so a refusal leaves nothing. The command tells it in the stat
 
 1. The piece with its bevels and trims, without holes, is laid out by `folded_bent.unfold_bent`, as a chain of one.
 2. Each hole and cutout is cut in that bar with the solid it cuts the piece with (`_cuts`), one for each copy of a pattern.
-   `lay_out` moves it rigidly from the frame of the profile at its center to the same distance along the bar.
+   `lay_out` moves it rigidly from the frame of the profile at its center to the same place along the bar: on a bend, to the
+   same part of it, which the K-factor makes longer or shorter.
 3. Refused: a cut that takes something off apart along the piece (`_in_one_place`), one on a side that does not follow the
    bend (`_stretch_under`), cuts not made one on another, and a cut whose shape is not what its values say.
 
@@ -311,6 +313,8 @@ The factories need no GUI and open no transaction. How to call them is in
 | Solid | "{} does not fold into one solid: change its bend settings." / "{} does not fold into a valid solid: check the cuts on its tubes (…)." | `FoldedBar.execute`, `_sound` | bar in error |
 | Extend refusals | "{} is another Folded Bar: a tube folds into one bar only." / "{} is a closed frame: it takes no more tubes." / "{} is folded by {}: a tube folds into one bar only." / "{} meets neither end of the bar." | `_extend`, `add_member` | panel notice |
 | Stock length | "{}: its developed length ({:.1f} mm) is longer than the stock length of the cut list ({:.1f} mm)." | `warn_if_longer_than_stock` | Report view warning |
+| Unfold a bent piece | "{} has cuts that are not made one on another: its straight bar would lack some of them." / "{} is not bent any more." / "{} does not unfold into one valid solid: check its cuts." | `unfolded_bent.unfold_piece` | status bar and Report view, Unfolded Bar in error |
+| Unfold a bent piece of a bar | "{} is folded into {}: unfold that bar." | `make_unfolded_bar` | status bar and Report view |
 
 While a bar is edited, "{} meets neither end of the bar." is also what a clicked tube gets when `build_chain` refuses it
 for another reason, such as another size: `_extend` tries both ends and drops the `ChainError`.

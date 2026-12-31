@@ -8,7 +8,7 @@ sources:
   - freecad/maxproframe/expression_fields.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/view_restore.py
-verified: c87fbb4f
+verified: 5027b899
 status: current
 ---
 

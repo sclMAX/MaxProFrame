@@ -11,7 +11,7 @@ sources:
   - freecad/maxproframe/interlock_highlight.py
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/profile_chain.py
-verified: 8c47f7fd
+verified: 5027b899
 status: current
 ---
 

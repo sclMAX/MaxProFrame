@@ -19,6 +19,8 @@ sources:
   - freecad/maxproframe/miter_geometry.py
   - freecad/maxproframe/trimmed_profile.py
   - freecad/maxproframe/folded_chain.py
+  - freecad/maxproframe/folded_bent.py
+  - freecad/maxproframe/unfolded_bent.py
   - freecad/maxproframe/unfolded_geometry.py
   - freecad/maxproframe/folded_bar.py
   - freecad/maxproframe/interlock.py
@@ -48,7 +50,7 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/best_fit.py
   - freecad/maxproframe/create_*_tool.py
-verified: b6263bd7
+verified: 5027b899
 status: current
 ---
 
@@ -65,7 +67,7 @@ by area. The exact text of every message is in the source (and in the `.ts` cata
 | `FrameForgeException` | `BaseException` | `frameforge_exceptions.py`; raised by `drill_hole.py`, `extruded_cutout.py`, `create_extruded_cutout_tool.py`, and by `bent_axis.py:bent_path` for them | Invalid input of a Cutout / Hole or Drill Hole (no face, face square to the axis, too many holes, a bent piece that changed under it). |
 | `MiterError` | `RuntimeError` | `miter_geometry.py`; raised by `miter_geometry.py` and `trimmed_profile.py` | An End Miter, Extend / Cut or Notch cannot be built. |
 | `ChainError` | `ValueError` | `folded_chain.py` | The selected profiles do not form a foldable chain. |
-| `UnfoldError` | `ValueError` | `unfolded_geometry.py`; raised by `unfolded_geometry.py`, `folded_bar.py` | A folded corner cannot unfold with its settings. |
+| `UnfoldError` | `ValueError` | `unfolded_geometry.py`; raised by `unfolded_geometry.py`, `folded_bar.py`, `folded_bent.py`, `unfolded_bent.py` | A folded corner cannot unfold with its settings, or a bent piece has no straight bar. |
 | `InterlockError` | `ValueError` | `interlock_geometry.py`; raised by `interlock_geometry.py`, `tab_interlock.py`, `tab_geometry.py`, `miter_finger_interlock.py`, `miter_finger_geometry.py` | Fingers or tabs do not fit, or the faces make no joint. At a folded corner the bar turns it into an `UnfoldError` (`unfolded_geometry.py:_bends`). |
 | `SectionAssetRefused` | `ValueError` | `section_asset_guard.py` | A section `.FCStd` that must not be opened. The message has the file name and the reason. |
 | `SectionAssetUnreadable` | `OSError` | `section_asset_guard.py` | A section `.FCStd` that could not be read (missing, permissions, I/O): nothing says it is unsafe. |
@@ -225,7 +227,7 @@ RotationAngle, OffsetX and OffsetY: …` (`profile.py:bending_roll`, an expressi
 | `<p> is folded into <bar>: unfold that bar.`, `<cut> is not up to date: recompute it, and check its sketch and values.`, `<cut> is on a side of <p> that does not follow its bend there: …`, `<cut> cuts <p> in places that are apart along it: …`, `<p> has cuts that are not made one on another: …`, `<p> does not unfold into one valid solid: check its cuts.`, `<p> is not bent any more.` | `folded_bar.py:make_unfolded_bar`, `unfolded_bent.py` | Unfold Bar of a bent piece with a cut that has no one place on its straight bar. The three about `<cut>` also in a Folded Bar, for a cut that touches a bend. | Status bar and Report view, nothing made; Unfolded Bar in error on recompute. In a Folded Bar, panel message, OK disabled; bar in error on recompute. | yes |
 | `UnfoldError` messages (corner cannot unfold with its settings, interlock on no folded corner, two interlocks on one corner, corner without its object, bar that is not one valid solid) | `unfolded_geometry.py`, `folded_bar.py` | Radius, clearance or joint settings impossible, or cuts that break the solid. | Panel message; bar in error on recompute. | yes |
 | `<bar>: its developed length (<l> mm) is longer than the stock length of the cut list (<s> mm).` | `folded_bar.py` | Developed length over `Stock Length` ([config](config.md)). | Report view warning. | yes |
-| `MaxProFrame: <bar> does not follow its pieces: <error>` | `folded_bar.py:follow_new_pieces` | Observer could not relink a new piece. | Report view warning. | yes, recompute |
+| `MaxProFrame: <bar> does not follow its pieces: <error>` | `folded_bar.py:follow_new_pieces` | Observer could not relink a new piece to a Folded Bar, or to the Unfolded Bar of a bent piece. | Report view warning. | yes, recompute |
 | `The tabs of the T joint between <a> and <b> do not fit: make them fewer or narrower.`, `There is no T joint between <a> and <b>: …`, `The faces of <a> and <b> are not the inner walls of an End Miter corner between them.`, `The fingers of the corner between <a> and <b> need an End Miter …` | `interlock_geometry.py`, `tab_interlock.py`, `tab_geometry.py`, `miter_finger_interlock.py`, `miter_finger_geometry.py` (`InterlockError`) | Fingers or tabs do not fit, wrong faces, or no joint there. | Interlock panel refusal; transaction aborted; or piece in error with the message (`miter_finger_interlock.py` docstring). | yes |
 | `The interlock <label> lost the face of <piece> it was made on.` | `tab_interlock.py:tab_faces`, `miter_finger_interlock.py:interlock_faces` | The face is no longer on the plane remembered. | Piece in error, with the shape under it. | yes |
 
