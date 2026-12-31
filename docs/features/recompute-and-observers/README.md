@@ -5,6 +5,7 @@ sources:
   - freecad/maxproframe/recompute_gate.py
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/proxy_restore.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/qt_lifetime.py
   - freecad/maxproframe/init_gui.py
@@ -25,7 +26,7 @@ sources:
   - freecad/maxproframe/create_profile_pattern_tool.py
   - freecad/maxproframe/create_profiles_tool.py
   - freecad/maxproframe/library_manager_dialog.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -42,6 +43,9 @@ The runtime machinery the features share. It has no document objects of its own.
   at the next recompute, with or without the GUI (`observers.py:PieceFollower`).
 - **View restore.** Gives the objects of a document saved without the GUI their MaxProFrame view providers when the
   document opens in the GUI (`view_restore.py:restore_view`).
+- **Project repair.** Gives the pieces of a project saved while MaxProFrame was not loaded their proxies back, while the
+  workbench is active (`proxy_restore.py:ProjectRepair`, `restore_proxies`). See
+  [flows](flows.md#a-project-saved-without-the-workbench-is-repaired).
 - **Message helpers.** The text of a piece in error, and the ways a panel shows it, colors it and scrolls to it
   (`error_messages.py`).
 - **Qt wrapper lifetime guards.** They stop PySide wrappers from outliving the Qt objects they wrap, which ends in a
@@ -49,9 +53,9 @@ The runtime machinery the features share. It has no document objects of its own.
 - **Recompute MaxProFrame objects command.** `MaxProFrame_RecomputeFrameForgeObjects`, shortcut `M, R`
   (`utilities.py:RecomputeFrameForgeObjectsCommand`).
 
-**Workbench hooks.** `init_gui.py:MaxProFrame` defines `GetClassName` and `Initialize` only. It has no `Activated`
-or `Deactivated`, so switching workbenches installs and removes nothing. Observer lifetime follows the open
-documents, not the active workbench (see [states](states.md#shared-observer-lifetime-per-key)).
+**Workbench hooks.** `init_gui.py:MaxProFrame.Activated` installs the document observer of the project repair and
+`Deactivated` removes it (`proxy_restore.py:project_repair`). They do nothing else: the lifetime of the shared observers
+follows the open documents, not the active workbench (see [states](states.md#shared-observer-lifetime-per-key)).
 
 > Inferred: the shared observers are not tied to workbench activation on purpose. The objects that need them can sit
 > in a document while another workbench is active, and the Addons#220 review asked for installation "from
@@ -74,6 +78,8 @@ flowchart TB
         tpo["TrimPlacementObserver"]
         ts["TreeSelection"]
         vr["view_restore"]
+        pr["ProjectRepair, restore_proxies"]
+        hooks["init_gui: Activated, Deactivated"]
         em["error_messages"]
         qtl["qt_lifetime"]
         cmd["RecomputeFrameForgeObjectsCommand"]
@@ -84,6 +90,9 @@ flowchart TB
     prox -->|"ensure_observer / ensure_tree_selection"| reg
     prox -->|"onDocumentRestored"| vr
     vr -->|"view provider, Visibility"| fc
+    hooks -->|"install / remove"| pr
+    pr -->|"addDocumentObserver, Proxy"| fc
+    pr -->|"restore_view"| vr
     gpan --> em
     opan --> em
     reg --> td
@@ -106,6 +115,7 @@ flowchart TB
 | Gated panels | Create the gate with their `_active` and run every preview recompute inside `hold()`. Previews, highlights, clicks, Remove and Flip go through `wait`; OK, Cancel and Apply go through `defer`; `clean()` calls `clear()`. | `create_end_miter_tool.py:EndMiterTaskPanel`, `create_extend_cut_tool.py:ExtendCutTaskPanel` (Notch inherits it: `create_notch_tool.py:NotchTaskPanel`), `create_drill_hole_tool.py` (`self._gate`) |
 | Panels with their own guard | **Folded Bar:** queues work while any document recomputes (`_busy`) and resumes it from `_RecomputeEnd`. **Interlock:** refuses OK, Cancel and Apply while `_recomputing`. **Profile Pattern:** a `_pending` loop and `_defer`. | `create_folded_bar_tool.py:_RecomputeEnd`, `_wait`, `_run_waiting`; `create_interlock_tool.py:_busy`, `accept`, `reject`; `create_profile_pattern_tool.py:_update_preview`, `_defer` |
 | Observer registry | `ensure(name, factory, selection=False)` installs one observer per name and replaces it when the factory differs (after `importlib.reload`). `remove_all` removes everything. The registry survives a reload of `observers.py` itself. | `observers.py:ensure`, `remove_all`, `_INSTALLED`, `_TEARDOWN` |
+| ProjectRepair | One instance, `project_repair`, outside the registry and its teardown: the workbench installs and removes it. It looks at each open document from the event loop, waits while the document is busy (every 500 ms, `RETRY`), repairs it with `restore_proxies`, attaches the view providers and tells the user. | `proxy_restore.py:ProjectRepair`, `restore_proxies`, `_restore_views` |
 | Teardown | Added after every other observer. When the last open document closes, it removes them: with the GUI from the event loop, without it at once (but not itself). | `observers.py:Teardown`, `_teardown_last`, `_remove_all_without_documents` |
 | PieceFollower | Marks a document when something may change which piece is the newest. It runs `follow(doc)` once in that document's next recompute, and only when the document `concerns` the follower: before the recompute starts (`slotBeforeRecomputeDocument`, with the GUI and on FreeCAD 26.3). On FreeCAD 1.1.4 under `freecadcmd` that slot never fires, so it follows at the first `slotRecomputedObject` of the document recompute instead, then recomputes once, at `slotRecomputedDocument`, the followers that recompute left touched and the objects using them. A per-recompute mark (`_followed`) keeps it to once per recompute and clears itself when a recompute ends without `slotRecomputedDocument`. | `observers.py:PieceFollower`, `PIECE_LINKS`, `is_piece_on_another`, `_recompute_touched_followers` |
 | NewPieceObserver | Has every Folded Bar fold the newest piece of each of its tubes, and the Unfolded Bar of a bent piece unfold its newest one (`BentPiece`). Key `folded_bar.NewPieceObserver`. | `folded_bar.py:NewPieceObserver`, `follow_piece`, `ensure_observer` |
@@ -163,7 +173,7 @@ warning the panel opens with.
 ## Data
 
 This feature has no `data.md` because it stores nothing. The gate queue, `_INSTALLED`, `_TEARDOWN`,
-`PieceFollower._waiting` and `_followed`, the saved visibility read last (`view_restore.py:_saved`) and
+`PieceFollower._waiting` and `_followed`, `ProjectRepair._waiting` and `_told`, the saved visibility read last (`view_restore.py:_saved`) and
 `qt_lifetime._pinned` all live in memory only. They are never written to a document or
 to the preferences. The in-memory face memory of `TrimPlacementObserver` belongs to cuts and is described in
 [cuts data](../cuts/data.md).
@@ -186,8 +196,9 @@ to the preferences. The in-memory face memory of `TrimPlacementObserver` belongs
     `edit_profile_tool.py`, `parametric_line_panel.py`, `library_manager_dialog.py`, `populate_ids_tool.py`,
     `create_bom_tool.py`, `create_link.py`), and the [message helpers](#message-helpers) in profiles, libraries and output.
 - Errors these components print are listed in the [error catalog](../../operations/errors.md). This feature adds
-  "MaxProFrame: observer not removed: …" to the Report view log (`observers.py:_quietly`), and two messages of
-  [view restore](states.md#view-of-an-object-opened-in-the-gui). Terms are defined in
+  "MaxProFrame: observer not removed: …" to the Report view log (`observers.py:_quietly`), two messages of
+  [view restore](states.md#view-of-an-object-opened-in-the-gui) and those of the
+  [project repair](flows.md#a-project-saved-without-the-workbench-is-repaired). Terms are defined in
   the [glossary](../../glossary.md).
 
 ## Open questions

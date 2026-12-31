@@ -19,7 +19,7 @@ sources:
   - freecad/maxproframe/init_gui.py
   - freecad/maxproframe/resources/ui/populate_ids.ui
   - freecad/maxproframe/resources/ui/create_bom.ui
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 

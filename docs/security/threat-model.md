@@ -18,11 +18,12 @@ sources:
   - freecad/maxproframe/profile_factory.py
   - freecad/maxproframe/agent_tools.py
   - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/proxy_restore.py
   - odd/tasks/portable-custom-libraries.md
   - odd/tasks/folder-libraries-zip.md
   - odd/tasks/addons-220-review.md
   - odd/tasks/library-security.md
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -93,7 +94,8 @@ flowchart LR
 - Project `.FCStd` documents exchanged between users: not an import path of MaxProFrame (S4 covers library ZIP, DXF
   and section assets only). MaxProFrame reads one itself, in the GUI, when objects open without their view data:
   `view_restore.py:_saved` parses its `Document.xml` through `safe_xml`, without a size limit, once FreeCAD is already
-  loading that same file.
+  loading that same file. The project repair reads it the same way, and takes the class of each proxy from a fixed table
+  (`proxy_restore.py:KINDS`, `PIECES`), never from a name in the file.
 - Anyone who can already write as the user's OS account (the user data directory, FreeCAD preferences).
 - Concurrent edits of a synced folder: left to the user's sync tool by decision ("una persona por vez, si hay
   concurrencia que lo maneje el sistema de sincorizacion", `odd/tasks/portable-custom-libraries.md` S6).

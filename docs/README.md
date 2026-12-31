@@ -8,7 +8,7 @@ sources:
   - ci/**
   - tools/**
   - .github/workflows/**
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -37,7 +37,7 @@ Each feature folder holds its components (`README.md`), its document objects and
 | [parametric-line](features/parametric-line/README.md) | Skeleton lines from vertices, direction and length, with drag handles. |
 | [libraries](features/libraries/README.md) | Stock, user and portable folder libraries, section capture, DXF import, ZIP exchange. |
 | [output](features/output/README.md) | Piece IDs, TechDraw balloons, Piece Table, BOM and Cut List with stock bars, Export TechDraw. |
-| [recompute-and-observers](features/recompute-and-observers/README.md) | Cross-cutting runtime: the task-panel recompute gate, document observers, panel messages, views of documents made without the window, Qt lifetime guards. |
+| [recompute-and-observers](features/recompute-and-observers/README.md) | Cross-cutting runtime: the task-panel recompute gate, document observers, panel messages, views of documents made without the window, repair of projects saved without the workbench, Qt lifetime guards. |
 
 ## Decisions
 

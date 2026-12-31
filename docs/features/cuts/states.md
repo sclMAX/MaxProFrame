@@ -6,7 +6,7 @@ sources:
   - freecad/maxproframe/create_end_miter_tool.py
   - freecad/maxproframe/create_extend_cut_tool.py
   - freecad/maxproframe/create_notch_tool.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 

@@ -7,7 +7,7 @@ sources:
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/view_restore.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 

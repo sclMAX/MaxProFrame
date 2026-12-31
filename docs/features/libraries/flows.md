@@ -15,7 +15,7 @@ sources:
   - freecad/maxproframe/dxf_section_import.py
   - freecad/maxproframe/dxf_section_dialog.py
   - freecad/maxproframe/create_profiles_tool.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 

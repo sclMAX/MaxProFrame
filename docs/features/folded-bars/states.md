@@ -14,7 +14,7 @@ sources:
   - freecad/maxproframe/create_notch_tool.py
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/profile_chain.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 

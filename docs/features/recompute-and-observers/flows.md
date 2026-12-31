@@ -5,6 +5,7 @@ sources:
   - freecad/maxproframe/recompute_gate.py
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/proxy_restore.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/qt_lifetime.py
   - freecad/maxproframe/init_gui.py
@@ -14,7 +15,7 @@ sources:
   - freecad/maxproframe/create_extend_cut_tool.py
   - freecad/maxproframe/create_end_miter_tool.py
   - freecad/maxproframe/create_drill_hole_tool.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -185,8 +186,8 @@ active: `init_gui.py` installs a `proxy_restore.py:ProjectRepair` in `Activated`
 MaxProFrame leaves no observer when it is not used.
 
 1. It looks at the documents open when the workbench is activated, and at each one created or activated later, from the
-   event loop. While the document is still opening, or a transaction or a task panel is open, it waits (`_busy`): Cancel
-   and Undo would take the repair back. When one does (FreeCAD 26.3 hides a command open in a document that is not the
+   event loop. While the document is still opening, or a transaction or a task panel is open, it waits (`_busy`) and looks
+   again every 500 ms (`RETRY`): Cancel and Undo would take the repair back. When one does (FreeCAD 26.3 hides a command open in a document that is not the
    active one), it repairs again.
 2. `restore_proxies` tells the kind of each object without a proxy by its type and properties (`KINDS`), and gives it
    that proxy without running its constructor. What does not match one kind only is left as it is.
@@ -241,7 +242,7 @@ sequenceDiagram
     participant T as Teardown
     participant Q as Qt event loop
     participant R as observers
-    Note over U,R: Workbench switch: no hook runs (init_gui.py has no Activated or Deactivated)
+    Note over U,R: Workbench switch: Activated / Deactivated install / remove only ProjectRepair, no shared observer
     U->>F: closes the last open document
     F->>R: each installed observer: slotDeletedDocument (per-document state dropped)
     F->>T: slotDeletedDocument(doc), called last
