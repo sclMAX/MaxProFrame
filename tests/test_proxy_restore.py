@@ -150,7 +150,7 @@ def plain(value):
         return value.Name
     if isinstance(value, (list, tuple)):
         return [plain(item) for item in value]
-    return re.sub(r" at 0x\w+", "", str(value))
+    return re.sub(r" at (0x)?[0-9A-Fa-f]{8,}", "", str(value))  # Windows writes addresses without 0x.
 
 
 def state(doc):
