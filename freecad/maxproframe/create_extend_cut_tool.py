@@ -62,6 +62,7 @@ from freecad.maxproframe.trimmed_profile import (
     ViewProviderTrimmedProfile,
     asks_side,
     confirm_side,
+    cut_once,
     ends_whole_once_changed,
     face_normal,
     in_frame_of,
@@ -207,6 +208,8 @@ def make_target_joint(
     # A link to a whole object is stored with an empty sub-element name.
     obj.TrimmingBoundary = [(target[0], tuple(target[1]) or ("",))]
     obj.TrimmedProfileType = joint
+    if joint == "Notch":
+        cut_once(obj)
     if _can_be_judged(body, target_obj):
         obj.KeepEnd = _auto_end(obj, obj.TrimmingBoundary[0])
     return obj

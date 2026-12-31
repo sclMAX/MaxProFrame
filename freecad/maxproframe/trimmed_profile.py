@@ -82,6 +82,9 @@ CUT_PATH = "CutPath"
 # lack it and leave a slot where the bevel was, until the panel changes them: a hole or a cutout made on one stands on
 # its faces and vertices, which change with the slot.
 WHOLE_ENDS = "WholeEnds"
+# Hidden property of a Notch made by one cut, faster. One saved without it is made by splitting its body, as it was: the
+# faces of its cut are told by other names, and the holes and cutouts on them could move.
+ONE_CUT = "OneCut"
 # Hidden property of an End Miter that cuts one of the two corners where its piece and its partner meet: the end of the
 # path of its piece it cuts, "Start" or "End" as KeepEnd names them. Without it, every end a boundary meets.
 MITER_END = "MiterEnd"
@@ -612,6 +615,12 @@ def leave_ends_whole(fp, whole=True):
         setattr(fp, WHOLE_ENDS, whole)
 
 
+def cut_once(fp):
+    """Make the new Notch ``fp`` by one cut (ONE_CUT)."""
+    fp.addProperty("App::PropertyBool", ONE_CUT, "TrimmedProfile", "", 0, True, True)
+    setattr(fp, ONE_CUT, True)
+
+
 def set_miter_end(fp, end):
     """Make the End Miter ``fp`` cut only the ``end`` (START or END) of the path of its piece; None: every end a boundary
     meets (MITER_END)."""
@@ -883,7 +892,7 @@ class TrimmedProfile:
         _NOTCH_KEPT_START[(fp.Document.Name, fp.Name)] = kept_start
         far_section = member.section_at(kept_start)
         cutter = in_frame_of(body, target, self._notch_cutter(fp, target))
-        kept = self._notch_kept_piece(body_shape, cutter, far_section)
+        kept = self._notch_kept_piece(body_shape, cutter, far_section) if getattr(fp, ONE_CUT, False) else None
         if kept is not None:
             return Part.Compound([kept]), None
         pieces = BOPTools.SplitAPI.slice(body_shape, [cutter], mode="Split").Solids
@@ -903,7 +912,8 @@ class TrimmedProfile:
         def reaches(solid):
             return any(solid.isInside(vertex.Point, TOLERANCE, True) for vertex in far_section.Vertexes)
 
-        if any(map(reaches, cutter.Solids)):
+        near = far_section.BoundBox.intersect(cutter.BoundBox)
+        if near and far_section.distToShape(cutter)[0] <= TOLERANCE:
             return None
         reaching = [piece for piece in pieces if reaches(piece)]
         if len(reaching) == 1:

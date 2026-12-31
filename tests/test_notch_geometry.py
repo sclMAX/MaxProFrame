@@ -147,10 +147,36 @@ class TestNotchGeometry(TrimFixture):
 
     def test_a_target_that_misses_the_body_leaves_it_whole(self):
         trimmed, _ = self.t_joint()
-        away = self.make_profile(self.make_sketch(((0, -200, 500), (0, 200, 500))), "Edge1", **CENTER)
+        away = self.make_profile(self.make_sketch(((1000, -200, 0), (1000, 200, 0))), "Edge1", **CENTER)
         obj = self.notch(trimmed, away)
         self.assertEqual(len(obj.Shape.Solids), 1)
-        self.assertAlmostEqual(trimmed.Shape.cut(obj.Shape).Volume, 0.0, places=4)
+        self.assertAlmostEqual(obj.Shape.Volume, trimmed.Shape.Volume, places=4)
+
+    def test_a_target_over_the_end_kept_gives_the_piece_of_splitting(self):
+        # KeepEnd holds the end the target is on: it runs along the end section, and past half of it.
+        body = self.make_profile(self.make_sketch(((0, 0, 0), (300, 0, 0))), "Edge1", **CENTER)
+        for x, end in ((0, "Start"), (300, "End"), (290, "End")):
+            with self.subTest(x=x):
+                target = self.make_profile(self.make_sketch(((x, -200, 0), (x, 200, 0))), "Edge1", **CENTER)
+                obj = make_notch_profile(body, target)
+                obj.KeepEnd = end
+                self.doc.recompute()
+                shape = obj.Shape.copy()
+                self.assert_same_shape(shape, self.recomputed(obj, split=True))
+
+    def test_a_notch_saved_before_the_one_cut_is_made_by_splitting(self):
+        # Two notches at one end: made by one cut, the second has other faces, and holes on them moved.
+        trimmed, boundary = self.t_joint()
+        obj = self.notch(trimmed, boundary)
+        self.assertTrue(obj.OneCut)
+        obj.setPropertyStatus("OneCut", "-LockDynamic")
+        obj.removeProperty("OneCut")
+        split = BOPTools.SplitAPI.slice
+        with patch.object(BOPTools.SplitAPI, "slice", side_effect=split) as used:
+            obj.touch()
+            self.doc.recompute()
+        self.assertEqual(obj.getStatusString(), "Valid")
+        self.assertTrue(used.called)
 
     def test_trimmed_body_is_hidden_and_properties_follow_the_profile(self):
         trimmed, boundary = self.t_joint()

@@ -3,7 +3,7 @@
 * Unreleased
 
   - **Create Profile is much faster with many edges.** Each edge you picked made every preview again, and so did each value you changed, so picking 40 edges one by one added up to more than half a minute of waiting. Now only the new or changed pieces are made: the same 40 edges take a few seconds.
-  - **Notch is several times faster.** Each notch took from half a second to about two seconds on a tube every time it was recomputed. It now takes a fraction of that and gives the same piece; the holes, cutouts and cuts made on notched pieces stay in place.
+  - **Notch is several times faster.** Each notch took from half a second to about two seconds on a tube every time it was recomputed. A notch you make from now on takes a fraction of that and gives the same piece. The notches you already have stay as they were, for the holes and cutouts made on them not to move.
 
 * v1.22.0 (2026-12-30)
 
