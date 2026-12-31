@@ -31,7 +31,7 @@ while MaxProFrame does not load keeps its shapes and properties, but its pieces 
 
 ## Tasks
 
-- T1 | S2-S5, S8 | spike and repair function with its tests, without the GUI | worker |
+- T1 | S2-S5, S8 | spike and repair function with its tests, without the GUI | worker | done (commit with this line)
 - T2 | S6, S7, S9 | when it runs, view providers, message, translations | worker |
 - T3 | S1-S10 | docs, CHANGELOG, independent verification with damaged documents of every kind | verifier |
 
@@ -41,3 +41,10 @@ while MaxProFrame does not load keeps its shapes and properties, but its pieces 
 - L2 (2026-12-31) Reproduced on 26.3 (`.freecad-test/perf/lost.py`): opened without the package and saved, `Proxy` is
   `null` in Document.xml; 56 properties of a profile and 32 of a trim stay, and the shapes. Opened again with the
   package, moving the path changes nothing.
+- L3 (2026-12-31) T1. Told by TypeId, `MaxProFrameVersion` and properties; only `Profile` keeps state outside them
+  (`bevels_combined`, from its bevel properties). Limit of S2: a Parametric Line of 1.0.0 to 1.9.0 is the same as one of
+  FrameForge, so it is not repaired. FreeCAD without the package shows and saves every object visible: what the user hid
+  is lost, a replaced piece is hidden again.
+- L4 (2026-12-31) A view provider set after opening gets its icon but FreeCAD does not call `attach`: no children, and
+  the drill hole and pattern panels do not open. Calling `obj.ViewObject.Proxy.attach(obj.ViewObject)` gives both back in
+  the same session (1.1.4 and 26.3). `restore_view` paints a repaired profile grey: keep its colour.
