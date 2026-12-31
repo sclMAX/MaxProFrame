@@ -853,6 +853,10 @@ class TrimmedProfile:
         # One method per joint type: a new joint adds a method instead of growing a chain of cases.
         joint = getattr(self, JOINTS[fp.TrimmedProfileType])
         body_shape, cut_shapes = joint(fp, fp.TrimmedBody.Shape)
+        if cut_shapes is None:
+            fp.Shape = body_shape
+            self._update_structure_data(fp)
+            return
 
         cut_shape = Part.Shape()
         if len(cut_shapes) > 0:
@@ -864,7 +868,8 @@ class TrimmedProfile:
         self._update_structure_data(fp)
 
     def _notch(self, fp, body_shape):
-        """(body, cut shapes) of a Notch: the target splits the body, the piece reaching the far end stays.
+        """(body, cut shapes) of a Notch: the target splits the body, the piece reaching the far end stays. The cut
+        shapes are None when the body given is that piece, cut already.
 
         With a gap the target is grown by it in every direction first, so the kept piece stays that far from it.
         The target is seen where it really is: moved into the coordinates of the container of the body.
@@ -878,9 +883,36 @@ class TrimmedProfile:
         _NOTCH_KEPT_START[(fp.Document.Name, fp.Name)] = kept_start
         far_section = member.section_at(kept_start)
         cutter = in_frame_of(body, target, self._notch_cutter(fp, target))
+        kept = self._notch_kept_piece(body_shape, cutter, far_section)
+        if kept is not None:
+            return Part.Compound([kept]), None
         pieces = BOPTools.SplitAPI.slice(body_shape, [cutter], mode="Split").Solids
         kept = min(range(len(pieces)), key=lambda index: pieces[index].distToShape(far_section)[0], default=None)
         return body_shape, [Part.Shape(piece) for index, piece in enumerate(pieces) if index != kept]
+
+    @staticmethod
+    def _notch_kept_piece(body_shape, cutter, far_section):
+        """The piece of ``body_shape`` outside ``cutter`` nearest ``far_section``, or None when a cut does not tell it:
+        nothing is cut, or what is in the cutter may be nearer. Splitting the body tells it then, and takes several times
+        longer."""
+        pieces = body_shape.cut(cutter).Solids
+        cut_off = body_shape.Volume - sum(piece.Volume for piece in pieces)
+        if cut_off <= max(CROSSING_TOLERANCE, 2e-8 * body_shape.Volume):  # The rounding of a boolean: see _same_solid.
+            return None
+
+        def reaches(solid):
+            return any(solid.isInside(vertex.Point, TOLERANCE, True) for vertex in far_section.Vertexes)
+
+        if any(map(reaches, cutter.Solids)):
+            return None
+        reaching = [piece for piece in pieces if reaches(piece)]
+        if len(reaching) == 1:
+            return reaching[0]
+        # An earlier trim took that end off.
+        distances = [piece.distToShape(far_section)[0] for piece in pieces]
+        if not pieces or min(distances) >= cutter.distToShape(far_section)[0]:
+            return None
+        return pieces[distances.index(min(distances))]
 
     def _notch_cutter(self, fp, target):
         """The shape a Notch cuts with, in the container of ``target``: itself, or grown by the gap all around it."""

@@ -1,13 +1,16 @@
 """Notch: the profile copies the target shape and keeps the piece that reaches its far end."""
 
 import unittest
+from unittest.mock import patch
 
+import BOPTools.SplitAPI
 import FreeCAD as App
 import Part
 from test_end_miter_geometry import CENTER, SIZE, MiterFixture
 
 from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.profile import Profile
+from freecad.maxproframe.trimmed_profile import TrimmedProfile
 
 # A T joint: the trimmed profile runs along X through the boundary profile, which runs along Y.
 TRIMMED_EDGE = ((0, 0, 0), (300, 0, 0))
@@ -109,6 +112,45 @@ class TestNotchGeometry(TrimFixture):
         self.assertAlmostEqual(obj.Shape.BoundBox.XMax, 250 - HALF, places=5)
         self.assertAlmostEqual(obj.Length.Value, 250 - 2 * HALF, places=5)
         self.assertEqual((obj.CuttingAngleA, obj.CuttingAngleB), ("@ P", "@ P"))
+
+    def recomputed(self, obj, split):
+        """The shape of the notch ``obj`` recomputed, made by splitting its body when ``split``, else without it."""
+        if split:
+            unused = patch.object(TrimmedProfile, "_notch_kept_piece", staticmethod(lambda *args: None))
+        else:
+            unused = patch.object(BOPTools.SplitAPI, "slice", side_effect=AssertionError("the body was split"))
+        with unused:
+            obj.touch()
+            self.doc.recompute()
+        self.assertEqual(obj.getStatusString(), "Valid")
+        return obj.Shape.copy()
+
+    def assert_same_shape(self, one, other):
+        self.assertEqual(one.ShapeType, other.ShapeType)
+        self.assertEqual(len(one.Faces), len(other.Faces))
+        self.assertAlmostEqual(one.cut(other).Volume + other.cut(one).Volume, 0.0, places=4)
+
+    def test_a_notch_is_the_one_of_splitting_its_body_without_splitting_it(self):
+        trimmed, boundary = self.t_joint()
+        far = self.make_profile(self.make_sketch(((250, -200, 0), (250, 200, 0))), "Edge1", **CENTER)
+        turned = self.make_profile(self.make_sketch(((50, -200, 0), (150, 200, 0))), "Edge1", **CENTER)
+        first = self.notch(trimmed, boundary)
+        notches = {
+            "one end": first,
+            "gap": self.notch(trimmed, boundary, 1.0),
+            "both ends": self.notch(first, far),
+            "turned target": self.notch(trimmed, turned, 1.0),
+        }
+        for name, obj in notches.items():
+            with self.subTest(name):
+                self.assert_same_shape(self.recomputed(obj, split=False), self.recomputed(obj, split=True))
+
+    def test_a_target_that_misses_the_body_leaves_it_whole(self):
+        trimmed, _ = self.t_joint()
+        away = self.make_profile(self.make_sketch(((0, -200, 500), (0, 200, 500))), "Edge1", **CENTER)
+        obj = self.notch(trimmed, away)
+        self.assertEqual(len(obj.Shape.Solids), 1)
+        self.assertAlmostEqual(trimmed.Shape.cut(obj.Shape).Volume, 0.0, places=4)
 
     def test_trimmed_body_is_hidden_and_properties_follow_the_profile(self):
         trimmed, boundary = self.t_joint()
