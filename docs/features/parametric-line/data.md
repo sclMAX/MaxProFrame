@@ -8,7 +8,7 @@ sources:
   - freecad/maxproframe/create_profiles_tool.py
   - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/profile_factory.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 

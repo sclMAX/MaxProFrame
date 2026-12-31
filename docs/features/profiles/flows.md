@@ -13,7 +13,7 @@ sources:
   - freecad/maxproframe/custom_section_geometry.py
   - freecad/maxproframe/c_profile.py
   - freecad/maxproframe/_utils.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -48,7 +48,7 @@ sequenceDiagram
         end
         P->>D: build_profile, addObject, MapMode NormalToEdge
         P->>R: Profile(obj, form values) and view provider
-        P->>D: recompute previews, remove those of dropped or regrouped edges
+        P->>D: recompute new and changed previews, remove those of dropped or regrouped edges
         P-->>U: label_errors, why a preview is in error
     end
     alt OK without path edges and length 0
@@ -78,6 +78,7 @@ Notes, grounded in `create_profiles_tool.py:CreateProfileTaskPanel`:
 - **What counts as a path.** A whole sketch, 2D object, `ParametricLine` or wire-only shape counts with all its edges. A face picked on a sketch counts as its whole outline. Parts, Bodies, groups, solids and the session's own previews picked whole give no edges (`_selection_edges`, `_path_selections`, `_ignored_selections`). Only straight edges and open circular arcs are kept (`_followable`). Clicking a preview activates its row instead of creating a profile on it (`_canvas_pick`).
 - **One bent piece or one piece per edge.** The **Curved path** choice shows only while the selection holds a tangent chain with an arc (`_piece_mode_row`, `_profile_keys`). **One bent piece** is the default, and OK saves the choice (`Default One Piece`). A bent piece is one row, one preview and one set of values. A click on any of its edges acts on the whole piece (`_key_of`). The rules that group the edges are in [bent pieces](README.md#bent-pieces).
 - **Regrouping.** Picking or removing an edge, or changing the choice, can group the edges in other pieces. A new piece takes the values of the row being edited when that row held one of its edges, else those of the first row that did (`_list_pieces`).
+- **What recomputes.** `proceed` recomputes only the previews that are touched or in error, then clears their touched mark, so that later recomputes do not make them again. A preview moved into or out of the Part of its path is touched. A changed value is set on all the selected rows first, with one recompute per document at the end (`on_input_changed`, `update_profile(recompute=False)`).
 - **Per-row values.** Each edge or bent piece keeps its own placement (`_edge_properties`: rotation, anchor, mirrors, pre-extend, offsets, and `bend_k_factor`) and section (`_edge_sections`). A new edge copies the active row's values or the form (`_list_pieces`), but not the K-factor: a piece with none of its edges in an earlier row starts at 0.5. An edit changes only the selected rows and only the edited property (`on_input_changed`); one of the K-factor, only those that are bent (`_is_bent`).
 - **Container.** With "Create a Part", each path (or its Body) and its profiles move into `_part_for_source`. Switching back to "In place" returns the moved members and deletes the session Part once empty (`_place_previews_in_place`).
 - **Naming.** The internal `Name` is built from prefix, sketch and family and never holds the size. The `Label` adds the size and follows later size changes (`_profile_names`, `_sync_profile_label`).

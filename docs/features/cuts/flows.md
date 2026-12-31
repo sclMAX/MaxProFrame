@@ -13,7 +13,7 @@ sources:
   - freecad/maxproframe/folded_chain.py
   - freecad/maxproframe/recompute_gate.py
   - freecad/maxproframe/_utils.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -389,10 +389,21 @@ sequenceDiagram
             T-->>D: MiterError "Notch: the gap of N mm cannot be applied to Label."
         end
     end
-    T->>O: BOPTools slice body with cutter
-    T->>T: keep the piece nearest the far end section, cut the others
-    T->>D: Shape, structure data (cut angle "@ P")
+    opt OneCut
+        T->>O: _notch_kept_piece, body.cut(cutter)
+    end
+    alt the cut tells the piece that reaches the far end
+        T->>D: that piece is the Shape
+    else no OneCut, nothing cut, or the cutter may hold the nearest part
+        T->>O: BOPTools slice body with cutter
+        T->>T: keep the piece nearest the far end section, cut the others
+        T->>D: Shape
+    end
+    T->>D: structure data (cut angle "@ P")
 ```
+
+`make_target_joint` sets `OneCut` on every new Notch (`trimmed_profile.py:cut_once`). A Notch saved without it is always
+split: the one cut names the faces differently, and the holes and cutouts made on them could move.
 
 ## Part moved
 

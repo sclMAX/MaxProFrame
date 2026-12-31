@@ -23,10 +23,11 @@ sources:
   - freecad/maxproframe/bent_axis.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/proxy_restore.py
   - freecad/maxproframe/section_asset_guard.py
   - freecad/maxproframe/file_limits.py
   - freecad/maxproframe/resources/**
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -114,7 +115,7 @@ flowchart TB
         panels["Task panels<br/>*_tool.py, parametric_line_panel.py,<br/>task_panel_widgets.py, recompute_gate.py"]
         objs["FeaturePython objects<br/>profile, trimmed_profile, extruded_cutout,<br/>drill_hole, interlock, folded_bar,<br/>folded_corner, profile_pattern, parametric_line"]
         geom["Geometry<br/>miter_geometry, interlock_geometry,<br/>profile_chain, bent_axis, folded_chain,<br/>folded_bent, unfolded_bent,<br/>unfolded_geometry, extrusions"]
-        obs["Observers<br/>observers.py, interlock_highlight.py"]
+        obs["Observers<br/>observers.py, interlock_highlight.py,<br/>proxy_restore.py"]
         lib["Library manager<br/>library_manager, library_manager_dialog,<br/>section_library, library_archive,<br/>dxf_section_import, section_capture"]
         out["Output<br/>create_bom, piece_table, populate_ids,<br/>create_edit_balloons_tool"]
         prefs["Preferences<br/>ff_tools.get_param_group"]
@@ -128,6 +129,7 @@ flowchart TB
     api -->|"catalogs"| lib
     panels --> api
     entry -->|"Initialize imports"| cmds
+    entry -->|"Activated / Deactivated"| obs
     cmds --> panels
     panels --> objs
     objs --> geom
@@ -141,13 +143,13 @@ flowchart TB
 
 | Container part | Technology | Responsibility | Code | Deployed as |
 |---|---|---|---|---|
-| Entry points | Python, FreeCAD Gui API | Add the translation path, register the `MaxProFrame` workbench, its toolbars and menus; import every command module on first activation. | `init_gui.py:MaxProFrame.Initialize`, `init.py` | `freecad/maxproframe/` on the `release` branch |
+| Entry points | Python, FreeCAD Gui API | Add the translation path, register the `MaxProFrame` workbench, its toolbars and menus; import every command module on first activation; install the project repair while the workbench is active. | `init_gui.py:MaxProFrame.Initialize`, `Activated`, `Deactivated`, `init.py` | `freecad/maxproframe/` on the `release` branch |
 | Commands | FreeCAD commands | One command per toolbar entry, registered by `ff_tools.py:add_command`; the full list is in [commands](../commands.md). | `create_*_tool.py`, `utilities.py`, `populate_ids_tool.py`, `create_link.py`, `edit_profile_tool.py` | same |
 | Script and agent API | Python functions, JSON schemas | Create the same objects from explicit inputs, read them back as plain data, and adapt both to AGENT_API v1. They open no transaction, and in general do not recompute ([conventions](../scripting.md#transactions-and-recompute)). The panels call them too. | `profile_factory.py:make_profile`, `find_profiles`, `build_profile`; `describe.py:describe`; `agent_tools.py:TOOLS`, `agent/skill.md`; `create_end_miter_tool.py:make_end_miter_profile` and the other `make_*` functions listed in [scripting](../scripting.md#factories) | same |
 | Task panels | PySide/Qt, `.ui` forms | Collect parameters, preview, show what stops them, and commit one undo transaction. | `*_tool.py`, `ui_forms.py`, `resources/ui/*.ui`, `recompute_gate.py`, `error_messages.py` | same |
 | FeaturePython objects | FreeCAD `Part::FeaturePython` proxies | Parametric objects saved in `.FCStd` and rebuilt on recompute. One saved without the GUI gets its MaxProFrame view provider when the GUI opens it (`view_restore.py:restore_view`). | `profile.py:Profile`, `trimmed_profile.py:TrimmedProfile`, `extruded_cutout.py:ExtrudedCutout`, `drill_hole.py:DrillHole`, `interlock.py:Interlock`, `folded_bar.py:FoldedBar`, `folded_corner.py:FoldedCorner`, `profile_pattern.py:ProfilePattern`, `parametric_line.py:ParametricLine` | same |
 | Geometry | OCC through `Part` | Shape computations behind the objects; which path edges make one bent piece, and where things are on it. | `miter_geometry.py`, `interlock_geometry.py`, `profile_chain.py`, `bent_axis.py`, `folded_chain.py`, `folded_bent.py`, `unfolded_bent.py`, `unfolded_geometry.py`, `extrusions.py` | same |
-| Observers | FreeCAD document and selection observers | Keep folded bars and patterns following their pieces; highlight interlocks. | `observers.py`, `interlock_highlight.py` | same |
+| Observers | FreeCAD document and selection observers | Keep folded bars and patterns following their pieces; highlight interlocks; repair the projects saved while MaxProFrame was not loaded. | `observers.py`, `interlock_highlight.py`, `proxy_restore.py` | same |
 | Library manager | Python, JSON, ZIP, Qt dialog | System, user and folder libraries; section capture; DXF import; ZIP exchange. | `library_manager.py`, `library_manager_dialog.py`, `section_library.py`, `library_archive.py`, `dxf_section_import.py`, `section_capture.py`, `section_asset_guard.py`, `file_limits.py`, `safe_xml.py` | same |
 | Output | Spreadsheet, TechDraw | IDs, BOM, Cut List, Piece Table, balloons, PDF export. | `populate_ids.py`, `create_bom.py`, `piece_table.py`, `create_edit_balloons_tool.py`, `utilities.py` | same |
 | Preferences | FreeCAD user parameters | Remembered panel values; one-time legacy migration. See [config](../operations/config.md). | `ff_tools.py:get_param_group` | same |

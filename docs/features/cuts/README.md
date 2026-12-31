@@ -11,7 +11,7 @@ sources:
   - freecad/maxproframe/miter_joints.py
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/recompute_gate.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -28,8 +28,10 @@ wraps the piece it cuts and recomputes when that piece or its target changes. Th
 - **Extend / Cut** (`MaxProFrame_ExtendCut`, shortcut `M, E`): the profile end nearest a target (a planar face or a whole
   profile) is extended or cut so it ends on the target plane, with an optional gap
   (`create_extend_cut_tool.py:ExtendCutCommand`, `trimmed_profile.py:TrimmedProfile._extend_cut`).
-- **Notch** (`MaxProFrame_Notch`, shortcut `M, N`): the target profile, optionally grown by a clearance, splits the
-  profile. The piece that reaches the far end stays, so it fits the exact outline of the target
+- **Notch** (`MaxProFrame_Notch`, shortcut `M, N`): the target profile, optionally grown by a clearance, is cut
+  out of the profile. The piece that reaches the far end stays, so it fits the exact outline of the target. Notches saved
+  without [`OneCut`](data.md#data-dictionary) split the profile instead: the solid is the same, but its faces have other
+  names, so [they are not converted](flows.md#notch-create): the holes and cutouts on them could move
   (`create_notch_tool.py:NotchCommand`, `trimmed_profile.py:TrimmedProfile._notch`).
 
 End Miter and Extend / Cut also work on the straight ends of a bent piece: see

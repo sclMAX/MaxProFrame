@@ -12,7 +12,8 @@ sources:
   - .github/workflows/**
   - ci/targets.json
   - freecad/maxproframe/view_restore.py
-verified: 5027b899
+  - freecad/maxproframe/proxy_restore.py
+verified: a65d5221
 status: current
 ---
 
@@ -124,6 +125,10 @@ tool never pushes; the documented publish command is a plain `git push origin re
   (`onDocumentRestored`, for example `parametric_line.py:ParametricLine.onDocumentRestored`), and one
   saved without the GUI gets its view providers then (`view_restore.py:restore_view`). Whether a document saved
   with a newer version opens correctly in an older one is TBD (owner: sclMAX).
+- **Documents saved while the add-on did not load**, for example after a failed update: their pieces lose their proxies.
+  The workbench repairs them while it is active (`proxy_restore.py:ProjectRepair`), except the Parametric Lines of 1.0.0
+  to 1.9.0. The user recomputes and saves to keep the repair: see the
+  [tutorial](../tutorial.md#a-project-saved-without-maxproframe).
 - **Libraries**: folder libraries and their registry (`<user profiles dir>/.registry/folders.json`,
   `library_manager.py:LibraryManager`) are user files; a release does not migrate them.
 

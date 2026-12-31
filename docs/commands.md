@@ -9,7 +9,7 @@ sources:
   - freecad/maxproframe/profile.py
   - freecad/maxproframe/profile_chain.py
   - freecad/maxproframe/init_gui.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 

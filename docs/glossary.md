@@ -10,7 +10,7 @@ sources:
   - ci/bump_weekly.py
   - .github/workflows/**
   - tools/build_release_branch.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -301,8 +301,10 @@ path of its piece it cuts, `Start` or `End`. Missing or empty, it cuts every end
 
 ### Notch
 
-A trim type in which the target profile, grown all round by the trim gap, splits the profile. The piece that reaches
-the far end stays, unless `KeepEnd` says otherwise, so it fits the outline of the target. Code:
+A trim type in which the target profile, grown all round by the trim gap, is cut out of the profile. The piece that
+reaches the far end stays, unless `KeepEnd` says otherwise, so it fits the outline of the target. The hidden property
+`OneCut` marks those that try a single cut first, and split the profile only when that cut does not tell the piece to
+keep; those saved without it always split it. Code:
 `freecad/maxproframe/trimmed_profile.py:TrimmedProfile._notch`,
 `freecad/maxproframe/create_notch_tool.py:NotchTaskPanel` (a subclass of `ExtendCutTaskPanel`). See
 [cuts](features/cuts/README.md).
@@ -1162,6 +1164,13 @@ the garbage collector cannot delete it under a live pointer. Code:
 `freecad/maxproframe/qt_lifetime.py:keep_alive_until_destroyed`. See
 [recompute states](features/recompute-and-observers/states.md#qt-wrapper-of-a-python-owned-top-level-widget).
 
+### Project repair
+
+What gives the pieces of a project saved while MaxProFrame was not loaded their proxies back. FreeCAD saves such pieces
+with a null `Proxy`: they keep their shape, but nothing recomputes them. It runs while the workbench is active. Code:
+`freecad/maxproframe/proxy_restore.py:ProjectRepair`, `restore_proxies`. See
+[recompute and observers flows](features/recompute-and-observers/flows.md#a-project-saved-without-the-workbench-is-repaired).
+
 ### Recompute gate
 
 While a panel's own recompute runs, the gate queues clicks, timers and previews, and runs them in order when the
@@ -1283,7 +1292,7 @@ first (see [Container](#container)). Code: `freecad/maxproframe/create_profiles_
 ### Document restore
 
 `onDocumentRestored`: the proxy hook run when a document opens. MaxProFrame uses it to migrate old objects (add
-missing properties, restore the tape length), to install observers and for the [view restore](#view-restore). Code:
+missing properties, restore the tape length), to install observers and for the [view restore](#view-restore). The [project repair](#project-repair) runs it too. Code:
 `freecad/maxproframe/profile.py:Profile`, `freecad/maxproframe/folded_bar.py:FoldedBar`, and the other proxies. See
 [profiles states](features/profiles/states.md#document-restore-migrations).
 

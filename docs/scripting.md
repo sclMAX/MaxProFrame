@@ -33,10 +33,11 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/best_fit.py
   - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/proxy_restore.py
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/agent_tools.py
   - freecad/maxproframe/agent/skill.md
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -489,6 +490,27 @@ populate_ids(
 )
 bom, cut_list = make_bom_from_objects(["Frame"], cut_list=True, stock_length=6000.0, kerf=2.0)
 cleared = reset_ids(pieces, links)
+```
+
+### Repair a project saved without MaxProFrame
+
+```python
+proxy_restore.restore_proxies(doc) -> (repaired, left)
+```
+
+Gives the pieces of `doc` that were saved while MaxProFrame was not loaded, with a null `Proxy`, their proxies back.
+`repaired` lists them; `left` lists those that look like MaxProFrame's but match no single kind, which stay as they were.
+It opens no transaction, and does not recompute, touch the pieces or save: touch them yourself, because their path or
+target may have changed while nothing followed it. With the workbench active the GUI does all but the recompute and the
+save by itself ([project repair](features/recompute-and-observers/flows.md#a-project-saved-without-the-workbench-is-repaired)).
+
+```python
+from freecad.maxproframe.proxy_restore import restore_proxies
+
+repaired, left = restore_proxies(doc)
+for piece in repaired:
+    piece.touch()
+doc.recompute()
 ```
 
 ### Recompute MaxProFrame objects

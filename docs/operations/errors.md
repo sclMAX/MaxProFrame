@@ -5,6 +5,7 @@ sources:
   - freecad/maxproframe/frameforge_exceptions.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/proxy_restore.py
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/ff_tools.py
   - freecad/maxproframe/init_gui.py
@@ -50,7 +51,7 @@ sources:
   - freecad/maxproframe/create_bom.py
   - freecad/maxproframe/best_fit.py
   - freecad/maxproframe/create_*_tool.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -93,8 +94,8 @@ in the [findings of cutouts and holes](../features/cutouts-and-holes/README.md#f
 | Text in the open panel | `error_messages.py:tell` with a label: shown there and written once to the Report view, without a notification. | `create_profiles_tool.py`, `custom_profile_editor.py`, `create_bom_tool.py` (`label_errors`); `library_manager_dialog.py:ProfileLibraryManagerDialog._tell` (status line, or the profile editor while it is up) and `_add_dxf_section` (the capture or DXF review) |
 | Notice under the library list | Stays while its cause does. | `library_manager_dialog.py:ProfileLibraryManagerDialog._show_library_notices` |
 | FreeCAD notification | `error_messages.py:tell` without a label, when no panel is open: `App.Console.PrintError` notifies and writes to the Report view. | `create_profiles_tool.py:CreateProfileTaskPanel._finalize_accept`, once OK has closed the panel |
-| Modal dialog | `QMessageBox`, only when the user must decide something or loses changes. | `library_manager_dialog.py` (unsaved changes, deletions, a section edit closed with its changes lost), `custom_profile_editor.py` |
-| Report view | `App.Console.PrintError` / `PrintWarning`. | `parametric_line.py:ParametricLine.execute`, `trimmed_profile.py`, `folded_bar.py`, `view_restore.py`, `custom_profile_cards.py` |
+| Modal dialog | `QMessageBox`, only when the user must decide something, loses changes or has to check and save a repaired project. | `library_manager_dialog.py` (unsaved changes, deletions, a section edit closed with its changes lost), `custom_profile_editor.py`, `proxy_restore.py:ProjectRepair._tell` |
+| Report view | `App.Console.PrintError` / `PrintWarning`. | `parametric_line.py:ParametricLine.execute`, `trimmed_profile.py`, `folded_bar.py`, `view_restore.py`, `proxy_restore.py`, `custom_profile_cards.py` |
 | Status bar | `show_status`, 10 s (`STATUS_TIMEOUT_MS = 10000`). | `create_edit_balloons_tool.py:apply_in_transaction` |
 
 Commands run their change inside one document transaction and abort it on failure, so a refused operation leaves the
@@ -123,7 +124,10 @@ raises, and the arguments of the `make_*` functions.
 | Message | Raised in | Cause | What the user sees | Recoverable |
 |---|---|---|---|---|
 | `MaxProFrame: the saved visibility of <path> was not read, its pieces open shown unless another is made from them: <error>` | `view_restore.py:_saved` | The `Document.xml` of a document saved without the GUI cannot be read. | Report view warning, once per file; the document opens. | yes, hide them by hand |
-| `MaxProFrame: the view of <label> was not restored: <error>` | `view_restore.py:restore_view` | An object saved without the GUI could not get its view provider. | Report view error; the document opens and the other objects are restored. | yes |
+| `MaxProFrame: the view of <label> was not restored: <error>` | `view_restore.py:restore_view`, `proxy_restore.py:_restore_views` | An object saved without the GUI, or one of a repaired project, could not get its view provider or its colors. | Report view error; the document opens and the other objects are restored. | yes |
+| `<project>: this project was saved while MaxProFrame was not loaded.` with `Pieces repaired: <n>. Recompute the project, check it and save it to keep the repair.` | `proxy_restore.py:ProjectRepair.repair` | The pieces had lost their proxies; they have them back. | Message box and Report view warning. | yes, recompute and save |
+| The same first line with `Not repaired, make them again: <labels>` | `proxy_restore.py:ProjectRepair.repair` | The type and properties of a piece do not match one kind only. It is left as it was. | Same box, with 10 labels at most (`MAX_NAMES`); the Report view has them all. | no, make the piece again |
+| `MaxProFrame: <label> was not brought up to date: <error>` | `proxy_restore.py:restore_proxies` | The `onDocumentRestored` of a repaired piece failed. | Report view warning; the piece keeps its proxy, and the next recompute reports what is wrong with it. | yes |
 
 ### Common to several tools
 

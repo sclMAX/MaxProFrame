@@ -20,7 +20,7 @@ sources:
   - freecad/maxproframe/user_units.py
   - freecad/maxproframe/ui_forms.py
   - freecad/maxproframe/resources/ui/create_profiles*.ui
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 

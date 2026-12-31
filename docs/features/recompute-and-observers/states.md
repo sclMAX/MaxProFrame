@@ -5,6 +5,7 @@ sources:
   - freecad/maxproframe/recompute_gate.py
   - freecad/maxproframe/observers.py
   - freecad/maxproframe/view_restore.py
+  - freecad/maxproframe/proxy_restore.py
   - freecad/maxproframe/error_messages.py
   - freecad/maxproframe/qt_lifetime.py
   - freecad/maxproframe/init_gui.py
@@ -13,7 +14,7 @@ sources:
   - freecad/maxproframe/create_drill_hole_tool.py
   - freecad/maxproframe/create_folded_bar_tool.py
   - freecad/maxproframe/create_interlock_tool.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
@@ -92,7 +93,7 @@ stateDiagram-v2
 | RemovalScheduled | NotInstalled | The timer runs | no document is open | `_remove_all_without_documents` → `remove_all` |
 | Installed | NotInstalled | The last open document is deleted, without the GUI | same as above | `Teardown.slotDeletedDocument` → `_remove_installed` |
 | Installed | NotInstalled | Tests or explicit cleanup | — | `observers.remove_all` |
-| (any) | (same) | Workbench activated or deactivated | — | Nothing runs: `init_gui.py:MaxProFrame` defines no `Activated` / `Deactivated` |
+| (any) | (same) | Workbench activated or deactivated | — | The shared observers stay. `init_gui.py:MaxProFrame.Activated` / `Deactivated` only install and remove `proxy_restore.py:project_repair`, which is not in `_INSTALLED` |
 
 ### Teardown observer
 
@@ -158,8 +159,10 @@ first-object path does nothing.
 ## View of an object opened in the GUI
 
 A factory gives an object its MaxProFrame view provider only when the GUI is up, so a document saved by `freecadcmd`
-has none. Each proxy calls `restore_view` from `onDocumentRestored`. It has to be then: a view provider set once the
-document is open is never attached (`view_restore.py` module docstring).
+has none. Each proxy calls `restore_view` from `onDocumentRestored`. It has to be then: FreeCAD never attaches a view
+provider set once the document is open (`view_restore.py` module docstring). The
+[project repair](flows.md#a-project-saved-without-the-workbench-is-repaired) works on an open document, so it calls
+`attach` itself (`proxy_restore.py:_restore_views`).
 
 ```mermaid
 stateDiagram-v2
@@ -203,6 +206,7 @@ or the sketch of a cutout, in the view, or in the saved `Visibility` when there 
 | Interlock and its tab, slot and finger pieces | `interlock.py:Interlock.onDocumentRestored` |
 | Profile Pattern | `profile_pattern.py:ProfilePattern.onDocumentRestored` |
 | Parametric line | `parametric_line.py:ParametricLine.onDocumentRestored` |
+| Every object the project repair gives its proxy back | `proxy_restore.py:_restore_views`, for those no `onDocumentRestored` above gave a view provider: a corner without its bar, a trim without its body |
 
 Pinned by `tests/test_headless_gui_restore.py`.
 
@@ -226,8 +230,8 @@ stateDiagram-v2
 
 ## Findings
 
-1. **No workbench hooks.** Observers are not tied to workbench activation: `init_gui.py` defines no `Activated` or `Deactivated`.
-   Switching workbenches does not change the observers: they live from first use until the last document closes.
+1. **The shared observers ignore the workbench hooks.** `init_gui.py:MaxProFrame.Activated` and `Deactivated` only install
+   and remove the observer of the project repair. The shared observers live from first use until the last document closes.
    This matches the documented design (`observers.py` module docstring) and is not a leak.
 2. **The gate covers only the panel's own recompute.** `RecomputeGate.held` is true only inside the panel's
    `hold()`. The End Miter, Extend / Cut, Notch and Drill Hole panels do not wait while the user, the expression

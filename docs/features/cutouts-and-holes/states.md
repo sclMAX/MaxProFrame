@@ -9,7 +9,7 @@ sources:
   - freecad/maxproframe/_utils.py
   - freecad/maxproframe/bent_axis.py
   - freecad/maxproframe/view_restore.py
-verified: 5027b899
+verified: a65d5221
 status: current
 ---
 
