@@ -27,9 +27,10 @@ from freecad.maxproframe.create_extruded_cutout_tool import make_cutout_sketch, 
 from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.drill_hole import make_drill_hole
 from freecad.maxproframe.folded_bar import make_unfolded_bar
+from freecad.maxproframe.init_gui import MaxProFrame  # noqa: F401 (registers the workbench)
 from freecad.maxproframe.profile import Profile
 from freecad.maxproframe.profile_factory import make_profile
-from freecad.maxproframe.proxy_restore import VERSION, ProjectRepair, restore_proxies
+from freecad.maxproframe.proxy_restore import VERSION, ProjectRepair, project_repair, restore_proxies
 from freecad.maxproframe.view_restore import PACKAGE, VIEW_PROVIDERS
 
 HELPERS, KINDS = {}, {}
@@ -194,6 +195,9 @@ class ProxyRestoreCase(unittest.TestCase):
     maxDiff = 2000
 
     def setUp(self):
+        if Gui.activeWorkbench().name() == "MaxProFrame":  # Left active by another test: it would repair first.
+            project_repair.remove()
+            self.addCleanup(project_repair.install)
         self.folder = tempfile.mkdtemp(prefix="mpf_proxy_")
         self.addCleanup(shutil.rmtree, self.folder, True)
         self.addCleanup(self.close_all)
