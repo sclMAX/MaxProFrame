@@ -38,3 +38,12 @@ Branches `fix/unknown-size-value` (T1 to T3) and `perf/end-miter` (T4), worktree
   Bar, fingers, copies, undo and reopening are right. It reported holes lost when a tube is turned: with the holes at the same
   points both ways fail in the same 4 of 16 cases, two holes on top of each other, so it is not of the change.
 - L7 CI (#344): the slowest 26.3 shard went from 891 to 709 s. Now the slowest is a stable one, 764 s of 840.
+- L8 T4, CI of #346 failed in three tests, missed by the modules chosen locally. Two expected an error when the section of a
+  mitered side gets wider: now its face is found, the slat touches both sides and the gaps of the pattern are equal. They
+  check that, and the error with a miter saved without `OneCut`. The third was a regression in 1.1.4: a post moved and back
+  left the sketch of a cutout in `?Face6` with the cutout in `Face6`. `follow_found_face` attaches it again, only when the
+  sketch is on the plane of that face.
+- L9 T4: FreeCAD 1.1.4 crashed (`OverlayTabWidget::startShow`) in `test_end_miter_folded_bar`, 1 of 10 runs on main and 10 of
+  10 with the faster miter. The fault was there before: the End Miter panel recomputed the Folded Bar from `form.destroyed`.
+  It now waits until the dialog is deleted. Extend / Cut, Interlock, Folded Bar, Profile Pattern and Drill Hole also may
+  recompute there: pending, no crash seen.

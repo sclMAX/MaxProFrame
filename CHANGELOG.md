@@ -3,7 +3,8 @@
 * Unreleased
 
   - **A size with an unknown value no longer blocks Create Profile.** When a size of a library of your own, or one you were given, had a value MaxProFrame does not use, or a text where a number goes, choosing it left the panel without answering. The size is now used without that value, and the Report view names it.
-  - **End Miter is more than twice as fast, and holds on better to what you draw on it.** A miter you make from now on takes about 40 % of the time to recompute and gives the same piece. Sketches on its faces no longer lose them when the frame gets longer or the gap changes. The miters you already have keep their way, for the holes and cutouts made on them not to move, and are a little faster too.
+  - **End Miter is more than twice as fast, and holds on better to what you draw on it.** A miter you make from now on takes about 40 % of the time to recompute and gives the same piece. Sketches on its faces no longer lose them when the frame gets longer or the gap changes, and an Extend / Cut or a Profile Pattern that goes by one of its faces follows it when its section gets wider, where before it went in error. The miters you already have keep their way, for the holes and cutouts made on them not to move, and are a little faster too.
+  - **FreeCAD 1.1.4 no longer closes by itself when something else closes the End Miter panel** while it shows a miter on a Folded Bar.
   - **Profiles recompute a little faster**, more so with many edges, such as the V-slot: the length of each piece is found in half the time.
   - **Recompute MaxProFrame objects recomputes each piece once.** A piece that others are made from was recomputed again for each of them.
   - **A Notch whose target does not reach the profile leaves it in its place.** The piece stayed whole, but it was drawn turned at the origin. Recompute the project to put back one you already have.

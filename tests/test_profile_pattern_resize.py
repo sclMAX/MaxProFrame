@@ -204,16 +204,28 @@ class TestPatternOnAResizedTable(LostFaceFixture):
         self.assertEqual(find_element(face_obj, other, kept, FACE), (face, True))
         self.assertEqual(find_element(face_obj, f"?{face}", kept, FACE), (face, True))
 
+    def test_a_side_with_a_wider_section_keeps_equal_gaps(self):
+        obj = make_profile_pattern(
+            self.trim, self.side_edge(), mode=BETWEEN_FACES, count=COUNT, faces=self.inner_faces()
+        )
+        self.doc.recompute()
+        self.widen(self.miters[1])
+        self.resize(self.doc, 1300.0, 2600.0)
+        self.assert_all_valid(self.doc)
+        gaps = self.gaps(obj)
+        self.assertEqual(len(gaps), COUNT + 1)
+        self.assertLess(max(gaps) - min(gaps), 1e-3, gaps)
+
     def test_a_face_with_no_face_where_it_was_fails_naming_its_object(self):
+        # An End Miter saved by an earlier version: FreeCAD does not find the face of the wider side by its name.
+        self.miters[1].OneCut = False
+        self.doc.recompute()
         obj = make_profile_pattern(
             self.trim, self.side_edge(), mode=BETWEEN_FACES, count=COUNT, faces=self.inner_faces()
         )
         self.doc.recompute()
         face = obj.Faces[0][1][0]
-        # The bottom side gets a wider section with the new size: no face of it is where the first face was.
-        bottom = self.miters[1].TrimmedBody
-        bottom.ProfileWidth = SIZE + 10.0
-        bottom.ProfileHeight = SIZE + 10.0
+        self.widen(self.miters[1])
         self.resize(self.doc, 1300.0, 2600.0)
         self.assertFalse(obj.isValid())
         self.assertEqual(
