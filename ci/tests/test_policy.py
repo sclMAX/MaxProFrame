@@ -1109,7 +1109,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
                 "sha256": "e2028091b1e4168ce75f62f49e9a6694932f7865911a712efed1368ee96c39b2",
                 "timeout": 900,
                 "blocking": True,
-                "shards": 5,
+                "shards": 6,
                 "platform": "linux",
                 "pull_request": True,
                 "expected_freecad": ["26", "3", "0"],
@@ -1138,7 +1138,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
                 "sha256": "4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d",
                 "timeout": 900,
                 "blocking": False,
-                "shards": 5,
+                "shards": 6,
                 "platform": "windows",
                 "pull_request": False,
                 "expected_freecad": ["1", "1", "4"],
@@ -1294,7 +1294,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         self.assertIn({"target": "windows", "blocking": False}, pushed["gates"])
         self.assertEqual(
             [(e["shard"], e["runner"]) for e in pushed["matrix"] if e["target"] == "windows"],
-            [(shard, "windows-latest") for shard in range(1, 6)],
+            [(shard, "windows-latest") for shard in range(1, 7)],
         )
 
     def test_workflow_draft_pull_requests_run_only_stable(self):
@@ -1626,7 +1626,7 @@ class TestDocumentationPolicy(unittest.TestCase):
         self.assertIn("`pull_request`", content)
         self.assertIn("`platform`", content)
         self.assertIn("--target windows", content)
-        self.assertIn("--shard 1/5", content)
+        self.assertIn("--shard 1/6", content)
         self.assertIn("bin\\FreeCAD.exe", content)
         self.assertIn("taskkill /T /F", content)
         self.assertIn("APPDATA", content)
