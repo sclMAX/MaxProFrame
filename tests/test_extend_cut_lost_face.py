@@ -108,6 +108,11 @@ class LostFaceFixture(MiterFixture):
         doc.getObject("VarSet").Ancho, doc.getObject("VarSet").Largo = width, length
         doc.recompute()
 
+    def widen(self, miter):
+        """Give the side of ``miter`` a wider section: no face of it is where it was."""
+        miter.TrimmedBody.ProfileWidth = SIZE + 10.0
+        miter.TrimmedBody.ProfileHeight = SIZE + 10.0
+
     def assert_all_valid(self, doc):
         self.assertEqual({obj.Label: obj.getStatusString() for obj in doc.Objects if not obj.isValid()}, {})
         self.assertEqual([obj.Label for obj in doc.Objects if "Touched" in obj.State], [])
@@ -206,11 +211,20 @@ class TestExtendCutLostFace(LostFaceFixture):
                 )
             self.assertAlmostEqual(again.Length.Value, trim.Length.Value, places=6)
 
+    def test_a_side_with_a_wider_section_still_ends_the_slat(self):
+        self.widen(self.miters[0])
+        self.resize(self.doc, 1200.0, 2300.0)
+        self.assert_all_valid(self.doc)
+        for side in (self.left, self.right):
+            with self.subTest(side=side.Label):
+                self.assertAlmostEqual(self.trim.Shape.distToShape(side.Shape)[0], 0.0, places=PLACES)
+                self.assertAlmostEqual(self.trim.Shape.common(side.Shape).Volume, 0.0, places=PLACES)
+
     def test_a_side_with_no_face_where_the_slat_ended_still_fails_naming_it(self):
-        # The left side gets a wider section with the new size: no face of it is where the slat ended.
-        left = self.left.TrimmedBody
-        left.ProfileWidth = SIZE + 10.0
-        left.ProfileHeight = SIZE + 10.0
+        # An End Miter saved by an earlier version: FreeCAD does not find the face of the wider side by its name.
+        self.miters[0].OneCut = False
+        self.doc.recompute()
+        self.widen(self.miters[0])
         self.resize(self.doc, 1200.0, 2300.0)
         first = self.trims[0]
         self.assertFalse(first.isValid())

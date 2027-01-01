@@ -290,6 +290,10 @@ because FreeCAD may close the dialog without OK, Cancel or `closed()` (`ExtendCu
 invalidated, the wrapper cannot resolve to a new `QObject` that Qt later allocates at the same address
 (`qt_lifetime.py:invalidate_wrapper_on_destroy`, `keep_alive_until_destroyed`).
 
+`_form_gone` runs while FreeCAD deletes the dialog, and a recompute there runs events: FreeCAD 1.1.4 then may show a
+panel it is deleting and crash. End Miter aborts its preview at once and recomputes the Folded Bars it was on in the next
+turn of the event loop (`EndMiterTaskPanel._discard_preview`, `form_gone`).
+
 ## Recompute MaxProFrame objects command
 
 ```mermaid

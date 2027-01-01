@@ -87,7 +87,9 @@ erDiagram
   its plane (`drill_hole.py:MISSING_ELEMENT_PREFIX`, `_resolve_face`), then links it by the name it has now
   (`DrillHole._keep_names`). A cutout of a straight piece with an Extend / Cut and no End Miter (`may_lengthen`) takes the face on the plane of its sketch, looking the same
   way, that the outline is on or would be moved along the piece, and links itself and its sketch to it before the sketch
-  is recomputed (`extruded_cutout.py:follow_face`). Without one it fails with
+  is recomputed (`extruded_cutout.py:follow_face`). When FreeCAD finds the face again by itself, the sketch standing on
+  it is attached to it once more (`extruded_cutout.py:follow_found_face`), as 1.1.4 may lose it for the sketch alone.
+  Without a face it fails with
   `Cutout / Hole: <body> no longer has the face <face>.` (`extruded_cutout.py:cut_face`), or FreeCAD does not recompute
   it when its sketch is in error.
 - **SKETCH**: in the guided flow it is `<Name>_Sketch`, attached `MapMode = "FlatFace"` (`"FrenetTN"` on a bent piece, by the path edge of the bend next to its face: `_attach_along`; PATH_EDGE in the diagram), and the outline edges of the

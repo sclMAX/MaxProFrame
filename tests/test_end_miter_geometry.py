@@ -4,10 +4,14 @@ import math
 import threading
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import FreeCAD as App
 import Part
 
+from freecad.maxproframe import trimmed_profile
+from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
+from freecad.maxproframe.create_notch_tool import make_notch_profile
 from freecad.maxproframe.describe import describe
 from freecad.maxproframe.profile import Profile
 from freecad.maxproframe.trimmed_profile import TrimmedProfile
@@ -174,6 +178,77 @@ class TestEndMiterGeometry(MiterFixture):
                 expected = tuple(f"@ {ends[end][0]:.1f}" for end in "AB")
                 self.assertEqual((miter.CuttingAngleA, miter.CuttingAngleB), expected)
                 self.doc.removeObject(miter.Name)
+
+    def new_corner(self, **first):
+        """A new End Miter of one of two pieces that meet at the origin, and that piece, along Y: a sketch numbers the
+        edges that share a point its own way."""
+        edges = (((0, 0, 0), (400, 0, 0)), ((0, 0, 0), (0, 400, 0)))
+        sketch = self.make_sketch(*edges)
+        one, other = self.make_profile(sketch, "Edge1", **first), self.make_profile(sketch, "Edge2")
+        miter = make_end_miter_profile(one, [other], gap=1.0)
+        self.doc.recompute()
+        self.assertEqual(miter.getStatusString(), "Valid")
+        return miter, one
+
+    def assert_same_as_joined(self, miter):
+        """``miter`` is the piece that joining a prism to each end gives, as End Miter made it before OneCut."""
+        new, ends = miter.Shape.copy(), (miter.Length.Value, miter.CuttingAngleA, miter.CuttingAngleB)
+        miter.OneCut = False
+        with patch.object(TrimmedProfile, "_longer_body", side_effect=AssertionError("made longer")):
+            self.doc.recompute()
+        self.assertEqual(miter.getStatusString(), "Valid")
+        self.assertAlmostEqual(new.cut(miter.Shape).Volume + miter.Shape.cut(new).Volume, 0.0, places=4)
+        self.assertEqual((new.ShapeType, len(new.Faces)), (miter.Shape.ShapeType, len(miter.Shape.Faces)))
+        self.assertAlmostEqual(ends[0], miter.Length.Value, places=6)
+        self.assertEqual(ends[1:], (miter.CuttingAngleA, miter.CuttingAngleB))
+
+    def test_a_new_miter_makes_its_piece_longer_instead_of_joining_a_prism(self):
+        for extension in (0.0, SIZE):
+            with self.subTest(extension=extension):
+                with patch.object(TrimmedProfile, "_whole_end", side_effect=AssertionError("joined")) as joined:
+                    miter, _ = self.new_corner(extension=extension)
+                self.assertTrue(miter.OneCut)
+                self.assertFalse(joined.called)
+                self.assert_same_as_joined(miter)
+        # Shorter than its path, the prism would not touch it: the space between is not filled.
+        self.assert_same_as_joined(self.new_corner(extension=-5.0)[0])
+
+    def test_a_miter_saved_before_is_made_by_joining_a_prism(self):
+        # Its faces keep their names, for the holes and cutouts on them not to move.
+        miter, _ = self.new_corner()
+        miter.setPropertyStatus("OneCut", "-LockDynamic")
+        miter.removeProperty("OneCut")
+        with patch.object(TrimmedProfile, "_longer_body", side_effect=AssertionError("made longer")):
+            miter.touch()
+            self.doc.recompute()
+        self.assertEqual(miter.getStatusString(), "Valid")
+
+    def test_what_a_trim_or_a_bevel_did_to_the_other_end_stays(self):
+        beveled, one = self.new_corner()
+        one.BevelACutY = 30.0  # The end away from the corner: the profile runs towards it.
+        self.doc.recompute()
+        self.assertIn("30.0", (beveled.CuttingAngleA, beveled.CuttingAngleB))
+        self.assert_same_as_joined(beveled)
+        trimmed, one = self.new_corner()
+        across = self.make_profile(self.make_sketch(((-200, 300, 0), (200, 300, 0))), "Edge1")
+        trimmed.TrimmedBody = make_notch_profile(one, across)
+        self.doc.recompute()
+        self.assertAlmostEqual(trimmed.Shape.BoundBox.YMax, 300 - SIZE / 2, places=5)
+        self.assert_same_as_joined(trimmed)
+
+    def test_the_planes_are_worked_out_once_in_each_recompute(self):
+        miter, one = self.new_corner()
+        sketch = one.Target[0]
+        real = trimmed_profile.miter_plane
+        with patch.object(trimmed_profile, "miter_plane", side_effect=real) as used:
+            sketch.moveGeometry(0, 2, App.Vector(500, 100, 0))
+            self.doc.recompute()
+        self.assertEqual(used.call_count, 1)
+        # None is kept: what is read later comes from where the pieces are then.
+        self.assertFalse(trimmed_profile._MITER_PLANES)
+        planes = miter.Proxy.miter_planes(miter)
+        self.assertAlmostEqual(planes[0].cut_angle(), 90 - (90 - math.degrees(math.atan2(100, 500))) / 2, places=5)
+        self.assertIn(f"@ {planes[0].cut_angle():.1f}", (miter.CuttingAngleA, miter.CuttingAngleB))
 
     def test_unsupported_trimmed_body_raises_instead_of_looping(self):
         proxy = TrimmedProfile.__new__(TrimmedProfile)

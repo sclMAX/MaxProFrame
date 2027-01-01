@@ -125,6 +125,11 @@ Geometry failures raised during `execute`, as `miter_geometry.py:MiterError`:
 - "End Miter: the profile section is not a closed face and cannot be extended." (`MiterPlane.extension`)
 - "End Miter: the profile does not cross its own path." (`_section`)
 
+`make_end_miter_profile` sets `OneCut` on every new End Miter. One with `MiterExtend` on a whole straight profile cut square
+at both ends extrudes the end face of the profile again, as long as its planes ask for, and cuts it once
+(`TrimmedProfile._longer_body`). Any other body (a trim, a hole, a bevel), or a miter saved without `OneCut`, gets a prism
+joined to each end: its faces keep their names, for what stands on them not to move.
+
 When nothing is cut, the trim keeps the body and the console warns "{Label}: no trimming face cuts the profile, it
 is left uncut." (`TrimmedProfile.makeShape`).
 
