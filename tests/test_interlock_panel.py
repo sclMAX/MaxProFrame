@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from miter_helpers import use_language
+from miter_helpers import close_by_freecad, use_language
 from PySide import QtWidgets
 from test_folded_bar import VOLUME_TOLERANCE
 from test_folded_bar_panel import keep_params
@@ -245,6 +245,21 @@ class InterlockPickTest(InterlockPanelFixture):
         self.assertEqual([], list(bar.Interlocks))
         self.assertEqual(undos, len(self.doc.UndoNames))
         self.assertAlmostEqual(volume, bar.Shape.Volume, delta=VOLUME_TOLERANCE)
+        self.doc.recompute()
+        self.assertOneSolid(bar)
+        self.assertAlmostEqual(volume, bar.Shape.Volume, delta=VOLUME_TOLERANCE)
+
+    def test_freecad_closing_the_dialog_recomputes_once_it_is_deleted(self):
+        self.doc.UndoMode = 0
+        _, bar = self.make_bar(**PLAIN)
+        volume = bar.Shape.Volume
+        self.run_command((bar, BOTTOM_INNER), (bar, RIGHT_INNER))
+        self.assertEqual(1, len(self.interlocks()))
+
+        close_by_freecad(self)
+
+        self.assertEqual([], self.interlocks())
+        # FreeCAD 26.3 makes the panel with undo on: it leaves the bar touched, as Cancel does.
         self.doc.recompute()
         self.assertOneSolid(bar)
         self.assertAlmostEqual(volume, bar.Shape.Volume, delta=VOLUME_TOLERANCE)

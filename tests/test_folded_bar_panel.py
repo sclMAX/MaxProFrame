@@ -20,7 +20,7 @@ from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from miter_helpers import use_language
+from miter_helpers import close_by_freecad, use_language
 from pivy import coin
 from PySide import QtCore, QtWidgets
 
@@ -1061,6 +1061,18 @@ class CreatePanelTest(FoldedPanelFixture):
         panel = self.run_command(*profiles)
 
         self.assertTrue(panel.reject())
+
+        self.assertEqual(before, self.names())
+        self.assertTrue(all(tip.Visibility for tip in profiles))
+
+    def test_freecad_closing_the_dialog_recomputes_once_it_is_deleted(self):
+        self.doc.UndoMode = 0
+        profiles = self.frame()
+        before = self.names()
+        self.run_command(*profiles)
+        self.assertEqual(1, len(self.bars()))
+
+        close_by_freecad(self)
 
         self.assertEqual(before, self.names())
         self.assertTrue(all(tip.Visibility for tip in profiles))

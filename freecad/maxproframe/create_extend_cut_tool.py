@@ -51,7 +51,7 @@ from freecad.maxproframe.miter_geometry import TOLERANCE
 from freecad.maxproframe.profile_chain import bent_problem, is_chain, miter_problem
 from freecad.maxproframe.profile_pattern import container_placement
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
-from freecad.maxproframe.recompute_gate import RecomputeGate
+from freecad.maxproframe.recompute_gate import RecomputeGate, recompute_discarded
 from freecad.maxproframe.trimmed_profile import (
     AUTO,
     CUT_PATH,
@@ -1033,15 +1033,15 @@ class ExtendCutTaskPanel:
         self._show_messages()
         self._draw_highlights()
 
-    def _restore_edit(self):
+    def _restore_edit(self, form_gone=False):
         """Put the edited trim back as it was when the panel opened, even with undo disabled.
 
         The panel values are then no longer shown by the trim: the preview applies them again on the next update.
         """
         with self._gate.hold():
-            self._put_back_edit()
+            self._put_back_edit(form_gone)
 
-    def _put_back_edit(self):
+    def _put_back_edit(self, form_gone):
         doc = self.doc
         obj = self.edited
         if getattr(obj, "Removing", False) or not _in_document(obj):
@@ -1077,7 +1077,7 @@ class ExtendCutTaskPanel:
             if hasattr(obj, CUT_PATH):
                 setattr(obj, CUT_PATH, path)
         if aborted or restored or expressions_restored:
-            doc.recompute()
+            recompute_discarded(doc, form_gone)
 
     def _retarget(self, obj, gap, keep_end):
         """Point the trim ``obj`` at the target, ``gap`` and ``keep_end``; unchanged values are left alone, so not recomputed."""
@@ -1153,12 +1153,12 @@ class ExtendCutTaskPanel:
                 body.ViewObject.Visibility = visible
         return folded
 
-    def _discard_preview(self):
+    def _discard_preview(self, form_gone=False):
         """Abort the preview transaction; leftovers (undo disabled) are removed by hand."""
         with self._gate.hold():
-            self._abort_preview()
+            self._abort_preview(form_gone)
 
-    def _abort_preview(self):
+    def _abort_preview(self, form_gone):
         # Aborting deletes selected previews: those deselections are not the user's.
         self._syncing = True
         try:
@@ -1171,9 +1171,9 @@ class ExtendCutTaskPanel:
             folded = False
             for name in list(self._previews):
                 folded = self._drop_preview(name) or folded
-            if folded and _alive_document(self.doc):
+            if folded:
                 # A bar given its tube back folds it again, as before the preview.
-                self.doc.recompute()
+                recompute_discarded(self.doc, form_gone)
         finally:
             self._syncing = False
         self._previewed = ()
@@ -1325,9 +1325,9 @@ class ExtendCutTaskPanel:
         # FreeCAD can close the dialog without OK or Cancel (document closed, another dialog shown).
         self.clean()
         if self.edited is None:
-            self._discard_preview()
+            self._discard_preview(form_gone=True)
         else:
-            self._restore_edit()
+            self._restore_edit(form_gone=True)
 
     def clean(self):
         self._closed = True

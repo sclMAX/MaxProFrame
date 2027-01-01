@@ -44,6 +44,7 @@ from freecad.maxproframe.profile_pattern import (
     make_profile_pattern,
 )
 from freecad.maxproframe.qt_lifetime import keep_alive_until_destroyed
+from freecad.maxproframe.recompute_gate import recompute_discarded
 
 # Longest pitch the field is sized for, in mm.
 MAX_PITCH = 1e6
@@ -710,7 +711,7 @@ class ProfilePatternTaskPanel:
         """FreeCAD closed the dialog without OK or Cancel (document closed, another dialog shown)."""
         if not self._closed:
             self.clean()
-            self._discard()
+            self._discard(form_gone=True)
 
     def clean(self):
         self._closed = True
@@ -720,7 +721,7 @@ class ProfilePatternTaskPanel:
         except Exception:
             pass
 
-    def _discard(self):
+    def _discard(self, form_gone=False):
         """Abort the transaction; with undo disabled, remove the new pattern or put the edited one back by hand."""
         if not _alive_document(self.doc):
             return
@@ -750,7 +751,7 @@ class ProfilePatternTaskPanel:
                 changed = True
         changed = self._put_offsets_back() or changed
         if changed:
-            self.doc.recompute()
+            recompute_discarded(self.doc, form_gone)
 
     def _close_edit(self):
         if not _alive_document(self.doc):

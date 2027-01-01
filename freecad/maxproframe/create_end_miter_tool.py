@@ -32,7 +32,7 @@ from freecad.maxproframe.miter_geometry import Member, real_stretch
 from freecad.maxproframe.miter_joints import find_joints
 from freecad.maxproframe.profile_chain import is_bent, miter_problem
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
-from freecad.maxproframe.recompute_gate import RecomputeGate
+from freecad.maxproframe.recompute_gate import RecomputeGate, recompute_discarded
 from freecad.maxproframe.trimmed_profile import (
     END,
     START,
@@ -686,8 +686,7 @@ class EndMiterTaskPanel:
     def _discard_preview(self, form_gone=False):
         """Abort the preview transaction; leftovers (undo disabled) are removed by hand.
 
-        A Folded Bar that folded a preview then folds its tube again, recomputed at once. With ``form_gone``, once FreeCAD
-        has deleted the dialog: a recompute runs events, and FreeCAD crashes showing the panels while it deletes them.
+        A Folded Bar that folded a preview then folds its tube again, recomputed (recompute_discarded).
         """
         with self._gate.hold():
             self._abort_preview(form_gone)
@@ -706,17 +705,10 @@ class EndMiterTaskPanel:
             for name in list(self._previews):
                 self._drop_preview(name)
             if any(_alive(bar) for bar in bars):
-                if form_gone:
-                    QtCore.QTimer.singleShot(0, self._recompute_alive)
-                else:
-                    self._recompute_alive()
+                recompute_discarded(self.doc, form_gone)
         finally:
             self._syncing = False
         self._previewed = ()
-
-    def _recompute_alive(self):
-        if _alive_document(self.doc):
-            self.doc.recompute()
 
     def _show_status(self):
         if self._previewed != self._wanted():

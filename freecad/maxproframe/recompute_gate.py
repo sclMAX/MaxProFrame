@@ -11,7 +11,21 @@ also after the work queued while a queued work recomputes again.
 import contextlib
 from functools import partial
 
+import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore
+
+
+def recompute_discarded(doc, form_gone=False):
+    """Recompute ``doc`` after a panel took back what it did in it, unless the document is closed.
+
+    With ``form_gone``, FreeCAD is deleting the dialog of the panel: a recompute runs events, and FreeCAD 1.1.4 crashes
+    when it shows a panel it is deleting. The recompute then waits for the next turn of the event loop.
+    """
+    if form_gone:
+        QtCore.QTimer.singleShot(0, partial(recompute_discarded, doc))
+    elif doc in App.listDocuments().values():
+        doc.recompute()
 
 
 class RecomputeGate:

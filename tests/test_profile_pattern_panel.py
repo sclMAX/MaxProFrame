@@ -10,7 +10,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 from elision_helpers import font_ellipsis
-from miter_helpers import use_language
+from miter_helpers import close_by_freecad, use_language
 from PySide import QtWidgets
 from test_end_miter_geometry import CENTER
 from test_extend_cut_preview import keep_auto_preview
@@ -199,6 +199,19 @@ class TestPatternCommand(PatternPanelFixture):
         self.assertTrue(panel.reject())
         self.close_dialog()
         self.doc.recompute()
+        self.assertEqual(self.names(), before)
+        self.assertEqual(self.offsets(), (0.0, 0.0))
+
+    def test_freecad_closing_the_dialog_recomputes_once_it_is_deleted(self):
+        self.doc.UndoMode = 0
+        left, right = self.walls()
+        before = self.names()
+        panel = self.run_command((self.slat, ""), (self.frame, "Edge1"), left, right)
+        self.set_values(panel, mode=BETWEEN_FACES, count=5)
+        self.assertEqual(len(self.patterns()), 1)
+
+        close_by_freecad(self)
+
         self.assertEqual(self.names(), before)
         self.assertEqual(self.offsets(), (0.0, 0.0))
 
