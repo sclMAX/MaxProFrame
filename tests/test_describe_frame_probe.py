@@ -285,3 +285,15 @@ class T2bProbe(unittest.TestCase):
         profiles = self.two_profiles()
         done = recompute_frame_objects(doc=self.doc)
         self.assertEqual([o.Name for o in done], [o.Name for o in profiles])
+
+    def test_recompute_frame_objects_recomputes_a_shared_piece_once_and_first(self):
+        from freecad.maxproframe._utils import recompute_frame_objects
+        from freecad.maxproframe.create_end_miter_tool import make_end_miter_profile
+
+        one, other = self.two_profiles()
+        miters = [make_end_miter_profile(one, [other]), make_end_miter_profile(other, [one])]
+        self.doc.recompute()
+        done = [o.Name for o in recompute_frame_objects(doc=self.doc)]
+        self.assertEqual(sorted(done), sorted(o.Name for o in (one, other, *miters)))
+        for miter in miters:
+            self.assertGreater(done.index(miter.Name), max(done.index(one.Name), done.index(other.Name)))

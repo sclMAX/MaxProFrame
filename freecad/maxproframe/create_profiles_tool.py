@@ -1403,27 +1403,14 @@ class BaseProfileTaskPanel(ABC):
                 for s in profile:
                     if s in GEOMETRY_METADATA:
                         continue
-                    if s in SETTING_MAP:
-                        sb = SETTING_MAP[s]
-                        try:
-                            sb.setValue(float(profile[s]))
-                        except (ValueError, TypeError):
-                            pass
-                        sb.setEnabled(False)
-                    else:
-                        raise ValueError("Setting Unkown")
+                    self._set_size_value(SETTING_MAP.get(s), size, s, profile[s])
             else:
                 for s in profile:
                     if s == "Size":
                         continue
 
-                    if s not in SETTING_MAP:
-                        raise ValueError("Setting Unkown")
-
-                    sb = SETTING_MAP[s]
-                    sb.setEnabled(True)
-
-                    sb.setValue(float(profile[s]))
+                    if self._set_size_value(SETTING_MAP.get(s), size, s, profile[s]):
+                        SETTING_MAP[s].setEnabled(True)
                 self._update_section_size_controls(canonical, profile)
 
             self.enable_signals(True)
@@ -1433,6 +1420,26 @@ class BaseProfileTaskPanel(ABC):
                 )
             self.update_image()
             self.on_input_changed()
+
+    @staticmethod
+    def _set_size_value(control, size, name, value):
+        """Show in ``control`` the ``value`` a library gives ``name`` in ``size``. False, told in the Report view, when the
+        panel has no control for it or it is not a number: libraries are edited by hand and come from other people."""
+        try:
+            number = float(value) if control is not None else math.nan
+        except (ValueError, TypeError):
+            number = math.nan
+        if not math.isfinite(number):
+            if value in ("", None):  # The dimensions of a section of the user's may be left empty.
+                return False
+            App.Console.PrintWarning(
+                translate("MaxProFrame", "{}: the value {} = {} of the library is not used.\n").format(
+                    size, name, value
+                )
+            )
+            return False
+        control.setValue(number)
+        return True
 
     def _update_section_size_controls(self, canonical_family, size_data=None):
         """Width and height follow the catalog size, except on fixed-section families."""

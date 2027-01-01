@@ -302,7 +302,7 @@ sequenceDiagram
     U->>C: menu, toolbar or M, R
     C->>C: recompute_frame_objects()
     loop every object in ActiveDocument.Objects
-        alt profile, trim or cutout / drill hole
+        alt profile, trim or cutout / drill hole, not recomputed yet
             C->>C: recurse into obj.OutList first
             C->>V: "<Label> ..."
             C->>D: obj.recompute()
@@ -319,8 +319,8 @@ counts the labels of the list it returns. The type tests are in `_utils.py`: `is
 
 Findings:
 
-- No visited set. An object reached through several paths is recomputed once per path; the final count per label
-  shows how many times.
+- Each object is recomputed once, also when several pieces are made from it. The final count per label adds the objects
+  that share a label.
 - "ok" is printed whatever `obj.recompute()` returns. Nothing is caught, so an exception stops the walk.
 - No transaction, no gate, and no `doc.recompute()` (the call is commented out).
   The recompute of one object follows no piece: the `PieceFollower` relinks wait for the next recompute of the document

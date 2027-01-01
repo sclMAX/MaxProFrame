@@ -3629,6 +3629,12 @@ All files and sketches on disk will be kept intact.</source>
         <translation>Положение сечения от точки привязки в момент взятия опоры, в системе координат профиля</translation>
     </message>
     <message>
+        <source>{}: the value {} = {} of the library is not used.
+</source>
+        <translation>{}: значение {} = {} из библиотеки не используется.
+</translation>
+    </message>
+    <message>
         <source>{}: no trimming face cuts the profile, it is left uncut.
 </source>
         <translation>{}: ни одна обрезающая грань не пересекает профиль, он остается необрезанным.
