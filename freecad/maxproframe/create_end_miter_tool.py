@@ -39,6 +39,7 @@ from freecad.maxproframe.trimmed_profile import (
     BentMember,
     TrimmedProfile,
     ViewProviderTrimmedProfile,
+    cut_once,
     ends_whole_once_changed,
     ensure_observer,
     leave_ends_whole,
@@ -312,6 +313,7 @@ def make_end_miter_profile(
     trimmed_profile.TrimmingBoundary = trimming_boundary
     trimmed_profile.MiterExtend = extend
     trimmed_profile.MiterGap = gap
+    cut_once(trimmed_profile)
     set_miter_end(trimmed_profile, end)
 
     trimmed_profile.TrimmedProfileType = "End Miter"
