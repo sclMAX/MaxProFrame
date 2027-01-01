@@ -1612,6 +1612,13 @@ class TrimmedProfile:
         if not cutshape.isNull():
             fp.Shape = shape.cut(cutshape)
         else:
+            placement = shape.Placement
+            if not placement.isIdentity():
+                # Into its geometry, as a cut gives it: FreeCAD drops the placement of a shape set while recomputing, and
+                # the piece would go to the origin. Not in a compound, which gives the faces other names.
+                shape = shape.copy()
+                shape.Placement = App.Placement()
+                shape.transformShape(placement.toMatrix(), True)
             fp.Shape = shape
             App.Console.PrintWarning(
                 translate("MaxProFrame", "{}: no trimming face cuts the profile, it is left uncut.\n").format(fp.Label)

@@ -145,12 +145,37 @@ class TestNotchGeometry(TrimFixture):
             with self.subTest(name):
                 self.assert_same_shape(self.recomputed(obj, split=False), self.recomputed(obj, split=True))
 
-    def test_a_target_that_misses_the_body_leaves_it_whole(self):
+    def test_a_target_that_misses_the_body_leaves_it_whole_where_it_is(self):
         trimmed, _ = self.t_joint()
         away = self.make_profile(self.make_sketch(((1000, -200, 0), (1000, 200, 0))), "Edge1", **CENTER)
         obj = self.notch(trimmed, away)
-        self.assertEqual(len(obj.Shape.Solids), 1)
-        self.assertAlmostEqual(obj.Shape.Volume, trimmed.Shape.Volume, places=4)
+        # Saved before the one cut too: that one splits the body.
+        for split in (False, True):
+            with self.subTest(split=split):
+                shape = self.recomputed(obj, split=True) if split else obj.Shape
+                self.assertEqual(len(shape.Solids), 1)
+                self.assertAlmostEqual(shape.cut(trimmed.Shape).Volume, 0.0, places=4)
+                self.assertAlmostEqual(trimmed.Shape.cut(shape).Volume, 0.0, places=4)
+                self.assertAlmostEqual(obj.Length.Value, trimmed.Shape.BoundBox.XLength, places=5)
+
+    def test_a_sketch_on_a_piece_saved_at_the_origin_follows_it_to_its_place(self):
+        # Saved while a target that misses left the piece at the origin: its faces keep their names.
+        trimmed, _ = self.t_joint()
+        away = self.make_profile(self.make_sketch(((1000, -200, 0), (1000, 200, 0))), "Edge1", **CENTER)
+        with patch.object(TrimmedProfile, "makeShape", lambda _, fp, cut, shape: setattr(fp, "Shape", shape)):
+            obj = self.notch(trimmed, away)
+            sketch = self.doc.addObject("Sketcher::SketchObject", "OnFace")
+            sketch.AttachmentSupport = [(obj, self.face_towards(obj, App.Vector(1, 0, 0)))]
+            sketch.MapMode = "FlatFace"
+            self.doc.recompute()
+        face = sketch.AttachmentSupport[0][1][0]
+        obj.touch()
+        self.doc.recompute()
+        self.assertEqual(sketch.getStatusString(), "Valid")
+        self.assertEqual(sketch.AttachmentSupport[0][1], (face,))
+        normal = sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+        self.assertAlmostEqual(abs(normal.dot(obj.Shape.getElement(face).normalAt(0, 0))), 1.0, places=6)
+        self.assertAlmostEqual(obj.Shape.BoundBox.XLength, trimmed.Shape.BoundBox.XLength, places=5)
 
     def test_a_target_over_the_end_kept_gives_the_piece_of_splitting(self):
         # KeepEnd holds the end the target is on: it runs along the end section, and past half of it.

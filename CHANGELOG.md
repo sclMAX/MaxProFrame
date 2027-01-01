@@ -1,5 +1,9 @@
 ## Changelog
 
+* Unreleased
+
+  - **A Notch whose target does not reach the profile leaves it in its place.** The piece stayed whole, but it was drawn turned at the origin. Recompute the project to put back one you already have.
+
 * v1.23.0 (2026-12-31)
 
   This version repairs the projects that were saved while MaxProFrame was not loaded, and makes Create Profile and Notch faster. Nothing changes in the projects you already have, but for the damaged ones it repairs.
