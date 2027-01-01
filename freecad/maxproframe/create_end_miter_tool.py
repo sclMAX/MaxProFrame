@@ -683,15 +683,16 @@ class EndMiterTaskPanel:
         shown = [preview.obj for preview in self._previews.values() if _alive(preview.obj)]
         return [bar for obj in shown for bar in obj.InList if is_foldedbar(bar)]
 
-    def _discard_preview(self):
+    def _discard_preview(self, form_gone=False):
         """Abort the preview transaction; leftovers (undo disabled) are removed by hand.
 
-        A Folded Bar that folded a preview then folds its tube again, recomputed at once.
+        A Folded Bar that folded a preview then folds its tube again, recomputed at once. With ``form_gone``, once FreeCAD
+        has deleted the dialog: a recompute runs events, and FreeCAD crashes showing the panels while it deletes them.
         """
         with self._gate.hold():
-            self._abort_preview()
+            self._abort_preview(form_gone)
 
-    def _abort_preview(self):
+    def _abort_preview(self, form_gone):
         bars = self._folding_bars()
         # Aborting deletes selected previews: those deselections are not the user's.
         self._syncing = True
@@ -704,11 +705,18 @@ class EndMiterTaskPanel:
             self._transaction_open = False
             for name in list(self._previews):
                 self._drop_preview(name)
-            if _alive_document(self.doc) and any(_alive(bar) for bar in bars):
-                self.doc.recompute()
+            if any(_alive(bar) for bar in bars):
+                if form_gone:
+                    QtCore.QTimer.singleShot(0, self._recompute_alive)
+                else:
+                    self._recompute_alive()
         finally:
             self._syncing = False
         self._previewed = ()
+
+    def _recompute_alive(self):
+        if _alive_document(self.doc):
+            self.doc.recompute()
 
     def _show_status(self):
         if self._previewed != self._wanted():
@@ -848,7 +856,7 @@ class EndMiterTaskPanel:
         # FreeCAD can close the dialog without OK or Cancel (document closed, another dialog shown).
         self.clean()
         if self.edited is None:
-            self._discard_preview()
+            self._discard_preview(form_gone=True)
 
     def clean(self):
         self._closed = True
