@@ -1,6 +1,8 @@
 ## Changelog
 
-* Unreleased
+* v1.23.1 (2027-01-01)
+
+  This version fixes three errors and makes End Miter faster. The pieces of the projects you already have do not change, but for a Notch left at the origin, which goes back to its place.
 
   - **A size with an unknown value no longer blocks Create Profile.** When a size of a library of your own, or one you were given, had a value MaxProFrame does not use, or a text where a number goes, choosing it left the panel without answering. The size is now used without that value, and the Report view names it.
   - **End Miter is more than twice as fast, and holds on better to what you draw on it.** A miter you make from now on takes about 40 % of the time to recompute and gives the same piece. Sketches on its faces no longer lose them when the frame gets longer or the gap changes, and an Extend / Cut or a Profile Pattern that goes by one of its faces follows it when its section gets wider, where before it went in error. The miters you already have keep their way, for the holes and cutouts made on them not to move, and are a little faster too.
