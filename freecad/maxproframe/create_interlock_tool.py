@@ -78,6 +78,7 @@ from freecad.maxproframe.miter_finger_interlock import (
 from freecad.maxproframe.profile_chain import bent_problem
 from freecad.maxproframe.profile_pattern import global_shape
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
+from freecad.maxproframe.recompute_gate import recompute_discarded
 from freecad.maxproframe.tab_interlock import TabFace, make_tab_interlock, tab_order, tab_pieces
 from freecad.maxproframe.trimmed_profile import face_normal
 
@@ -1012,7 +1013,7 @@ class InterlockTaskPanel:
         """FreeCAD closed the dialog without OK or Cancel (document closed, another dialog shown)."""
         if not self._closed:
             self.clean()
-            self._discard()
+            self._discard(form_gone=True)
 
     def clean(self):
         self._closed = True
@@ -1024,7 +1025,7 @@ class InterlockTaskPanel:
         except Exception:
             pass
 
-    def _discard(self):
+    def _discard(self, form_gone=False):
         """Abort the transaction; with undo disabled, remove the new Interlock or put the edited one back by hand."""
         if not _alive_document(self.doc):
             return
@@ -1044,7 +1045,7 @@ class InterlockTaskPanel:
                 setattr(self.edited, prop, value)
             changed = True
         if changed:
-            self.doc.recompute()
+            recompute_discarded(self.doc, form_gone)
 
     def _close_edit(self):
         if self.edited is None or not _alive_document(self.doc):

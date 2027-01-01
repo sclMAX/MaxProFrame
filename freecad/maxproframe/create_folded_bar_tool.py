@@ -84,6 +84,7 @@ from freecad.maxproframe.folded_corner import SETTINGS_PROPERTIES, corner_key, c
 from freecad.maxproframe.profile_chain import is_bent
 from freecad.maxproframe.profile_pattern import container_placement, newest_piece, placed
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, is_alive, keep_alive_until_destroyed
+from freecad.maxproframe.recompute_gate import recompute_discarded
 from freecad.maxproframe.unfolded_geometry import JOINTS, MITER, STEPPED, CornerSettings, UnfoldError, check_settings
 
 # Remembered state of the panel's "Update automatically" check box.
@@ -1599,7 +1600,7 @@ class FoldedBarTaskPanel:
         """FreeCAD closed the dialog without OK or Cancel (document closed, another dialog shown)."""
         if not self._closed:
             self.clean()
-            self._discard()
+            self._discard(form_gone=True)
 
     def clean(self):
         self._closed = True
@@ -1627,7 +1628,7 @@ class FoldedBarTaskPanel:
         except RuntimeError:
             pass  # The form is gone already.
 
-    def _discard(self):
+    def _discard(self, form_gone=False):
         """Abort the transaction; with undo disabled, remove the new bar or put the edited one back by hand."""
         if not _alive_document(self.doc):
             return
@@ -1648,7 +1649,7 @@ class FoldedBarTaskPanel:
         elif _alive(self.edited):
             changed = self._restore_edited()
         if changed:
-            self.doc.recompute()
+            recompute_discarded(self.doc, form_gone)
         if self.edited is not None and _alive(self.edited):
             # A tube clicked into the edited bar shows again as it was (extend-folded-bar S5), but one the bar folds
             # again (Remove, then a click put it back).

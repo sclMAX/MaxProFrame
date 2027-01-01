@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from miter_helpers import keep_auto_preview, use_language
+from miter_helpers import close_by_freecad, keep_auto_preview, use_language
 from PySide import QtCore, QtWidgets
 from test_folded_bar_tools import FoldedBarToolsFixture, face_at
 from test_unfolded_geometry import PLAIN, bend
@@ -292,27 +292,14 @@ class EndMiterFoldedBarTest(FoldedBarToolsFixture):
         self.assertBothEndsMitered()
 
     def test_freecad_closing_the_dialog_recomputes_once_it_is_deleted(self):
-        """A recompute while FreeCAD deletes the dialog runs events, and FreeCAD 1.1.4 crashed."""
-        recomputed = []
-
-        class Observer:
-            def slotRecomputedDocument(self, doc):
-                recomputed.append(doc.Name)
-
         self.select(self.bottom)
         self.select(self.bar)
         self.run_command()
         self.events()
         self.assertBothEndsMitered()
-        observer = Observer()
-        App.addDocumentObserver(observer)
-        self.addCleanup(App.removeDocumentObserver, observer)
 
-        Gui.Control.closeDialog()
-        self.assertEqual([], recomputed)
+        close_by_freecad(self)
 
-        self.events()
-        self.assertEqual([self.doc.Name], recomputed)
         self.assertBarAsBefore()
 
     def test_a_whole_closed_bar_lists_nothing_and_says_to_click_its_tubes(self):

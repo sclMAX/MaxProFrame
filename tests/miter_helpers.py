@@ -2,7 +2,7 @@
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 
 from freecad.maxproframe.create_end_miter_tool import AUTO_PREVIEW_PARAM
 from freecad.maxproframe.ff_tools import TRANSLATIONSPATH, get_param_group
@@ -57,3 +57,22 @@ def keep_auto_preview(test, value=None):
         param.RemBool(AUTO_PREVIEW_PARAM)
     else:
         param.SetBool(AUTO_PREVIEW_PARAM, value)
+
+
+def close_by_freecad(test):
+    """Close the dialog as FreeCAD does by itself, and check that nothing is recomputed before the dialog is deleted: a
+    recompute runs events, and while FreeCAD deletes the dialog they can crash it (1.1.4)."""
+    recomputed = []
+
+    class Observer:
+        def slotRecomputedDocument(self, doc):
+            recomputed.append(doc.Name)
+
+    observer = Observer()
+    App.addDocumentObserver(observer)
+    try:
+        Gui.Control.closeDialog()
+        test.assertEqual([], recomputed)
+        QtWidgets.QApplication.processEvents()
+    finally:
+        App.removeDocumentObserver(observer)

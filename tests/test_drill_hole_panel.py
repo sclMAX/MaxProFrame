@@ -11,7 +11,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 import test_cutout_flow
-from miter_helpers import use_language
+from miter_helpers import close_by_freecad, use_language
 from PySide import QtCore, QtGui, QtWidgets
 from test_cutout_flow import END, SIDE, UP, CutoutFixture
 from test_drill_hole_geometry import DIAMETER, ONE_HOLE, WALL, DrillHoleFixture
@@ -1982,6 +1982,19 @@ class TestDrillHoleEdit(DrillHolePanelFixture):
         self.assertEqual(self.values(obj), stored)
         self.assertAlmostEqual(obj.Shape.Volume, body.Shape.Volume - hole_volume(DIAMETER, 1.5), places=3)
         self.assertEqual(self.doc.UndoCount, 0)
+
+    def test_freecad_closing_the_dialog_of_an_edit_recomputes_once_it_is_deleted(self):
+        body, obj = self.existing(CutType="Distance", ExtrusionLength=1.5)
+        stored, volume = self.values(obj), obj.Shape.Volume
+        panel = self.edit(obj)
+        self.set_cut_type(panel, "Through All")
+        self.wait()
+        self.assertNotAlmostEqual(volume, obj.Shape.Volume, places=3)
+
+        close_by_freecad(self)
+
+        self.assertEqual(stored, self.values(obj))
+        self.assertAlmostEqual(volume, obj.Shape.Volume, places=3)
 
     def test_the_panel_shows_the_reference_warning(self):
         # S4 surfaced in the panel: the corner is gone (the section widens, the corner moves across), the hole kept

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from miter_helpers import use_language
+from miter_helpers import close_by_freecad, use_language
 from PySide import QtCore, QtWidgets
 from test_folded_bar_tools import BEND_MESSAGE, ON_FACE, FoldedBarToolsFixture, face_at
 
@@ -235,6 +235,19 @@ class ExtendCutProfilesOnBarTest(ExtendCutBarFixture):
         wait()
         self.assertEqual(1, len(self.trims()))
         self.assertTrue(panel.reject())
+
+        self.assertEqual([], self.trims())
+        self.assertBarAsBefore(bar, [right, top, left], volume)
+
+    def test_freecad_closing_the_dialog_recomputes_once_it_is_deleted(self):
+        self.doc.UndoMode = 0
+        _, (_, right, top, left), bar = self.target_bottom()
+        volume = bar.Shape.Volume
+        self.click(bar, RIGHT_OUTER)
+        wait()
+        self.assertEqual(1, len(self.trims()))
+
+        close_by_freecad(self)
 
         self.assertEqual([], self.trims())
         self.assertBarAsBefore(bar, [right, top, left], volume)

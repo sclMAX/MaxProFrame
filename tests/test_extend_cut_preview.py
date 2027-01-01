@@ -7,7 +7,7 @@ from unittest.mock import patch
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
-from miter_helpers import use_language
+from miter_helpers import close_by_freecad, use_language
 from PySide import QtCore, QtWidgets
 from test_extend_cut_geometry import NEAR
 from test_extend_cut_panel import PanelFixture
@@ -423,6 +423,22 @@ class TestExtendCutColors(PreviewFixture):
         self.assertEqual(panel.highlights(), [])
         self.assertEqual(view_colors((target, short, obj)), before)
         self.assertEqual(self.doc.UndoCount, 0)
+
+    def test_freecad_closing_the_dialog_of_an_edit_recomputes_once_it_is_deleted(self):
+        target, face, short, _ = self.setup_two()
+        obj = create_extend_cut_tool.make_extend_cut_profile(short, (target, (face,)))
+        self.doc.recompute()
+        volume = obj.Shape.Volume
+        panel = self.capture_panel(obj.ViewObject.Proxy.edit)
+        panel.form.sb_gap.setValue(5.0)
+        panel._update_preview()
+        self.assertEqual(5.0, obj.TrimGap.Value)
+        self.assertNotAlmostEqual(volume, obj.Shape.Volume, places=3)
+
+        close_by_freecad(self)
+
+        self.assertEqual(0.0, obj.TrimGap.Value)
+        self.assertAlmostEqual(volume, obj.Shape.Volume, places=3)
 
 
 class TestExtendCutPreviewTranslations(PreviewFixture):

@@ -20,7 +20,7 @@ Branches `fix/unknown-size-value` (T1 to T3) and `perf/end-miter` (T4), worktree
 - T2 | S2 | inline | done (commit with this line)
 - T3 | S3 | inline | done (commit with this line)
 - T4 | S4 | inline, independent verifier (high risk 1) | done (commit with this line)
-- T5 | S5 | inline | version and CHANGELOG done (commit with this line); tag, release branch and GitHub release after the merge
+- T5 | S5 | inline | done: tag v1.23.1 on edae93af, `release` 6203259b, GitHub release; a clean install works in 26.3 and 1.1.4
 
 ## Log
 
@@ -47,3 +47,6 @@ Branches `fix/unknown-size-value` (T1 to T3) and `perf/end-miter` (T4), worktree
   10 with the faster miter. The fault was there before: the End Miter panel recomputed the Folded Bar from `form.destroyed`.
   It now waits until the dialog is deleted. Extend / Cut, Interlock, Folded Bar, Profile Pattern and Drill Hole also may
   recompute there: pending, no crash seen.
+- L10 After the release: the other panels of L9 (and Notch, which is made on Extend / Cut) wait too, all with
+  `recompute_discarded`. Each has a test that fails on 1.23.1. In 26.3 a panel is made with undo on even when the document has
+  it off, so closing Interlock leaves the bar touched, as Cancel does.

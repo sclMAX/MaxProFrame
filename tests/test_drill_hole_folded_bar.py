@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from miter_helpers import use_language
+from miter_helpers import close_by_freecad, use_language
 from PySide import QtWidgets
 from test_drill_hole_panel import AUTO_PREVIEW_PARAM, keep_remembered_diameter
 from test_extend_cut_preview import keep_auto_preview, wait
@@ -208,6 +208,19 @@ class DrillHoleClickOnBarTest(DrillHoleFoldedBarFixture):
         self.assertAsBefore(tubes, bar, volume, before)
         self.doc.recompute()
         self.assertAsBefore(tubes, bar, volume, before)
+
+    def test_freecad_closing_the_dialog_recomputes_once_it_is_deleted(self):
+        for undo in (1, 0):
+            with self.subTest(undo=undo):
+                tubes, bar, volume, before = self.legs()
+                self.doc.UndoMode = undo
+                self.run_command()
+                self.click_at(bar, RIGHT_WALL)
+                self.preview(before)
+
+                close_by_freecad(self)
+
+                self.assertAsBefore(tubes, bar, volume, before)
 
     def test_another_tube_of_the_bar_drops_the_preview_and_the_bar_folds_the_new_one(self):
         (_, right, top, left), bar, volume, before = self.legs()

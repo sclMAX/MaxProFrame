@@ -54,7 +54,7 @@ from freecad.maxproframe.ff_tools import ICONPATH, QT_TRANSLATE_NOOP, add_comman
 from freecad.maxproframe.folded_bar import bar_tips, release_piece, segment_at, straight_part_message
 from freecad.maxproframe.profile_chain import is_bent
 from freecad.maxproframe.qt_lifetime import invalidate_wrapper_on_destroy, keep_alive_until_destroyed
-from freecad.maxproframe.recompute_gate import RecomputeGate
+from freecad.maxproframe.recompute_gate import RecomputeGate, recompute_discarded
 
 # Offsets of a new drill hole from its reference point, in mm: the hole starts on the picked point.
 DEFAULT_OFFSET = 0.0
@@ -1479,7 +1479,7 @@ class DrillHoleTaskPanel:
         if folded and recompute:
             self.doc.recompute()
 
-    def _discard_preview(self):
+    def _discard_preview(self, form_gone=False):
         """Abort the preview transaction; a leftover preview (undo disabled) is removed by hand.
 
         A Folded Bar that folded the preview folds its base again, recomputed: as before the panel.
@@ -1492,11 +1492,11 @@ class DrillHoleTaskPanel:
                 pass
         self._transaction_open = False
         with self._gate.hold():
-            self._drop_preview()
-            if folded and _alive_document(self.doc) and any("Touched" in obj.State for obj in self.doc.Objects):
-                self.doc.recompute()
+            self._drop_preview(recompute=False)
+            if folded:
+                recompute_discarded(self.doc, form_gone)
 
-    def _restore_edit(self):
+    def _restore_edit(self, form_gone=False):
         """Put the edited drill hole back as it was when the panel opened, even with undo disabled."""
         if self._transaction_open and _alive_document(self.doc):
             try:
@@ -1516,7 +1516,7 @@ class DrillHoleTaskPanel:
             elif value != self._edit_reference[name]:
                 setattr(self.edited, name, self._edit_reference[name])
         with self._gate.hold():
-            self.doc.recompute()
+            recompute_discarded(self.doc, form_gone)
 
     # Selection observer.
 
@@ -1615,9 +1615,9 @@ class DrillHoleTaskPanel:
             return
         self.clean()
         if self.edited is None:
-            self._discard_preview()
+            self._discard_preview(form_gone=True)
         else:
-            self._restore_edit()
+            self._restore_edit(form_gone=True)
 
     def clean(self):
         self._closed = True

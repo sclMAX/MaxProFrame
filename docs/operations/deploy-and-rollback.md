@@ -26,11 +26,11 @@ is in [deployment](../architecture/deployment.md); the exact commands of the rel
 
 ## Deploy
 
-The steps below are the ones the last releases followed: PR #340, the 1.23.0 release (commit `ddce719d`), changed
+The steps below are the ones the last releases followed: PR #347, the 1.23.1 release (commit `ad6cf353`), changed
 `CHANGELOG.md`, `freecad/maxproframe/version.py`, `package.xml`, `pyproject.toml` and `tests/test_version_property.py`
 (the 1.22.0 one, `6cc0bb8e`, also brought `README.md` up to date).
-`origin/release` holds `c228879f release: MaxProFrame 1.23.0 from 9e34378`; the tag `v1.23.0` is on that source commit,
-the merge `9e343783`.
+`origin/release` holds `6203259b release: MaxProFrame 1.23.1 from edae93a`; the tag `v1.23.1` is on that source commit,
+the merge `edae93af`.
 1.17.5 took another path: see [Hotfix](#hotfix).
 
 1. **Bump the version** in one PR to `main`, all to the same value:
@@ -66,7 +66,7 @@ the merge `9e343783`.
    ```
 
 5. **Create the GitHub Release** of the tag, with the notes of the version: [installation](../installation.md#update)
-   sends users there before they update. No workflow or tool creates it; every tag from `v1.0.0` to `v1.23.0` has one,
+   sends users there before they update. No workflow or tool creates it; every tag from `v1.0.0` to `v1.23.1` has one,
    published by `sclMAX`.
 
 ### Hotfix

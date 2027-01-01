@@ -1,5 +1,9 @@
 ## Changelog
 
+* Unreleased
+
+  - **FreeCAD 1.1.4 is safer when something else closes a MaxProFrame panel.** Extend / Cut, Notch, Interlock, Folded Bar, Profile Pattern and Drill Hole recomputed the project while FreeCAD was deleting their panel, the cause of the crash that 1.23.1 fixed in End Miter. They now wait until the panel is gone.
+
 * v1.23.1 (2027-01-01)
 
   This version fixes three errors and makes End Miter faster. The pieces of the projects you already have do not change, but for a Notch left at the origin, which goes back to its place.
