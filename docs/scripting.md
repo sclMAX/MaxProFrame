@@ -520,8 +520,8 @@ _utils.recompute_frame_objects(*, doc=None) -> list
 ```
 
 Recomputes the profiles, trims and cutouts of `doc`, each after the frame objects it is made from, as the
-**Recompute MaxProFrame objects** command does, and returns them in the order they were recomputed (a piece once
-per piece made from it). It does not recompute the document: Folded Bars, patterns and other objects are left as
+**Recompute MaxProFrame objects** command does, and returns them in the order they were recomputed, each
+once. It does not recompute the document: Folded Bars, patterns and other objects are left as
 they are, so prefer `doc.recompute()` in scripts.
 
 ```python

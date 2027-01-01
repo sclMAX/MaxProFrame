@@ -1646,6 +1646,9 @@ Todos los archivos y croquis en disco se conservarán intactos.</translation>
 </translation></message>
     <message><source>Section alignment</source><translation>Alineación de la sección</translation></message>
     <message><source>Where the anchor put the section when the reference was taken, local to the profile</source><translation>Dónde ubicaba el anclaje a la sección al tomar la referencia, local al perfil</translation></message>
+    <message><source>{}: the value {} = {} of the library is not used.
+</source><translation>{}: el valor {} = {} de la biblioteca no se usa.
+</translation></message>
     <message><source>{}: no trimming face cuts the profile, it is left uncut.
 </source><translation>{}: ninguna cara de recorte corta el perfil, queda sin cortar.
 </translation></message>

@@ -2,6 +2,9 @@
 
 * Unreleased
 
+  - **A size with an unknown value no longer blocks Create Profile.** When a size of a library of your own, or one you were given, had a value MaxProFrame does not use, or a text where a number goes, choosing it left the panel without answering. The size is now used without that value, and the Report view names it.
+  - **Profiles recompute a little faster**, more so with many edges, such as the V-slot: the length of each piece is found in half the time.
+  - **Recompute MaxProFrame objects recomputes each piece once.** A piece that others are made from was recomputed again for each of them.
   - **A Notch whose target does not reach the profile leaves it in its place.** The piece stayed whole, but it was drawn turned at the origin. Recompute the project to put back one you already have.
 
 * v1.23.0 (2026-12-31)

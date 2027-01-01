@@ -1206,22 +1206,31 @@ class TestPortableLibraryProfileInstantiation(unittest.TestCase):
         self.assertIsNone(getattr(prof, "CustomProfile", None), "Standard profile must not have CustomProfile link.")
         self.assertEqual(prof.getStatusString(), "Valid")
 
-        # Subcase B: Unknown setting in standard parametric family MUST still raise ValueError("Setting Unkown")
+        # Subcase B: a value the panel does not know, or that is not a number, is not used and the panel goes on.
         panel2 = CreateProfileTaskPanel()
         panel2.open()
-        panel2.profiles["StockSteel"]["Square Hollow"]["sizes"]["CorruptSize"] = {
-            "Height": "40",
-            "Width": "40",
+        sizes = panel2.profiles["StockSteel"]["Square Hollow"]["sizes"]
+        sizes["OddSize"] = {
+            "Supplier": "ACME",
+            "Height": "50",
+            "Width": "45",
             "Thickness": "2",
-            "Weight": "2.4",
-            "CompletelyUnknownSetting": "123",
+            "Weight": "n/a",
         }
-        panel2.form_proxy.combo_size.addItem("CorruptSize")
-
-        with self.assertRaises(ValueError) as ctx:
-            panel2.form_proxy.combo_size.setCurrentText("CorruptSize")
-            panel2.on_size_changed(None)
-        self.assertIn("Setting Unkown", str(ctx.exception))
+        combo = panel2.form_proxy.combo_size
+        combo.addItem("OddSize")
+        with patch.object(App.Console, "PrintWarning") as warned:
+            combo.setCurrentText("OddSize")
+        text = "".join(call.args[0] for call in warned.call_args_list)
+        self.assertIn("Supplier = ACME", text)
+        self.assertIn("Weight = n/a", text)
+        self.assertAlmostEqual(panel2.form_proxy.sb_height.value(), 50.0, places=2)
+        self.assertAlmostEqual(panel2.form_proxy.sb_width.value(), 45.0, places=2)
+        self.assertAlmostEqual(panel2.form_proxy.sb_main_thickness.value(), 2.0, places=2)
+        self.assertAlmostEqual(panel2.form_proxy.sb_weight.value(), 0.0, places=2)
+        # It still answers: another size fills its values.
+        combo.setCurrentText("40x40x2")
+        self.assertAlmostEqual(panel2.form_proxy.sb_height.value(), 40.0, places=2)
         panel2.reject()
 
 
