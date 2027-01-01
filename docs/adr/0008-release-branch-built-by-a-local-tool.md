@@ -7,7 +7,7 @@ sources:
   - package.xml
   - odd/tasks/addons-220-review.md
   - odd/tasks/ci-policy.md
-verified: 5027b899
+verified: 7c27173c
 status: current
 ---
 
@@ -55,4 +55,4 @@ v1.17.1, "Packaging").
   `--dry-run` also refuses without a git identity, kept by decision because it predicts the real run (L9).
 - **Bad:** README links that only exist on `main` must point there; tests check that the README's `main` URLs map to
   existing files (T10).
-- **Follow-ups:** who creates the GitHub Release for each tag is an open question in [deployment](../architecture/deployment.md#open-questions).
+- **Follow-ups:** the maintainer also creates the GitHub Release of each tag by hand: see [deploy](../operations/deploy-and-rollback.md#deploy).

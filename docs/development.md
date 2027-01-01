@@ -8,7 +8,7 @@ sources:
   - ci/requirements-format.txt
   - ci/install_format_hook.py
   - tools/build_release_branch.py
-verified: 5027b899
+verified: 7c27173c
 status: current
 ---
 
