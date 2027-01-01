@@ -20,7 +20,7 @@ Branches `fix/unknown-size-value` (T1 to T3) and `perf/end-miter` (T4), worktree
 - T2 | S2 | inline | done (commit with this line)
 - T3 | S3 | inline | done (commit with this line)
 - T4 | S4 | inline, independent verifier (high risk 1) | done (commit with this line)
-- T5 | S5 | inline | pending, after T1 to T4 are in main
+- T5 | S5 | inline | version and CHANGELOG done (commit with this line); tag, release branch and GitHub release after the merge
 
 ## Log
 
