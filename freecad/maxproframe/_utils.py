@@ -202,14 +202,17 @@ def recompute_frame_objects(*, doc: "FreeCAD.Document | None" = None) -> list:
     """Recompute the profiles, trims and cutouts of ``doc`` (by default the active document), each after the frame
     objects it is made from, as Recompute MaxProFrame objects does; the rest of the document is left as it is.
 
-    Returns the objects in the order they were recomputed: a piece is recomputed, and listed, again for each piece
-    made from it. Each recompute is reported on the console. No transaction.
+    Returns the objects in the order they were recomputed, each once. Each recompute is reported on the console.
+    No transaction.
     """
     doc = doc if doc is not None else FreeCAD.ActiveDocument
-    recomputed = []
+    recomputed, seen = [], set()
 
     def recursive_recompute(objs):
         for obj in objs:
+            if obj.Name in seen:
+                continue
+            seen.add(obj.Name)
             if is_profile(obj) or is_trimmedbody(obj) or is_extrudedcutout(obj):
                 recursive_recompute(obj.OutList)
                 FreeCAD.Console.PrintMessage(f"{obj.Label} ...")
@@ -344,10 +347,13 @@ def longest_side(shape, axis):
     """
     sides = []  # [point of the line off the axis, lowest projection, highest projection]
     for edge in shape.Edges:
-        if not isinstance(edge.Curve, Part.Line) or edge.Curve.Direction.cross(axis).Length > PARALLEL_TOLERANCE:
+        curve = edge.Curve
+        if not isinstance(curve, Part.Line) or curve.Direction.cross(axis).Length > PARALLEL_TOLERANCE:
             continue
-        start, end = (vertex.Point.dot(axis) for vertex in (edge.Vertexes[0], edge.Vertexes[-1]))
-        offset = edge.Vertexes[0].Point - axis * start
+        # Not edge.Vertexes, some forty times slower: it took most of the time of a section with many edges.
+        first, last = edge.firstVertex().Point, edge.lastVertex().Point
+        start, end = first.dot(axis), last.dot(axis)
+        offset = first - axis * start
         for side in sides:
             if (side[0] - offset).Length <= COLLINEAR_TOLERANCE:
                 side[1], side[2] = min(side[1], start, end), max(side[2], start, end)

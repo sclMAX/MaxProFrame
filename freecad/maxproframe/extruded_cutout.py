@@ -263,6 +263,21 @@ def follow_face(fp):
         sketch.AttachmentSupport = [(piece, name)]
 
 
+def follow_found_face(fp):
+    """Attach the sketch of the cutout ``fp`` to the face FreeCAD found again for the cutout, when the sketch is on it:
+    1.1.4 may lose it for the sketch alone, on a piece with an End Miter that is back as it was."""
+    (piece, (name, *_)), sketch = fp.baseObject, fp.Sketch
+    # FreeCAD may not have marked the face of the sketch as lost yet.
+    if sketch is None or sketch.AttachmentSupport not in (
+        [(piece, (name,))],
+        [(piece, (MISSING_ELEMENT_PREFIX + name,))],
+    ):
+        return
+    normal = sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+    if _on_plane(piece.Shape.getElement(name), normal, sketch.Placement.Base):
+        sketch.AttachmentSupport = [(piece, name)]
+
+
 def measured_from_moved_edge(fp):
     """Whether a constraint of the sketch of the cutout ``fp`` goes by an edge of the piece that FreeCAD lost and that is no
     longer where the sketch has it: FreeCAD leaves the lost edge, and what is measured from it, where they were."""
@@ -911,6 +926,8 @@ class ExtrudedCutout:
         elif prop == "baseObject" and fp.Document.Recomputing and fp.baseObject and fp.baseObject[1]:
             if fp.baseObject[1][0].startswith(MISSING_ELEMENT_PREFIX):
                 follow_face(fp)
+            else:
+                follow_found_face(fp)
 
     def execute(self, fp):
         """Perform the cut when the object is recomputed, and warn when it cuts nothing of a straight piece."""

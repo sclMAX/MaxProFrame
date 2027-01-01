@@ -59,6 +59,8 @@ NOTCH_SECTION_TOLERANCE = 1e-6
 _TRIM_MOVES = {}
 # Prefix FreeCAD gives a linked element it cannot find any more after the linked shape changed, as Drill Hole reads it.
 MISSING_ELEMENT_PREFIX = "?"
+# Part of its volume by which a profile may differ from its end face extruded along it and still be that prism.
+PRISM_TOLERANCE = 1e-6
 # Distance (mm) and angle (radians) within which a face of a target lies on the plane of the face a trim ended on.
 FACE_TOLERANCE = 1e-3
 FACE_ANGLE_TOLERANCE = 1e-5
@@ -72,6 +74,9 @@ _TARGET_FACES = {}
 # (document name, trim name) -> whether the piece a Notch kept at its last recompute reaches the axis start, so
 # reading its end (cut angles, describe) needs no second crossing test.
 _NOTCH_KEPT_START = {}
+# (document name, trim name) -> the miter planes of the End Miter being recomputed, for the cut angles read from it at the
+# end of the recompute not to work them out again. Only during that recompute.
+_MITER_PLANES = {}
 # Hidden property of an End Miter or an Extend / Cut of a bent piece: what its last recompute worked out
 # (keep_bent_miters).
 BENT_MITERS = "BentMiters"
@@ -82,8 +87,9 @@ CUT_PATH = "CutPath"
 # lack it and leave a slot where the bevel was, until the panel changes them: a hole or a cutout made on one stands on
 # its faces and vertices, which change with the slot.
 WHOLE_ENDS = "WholeEnds"
-# Hidden property of a Notch made by one cut, faster. One saved without it is made by splitting its body, as it was: the
-# faces of its cut are told by other names, and the holes and cutouts on them could move.
+# Hidden property of a Notch made by one cut, and of an End Miter that extends its piece by making it longer, both
+# faster. One saved without it is made as it was, by splitting its body or by joining a prism to each end: its faces are
+# told by other names, and the holes and cutouts on them could move.
 ONE_CUT = "OneCut"
 # Hidden property of an End Miter that cuts one of the two corners where its piece and its partner meet: the end of the
 # path of its piece it cuts, "Start" or "End" as KeepEnd names them. Without it, every end a boundary meets.
@@ -616,7 +622,7 @@ def leave_ends_whole(fp, whole=True):
 
 
 def cut_once(fp):
-    """Make the new Notch ``fp`` by one cut (ONE_CUT)."""
+    """Make the new Notch or End Miter ``fp`` the faster way (ONE_CUT)."""
     fp.addProperty("App::PropertyBool", ONE_CUT, "TrimmedProfile", "", 0, True, True)
     setattr(fp, ONE_CUT, True)
 
@@ -861,6 +867,13 @@ class TrimmedProfile:
 
         # One method per joint type: a new joint adds a method instead of growing a chain of cases.
         joint = getattr(self, JOINTS[fp.TrimmedProfileType])
+        try:
+            self._make_straight(fp, joint)
+        finally:
+            _MITER_PLANES.pop((fp.Document.Name, fp.Name), None)
+
+    def _make_straight(self, fp, joint):
+        """Shape and data of the trim ``fp`` of a straight piece, by its ``joint`` method."""
         body_shape, cut_shapes = joint(fp, fp.TrimmedBody.Shape)
         if cut_shapes is None:
             fp.Shape = body_shape
@@ -989,15 +1002,49 @@ class TrimmedProfile:
         return grown.extrude(axis * (reach[1] - reach[0] + 2 * gap))
 
     def _end_miter(self, fp, body_shape):
-        """(body, cut shapes) of an End Miter: the body is extended up to each miter plane when asked."""
-        planes = [plane.shifted(fp.MiterGap.Value / 2.0) for plane in self.miter_planes(fp)]
+        """(body, cut shapes) of an End Miter: the body is extended up to each miter plane when asked. The cut shapes are
+        None when the body given is the piece, cut already."""
+        planes = self.miter_planes(fp)
+        _MITER_PLANES[(fp.Document.Name, fp.Name)] = planes
+        planes = [plane.shifted(fp.MiterGap.Value / 2.0) for plane in planes]
         if fp.MiterExtend:
+            longer = self._longer_body(fp, planes) if getattr(fp, ONE_CUT, False) else None
+            if longer is not None:
+                return longer.cut([plane.removal_volume(longer) for plane in planes]), None
             for plane in planes:
                 extension = plane.extension()
                 if extension is not None:
                     body_shape = self._whole_end(fp, plane, body_shape).fuse(extension)
             body_shape = _merged(body_shape)
         return body_shape, [plane.removal_volume(body_shape) for plane in planes]
+
+    @staticmethod
+    def _longer_body(fp, planes):
+        """The piece of the End Miter ``fp`` made again as long as its ``planes`` ask for, in one extrusion: what joining a
+        prism to each end gives, several times slower. None when the piece is not a whole profile cut square at both ends:
+        what a trim, a hole or a bevel did there has to stay."""
+        body = fp.TrimmedBody
+        if not is_profile(body) or any(abs(cut_slope(normal)) > 0 for normal in cut_normals(body)):
+            return None
+        extensions = [plane.extension() for plane in planes]
+        origin, axis = body.Placement.Base, body.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+
+        def reach(shape):
+            along = [(vertex.Point - origin).dot(axis) for vertex in shape.Vertexes]
+            return min(along), max(along)
+
+        low, high = reach(body.Shape)
+        section = [face for face in body.Shape.Faces if _on_plane(face, origin + axis * low, -axis)]
+        if len(section) != 1 or abs(section[0].Area * (high - low) / body.Shape.Volume - 1) > PRISM_TOLERANCE:
+            return None
+        start, end = low, high
+        for from_, to in (reach(extension) for extension in extensions if extension is not None):
+            if (
+                from_ > high + TOLERANCE or to < low - TOLERANCE
+            ):  # Apart from the piece: it would fill the space between.
+                return None
+            start, end = min(start, from_), max(end, to)
+        return _merged(section[0].translated(axis * (start - low)).extrude(axis * (end - start)))
 
     def _extend_cut(self, fp, body_shape):
         """(body, cut shapes) of an Extend Cut: the body always ends on the target plane, gap included."""
@@ -1550,6 +1597,9 @@ class TrimmedProfile:
         """One miter plane per trimming boundary, from the real profile positions; after them, those of the boundaries
         that meet the body at a second corner, when either is bent. With MITER_END, only those at that end. ``member``:
         that of the body, if known."""
+        known = _MITER_PLANES.get((fp.Document.Name, fp.Name))
+        if known is not None:
+            return known
         member = member or self._stretch_member(fp.TrimmedBody)
         only = {START: True, END: False}.get(getattr(fp, MITER_END, ""))
         planes, more = [], []
@@ -1612,6 +1662,13 @@ class TrimmedProfile:
         if not cutshape.isNull():
             fp.Shape = shape.cut(cutshape)
         else:
+            placement = shape.Placement
+            if not placement.isIdentity():
+                # Into its geometry, as a cut gives it: FreeCAD drops the placement of a shape set while recomputing, and
+                # the piece would go to the origin. Not in a compound, which gives the faces other names.
+                shape = shape.copy()
+                shape.Placement = App.Placement()
+                shape.transformShape(placement.toMatrix(), True)
             fp.Shape = shape
             App.Console.PrintWarning(
                 translate("MaxProFrame", "{}: no trimming face cuts the profile, it is left uncut.\n").format(fp.Label)
