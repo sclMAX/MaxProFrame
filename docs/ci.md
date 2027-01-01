@@ -243,11 +243,11 @@ To bump the weekly pin by hand, edit **only** `ci/targets.json` (the `weekly` en
 
 ## Parallel shards
 
-The native suite of each target is split into `shards` parallel jobs (`ci/targets.json`: stable 6, 26.3 5, weekly 6, windows 5; stable and weekly had 2 until the folded-bar-tools tests outgrew them, issue #148, stable had 4 until PR #229, and weekly had 5 until a shard was cut at 720 s in PR #326), each with its own `timeout` (stable 840 s, the most the nightly job has room for; 26.3, weekly and windows 900 s; stable and weekly had 720 s until slow runners cut shards that take some 500 s, in PRs #325, #327 and #331; stable had 480 s and weekly 540 s until a weekly shard took 513 s, on `main` after PR #254). Each job sets up its own runtime (apt packages, cached AppImage, extraction) and runs one shard, so wall time drops while the total of minutes grows slightly. Measured before sharding, the whole stable job took 3m34s and weekly 4m31s. The suite then grew past what two shards run within their timeout (issue #148): with four shards each job runs about a quarter of the tests after the same setup (stable shards 4m12s to 5m27s, weekly 4m45s to 5m24s, setup included, in PR #150). The stable suite kept growing: its four shard jobs took 5m23s to 6m49s in PR #219 and 7m33s to 8m16s in PR #228, setup included, and in PR #229 stable shard 1/4 hit the 480 s timeout with no failing test, so stable went to five shards. In PR #241 the tests of bent pieces took stable shard 3/5 and weekly shard 1/4 past their timeouts, again with no failing test, so stable went to six shards and weekly to five. Windows was already at 570 s of its 600 s with three shards, and all three timed out on `main` after that merge: it went to five. Its slowest shard still took 577 s and 591 s in two runs of the same tests, and the same shard 351 s and 577 s, so its timeout went from 600 s to 900 s: with about one minute of setup, a shard that times out still ends well within the 30 minutes of the job. 26.3 started with four shards; the slowest took 651 s of its 720 s in PR #261, so it got a fifth one before it became blocking. With five, one took 615 s and another 611 s on `main` while the same ones took 497 s and 409 s in other runs, so its timeout went to 900 s: with setup and the gdb rerun of a crash, it still fits the 20 minutes of the job.
+The native suite of each target is split into `shards` parallel jobs (`ci/targets.json`: 6 each; stable and weekly had 2 until the folded-bar-tools tests outgrew them, issue #148, stable had 4 until PR #229, and weekly had 5 until a shard was cut at 720 s in PR #326), each with its own `timeout` (stable 840 s, the most the nightly job has room for; 26.3, weekly and windows 900 s; stable and weekly had 720 s until slow runners cut shards that take some 500 s, in PRs #325, #327 and #331; stable had 480 s and weekly 540 s until a weekly shard took 513 s, on `main` after PR #254). Each job sets up its own runtime (apt packages, cached AppImage, extraction) and runs one shard, so wall time drops while the total of minutes grows slightly. Measured before sharding, the whole stable job took 3m34s and weekly 4m31s. The suite then grew past what two shards run within their timeout (issue #148): with four shards each job runs about a quarter of the tests after the same setup (stable shards 4m12s to 5m27s, weekly 4m45s to 5m24s, setup included, in PR #150). The stable suite kept growing: its four shard jobs took 5m23s to 6m49s in PR #219 and 7m33s to 8m16s in PR #228, setup included, and in PR #229 stable shard 1/4 hit the 480 s timeout with no failing test, so stable went to five shards. In PR #241 the tests of bent pieces took stable shard 3/5 and weekly shard 1/4 past their timeouts, again with no failing test, so stable went to six shards and weekly to five. Windows was already at 570 s of its 600 s with three shards, and all three timed out on `main` after that merge: it went to five. Its slowest shard still took 577 s and 591 s in two runs of the same tests, and the same shard 351 s and 577 s, so its timeout went from 600 s to 900 s: with about one minute of setup, a shard that times out still ends well within the 30 minutes of the job. 26.3 started with four shards; the slowest took 651 s of its 720 s in PR #261, so it got a fifth one before it became blocking. With five, one took 615 s and another 611 s on `main` while the same ones took 497 s and 409 s in other runs, so its timeout went to 900 s: with setup and the gdb rerun of a crash, it still fits the 20 minutes of the job. The suite kept growing: in PR #342 a 26.3 shard took 891 s of its 900 s, and on `main` after PR #340 a windows shard was cut at 900 s with no failing test, so both went to six shards, and `ci/slow_tests.json` was measured again.
 
 `python3 ci/run_tests.py --shard INDEX/COUNT` runs shard INDEX (1-based) of COUNT. The tests are dealt by their measured seconds, heaviest first, each to the shard with the least time so far (ties: discovery order, lowest shard), and run in discovery order inside the shard. Each discovered test runs in exactly one shard, and the COUNT shards together run the whole suite (or the `--test` selection). The partition does not depend on the machine or on `--shuffle-seed`, which only reorders the tests inside the shard. `--shard 1/1` is the unsharded run. Values other than `INDEX/COUNT` with `1 <= INDEX <= COUNT` (for example `0/2`, `3/2`, `a/b`, `1/0`) are rejected before launching FreeCAD, with exit 2. A shard with no tests fails like any run that executes zero tests.
 
-`ci/slow_tests.json` holds those seconds: `tests` lists only the tests of 4 s or more (the slower of stable and weekly), `other_tests_seconds` is the mean of the rest and counts for every test not listed, new ones included, and `run` is the GitHub run they come from. The file only balances the shards: a name that no longer exists is ignored, and without a usable file every test counts the same (a line in stderr says so). The tests of a class can go to different shards, each of which then runs its `setUpClass`.
+`ci/slow_tests.json` holds those seconds: `tests` lists only the tests of 6 s or more (the slower of stable and weekly), `other_tests_seconds` is the mean of the rest and counts for every test not listed, new ones included, and `run` is the GitHub run they come from. The file only balances the shards: a name that no longer exists is ignored, and without a usable file every test counts the same (a line in stderr says so). The tests of a class can go to different shards, each of which then runs its `setUpClass`.
 
 Refresh the file when the shard times drift apart or a new test takes many seconds. Take a run whose stable and weekly shards all finished, download its durations into a new directory and rebuild the file with `jq`:
 
@@ -256,8 +256,8 @@ run=52231070972 dir=$(mktemp -d)
 gh run download "$run" -p 'test-durations-stable-*' -p 'test-durations-weekly-*' -D "$dir"
 jq -s --arg run "$run" '[.[].tests[]] | group_by(.id) | map({key: .[0].id, value: (map(.seconds) | max)}) | {
   run: $run,
-  other_tests_seconds: (map(.value | select(. < 4)) | add / length * 100 | round / 100),
-  tests: (map(select(.value >= 4) | .value |= (. * 10 | round / 10)) | sort_by(-.value) | from_entries)
+  other_tests_seconds: (map(.value | select(. < 6)) | add / length * 100 | round / 100),
+  tests: (map(select(.value >= 6) | .value |= (. * 10 | round / 10)) | sort_by(-.value) | from_entries)
 }' "$dir"/*/durations.json > ci/slow_tests.json
 ```
 
@@ -283,7 +283,7 @@ When a shard crashes, the gdb rerun of the single crashing test runs that test a
 | Ready pull request (opened, reopened or a push to it) | stable, 26.3 and weekly |
 | Push to `main`, `workflow_dispatch` | all: stable, 26.3, weekly and windows |
 
-GitHub runs at most 20 jobs at once for this account. A ready pull request has 23 jobs: 17 shards, `targets`, `format`, `policy` and three gates. At most 19 of them run at the same time, because the shards wait for `targets` and the gates for the shards. A push to `main` and a manual dispatch ask for 24 at the same time (22 shards, `format` and `policy`), so a few wait for a free runner.
+GitHub runs at most 20 jobs at once for this account. A ready pull request has 24 jobs: 18 shards, `targets`, `format`, `policy` and three gates. At most 20 of them run at the same time, because the shards wait for `targets` and the gates for the shards. A push to `main` and a manual dispatch ask for 26 at the same time (24 shards, `format` and `policy`), so a few wait for a free runner.
 
 Marking a draft as ready starts a new run, which repeats stable and cancels the draft's run if it is still going. Re-running a draft's old run keeps its draft state, so it does not add the other targets. To run every target on a draft's branch, dispatch the workflow on that branch.
 
@@ -298,7 +298,7 @@ Each shard uploads its own reports on failure as `test-failure-reports-<target>-
 
 ## Windows target
 
-`windows` in `ci/targets.json` runs the native suite inside the official portable FreeCAD 1.1.4 for Windows, `FreeCAD_1.1.4-Windows-x86_64-py311.7z` (SHA-256 `4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d`), on `windows-latest`, in 5 shards with a 900 s timeout each. It validates the same runtime as stable: FreeCAD 1.1.4 and Python 3.11.
+`windows` in `ci/targets.json` runs the native suite inside the official portable FreeCAD 1.1.4 for Windows, `FreeCAD_1.1.4-Windows-x86_64-py311.7z` (SHA-256 `4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d`), on `windows-latest`, in 6 shards with a 900 s timeout each. It validates the same runtime as stable: FreeCAD 1.1.4 and Python 3.11.
 
 - **Informative:** `blocking: false`, so its shards run with `continue-on-error` and its gate `Native FreeCAD (windows)` never fails the workflow.
 - **Triggers:** push to `main` and `workflow_dispatch`, never on pull requests. Its `"pull_request": false` makes the `targets` job leave it out of both matrices (shards and gate) on `pull_request` events.
@@ -314,7 +314,7 @@ python ci\run_tests.py `
   --reports C:\path\to\reports `
   --timeout 900 `
   --target windows `
-  --shard 1/5
+  --shard 1/6
 ```
 
 ## Automatic weekly bump
