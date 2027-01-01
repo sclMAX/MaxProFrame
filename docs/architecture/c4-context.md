@@ -27,7 +27,7 @@ sources:
   - freecad/maxproframe/section_asset_guard.py
   - freecad/maxproframe/file_limits.py
   - freecad/maxproframe/resources/**
-verified: a65d5221
+verified: 7c27173c
 status: current
 ---
 

@@ -13,7 +13,7 @@ sources:
   - ci/targets.json
   - freecad/maxproframe/view_restore.py
   - freecad/maxproframe/proxy_restore.py
-verified: a65d5221
+verified: 7c27173c
 status: current
 ---
 
@@ -26,10 +26,11 @@ is in [deployment](../architecture/deployment.md); the exact commands of the rel
 
 ## Deploy
 
-The steps below are the ones the last releases followed: PR #335, the 1.22.0 release (commit `6cc0bb8e`), changed
-`CHANGELOG.md`, `freecad/maxproframe/version.py`, `package.xml`, `pyproject.toml` and `tests/test_version_property.py`,
-and one text for the user (`README.md`). `origin/release` holds `7887addb release: MaxProFrame 1.22.0 from 5027b89`;
-the tag `v1.22.0` is on that source commit, the merge `5027b899`.
+The steps below are the ones the last releases followed: PR #340, the 1.23.0 release (commit `ddce719d`), changed
+`CHANGELOG.md`, `freecad/maxproframe/version.py`, `package.xml`, `pyproject.toml` and `tests/test_version_property.py`
+(the 1.22.0 one, `6cc0bb8e`, also brought `README.md` up to date).
+`origin/release` holds `c228879f release: MaxProFrame 1.23.0 from 9e34378`; the tag `v1.23.0` is on that source commit,
+the merge `9e343783`.
 1.17.5 took another path: see [Hotfix](#hotfix).
 
 1. **Bump the version** in one PR to `main`, all to the same value:
@@ -64,6 +65,10 @@ the tag `v1.22.0` is on that source commit, the merge `5027b899`.
    git tag v<version> <source commit> && git push origin v<version>
    ```
 
+5. **Create the GitHub Release** of the tag, with the notes of the version: [installation](../installation.md#update)
+   sends users there before they update. No workflow or tool creates it; every tag from `v1.0.0` to `v1.23.0` has one,
+   published by `sclMAX`.
+
 ### Hotfix
 
 A fix that cannot wait for what is already on `main` can be released from a branch made at the last release tag, as
@@ -75,7 +80,7 @@ tags that tip. The branch was never merged: the fix and the changelog entry went
 1. Branch from the last tag, commit the fix and the bump of step 1 above.
 2. Run the CI on the branch by hand (`workflow_dispatch`): `ci.yml` starts by itself only for pull requests to `main`
    and pushes to `main`.
-3. Build and publish as in steps 3 and 4, with `--source <hotfix branch>`.
+3. Build and publish as in steps 3 to 5, with `--source <hotfix branch>`.
 4. Bring the fix and the changelog entry to `main`.
 
 > Inferred: step 2 is what the triggers of `ci.yml` require; the repository does not show whether it was done for
@@ -136,7 +141,6 @@ tool never pushes; the documented publish command is a plain `git push origin re
 
 - Does the Addon Manager offer a release whose `<version>` is lower than the installed one? This decides whether
   "rebuild an old tag" is a usable rollback. (owner: sclMAX)
-- Is a GitHub Release (with notes) created for every tag, and by whom? (owner: sclMAX)
 - What is the smoke test after a release, and on which FreeCAD versions? (owner: sclMAX)
 - Which checks must a hotfix branch pass before it is released, given that CI does not start on it by itself?
   (owner: sclMAX)
