@@ -3,6 +3,7 @@
 * Unreleased
 
   - **FreeCAD 1.1.4 is safer when something else closes a MaxProFrame panel.** Extend / Cut, Notch, Interlock, Folded Bar, Profile Pattern and Drill Hole recomputed the project while FreeCAD was deleting their panel, the cause of the crash that 1.23.1 fixed in End Miter. They now wait until the panel is gone.
+  - **Manage Profile Libraries opens at once.** The window waited for every library to be read and every custom profile to be drawn, a second or more with a library in a cloud or network folder. Now it shows first and then reads them; each custom profile has a gray block until its section is drawn. Opening it again draws only the sections that changed.
 
 * v1.23.1 (2027-01-01)
 

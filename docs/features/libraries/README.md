@@ -114,7 +114,7 @@ flowchart TB
 | ProfileLibraryManagerDialog | The manager window: library list, families, sizes table/cards, edit buffer and dirty flag, staged section assets, Save. Shows and takes sizes and weights in the units of the user; the table items and the files keep mm and kg/m | `library_manager_dialog.py:ProfileLibraryManagerDialog`, `_UnitDelegate`, `_in_user_unit`; `user_units.py:shown_number`, `stored_number` |
 | NewLibraryDialog | Name, material/density, destination folder (default `<user_dir>/<slug>`), "recalculate weights" for duplicates | `library_manager_dialog.py:NewLibraryDialog` |
 | AddFamilyDialog | Pick a canonical family and fillet variant | `library_manager_dialog.py:AddFamilyDialog`, `_on_add_family` |
-| CustomProfileCardsView / CustomProfileCard | Card view of Custom Profile sizes, kept in sync with the sizes table; thumbnails | `custom_profile_cards.py` |
+| CustomProfileCardsView / CustomProfileCard | Card view of Custom Profile sizes, kept in sync with the sizes table; thumbnails, drawn one per turn of the event loop while the cards show, and kept for the session | `custom_profile_cards.py` |
 | CustomProfileEditor | Edit code, description, weight of one custom size; optionally its section in Sketcher | `custom_profile_editor.py:CustomProfileEditor` |
 | SketchSectionReview | Modeless picker of a user-owned sketch to add as a Custom Profile size | `sketch_section_dialog.py:SketchSectionReview` |
 | DXFUnitsDialog, DXFSectionReview | Mandatory unit confirmation; modeless review of the imported fixed sketch | `dxf_section_dialog.py` |

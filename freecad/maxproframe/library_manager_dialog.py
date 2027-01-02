@@ -464,7 +464,8 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
             metadata = self.current_lib_meta or {}
             button.setEnabled(self._is_dirty and bool(metadata.get("is_user")))
 
-    def __init__(self, parent=None, library_manager=None):
+    def __init__(self, parent=None, library_manager=None, load_when_shown=False):
+        """``load_when_shown`` reads the libraries once the window is drawn: a folder on a network may take seconds."""
         super().__init__(parent)
         keep_alive_until_destroyed(self)
         self.ensure_translations_loaded()
@@ -498,7 +499,26 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
 
         self._build_ui()
         self._restore_window_geometry()
-        self.refresh_libraries()
+        self._load_when_shown = load_when_shown
+        if not load_when_shown:
+            self.refresh_libraries()
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self._load_when_shown:
+            self._load_when_shown = False
+            # After this paint reaches the screen.
+            QtCore.QTimer.singleShot(0, self._load_shown)
+
+    def _load_shown(self):
+        # A script may have loaded them already, and edited one.
+        if self._is_closed or self.current_lib_meta is not None:
+            return
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        try:
+            self.refresh_libraries()
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
 
     def _build_ui(self):
         main_layout = QtWidgets.QVBoxLayout(self)
@@ -2764,6 +2784,7 @@ class ProfileLibraryManagerDialog(QtWidgets.QDialog):
         if hasattr(self, "cards_view") and self.cards_view is not None:
             if hasattr(self.cards_view, "_thumbnail_cache"):
                 self.cards_view._thumbnail_cache.clear()
+            self.cards_view._pending = []
         self._cleanup_uncommitted_staged_new_assets()
 
     def _restore_window_geometry(self):
@@ -2917,7 +2938,7 @@ class ManageProfileLibrariesCommand:
         if mw is not None:
             mw._frameforge_library_manager = None
 
-        dialog = ProfileLibraryManagerDialog(parent=mw)
+        dialog = ProfileLibraryManagerDialog(parent=mw, load_when_shown=True)
         dialog.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
 
         def _retire(*_):

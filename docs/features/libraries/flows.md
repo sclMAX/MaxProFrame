@@ -45,7 +45,8 @@ sequenceDiagram
     alt a live manager exists on the main window
         C->>D: show and raise existing window
     else
-        C->>D: new dialog, restore geometry preferences
+        C->>D: new dialog, restore geometry preferences, show
+        Note over D: reads the libraries after its first paint (load_when_shown)
         D->>M: list_libraries()
         M->>FS: read user dir, stock dir, registry, registered folders
         M-->>D: libraries, a taken name qualified as name (folder)
