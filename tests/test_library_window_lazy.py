@@ -59,13 +59,14 @@ class TestLibraryWindowLazy(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def write_section(self, n, side):
+    def write_section(self, n, side, comment=""):
         active = App.ActiveDocument.Name if App.ActiveDocument else None
         doc = App.newDocument("LazySection", hidden=True)
         sketch = doc.addObject("Sketcher::SketchObject", "Section")
         corners = [App.Vector(*p, 0) for p in ((0, 0), (side, 0), (side, 20), (0, 20), (0, 0))]
         for a, b in zip(corners, corners[1:]):
             sketch.addGeometry(Part.LineSegment(a, b))
+        doc.Comment = comment
         doc.recompute()
         doc.saveAs(os.path.join(self.root, "sections", "p%d.FCStd" % n))
         App.closeDocument(doc.Name)
@@ -217,7 +218,8 @@ class TestLibraryWindowLazy(unittest.TestCase):
         path = os.path.join(self.root, "sections", "p1.FCStd")
         stat = os.stat(path)
         self.drawn.clear()
-        self.write_section(1, 50)
+        # Another size for sure: Windows may keep the creation time too.
+        self.write_section(1, 50, comment=os.urandom(200).hex())
         os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
         self.open()
         self.assertEqual(self.drawn, [50])
