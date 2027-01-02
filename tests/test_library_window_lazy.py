@@ -211,3 +211,31 @@ class TestLibraryWindowLazy(unittest.TestCase):
             read.reset_mock()
             self.open()
             self.assertEqual(read.call_count, 1)
+
+    def test_a_replaced_section_with_the_same_time_is_drawn_by_the_next_window(self):
+        self.close(self.open())
+        path = os.path.join(self.root, "sections", "p1.FCStd")
+        stat = os.stat(path)
+        self.drawn.clear()
+        self.write_section(1, 50)
+        os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        self.open()
+        self.assertEqual(self.drawn, [50])
+
+    def test_a_section_freecad_had_to_open_is_kept_too(self):
+        with patch.object(cards, "_section_face_from_checked_asset", return_value=None):
+            self.close(self.open())
+            self.assertEqual(self.drawn, [10, 11, 12])
+            self.drawn.clear()
+            self.assertTrue(self.drawn_all(self.open()))
+        self.assertEqual(self.drawn, [])
+
+    def test_a_thumbnail_that_fails_does_not_stop_the_others(self):
+        dialog = self.shown_with_cards_pending()
+        view = dialog.cards_view
+        real = view._thumbnail
+        view._thumbnail = lambda row: real(row) if row else 1 / 0
+        with self.assertRaises(ZeroDivisionError):
+            view._draw_next()
+        self.wait(lambda: None not in self.images(dialog)[1:])
+        self.assertEqual(self.drawn, [11, 12])

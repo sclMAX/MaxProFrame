@@ -204,10 +204,12 @@ def custom_section_cache_key(folder_path, asset_path, object_name):
     """Keep thumbnail and detached face caches on the same validated identity."""
     full_path = resolve_and_validate_asset_path(folder_path, asset_path)
     try:
-        mtime = os.path.getmtime(full_path)
+        stat = os.stat(full_path)
+        # A copy may keep the time of its original: the size and the change time tell it apart.
+        version = (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
     except OSError:
-        mtime = 0
-    return (os.path.realpath(folder_path), asset_path, object_name or "Section", mtime)
+        version = None
+    return (os.path.realpath(folder_path), asset_path, object_name or "Section", version)
 
 
 def _extract_custom_section_face_from_fcstd(fcstd_path, object_name=None):
@@ -414,6 +416,8 @@ def render_custom_section_thumbnail(
 
     if cache is not None:
         cache[cache_key] = pixmap
+        if section is not None:
+            _session_thumbnails[session_key] = pixmap.toImage()
     if section_cache is not None:
         section_cache[cache_key] = section
 
@@ -884,14 +888,16 @@ class CustomProfileCardsView(QtWidgets.QWidget):
     def _draw_next(self):
         if not self._pending or not self.isVisible():
             return
-        card = self._pending[0]
-        pixmap = self._thumbnail(card.row)
-        # Opening a section may run events: the cards may be others by now, or the window closed.
-        if self._pending and self._pending[0] is card:
-            self._pending.pop(0)
-            card.update_thumbnail(pixmap)
+        pending = self._pending
+        card = pending.pop(0)
+        try:
+            pixmap = self._thumbnail(card.row)
+        finally:
             if self._pending:
                 self._pending_timer.start(0)
+        # Opening a section may run events: the cards may be others by now, or the window closed.
+        if pending is self._pending:
+            card.update_thumbnail(pixmap)
 
     def _thumbnail(self, row):
         item = self.dialog.table_sizes.item(row, 0)
