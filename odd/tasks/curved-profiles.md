@@ -69,10 +69,10 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
 - T6a [S8, S4] Extend / Cut with a bent piece as the body, at its straight ends: the plane is one more cut of the end bar (as
   the miters of T5b); its Length, angles, Ends mark, IDs and describe. route=worker; PR #249 (639fab8) [x]; the end a trim
   cuts is held since PR #264 (43a717a) [x]
-- T6b [S8] a bent piece as the target of Extend / Cut (by a flat face) and of Notch. route=worker; PR #259, DRAFT at 667909a:
-  waits for the user (L70) [ ]
-- T6c [S8, S4] a bent piece as the body of Notch, at its straight ends. route=worker; PR #275, DRAFT at 5ca2cd5, on top of
-  #259 [ ]
+- T6b [S8] a bent piece as the target of Extend / Cut (by a flat face) and of Notch. route=worker; PR #259 closed, replaced by
+  the smaller PR #308 (1678229, in 1.19.0): Extend / Cut up to a picked flat face of a straight run [x]
+- T6c [S8, S4] a bent piece as the body of Notch, at its straight ends. route=worker; PR #275 (5ca2cd5) closed
+  without merging (L83)
 - T7 [S9] (own PR) Drill Hole and Cutout on the flat faces of straight runs and of the sides of a bend, measured along the
   neutral axis; the curved inner and outer faces later. PR #246 (288ed39) and #253 (bfd5dbd) [x]
   T7 is done by its own session, for the Orquestador, on branch feat/bent-holes (worktree ../MaxProFrame-holes), in this order:
@@ -84,9 +84,8 @@ their cut list data. Branch feat/curved-profiles. Delivery: ask-on-risk; push, P
   - T7e describe, docs and translations after T6. commit=
     - Populate IDs time (L45), by the CI session on branch perf/populate-ids-bent: only step A of L-T7e.1. commit=c00d35a [x]
 - T8 [S1-S9] docs, CHANGELOG and translations went in with each PR, the tutorial with #254; the full suite runs on main for
-  1.1.4, 26.3, weekly and Windows. Left: those of T6b and T6c, if the user goes on with them, and a last general check [ ]
-  Extend / Cut and cutouts (T6, T7) are in the tutorial and the README by docs/bent-pieces-tools; bent targets and notches
-  (T6b, T6c) are left until they are in main.
+  1.1.4, 26.3, weekly and Windows. Left: a last general check [ ]
+  Extend / Cut and cutouts (T6, T7) are in the tutorial and the README by docs/bent-pieces-tools.
 
 Forecast: well above 400 authored lines; slice boundaries are recorded here as tasks land.
 
@@ -546,6 +545,21 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   12 without a shape), which stopped the numbering with "float division by zero"; it is one more piece that cannot be
   measured now. 1500 random lists right on 26.3 and 1.1.4. Left: for such holes OCC can also give an absurd solid (50014 mm3
   for a hole of 1 mm), as before.
+- L61 (T6c, gentle-ai-worker): a Notch of a bent body cuts its end run as a straight bar; the solid it takes off is kept in
+  the hidden property BentNotches, beside BentMiters, in the frame of its end, and later trims, the lists and copies read
+  it. The end whose straight run the target crosses is notched; KeepEnd chooses when both are crossed. A notch that leaves
+  only flat cuts is the same piece as those cuts; what notches take off is compared within 0.5 % of volume (the same
+  notch of a pipe differed by 0.14 % when turned). 22 new tests, RED on the code before; GREEN on stable and weekly, with
+  918 tests of its neighbours. Left: a hole on a notched pipe is still compared within 0.1 %; still refused: an arc alone,
+  a loop into itself, a closed path, an end in a bend, a Link.
+- L62 (T6c, second verifier on 5302be9): two faults fixed. A notch into a bent target whose next leg goes on over the piece
+  failed with a Python error, a name the merge with T6b had left behind. An extension over a notch on a beveled end filled
+  the notch where the bevel had been: the notch now keeps what the target takes there too. Stacks that differed from the
+  straight piece were worked out: the bent one is right (444 mm2 x 230 mm = 102120 mm3 for an extended beveled end; the
+  straight piece keeps part of the bevel and gives 100337.7, as in the release) or in error where the straight piece comes
+  apart in two solids. Left: IDs of notches that differ by less than 0.5 % in volume; a target that also crosses the bend
+  beside the notch (documented); a second Notch by script on Auto repeats the same end; after undo of KeepEnd describe
+  names the end of the last recompute until the next one.
 - L63 (2026-12-27, PR #264, merged as 43a717a): an Extend / Cut of a bent piece moved to its other leg, Valid, when it was
   edited to another beam or its target was turned; found by the second verifier of T6b, confirmed in main (#249) by the
   session of E2. A first fix that took the other end by itself when its own could not reach was refused by a verifier with
@@ -557,6 +571,24 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   leg too, Valid (1714.2 mm for 1664.2). F2: the lower trim cuts B and the upper one, on Auto, cuts A; the target of the
   upper one goes out of reach (error), the gap of the lower one changes, saved and opened; with a target back in front of B
   it cuts B, Valid, and A loses its cut. Way out of both: delete the upper trim and make it again.
+- L67 (T6c, joined with L65 and L66): a Notch of a bent body holds the end it cut (KeepEnd), as Extend / Cut does since #264:
+  its target gone to the other leg was a Valid piece notched there. By script a second one into the same target takes the
+  other leg. Found on the way, in main since #264: a trimmed bent piece left with one straight edge that runs the other way
+  kept a stub (30 mm for 170), Valid: once it is straight the trim chooses its end again.
+- L68 (T6b, fourth and last gentle-ai-verify, on c8f2ef4): the family is back, so #259 stays a DRAFT for the user, with T6c
+  behind it (rule of the Orquestador). Right: whole bent targets refused in 13 ways of asking; 21 changes of the target with
+  undo, redo, copy, saved and opened; rungs, gaps, holes, cutouts and 4-decimal paths as the welded pieces; 820 records of
+  straight pieces identical. Wrong and Valid:
+  B1, Notch: a bar notched into the far leg (90 to 300) and then the near leg brought across it (y = 150): it keeps 90 to
+  130, cut by the other leg. TargetPlace keeps the end cut, not the leg that cut it.
+  B2, Extend / Cut: the line of a straight bar deleted and drawn again from its other end: the trim goes from 90..300 to
+  300..400. KeepEnd is the start or the end of the path, and nothing tells that the path turned round.
+  Only by hand or narrow: F1, the edges of the target put in Target in reverse; F2, a target that is a Drill Hole at the
+  corner of an end, whose section changes. False errors: F3, a drilled target with a new size; F4, the end face of a target
+  once that end gets a bevel. Already in main: F5, a bent piece in a Part taken by a path from a script.
+  How it could be closed: the end held told by the vertex of the path it is at, not by its direction (B2, and the same for a
+  bent body in main); TargetPlace of a Notch with the runs that cut it (B1); face_told with the side, not the direction (F1)
+  and the normal of the face too (F2).
 - L69 (in main since #264, found with T6c; PR #276, DRAFT): a trimmed bent piece left with one straight edge that runs the
   other way keeps a stub, Valid (30 mm for 170). Letting the trim choose its end again then was refused by gentle-ai-verify:
   bent again, a side chosen with Flip side, one of two trims and the hook of L63 go to the other leg, all right in main
@@ -709,3 +741,7 @@ Forecast: well above 400 authored lines; slice boundaries are recorded here as t
   fixed). Opening or copying a trim that asks no longer changes its KeepEnd: it could be left with 30 of 170, in main too. A straight
   piece once bent in a development version does not ask. The panel shows the piece also with Update automatically off, and OK on the
   upper of two trims does not answer while the lower one asks.
+- L83 (2027-01-02, Max): the Notch of a bent piece (T6c) is closed for good: much code for a case nobody has asked for, and its
+  branch is 346 commits behind main. L61, L62, L67 and L68 are brought here from it. The branches feat/bent-notches,
+  feat/bent-targets and wip/259-notch-record are deleted; the code stays in refs/pull/275/head (5ca2cd5) and refs/pull/259/head
+  (9bf333c, with L78 to L82 and the 28 faults as tests). To take it up again, start from main, not from them.
