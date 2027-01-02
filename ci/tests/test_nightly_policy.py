@@ -206,7 +206,7 @@ class TestNightlyWorkflowPolicy(unittest.TestCase):
         self.assertNotIn("push:", self.content)
         dispatch = self.content.split("workflow_dispatch:", 1)[1].split("\npermissions:", 1)[0]
         self.assertIn("repetitions:", dispatch)
-        self.assertIn("default: '3'", dispatch)
+        self.assertIn("default: '2'", dispatch)
         self.assertIn("seed:", dispatch)
 
     def test_permissions_are_read_only(self):
@@ -275,7 +275,7 @@ class TestNightlyWorkflowPolicy(unittest.TestCase):
     def test_runs_normal_repetitions_plus_one_shuffled_run(self):
         self.assertIn("--shuffle-seed", self.content)
         self.assertEqual(self.content.count("--shuffle-seed"), 1, "exactly one shuffled invocation")
-        self.assertRegex(self.content, r"inputs\.repetitions \|\| '3'")
+        self.assertRegex(self.content, r"inputs\.repetitions \|\| '2'")
         self.assertRegex(self.content, r"inputs\.seed \|\| github\.run_id")
         self.assertIn("seq 1", self.content)
 
@@ -367,7 +367,7 @@ class TestNightlyDocs(unittest.TestCase):
     def test_docs_state_the_repetitions_the_workflow_accepts(self):
         limit = int(re.search(r"REPETITIONS > (\d+) \)\)", NIGHTLY_PATH.read_text(encoding="utf-8")).group(1))
         text = (test_policy.REPO_ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
-        self.assertIn(f"`repetitions` (1-{limit}, default 3)", text)
+        self.assertIn(f"`repetitions` (1-{limit}, default 2)", text)
         examples = [int(value) for value in re.findall(r"-f repetitions=(\d+)", text)]
         self.assertTrue(examples)
         for value in examples:

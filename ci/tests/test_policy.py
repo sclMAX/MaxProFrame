@@ -1095,7 +1095,7 @@ class TestTargetsFilePolicy(unittest.TestCase):
             "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Linux-x86_64-py311.AppImage",
         )
         self.assertEqual(stable["sha256"], "f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434")
-        self.assertEqual((stable["timeout"], stable["blocking"], stable["shards"]), (840, True, 6))
+        self.assertEqual((stable["timeout"], stable["blocking"], stable["shards"]), (840, True, 7))
         self.assertEqual((stable["expected_freecad"], stable["expected_python"]), (["1", "1", "4"], [3, 11]))
         self.assertEqual((stable["platform"], stable["pull_request"]), ("linux", True))
 
@@ -1324,7 +1324,7 @@ class TestWorkflowStaticPolicy(unittest.TestCase):
         shards, gates = len(ready["matrix"]), len(ready["gates"])
         # `targets`, `format` and `policy` are the other three; `targets` ends before the shards start.
         self.assertIn(f"A ready pull request has {shards + 3 + gates} jobs: {shards} shards", docs)
-        self.assertIn(f"At most {shards + 2} of them run at the same time", docs)
+        self.assertIn(f"Up to {shards + 2} of them ask to run at the same time", docs)
         pushed = len(self._targets_outputs(event="push")["matrix"])
         self.assertIn(f"ask for {pushed + 2} at the same time ({pushed} shards", docs)
 
