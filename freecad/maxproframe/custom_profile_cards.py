@@ -37,6 +37,10 @@ from freecad.maxproframe.user_units import shown_number, stored_number
 # Asset paths whose "cannot be read" the Report view already showed: thumbnails retry on every render.
 _reported_unreadable = set()
 
+# Drawn thumbnails as (key, width, height) -> QImage, kept until FreeCAD closes; a QPixmap must not outlive the
+# application. Only real sections go in: what had no preview is tried again by the next window.
+_session_thumbnails = {}
+
 
 def discretize_wire(wire):
     """Safely discretizes a FreeCAD Part.Wire into a list of App.Vector points.
@@ -295,6 +299,10 @@ def render_custom_section_thumbnail(
         return create_placeholder_pixmap(width, height)
     if cache is not None and cache_key in cache and (section_cache is None or cache_key in section_cache):
         return cache[cache_key]
+    session_key = (cache_key, width, height)
+    if cache is not None and section_cache is None and session_key in _session_thumbnails:
+        cache[cache_key] = QtGui.QPixmap.fromImage(_session_thumbnails[session_key])
+        return cache[cache_key]
 
     asset_name = os.path.basename(portable_asset_path(asset_path))
     try:
@@ -322,6 +330,7 @@ def render_custom_section_thumbnail(
         section = direct_face.copy()
         if cache is not None:
             cache[cache_key] = pixmap
+            _session_thumbnails[session_key] = pixmap.toImage()
         if section_cache is not None:
             section_cache[cache_key] = section
         return pixmap
@@ -510,7 +519,20 @@ class _PreviewLabel(QtWidgets.QLabel):
         # QLabel paints its own effective QSS surface. Only geometry is custom.
         super().paintEvent(event)
         pixmap = self.pixmap()
-        if pixmap is None or pixmap.isNull():
+        if pixmap is None:
+            # Not drawn yet: a faint block where the section goes.
+            painter = QtGui.QPainter(self)
+            painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+            color = self.palette().color(self.foregroundRole())
+            color.setAlpha(30)
+            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(color)
+            block = QtCore.QRect(0, 0, 96, 48)
+            block.moveCenter(self.contentsRect().center())
+            painter.drawRoundedRect(block, 6, 6)
+            painter.end()
+            return
+        if pixmap.isNull():
             return
         painter = QtGui.QPainter(self)
         colored = _tinted_geometry(pixmap, self.palette().color(self.foregroundRole()))
@@ -821,6 +843,11 @@ class CustomProfileCardsView(QtWidgets.QWidget):
         self.cards = []
         self._selected_index = -1
         self._thumbnail_cache = {}
+        # Cards whose thumbnail is not drawn yet; one is drawn per turn of the event loop, while the cards show.
+        self._pending = []
+        self._pending_timer = QtCore.QTimer(self)
+        self._pending_timer.setSingleShot(True)
+        self._pending_timer.timeout.connect(self._draw_next)
 
         main_layout = QtWidgets.QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
@@ -844,6 +871,42 @@ class CustomProfileCardsView(QtWidgets.QWidget):
             for card in self.cards:
                 card._update_style()
         super().changeEvent(event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._pending:
+            self._pending_timer.start(0)
+
+    def hideEvent(self, event):
+        self._pending_timer.stop()
+        super().hideEvent(event)
+
+    def _draw_next(self):
+        if not self._pending or not self.isVisible():
+            return
+        card = self._pending[0]
+        pixmap = self._thumbnail(card.row)
+        # Opening a section may run events: the cards may be others by now, or the window closed.
+        if self._pending and self._pending[0] is card:
+            self._pending.pop(0)
+            card.update_thumbnail(pixmap)
+            if self._pending:
+                self._pending_timer.start(0)
+
+    def _thumbnail(self, row):
+        item = self.dialog.table_sizes.item(row, 0)
+        props = item.data(QtCore.Qt.UserRole) if item else {}
+        if not isinstance(props, dict):
+            props = {}
+        meta = self.dialog.current_lib_meta
+        return render_custom_section_thumbnail(
+            folder_path=meta.get("folder_path") if meta else None,
+            asset_path=props.get("asset_path"),
+            object_name=props.get("object_name", "Section"),
+            width=160,
+            height=100,
+            cache=self._thumbnail_cache,
+        )
 
     def _columns_per_row(self):
         vp_width = self.scroll_area.viewport().width() if hasattr(self, "scroll_area") else 0
@@ -1025,32 +1088,27 @@ class CustomProfileCardsView(QtWidgets.QWidget):
             props = {}
         folder_path = self.dialog.current_lib_meta.get("folder_path") if self.dialog.current_lib_meta else None
         asset_path = props.get("asset_path")
-        obj_name = props.get("object_name", "Section")
 
         if folder_path and asset_path:
-            for k in list(self._thumbnail_cache.keys()):
-                if k[0] == os.path.realpath(folder_path) and k[1] == asset_path:
-                    self._thumbnail_cache.pop(k, None)
+            edited = (os.path.realpath(folder_path), asset_path)
+            for k in [k for k in self._thumbnail_cache if k[:2] == edited]:
+                del self._thumbnail_cache[k]
+            for k in [k for k in _session_thumbnails if k[0][:2] == edited]:
+                del _session_thumbnails[k]
 
-        pixmap = render_custom_section_thumbnail(
-            folder_path=folder_path,
-            asset_path=asset_path,
-            object_name=obj_name,
-            width=160,
-            height=100,
-            cache=self._thumbnail_cache,
-        )
-        card.update_thumbnail(pixmap)
+        card.update_thumbnail(self._thumbnail(row))
 
     def load_from_table(self, table_sizes, dialog):
         for card in self.cards:
             self.grid_layout.removeWidget(card)
             card.deleteLater()
         self.cards = []
+        self._pending = []
         self._selected_index = -1
 
         row_count = table_sizes.rowCount()
-        folder_path = dialog.current_lib_meta.get("folder_path") if dialog.current_lib_meta else None
+        # A window nobody sees yet, as from a script, is made complete.
+        later = dialog.isVisible()
 
         for row in range(row_count):
             size_item = table_sizes.item(row, 0)
@@ -1072,18 +1130,14 @@ class CustomProfileCardsView(QtWidgets.QWidget):
                 parent=self.container_widget,
             )
 
-            asset_path = props.get("asset_path")
-            obj_name = props.get("object_name", "Section")
-            pixmap = render_custom_section_thumbnail(
-                folder_path=folder_path,
-                asset_path=asset_path,
-                object_name=obj_name,
-                width=160,
-                height=100,
-                cache=self._thumbnail_cache,
-            )
-            card.update_thumbnail(pixmap)
+            if later:
+                self._pending.append(card)
+            else:
+                card.update_thumbnail(self._thumbnail(row))
             self.cards.append(card)
+
+        if self._pending and self.isVisible():
+            self._pending_timer.start(0)
 
         self._current_columns_per_row = self._columns_per_row()
         self._relayout_cards()
